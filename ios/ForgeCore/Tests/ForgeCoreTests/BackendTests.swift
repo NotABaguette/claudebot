@@ -1,0 +1,58 @@
+import XCTest
+@testable import ForgeCore
+
+final class BackendTests: XCTestCase {
+    func testPairing() {
+        let ok = BackendConfig.fromPairing("forge://pair?url=https://forge.example.workers.dev&token=abcdefghijklmnopqrstuvwxyz012345")
+        XCTAssertEqual(ok?.baseURL.host, "forge.example.workers.dev")
+        XCTAssertNil(BackendConfig.fromPairing("forge://pair?url=http://evil.example&token=abcdefghijklmnopqrstuvwxyz012345"), "plain http only for localhost")
+        XCTAssertNil(BackendConfig.fromPairing("forge://pair?url=https://x.dev&token=short"))
+        XCTAssertNil(BackendConfig.fromPairing("https://x.dev"))
+    }
+
+    func testRequestShape() throws {
+        let client = BackendClient(config: BackendConfig(baseURL: URL(string: "https://w.dev")!, token: "t"))
+        let r = client.request("GET", "brain/digest", query: ["bot": "b1", "chat": nil])
+        XCTAssertEqual(r.url?.absoluteString, "https://w.dev/brain/digest?bot=b1")
+        XCTAssertEqual(r.value(forHTTPHeaderField: "Authorization"), "Bearer t")
+    }
+
+    func testDecodesBackendRows() throws {
+        let learning = """
+        [{"id":"l1","bot_id":"eng","chat_id":null,"source":"coach","kind":"skill","action":"upsert","store":"skills","path":"/ship.md",
+          "content":"x","prev_content":null,"memory_id":"m","version_id":"v","reason":"worked twice","status":"pending","created_at":"2026-12-01T00:00:00Z"}]
+        """
+        let rows = try BackendClient.decoder.decode([LearningRow].self, from: Data(learning.utf8))
+        XCTAssertEqual(rows[0].botId, "eng")
+        XCTAssertEqual(rows[0].status, "pending")
+
+        let feed = #"[{"seq":3,"chatId":"c1","kind":"message","data":{"runId":"s","bot":"Lead","text":"done"},"at":"2026-12-01"}]"#
+        let f = try BackendClient.decoder.decode([FeedRow].self, from: Data(feed.utf8))
+        XCTAssertEqual(f[0].data["text"]?.string, "done")
+
+        let routines = #"[{"id":"r1","chat_id":"c1","bot_id":null,"solo_bot_id":null,"deployment_id":"d","name":"Daily","cron":"0 9 * * *","timezone":"UTC","prompt":"p","paused":1,"created_at":"x"}]"#
+        let r = try BackendClient.decoder.decode([RoutineRow].self, from: Data(routines.utf8))
+        XCTAssertTrue(r[0].isPaused)
+
+        let digest = #"{"skillsIndex":"- a","memories":[{"store":"you","path":"/p.md","content":"tabs"}]}"#
+        let d = try BackendClient.decoder.decode(Digest.self, from: Data(digest.utf8))
+        XCTAssertEqual(d.memories.first?.content, "tabs")
+    }
+
+    func testBotEncodesLikeBackendRecord() throws {
+        let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
+        let json = try JSONValue.parse(BackendClient.encoder.encode(bot))
+        XCTAssertEqual(json["mode"]?.string, "deep")
+        XCTAssertEqual(json["webSearch"], true)
+        XCTAssertEqual(json["learning"]?["skills"]?.string, "ask")
+    }
+
+    func testToolHostDescriptions() throws {
+        func row(_ status: String) throws -> LearningRow {
+            try BackendClient.decoder.decode(LearningRow.self, from: Data(#"{"id":"1","source":"bot","kind":"memory","action":"upsert","store":"you","path":"/p","status":"\#(status)","reason":"contains a secret","created_at":"x"}"#.utf8))
+        }
+        XCTAssertEqual(BackendToolHost.describe(try row("applied"), applied: "Saved."), "Saved.")
+        XCTAssertTrue(BackendToolHost.describe(try row("pending"), applied: "").contains("approves"))
+        XCTAssertTrue(BackendToolHost.describe(try row("rejected"), applied: "").contains("contains a secret"))
+    }
+}
