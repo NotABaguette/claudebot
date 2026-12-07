@@ -13,6 +13,8 @@ struct ChatView: View {
     @State private var goalDraft = ""
     @State private var correcting: ThreadEntry?
     @State private var correction = ""
+    @State private var editingRepo = false
+    @State private var repoDraft = ""
 
     var body: some View {
         let meta = model.chat(chatId)
@@ -59,6 +61,7 @@ struct ChatView: View {
                     Button { showCloud = true } label: { Label("Run in cloud", systemImage: "cloud") }
                     Button { goalDraft = meta?.info.goal ?? ""; editingGoal = true } label: { Label("Lock goal", systemImage: "scope") }
                     Button { showVoice = true } label: { Label("Voice mode", systemImage: "waveform") }
+                    Button { repoDraft = meta?.info.repo?.url ?? ""; editingRepo = true } label: { Label("Project repo", systemImage: "arrow.triangle.branch") }
                     Divider()
                     Button { model.wrapUp(chatId: chatId) } label: { Label("Wrap up & learn", systemImage: "brain") }
                 } label: { Image(systemName: "ellipsis.circle") }
@@ -74,6 +77,14 @@ struct ChatView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Every bot works toward this one outcome and flags anything off-goal.")
+        }
+        .alert("Project repo", isPresented: $editingRepo) {
+            TextField("https://github.com/owner/repo", text: $repoDraft)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Save") { model.setRepo(repoDraft, chatId: chatId) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Cloud runs work in this repo and push to forge/ branches, never the default branch. Leave empty to remove.")
         }
         .alert("What should it have done?", isPresented: Binding(get: { correcting != nil }, set: { if !$0 { correcting = nil } })) {
             TextField("Correction (optional)", text: $correction)

@@ -216,6 +216,21 @@ final class AppModel {
         if let client { Task { do { try await client.syncChat(info) } catch { show(error) } } }
     }
 
+    /// Cloud bots work in this GitHub repo and push to forge/<task> branches (needs GITHUB_TOKEN on the backend).
+    func setRepo(_ url: String, chatId: String) {
+        guard let i = chats.firstIndex(where: { $0.id == chatId }) else { return }
+        let u = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        if u.isEmpty {
+            chats[i].info.repo = nil
+        } else {
+            guard u.hasPrefix("https://github.com/") else { banner = "Use a https://github.com/owner/repo link."; return }
+            chats[i].info.repo = ChatInfo.Repo(url: u)
+        }
+        saveChats()
+        let info = chats[i].info
+        if let client { Task { do { try await client.syncChat(info) } catch { show(error) } } }
+    }
+
     func setMode(_ mode: Mode, botId: String) {
         guard var b = bot(botId) else { return }
         b.mode = mode

@@ -1,10 +1,16 @@
 import XCTest
 @testable import ForgeCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class BackendTests: XCTestCase {
     func testPairing() {
         let ok = BackendConfig.fromPairing("forge://pair?url=https://forge.example.workers.dev&token=abcdefghijklmnopqrstuvwxyz012345")
         XCTAssertEqual(ok?.baseURL.host, "forge.example.workers.dev")
+        // the link printed by backend/scripts/pair.mjs percent-encodes the URL
+        let encoded = BackendConfig.fromPairing("forge://pair?url=https%3A%2F%2Fforge-backend.x.workers.dev&token=abcDEF_-0123456789abcdefghijklmnop")
+        XCTAssertEqual(encoded?.baseURL.absoluteString, "https://forge-backend.x.workers.dev")
         XCTAssertNil(BackendConfig.fromPairing("forge://pair?url=http://evil.example&token=abcdefghijklmnopqrstuvwxyz012345"), "plain http only for localhost")
         XCTAssertNil(BackendConfig.fromPairing("forge://pair?url=https://x.dev&token=short"))
         XCTAssertNil(BackendConfig.fromPairing("https://x.dev"))
@@ -45,6 +51,17 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(json["mode"]?.string, "deep")
         XCTAssertEqual(json["webSearch"], true)
         XCTAssertEqual(json["learning"]?["skills"]?.string, "ask")
+    }
+
+    func testUpstreamErrorsAreTold() throws {
+        let resp = HTTPURLResponse(url: URL(string: "https://w.dev")!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+        XCTAssertThrowsError(try BackendClient.check(Data(#"{"error":"invalid x-api-key","upstream":true}"#.utf8), resp)) { e in
+            XCTAssertEqual((e as? BackendError)?.upstream, true)
+            XCTAssertTrue((e as? LocalizedError)?.errorDescription?.contains("API key") == true)
+        }
+        XCTAssertThrowsError(try BackendClient.check(Data(#"{"error":"unauthorized"}"#.utf8), resp)) { e in
+            XCTAssertTrue((e as? LocalizedError)?.errorDescription?.contains("app token") == true)
+        }
     }
 
     func testToolHostDescriptions() throws {

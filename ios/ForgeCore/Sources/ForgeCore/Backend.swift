@@ -23,10 +23,14 @@ public struct BackendConfig: Codable, Hashable, Sendable {
 public struct BackendError: Error, LocalizedError, Equatable, Sendable {
     public var status: Int
     public var message: String
-    public init(status: Int, message: String) { self.status = status; self.message = message }
+    /// True when the error came from the Claude API through the proxy, not from the backend itself.
+    public var upstream: Bool
+    public init(status: Int, message: String, upstream: Bool = false) { self.status = status; self.message = message; self.upstream = upstream }
     public var errorDescription: String? {
         switch status {
+        case 401 where upstream: return "Claude rejected the backend's API key. Check the ANTHROPIC_API_KEY secret."
         case 401: return "The backend rejected the app token. Pair again in Settings."
+        case 400 where upstream: return "Claude couldn't process that request: \(message)"
         case 429: return "Rate limited. Try again in a moment."
         case 529: return "Claude is overloaded right now. Try again in a moment."
         default: return message
@@ -149,8 +153,9 @@ public final class BackendClient: @unchecked Sendable {
     static func check(_ data: Data, _ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse else { return }
         guard (200..<300).contains(http.statusCode) else {
-            let msg = (try? JSONValue.parse(data))?["error"]?.string ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
-            throw BackendError(status: http.statusCode, message: msg)
+            let body = try? JSONValue.parse(data)
+            let msg = body?["error"]?.string ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
+            throw BackendError(status: http.statusCode, message: msg, upstream: body?["upstream"]?.bool ?? false)
         }
     }
 
