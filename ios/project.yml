@@ -33,7 +33,7 @@ targets:
         CFBundleVersion: "1"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [remote-notification, audio]
+        UIBackgroundModes: [remote-notification]
         NSMicrophoneUsageDescription: Voice mode listens to you so you can talk to your bots.
         NSSpeechRecognitionUsageDescription: Voice mode turns your speech into text on your device.
         NSCameraUsageDescription: Take a photo to show your bots.

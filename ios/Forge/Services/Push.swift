@@ -28,15 +28,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // no push (simulator, or no Apple Developer account): results still sync when the app opens
     }
 
-    nonisolated func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        await syncFromPush()
-        return .newData
-    }
-
-    @MainActor private func syncFromPush() async {
-        await model?.syncFeed()
-    }
-
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         await model?.syncFeed()
         return [.banner, .sound]
