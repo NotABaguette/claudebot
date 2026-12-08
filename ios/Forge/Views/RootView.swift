@@ -32,7 +32,7 @@ struct ChatListView: View {
             List {
                 if !model.approvals.isEmpty {
                     Section("Waiting for you") {
-                        ForEach(model.approvals) { a in ApprovalRow(approval: a) }
+                        ForEach(model.approvals) { a in ApprovalItem(approval: a) }
                     }
                 }
                 Section {
@@ -140,7 +140,7 @@ struct AvatarStack: View {
     }
 }
 
-struct ApprovalRow: View {
+struct ApprovalItem: View {
     @Environment(AppModel.self) private var model
     let approval: PendingApproval
 
