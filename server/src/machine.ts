@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdir
 import { dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import { newId } from "./db.ts";
-import { bad, slug } from "./http.ts";
+import { HttpError, bad, slug } from "./http.ts";
 
 const run = promisify(execFile);
 
@@ -239,6 +239,9 @@ export class DockerRuntime implements Runtime {
       await this.dk(["rm", "-f", name]); // members changed: recreate with the new mounts (the workspace stays on disk)
     }
     if (state === "missing" || label !== hash) {
+      if (!(await this.hasImage())) {
+        throw new HttpError(503, "The team machine image isn't built yet. A fresh install builds it last (a few minutes); if it failed, run an update to retry.");
+      }
       await this.ensureNetwork();
       const args = ["run", "-d", "--name", name, "--hostname", teamSlug(chatId).slice(0, 30), "--network", NETWORK, "--restart", "unless-stopped", "--label", `forge.mounts=${hash}`, "--label", `forge.chat=${chatId}`, "--add-host", "host.docker.internal:host-gateway", "-w", "/workspace", "-e", "HOME=/root"];
       if (this.o.memory) args.push("--memory", this.o.memory);
@@ -293,6 +296,13 @@ export class DockerRuntime implements Runtime {
     return "/opt/forge/bin/claude";
   }
 
+  private async hasImage(): Promise<boolean> {
+    return this.dk(["image", "inspect", "--format", "{{.Id}}", this.o.image], 10_000).then(
+      () => true,
+      () => false,
+    );
+  }
+
   async reset(chatId: string): Promise<void> {
     this.ready.delete(chatId);
     await this.dk(["rm", "-f", `forge-team-${teamSlug(chatId)}`]).catch(() => "");
@@ -302,7 +312,8 @@ export class DockerRuntime implements Runtime {
     try {
       const version = await this.dk(["version", "-f", "{{.Server.Version}}"], 10_000);
       const teams = (await this.dk(["ps", "-a", "--filter", "label=forge.chat", "--format", "{{.Names}} {{.State}}"], 10_000)).split("\n").filter(Boolean);
-      return { runtime: "docker", ok: true, docker: version, teams: teams.length, running: teams.filter((t) => t.endsWith(" running")).length };
+      const image = await this.hasImage();
+      return { runtime: "docker", ok: image, docker: version, image, teams: teams.length, running: teams.filter((t) => t.endsWith(" running")).length };
     } catch (e) {
       return { runtime: "docker", ok: false, error: String((e as Error).message).slice(0, 200) };
     }

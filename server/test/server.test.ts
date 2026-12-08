@@ -43,6 +43,20 @@ describe("auth", () => {
 });
 
 describe("fast-lane proxy", () => {
+  it("says plainly that the server has no Claude key yet", async () => {
+    await syncTeam();
+    h.ctx.env.ANTHROPIC_API_KEY = "";
+    for (const [path, b] of [
+      ["/v1/messages", { model: "claude-haiku-5-5", max_tokens: 10, messages: [{ role: "user", content: "hi" }] }],
+      ["/runs", { chatId: "c1", prompt: "x" }],
+      ["/loops", { chatId: "c1", goal: "x" }],
+    ] as const) {
+      const r = await call(req("POST", path, b));
+      expect(r.status, path).toBe(409);
+      expect((await body(r)).error).toContain("Settings → Claude API key");
+    }
+    expect(h.calls).toHaveLength(0);
+  });
   it("allow-lists fields and models, forces streaming, caps tokens", () => {
     const { params, betas } = sanitizeMessageRequest({ model: "claude-haiku-5-5", max_tokens: 999999, messages: [{ role: "user", content: "hi" }], temperature: 0.2, evil: true });
     expect(params).not.toHaveProperty("temperature");

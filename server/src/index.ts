@@ -56,7 +56,15 @@ route("PUT", "/settings/api-key", async ({ req, ctx }) => {
   return json({ ok: true, apiKey: true });
 });
 
-route("POST", "/v1/messages", async ({ req, ctx }) => proxyMessages(ctx.client, await readJson(req), req.signal));
+/** Claude calls need the server's API key: say so plainly instead of letting Anthropic reject a placeholder. */
+function needKey(ctx: Ctx): void {
+  if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No Claude API key on your server yet. Add it in the app: Settings → Claude API key.");
+}
+
+route("POST", "/v1/messages", async ({ req, ctx }) => {
+  needKey(ctx);
+  return proxyMessages(ctx.client, await readJson(req), req.signal);
+});
 
 // ---- bots & chats ----
 route("PUT", "/bots/:id", async ({ req, ctx, params }) => {
@@ -71,7 +79,10 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
 });
 
 // ---- cloud runs (agent sessions on the team machine) ----
-route("POST", "/runs", async ({ req, ctx }) => json(await startRun(ctx, await readJson<StartRunInput>(req))));
+route("POST", "/runs", async ({ req, ctx }) => {
+  needKey(ctx);
+  return json(await startRun(ctx, await readJson<StartRunInput>(req)));
+});
 route("GET", "/runs/:id/stream", async ({ req, ctx, params }) => streamRun(ctx, params.id, req.signal));
 route("POST", "/runs/:id/reply", async ({ req, ctx, params }) => {
   const { text } = await readJson<{ text: string }>(req);
@@ -92,7 +103,10 @@ route("POST", "/runs/:id/stop", async ({ ctx, params }) => {
 });
 
 // ---- loop mode: a Master drives the workers in loops until the goal is met ----
-route("POST", "/loops", async ({ req, ctx }) => json(await startLoop(ctx, await readJson<StartLoopInput>(req))));
+route("POST", "/loops", async ({ req, ctx }) => {
+  needKey(ctx);
+  return json(await startLoop(ctx, await readJson<StartLoopInput>(req)));
+});
 route("GET", "/loops/:id", async ({ ctx, params }) => json(await loopView(ctx, params.id)));
 route("POST", "/loops/:id/steer", async ({ req, ctx, params }) => {
   const { text } = await readJson<{ text: string }>(req);
@@ -100,6 +114,7 @@ route("POST", "/loops/:id/steer", async ({ req, ctx, params }) => {
 });
 route("POST", "/loops/:id/pause", async ({ ctx, params }) => json(await pauseLoop(ctx, params.id)));
 route("POST", "/loops/:id/resume", async ({ req, ctx, params }) => {
+  needKey(ctx);
   const body = await readJson<{ extraLoops?: number; extraBudgetUsd?: number }>(req).catch(() => ({}));
   return json(await resumeLoop(ctx, params.id, body));
 });
@@ -123,7 +138,10 @@ route("PATCH", "/routines/:id", async ({ req, ctx, params }) => {
   await setRoutinePaused(ctx, params.id, !!paused);
   return json({ ok: true });
 });
-route("POST", "/routines/:id/run", async ({ ctx, params }) => json(await runRoutineNow(ctx, params.id)));
+route("POST", "/routines/:id/run", async ({ ctx, params }) => {
+  needKey(ctx);
+  return json(await runRoutineNow(ctx, params.id));
+});
 route("DELETE", "/routines/:id", async ({ ctx, params }) => {
   await deleteRoutine(ctx, params.id);
   return json({ ok: true });
