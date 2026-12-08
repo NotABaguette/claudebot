@@ -1,0 +1,169 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import type { Env } from "./env.ts";
+import { MODES, type Mode } from "./models.ts";
+import { anthropicError, fromChatResponse, fromChatStream, toChatRequest } from "./openai.ts";
+
+/**
+ * Every model call goes through here: the app's chat (proxy.ts), the server's own calls (Loop Master, Coach,
+ * reviews; ctx.client's fetch) and Claude Code on the team machines (runproxy.ts). Callers always speak the
+ * Anthropic Messages API and name models by tier (the Claude model ids in models.ts).
+ *
+ * The provider is any endpoint that speaks
+ *   - the Anthropic Messages API ("anthropic": Anthropic itself, or a compatible gateway), or
+ *   - the OpenAI Chat Completions API ("openai": translated in openai.ts),
+ * with the user's model name for each tier (Fast / Build / Deep).
+ */
+
+export type ProviderKind = "anthropic" | "openai";
+
+export interface Provider {
+  kind: ProviderKind;
+  baseUrl: string;
+  apiKey: string;
+  models: Record<Mode, string>;
+}
+
+export const ANTHROPIC_URL = "https://api.anthropic.com";
+
+export function providerOf(env: Env): Provider {
+  const kind: ProviderKind = env.MODEL_PROVIDER === "openai" ? "openai" : "anthropic";
+  const fallback = (m: Mode) => (kind === "anthropic" ? MODES[m].model : "");
+  return {
+    kind,
+    baseUrl: (env.ANTHROPIC_BASE_URL || ANTHROPIC_URL).replace(/\/+$/, ""),
+    apiKey: env.ANTHROPIC_API_KEY,
+    models: { fast: env.MODEL_FAST || fallback("fast"), build: env.MODEL_BUILD || fallback("build"), deep: env.MODEL_DEEP || fallback("deep") },
+  };
+}
+
+export function isAnthropicHost(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === "api.anthropic.com";
+  } catch {
+    return false;
+  }
+}
+
+/** Tier id (or any Claude model name a caller sends) -> the provider's model name. */
+export function mapModel(p: Provider, model: string): string {
+  for (const m of ["fast", "build", "deep"] as Mode[]) if (MODES[m].model === model) return p.models[m] || model;
+  if (/haiku/i.test(model)) return p.models.fast || model;
+  if (/opus|fable/i.test(model)) return p.models.deep || model;
+  if (/^claude-|sonnet/i.test(model)) return p.models.build || model;
+  return p.models.build || model;
+}
+
+/** OpenAI's own reasoning models want max_completion_tokens; most compatible servers want max_tokens. */
+function maxTokensField(p: Provider): "max_tokens" | "max_completion_tokens" {
+  try {
+    return new URL(p.baseUrl).hostname === "api.openai.com" ? "max_completion_tokens" : "max_tokens";
+  } catch {
+    return "max_tokens";
+  }
+}
+
+function openaiUrl(p: Provider, path: string): string {
+  // accept https://host, https://host/v1 or https://host/api/v1 ...
+  return /\/v\d+[a-z]*$/.test(p.baseUrl) ? `${p.baseUrl}${path}` : `${p.baseUrl}/v1${path}`;
+}
+
+const jsonResponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+/**
+ * One Anthropic-format request (path like /v1/messages) -> the provider. Returns an Anthropic-format response.
+ * `headers` are the caller's anthropic-version / anthropic-beta / accept headers.
+ */
+export async function callProvider(env: Env, path: string, init: { method: string; headers?: Headers; body?: string; signal?: AbortSignal }): Promise<Response> {
+  const p = providerOf(env);
+  if (!p.apiKey) return jsonResponse(401, { type: "error", error: { type: "authentication_error", message: "No model API key on the server yet. Add it in the app: Settings → Model provider." } });
+  const route = path.split("?")[0];
+  const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
+  const requested = typeof body?.model === "string" ? body.model : "";
+
+  if (p.kind === "anthropic") {
+    const headers = new Headers({ "content-type": "application/json", "anthropic-version": init.headers?.get("anthropic-version") ?? "2023-06-01", "x-api-key": p.apiKey });
+    const official = isAnthropicHost(p.baseUrl);
+    if (official) {
+      for (const h of ["anthropic-beta", "accept", "x-stainless-helper-method"]) {
+        const v = init.headers?.get(h);
+        if (v) headers.set(h, v);
+      }
+    } else {
+      headers.set("authorization", `Bearer ${p.apiKey}`); // compatible gateways differ in which header they read
+    }
+    let out = init.body;
+    if (body) {
+      if (requested) body.model = mapModel(p, requested);
+      if (!official) delete body.fallbacks; // Anthropic-only extension
+      out = JSON.stringify(body);
+    }
+    const res = await fetch(p.baseUrl + path, { method: init.method, headers, body: out, signal: init.signal, redirect: "error" });
+    return res;
+  }
+
+  // ---- OpenAI-compatible ----
+  const auth = { authorization: `Bearer ${p.apiKey}`, "content-type": "application/json" };
+  if (route === "/v1/messages" && init.method === "POST" && body) {
+    const model = mapModel(p, requested);
+    const upstream = await fetch(openaiUrl(p, "/chat/completions"), { method: "POST", headers: auth, body: JSON.stringify(toChatRequest(body, model, { maxTokensField: maxTokensField(p) })), signal: init.signal, redirect: "error" });
+    if (!upstream.ok) return jsonResponse(upstream.status, anthropicError(upstream.status, await upstream.text()));
+    if (body.stream && upstream.body) return new Response(fromChatStream(upstream.body, requested), { status: 200, headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } });
+    return jsonResponse(200, fromChatResponse((await upstream.json()) as Record<string, unknown>, requested));
+  }
+  if (route === "/v1/messages/count_tokens" && body) {
+    // no standard endpoint: a rough estimate is enough for what callers use it for (context sizing)
+    return jsonResponse(200, { input_tokens: Math.ceil(JSON.stringify(body.messages ?? []).length / 4 + JSON.stringify(body.system ?? "").length / 4) });
+  }
+  if (route.startsWith("/v1/models")) {
+    const data = (["fast", "build", "deep"] as Mode[]).map((m) => ({ type: "model", id: MODES[m].model, display_name: `${p.models[m]} (${m})`, created_at: "2026-01-01T00:00:00Z" }));
+    return jsonResponse(200, { data, has_more: false, first_id: data[0].id, last_id: data[2].id });
+  }
+  return jsonResponse(404, { type: "error", error: { type: "not_found_error", message: `${route} is not available with an OpenAI-compatible provider` } });
+}
+
+/** A fetch for the Anthropic SDK (ctx.client): its requests go through callProvider with the live config. */
+export function gatewayFetch(getEnv: () => Env): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    const headers = new Headers(init?.headers);
+    const body = typeof init?.body === "string" ? init.body : init?.body ? await new Response(init.body).text() : undefined;
+    return callProvider(getEnv(), url.pathname + url.search, { method: init?.method ?? "GET", headers, body, signal: init?.signal ?? undefined });
+  }) as typeof fetch;
+}
+
+// ---------- configuring a provider from the app ----------
+
+function privateAddress(ip: string): boolean {
+  if (isIP(ip) === 6) {
+    const v = ip.toLowerCase();
+    if (v.startsWith("::ffff:")) return privateAddress(v.slice(7));
+    return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+/**
+ * A provider URL from the app must be public https: the server would otherwise call its own internal services
+ * (the updater, cloud metadata). Local model servers (Ollama, vLLM on your LAN) need FORGE_ALLOW_PRIVATE_PROVIDER=1.
+ */
+export async function checkProviderUrl(raw: string, allowPrivate: boolean): Promise<string> {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    throw new Error("That isn't a valid URL.");
+  }
+  if (u.username || u.password || u.hash) throw new Error("Leave credentials out of the URL; put the key in the API key field.");
+  if (allowPrivate) {
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Use an http(s) URL.");
+  } else {
+    if (u.protocol !== "https:") throw new Error("Use an https URL.");
+    const host = u.hostname.replace(/^\[|\]$/g, "");
+    const addrs = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
+    if (!addrs.length) throw new Error(`Can't resolve ${host}.`);
+    if (addrs.some(privateAddress)) throw new Error("That address is private or local. To use a model server on your own network, set FORGE_ALLOW_PRIVATE_PROVIDER=1 in the server config.");
+  }
+  return u.href.replace(/\/+$/, "");
+}

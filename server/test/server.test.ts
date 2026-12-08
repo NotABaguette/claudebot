@@ -53,7 +53,7 @@ describe("fast-lane proxy", () => {
     ] as const) {
       const r = await call(req("POST", path, b));
       expect(r.status, path).toBe(409);
-      expect((await body(r)).error).toContain("Settings → Claude API key");
+      expect((await body(r)).error).toContain("Settings → Model provider");
     }
     expect(h.calls).toHaveLength(0);
   });
@@ -414,17 +414,122 @@ describe("api key from the app", () => {
       const rejected = await call(req("PUT", "/settings/api-key", { key: "sk-ant-api03-bad-key-0123456789abcdef" }));
       expect(rejected.status).toBe(400);
       expect((await body(rejected)).error).toBe("Claude rejected that key");
-      expect(readFileSync(file, "utf8")).toContain("ANTHROPIC_API_KEY=\n");
+      expect(readFileSync(file, "utf8")).not.toContain("bad-key");
 
       const ok = await call(req("PUT", "/settings/api-key", { key: "sk-ant-api03-good-key-0123456789abcdef" }));
       expect(ok.status).toBe(200);
       expect(JSON.stringify(await body(ok))).not.toContain("good-key");
-      expect(readFileSync(file, "utf8")).toBe("# config\nANTHROPIC_API_KEY=sk-ant-api03-good-key-0123456789abcdef\nAPP_TOKEN=keep-me\n");
+      const saved = readFileSync(file, "utf8");
+      expect(saved).toContain("MODEL_PROVIDER=anthropic\n");
+      expect(saved).toContain(`MODEL_BASE_URL=http://127.0.0.1:${port}\n`);
+      expect(saved).toContain("MODEL_API_KEY=sk-ant-api03-good-key-0123456789abcdef\n");
+      expect(saved).toContain("APP_TOKEN=keep-me\n");
       expect((await body(await call(req("GET", "/health")))).apiKey).toBe(true);
       expect(seen.at(-1)).toBe("GET /v1/models?limit=1 sk-ant-api03-good-key-0123456789abcdef");
       expect((await call(new Request("http://x/settings/api-key", { method: "PUT", body: JSON.stringify({ key: "sk-ant-x" }) }))).status).toBe(401);
     } finally {
       upstream.close();
     }
+  });
+});
+
+describe("model provider from the app", () => {
+  async function fakeOpenAI(status = 200) {
+    const http = await import("node:http");
+    const seen: { url: string; auth: string; body: any }[] = [];
+    const srv = http.createServer((q, r) => {
+      let b = "";
+      q.on("data", (c) => (b += c));
+      q.on("end", () => {
+        seen.push({ url: q.url ?? "", auth: String(q.headers.authorization ?? ""), body: JSON.parse(b || "{}") });
+        r.writeHead(status, { "content-type": "application/json" });
+        r.end(JSON.stringify(status === 200 ? { choices: [{ finish_reason: "stop", message: { content: "OK" } }] } : { error: { message: "model not found" } }));
+      });
+    });
+    await new Promise<void>((res) => srv.listen(0, "127.0.0.1", res));
+    return { srv, seen, url: `http://127.0.0.1:${(srv.address() as { port: number }).port}/v1` };
+  }
+  function configAt() {
+    const file = join(h.dataDir, "etc", "forge.env");
+    mkdirSync(join(h.dataDir, "etc"), { recursive: true });
+    writeFileSync(file, "APP_TOKEN=keep-me\n");
+    h.ctx.env.ENV_FILE = file;
+    return file;
+  }
+
+  it("refuses private addresses unless the server allows them", async () => {
+    configAt();
+    const r = await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: "http://127.0.0.1:1/v1", apiKey: "k", models: { fast: "a", build: "b", deep: "c" } }));
+    expect(r.status).toBe(400);
+    const r2 = await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: "https://10.0.0.5/v1", apiKey: "k", models: { fast: "a", build: "b", deep: "c" } }));
+    expect((await body(r2)).error).toContain("private");
+    expect((await call(req("PUT", "/settings/provider", { kind: "mistral", baseUrl: "https://x.example" }))).status).toBe(400);
+  });
+
+  it("tests an OpenAI-compatible endpoint, saves it and routes chat through it", async () => {
+    const file = configAt();
+    h.ctx.env.ALLOW_PRIVATE_PROVIDER = "1";
+    const up = await fakeOpenAI();
+    try {
+      const models = { fast: "llama-small", build: "llama-mid", deep: "llama-big" };
+      // a new host needs its own key: the saved one never goes elsewhere
+      const noKey = await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: up.url, models }));
+      expect((await body(noKey)).error).toContain("API key");
+      expect(up.seen).toHaveLength(0);
+      // every tier needs a model name
+      expect((await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: up.url, apiKey: "or-key", models: { fast: "a" } }))).status).toBe(400);
+
+      const ok = await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: up.url, apiKey: "or-key-123", models }));
+      expect(ok.status).toBe(200);
+      const view = await body(ok);
+      expect(view).toMatchObject({ kind: "openai", baseUrl: up.url, models, hasKey: true, subscription: false });
+      expect(JSON.stringify(view)).not.toContain("or-key-123");
+      expect(up.seen[0]).toMatchObject({ url: "/v1/chat/completions", auth: "Bearer or-key-123" });
+      expect(up.seen[0].body.model).toBe("llama-small");
+
+      const saved = readFileSync(file, "utf8");
+      for (const line of ["MODEL_PROVIDER=openai", `MODEL_BASE_URL=${up.url}`, "MODEL_API_KEY=or-key-123", "MODEL_FAST=llama-small", "MODEL_DEEP=llama-big", "APP_TOKEN=keep-me"]) expect(saved).toContain(`${line}\n`);
+
+      // changing only the models on the same host keeps the saved key
+      expect((await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: up.url, models: { ...models, deep: "llama-huge" } }))).status).toBe(200);
+      expect(up.seen.at(-1)!.auth).toBe("Bearer or-key-123");
+      expect((await body(await call(req("GET", "/health")))).provider).toMatchObject({ kind: "openai", models: { deep: "llama-huge" } });
+    } finally {
+      up.srv.close();
+    }
+  });
+
+  it("reports what the provider said when the test call fails, and saves nothing", async () => {
+    const file = configAt();
+    h.ctx.env.ALLOW_PRIVATE_PROVIDER = "1";
+    const up = await fakeOpenAI(404);
+    try {
+      const r = await call(req("PUT", "/settings/provider", { kind: "openai", baseUrl: up.url, apiKey: "k-1", models: { fast: "nope", build: "nope", deep: "nope" } }));
+      expect(r.status).toBe(400);
+      expect((await body(r)).error).toBe("the provider answered 404: model not found");
+      expect(readFileSync(file, "utf8")).toBe("APP_TOKEN=keep-me\n");
+      expect(h.ctx.env.MODEL_PROVIDER).toBeUndefined();
+    } finally {
+      up.srv.close();
+    }
+  });
+
+  it("stores a Claude subscription token for the team machines and lets runs start without an API key", async () => {
+    const file = configAt();
+    await syncTeam();
+    h.ctx.env.ANTHROPIC_API_KEY = "";
+    expect((await call(req("PUT", "/settings/subscription", { token: "sk-ant-api03-not-a-subscription-token" }))).status).toBe(400);
+    const ok = await call(req("PUT", "/settings/subscription", { token: "sk-ant-oat01-abcdefghijklmnopqrstuvwxyz012345" }));
+    expect(ok.status).toBe(200);
+    expect(await body(ok)).toMatchObject({ subscription: true, hasKey: false });
+    expect(readFileSync(file, "utf8")).toContain("CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-abcdefghijklmnopqrstuvwxyz012345\n");
+    expect((await body(await call(req("GET", "/health")))).subscription).toBe(true);
+    // chat still needs the provider key; a background run can go on the subscription
+    expect((await call(req("POST", "/v1/messages", { model: "claude-haiku-5-5", max_tokens: 10, messages: [{ role: "user", content: "hi" }] }))).status).toBe(409);
+    expect((await call(req("POST", "/runs", { chatId: "c1", prompt: "x" }))).status).not.toBe(409);
+
+    const off = await call(req("DELETE", "/settings/subscription"));
+    expect(await body(off)).toMatchObject({ subscription: false });
+    expect(h.ctx.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
   });
 });

@@ -355,15 +355,25 @@ async function execute(ctx: Ctx, runId: string, setup: RunSetup, prompt: string,
 
 const HEADLESS_DISALLOWED = ["AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "ScheduleWakeup", "PushNotification", "EnterWorktree", "ExitWorktree"];
 
-/** Only Claude Code's own settings reach the agent process: never the server's environment. */
-export function agentEnv(sdkEnv: Record<string, string | undefined>, token: string, internalUrl: string, configDir: string): Record<string, string> {
+/**
+ * Only Claude Code's own settings reach the agent process: never the server's environment.
+ * Default: a per-run token for this server's model gateway (the provider key never enters the machine).
+ * With `subscription` (a `claude setup-token` token), Claude Code signs in with the user's Claude plan and talks
+ * to Anthropic directly; no API key is set, since `claude -p` would prefer it over the subscription.
+ */
+export function agentEnv(sdkEnv: Record<string, string | undefined>, token: string, internalUrl: string, configDir: string, subscription?: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(sdkEnv)) {
     if (v === undefined) continue;
+    if (k === "CLAUDE_CODE_OAUTH_TOKEN") continue; // only ever the one passed in below
     if (/^(CLAUDE_CODE_|CLAUDE_AGENT_SDK|CLAUDECODE$|DISABLE_|MAX_THINKING_TOKENS$|BASH_)/.test(k)) out[k] = v;
   }
-  out.ANTHROPIC_API_KEY = token;
-  out.ANTHROPIC_BASE_URL = internalUrl;
+  if (subscription) {
+    out.CLAUDE_CODE_OAUTH_TOKEN = subscription;
+  } else {
+    out.ANTHROPIC_API_KEY = token;
+    out.ANTHROPIC_BASE_URL = internalUrl;
+  }
   out.CLAUDE_CONFIG_DIR = configDir;
   out.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
   out.DISABLE_AUTOUPDATER = "1";
@@ -426,7 +436,7 @@ export async function oneQuery(
     env: { CLAUDE_CONFIG_DIR: configDir },
     spawnClaudeCodeProcess: (o) => {
       const file = o.command === ctx.agentBin || o.command.endsWith("/claude") ? ctx.runtime.agentBinary(ctx.agentBin) : o.command;
-      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir) });
+      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir, ctx.env.CLAUDE_CODE_OAUTH_TOKEN) });
       child.stderr?.on("data", (d: Buffer) => process.env.FORGE_DEBUG && process.stderr.write(`[run ${runId}] ${d}`));
       o.signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
       return child as never;

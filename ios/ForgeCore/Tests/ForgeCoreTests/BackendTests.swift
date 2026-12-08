@@ -45,6 +45,22 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(d.memories.first?.content, "tabs")
     }
 
+    func testDecodesProviderAndHealth() throws {
+        let settings = #"{"kind":"openai","baseUrl":"https://openrouter.ai/api/v1","models":{"fast":"a/small","build":"a/mid","deep":"a/mid"},"hasKey":true,"subscription":true,"allowPrivate":false}"#
+        let s = try BackendClient.decoder.decode(ProviderSettings.self, from: Data(settings.utf8))
+        XCTAssertEqual(s.kind, .openai)
+        XCTAssertTrue(s.models.isComplete)
+        XCTAssertTrue(s.subscription)
+
+        let health = #"{"ok":true,"apiKey":true,"push":false,"provider":{"kind":"openai","host":"openrouter.ai","models":{"fast":"a/small","build":"a/mid","deep":"a/mid"}},"subscription":false}"#
+        let h = try BackendClient.decoder.decode(Health.self, from: Data(health.utf8))
+        XCTAssertEqual(h.provider?.summary, "openrouter.ai · a/small, a/mid")
+        let claude = #"{"ok":true,"apiKey":true,"push":false,"provider":{"kind":"anthropic","host":"api.anthropic.com","models":{"fast":"","build":"","deep":""}}}"#
+        XCTAssertEqual(try BackendClient.decoder.decode(Health.self, from: Data(claude.utf8)).provider?.summary, "Claude")
+        // older servers don't send provider fields
+        XCTAssertNil(try BackendClient.decoder.decode(Health.self, from: Data(#"{"ok":true,"apiKey":false,"push":false}"#.utf8)).provider)
+    }
+
     func testBotEncodesLikeBackendRecord() throws {
         let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
         let json = try JSONValue.parse(BackendClient.encoder.encode(bot))

@@ -35,7 +35,9 @@
   - Skill versions that do worse than the one before are rolled back automatically.
 - Web search with sources, photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.
 
-**What leaves your server:** only the calls to Claude, made with your Anthropic API key. No Cloudflare, no hosted agents, no hosted memory. The API key stays on the server. It is never sent to the phone or put inside the team machines; those get a short-lived run token for a proxy on your server instead.
+**Any model provider.** Claude by default, or any Anthropic- or OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, a local Ollama…), with your own model for each tier. Claude Code on the team machines can run on your Claude Pro/Max subscription instead of the API ([details and limits](docs/SETUP.md#model-provider-and-claude-subscription)).
+
+**What leaves your server:** only the calls to your model provider, made with your API key. No Cloudflare, no hosted agents, no hosted memory. The API key stays on the server. It is never sent to the phone or put inside the team machines; those get a short-lived run token for a proxy on your server instead.
 
 ## Layout
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import Anthropic from "@anthropic-ai/sdk";
+import { gatewayFetch } from "./gateway.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -113,7 +114,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const db = openDb(join(dataDir, "forge.db"));
   const env = envFromProcess(db);
   if (env.APP_TOKEN.length < 24) throw new Error("APP_TOKEN missing or shorter than 24 characters (see /etc/forge/forge.env)");
-  if (!env.ANTHROPIC_API_KEY) console.warn("ANTHROPIC_API_KEY is not set: bots can't answer until you add it");
+  if (!env.ANTHROPIC_API_KEY) console.warn("No model API key yet (MODEL_API_KEY): bots can't answer until you add one in the app (Settings → Model provider)");
 
   const agentBin = (() => {
     try {
@@ -145,7 +146,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const ctx: Ctx = {
     env,
     db,
-    client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY || "missing", baseURL: env.ANTHROPIC_BASE_URL }),
+    // every call goes through the gateway, which reads the live provider settings (Anthropic or OpenAI-compatible)
+    client: new Anthropic({ apiKey: "via-gateway", baseURL: "http://model-gateway.invalid", fetch: gatewayFetch(() => env), maxRetries: 2 }),
     brain: new Brain(join(dataDir, "brain"), db),
     runtime,
     approvals: new Approvals(db, env, bus),

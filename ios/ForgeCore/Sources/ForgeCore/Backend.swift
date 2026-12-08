@@ -105,6 +105,10 @@ public struct Health: Decodable, Sendable {
     public var apiKey: Bool
     public var push: Bool
     public var selfHosted: Bool?
+    /// Where model calls go (older servers don't say: Claude).
+    public var provider: ProviderInfo?
+    /// Claude Code on the team machines uses your Claude subscription.
+    public var subscription: Bool?
     /// The machine runtime as the server reports it, e.g. `{runtime: "docker", ok: true, teams: 2, running: 1}`.
     public var machine: JSONValue?
 

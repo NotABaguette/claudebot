@@ -22,6 +22,29 @@ final class IntegrationTests: XCTestCase {
         try await client.registerDevice(token: String(repeating: "ab", count: 32))
     }
 
+    func testProviderSettingsAreValidatedBeforeSaving() async throws {
+        let before = try await client.providerSettings()
+        do {
+            try await client.setProvider(kind: .openai, baseUrl: "https://10.1.2.3/v1", apiKey: "k", models: TierModels(fast: "a", build: "b", deep: "c"))
+            XCTFail("expected 400")
+        } catch let e as BackendError {
+            XCTAssertEqual(e.status, 400)
+            if !before.allowPrivate { XCTAssertTrue(e.message.contains("private"), e.message) }
+        }
+        do {
+            try await client.setProvider(kind: .openai, baseUrl: "https://api.openai.com/v1", apiKey: "k", models: TierModels(fast: "a"))
+            XCTFail("expected 400")
+        } catch let e as BackendError { XCTAssertEqual(e.status, 400) }
+        do {
+            try await client.setSubscription(token: "sk-ant-api03-not-a-subscription-token")
+            XCTFail("expected 400")
+        } catch let e as BackendError { XCTAssertTrue(e.message.contains("setup-token"), e.message) }
+        let after = try await client.providerSettings()
+        XCTAssertEqual(after, before, "nothing changed")
+        let health = try await client.health()
+        XCTAssertEqual(health.provider?.kind, before.kind)
+    }
+
     func testApiKeyIsCheckedBeforeSaving() async throws {
         do {
             try await client.setApiKey("not-a-key")

@@ -7,15 +7,16 @@ struct SettingsView: View {
     @State private var health: Health?
     @State private var checking = false
     @State private var confirmUnpair = false
-    @State private var apiKey = ""
-    @State private var savingKey = false
 
     var body: some View {
         Form {
             Section("Your server") {
                 LabeledContent("Address", value: model.config?.baseURL.host ?? "Not connected")
                 if let health {
-                    LabeledContent("Claude API key", value: health.apiKey ? "✅" : "❌ missing")
+                    LabeledContent("Model API key", value: health.apiKey ? "✅" : "❌ missing")
+                    if let p = health.provider {
+                        LabeledContent("Models") { Text(p.summary).multilineTextAlignment(.trailing) }
+                    }
                     LabeledContent("Push notifications", value: health.push ? "✅" : "⚠️ not set")
                     LabeledContent("Team machines") {
                         Text(health.machineSummary).multilineTextAlignment(.trailing)
@@ -29,26 +30,24 @@ struct SettingsView: View {
                 Button("Re-sync bots and chats") { Task { await model.syncAll(); model.banner = "Synced." } }
             }
             Section {
-                SecureField(health?.apiKey == true ? "Replace key (sk-ant-…)" : "sk-ant-…", text: $apiKey)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button {
-                    Task { await saveKey() }
+                NavigationLink {
+                    ProviderSettingsView()
                 } label: {
-                    HStack { Text("Save key to server"); Spacer(); if savingKey { ProgressView() } }
+                    LabeledContent("Model provider", value: health?.provider.map { $0.kind == .anthropic && $0.host == "api.anthropic.com" ? "Claude" : $0.host } ?? "Claude")
                 }
-                .disabled(savingKey || !apiKey.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-"))
-            } header: {
-                Text("Claude API key")
             } footer: {
-                Text("Get a key at console.anthropic.com. It's checked with Claude and stored only on your server, never on this phone or in the team machines.")
+                Text(health?.apiKey == false
+                     ? "Add an API key so your bots can answer: Anthropic's, or any OpenAI-compatible provider's."
+                     : "Claude by default, or any Anthropic- or OpenAI-compatible endpoint.")
             }
+            SubscriptionSection(isSet: health?.subscription == true) { await check() }
             Section {
                 Button("Enable notifications") { PushRegistration.request() }
             } footer: {
                 Text("Get a push when a background run finishes or a bot needs your approval.")
             }
             Section("How billing works") {
-                Text("Everything runs on your server: chats, memory, skills, routines and the team machines. The only thing that leaves it is the call to Claude, made with your API key and billed per token by Anthropic (Fast is cheapest, Deep costs the most). Background runs stop at their budget. A Claude Pro/Max subscription doesn't cover API usage.")
+                Text("Everything runs on your server: chats, memory, skills, routines and the team machines. The only thing that leaves it is the call to the model provider, made with your API key and billed per token (Fast is cheapest, Deep costs the most). Background runs stop at their budget. With a Claude subscription set, Claude Code on the team machines uses your plan's limits instead; the chat still uses the API key.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
@@ -57,23 +56,12 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        .task { await check() }
+        .onAppear { Task { await check() } } // also refreshes after the provider screen
         .confirmationDialog("Unpair?", isPresented: $confirmUnpair) {
             Button("Unpair", role: .destructive) { model.unpair(); dismiss() }
         } message: {
             Text("Your chats stay on this phone. You'll need the pairing link to reconnect.")
         }
-    }
-
-    private func saveKey() async {
-        savingKey = true
-        defer { savingKey = false }
-        do {
-            try await model.setApiKey(apiKey)
-            apiKey = ""
-            model.banner = "Key saved. Your bots are ready."
-            await check()
-        } catch { model.show(error) }
     }
 
     private func check() async {

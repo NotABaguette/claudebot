@@ -12,6 +12,8 @@ import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
 import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
 import { proxyMessages } from "./proxy.ts";
+import { ANTHROPIC_URL, callProvider, checkProviderUrl, providerOf } from "./gateway.ts";
+import { MODES } from "./models.ts";
 import { type RoutineInput, createRoutine, deleteRoutine, listRoutines, runRoutineNow, setRoutinePaused } from "./routines.ts";
 import { teamBox } from "./team.ts";
 
@@ -33,32 +35,130 @@ function route(method: string, path: string, handler: Handler, opts: { public?: 
 }
 
 // ---- health / pairing ----
-route("GET", "/health", async ({ ctx }) =>
-  json({ ok: true, apiKey: !!ctx.env.ANTHROPIC_API_KEY, push: !!ctx.env.APNS_KEY_P8, selfHosted: true, machine: await ctx.runtime.status() }),
-);
+route("GET", "/health", async ({ ctx }) => {
+  const p = providerOf(ctx.env);
+  return json({
+    ok: true,
+    apiKey: !!ctx.env.ANTHROPIC_API_KEY,
+    provider: { kind: p.kind, host: hostOf(p.baseUrl), models: p.models },
+    subscription: !!ctx.env.CLAUDE_CODE_OAUTH_TOKEN,
+    push: !!ctx.env.APNS_KEY_P8,
+    selfHosted: true,
+    machine: await ctx.runtime.status(),
+  });
+});
 
-// ---- fast lane ----
+// ---- model provider (gateway.ts) ----
+const configFile = (ctx: Ctx) => ctx.env.ENV_FILE ?? `${ctx.env.DATA_DIR}/forge.env`;
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+function providerView(ctx: Ctx) {
+  const p = providerOf(ctx.env);
+  return { kind: p.kind, baseUrl: p.baseUrl, models: p.models, hasKey: !!p.apiKey, subscription: !!ctx.env.CLAUDE_CODE_OAUTH_TOKEN, allowPrivate: ctx.env.ALLOW_PRIVATE_PROVIDER === "1" };
+}
+
 /** Save the Claude API key from the app: checked against the API, kept only in the server's config file. */
 route("PUT", "/settings/api-key", async ({ req, ctx }) => {
   const { key } = await readJson<{ key?: string }>(req);
   const k = String(key ?? "").trim();
   if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k)) bad("that doesn't look like an Anthropic API key (sk-ant-…)");
-  const check = await fetch(`${ctx.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "")}/v1/models?limit=1`, {
+  const base = ctx.env.MODEL_PROVIDER === "openai" ? ANTHROPIC_URL : ctx.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "");
+  const check = await fetch(`${base}/v1/models?limit=1`, {
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01" },
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
   if (!check) throw new HttpError(502, "the server couldn't reach the Claude API to check the key");
   if (check.status === 401 || check.status === 403) bad("Claude rejected that key");
   if (!check.ok) throw new HttpError(502, `the Claude API answered ${check.status} while checking the key`);
-  saveEnvValue(ctx.env.ENV_FILE ?? `${ctx.env.DATA_DIR}/forge.env`, "ANTHROPIC_API_KEY", k);
-  ctx.env.ANTHROPIC_API_KEY = k;
-  ctx.client = new Anthropic({ apiKey: k, baseURL: ctx.env.ANTHROPIC_BASE_URL });
+  const file = configFile(ctx);
+  saveEnvValue(file, "MODEL_PROVIDER", "anthropic");
+  saveEnvValue(file, "MODEL_BASE_URL", base);
+  saveEnvValue(file, "MODEL_API_KEY", k);
+  Object.assign(ctx.env, { MODEL_PROVIDER: "anthropic", ANTHROPIC_BASE_URL: base, ANTHROPIC_API_KEY: k });
   return json({ ok: true, apiKey: true });
 });
 
-/** Claude calls need the server's API key: say so plainly instead of letting Anthropic reject a placeholder. */
+route("GET", "/settings/provider", async ({ ctx }) => json(providerView(ctx)));
+
+/**
+ * Point Forge at any Anthropic- or OpenAI-compatible endpoint. The server makes one tiny test call with the
+ * Fast model before saving; the key is kept only in the server's config file.
+ */
+route("PUT", "/settings/provider", async ({ req, ctx }) => {
+  const b = await readJson<{ kind?: string; baseUrl?: string; apiKey?: string; models?: Partial<Record<"fast" | "build" | "deep", string>> }>(req);
+  if (b.kind !== "anthropic" && b.kind !== "openai") bad('kind must be "anthropic" or "openai"');
+  const allowPrivate = ctx.env.ALLOW_PRIVATE_PROVIDER === "1";
+  const rawUrl = (b.baseUrl ?? "").trim() || (b.kind === "anthropic" ? ANTHROPIC_URL : "");
+  if (!rawUrl) bad("baseUrl required (for example https://api.openai.com/v1)");
+  const baseUrl = await checkProviderUrl(rawUrl, allowPrivate).catch((e: Error) => bad(e.message));
+  const models: Record<string, string> = {};
+  for (const m of ["fast", "build", "deep"] as const) {
+    const v = String(b.models?.[m] ?? "").trim();
+    if (v.length > 200 || /[\s"'\\]/.test(v)) bad(`invalid model name for ${m}`);
+    if (!v && b.kind === "openai") bad(`name the provider's model for ${m} (Fast, Build and Deep)`);
+    models[m] = v;
+  }
+  const key = String(b.apiKey ?? "").trim();
+  if (/[\r\n\s]/.test(key) || key.length > 500) bad("invalid API key");
+  // never send the saved key to a different host: a new endpoint needs its key
+  if (!key && hostOf(baseUrl) !== hostOf(providerOf(ctx.env).baseUrl)) bad("enter the API key for this endpoint");
+  if (!key && !ctx.env.ANTHROPIC_API_KEY) bad("enter the API key for this endpoint");
+  const candidate = { ...ctx.env, MODEL_PROVIDER: b.kind, ANTHROPIC_BASE_URL: baseUrl, ANTHROPIC_API_KEY: key || ctx.env.ANTHROPIC_API_KEY, MODEL_FAST: models.fast, MODEL_BUILD: models.build, MODEL_DEEP: models.deep };
+  const test = await callProvider(candidate, "/v1/messages", {
+    method: "POST",
+    body: JSON.stringify({ model: MODES.fast.model, max_tokens: 16, messages: [{ role: "user", content: "Reply with OK." }] }),
+    signal: AbortSignal.timeout(30_000),
+  }).catch((e: Error) => {
+    throw new HttpError(502, `couldn't reach ${hostOf(baseUrl)}: ${String(e.message).slice(0, 200)}`);
+  });
+  if (!test.ok) {
+    const err = (await test.json().catch(() => ({}))) as { error?: { message?: string } };
+    bad(`the provider answered ${test.status}: ${String(err.error?.message ?? "").slice(0, 300) || "no details"}`);
+  }
+  const file = configFile(ctx);
+  saveEnvValue(file, "MODEL_PROVIDER", b.kind);
+  saveEnvValue(file, "MODEL_BASE_URL", baseUrl);
+  if (key) saveEnvValue(file, "MODEL_API_KEY", key);
+  saveEnvValue(file, "MODEL_FAST", models.fast);
+  saveEnvValue(file, "MODEL_BUILD", models.build);
+  saveEnvValue(file, "MODEL_DEEP", models.deep);
+  Object.assign(ctx.env, candidate);
+  return json(providerView(ctx));
+});
+
+/**
+ * Your Claude subscription for Claude Code on the team machines (background runs, loop workers, routines):
+ * a token from `claude setup-token` on your own computer. The app's chat and the server's own calls still use
+ * the model provider above: Anthropic only documents subscription login for Claude Code itself.
+ */
+route("PUT", "/settings/subscription", async ({ req, ctx }) => {
+  const { token } = await readJson<{ token?: string }>(req);
+  const t = String(token ?? "").trim();
+  if (!/^sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,500}$/.test(t)) bad("that doesn't look like a token from `claude setup-token` (sk-ant-oat01-…)");
+  saveEnvValue(configFile(ctx), "CLAUDE_CODE_OAUTH_TOKEN", t);
+  ctx.env.CLAUDE_CODE_OAUTH_TOKEN = t;
+  return json(providerView(ctx));
+});
+route("DELETE", "/settings/subscription", async ({ ctx }) => {
+  saveEnvValue(configFile(ctx), "CLAUDE_CODE_OAUTH_TOKEN", "");
+  ctx.env.CLAUDE_CODE_OAUTH_TOKEN = undefined;
+  return json(providerView(ctx));
+});
+
+/** Model calls need the provider's key: say so plainly instead of sending a placeholder upstream. */
 function needKey(ctx: Ctx): void {
-  if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No Claude API key on your server yet. Add it in the app: Settings → Claude API key.");
+  if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No model API key on your server yet. Add it in the app: Settings → Model provider.");
+}
+/** Claude Code on the team machines can also run on your Claude subscription. */
+function needAgentAuth(ctx: Ctx): void {
+  if (!ctx.env.ANTHROPIC_API_KEY && !ctx.env.CLAUDE_CODE_OAUTH_TOKEN) {
+    throw new HttpError(409, "No model API key or Claude subscription on your server yet. Add one in the app: Settings → Model provider.");
+  }
 }
 
 route("POST", "/v1/messages", async ({ req, ctx }) => {
@@ -80,7 +180,7 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
 
 // ---- cloud runs (agent sessions on the team machine) ----
 route("POST", "/runs", async ({ req, ctx }) => {
-  needKey(ctx);
+  needAgentAuth(ctx);
   return json(await startRun(ctx, await readJson<StartRunInput>(req)));
 });
 route("GET", "/runs/:id/stream", async ({ req, ctx, params }) => streamRun(ctx, params.id, req.signal));
@@ -139,7 +239,7 @@ route("PATCH", "/routines/:id", async ({ req, ctx, params }) => {
   return json({ ok: true });
 });
 route("POST", "/routines/:id/run", async ({ ctx, params }) => {
-  needKey(ctx);
+  needAgentAuth(ctx);
   return json(await runRoutineNow(ctx, params.id));
 });
 route("DELETE", "/routines/:id", async ({ ctx, params }) => {

@@ -8,8 +8,18 @@ import type { Db } from "./db.ts";
  */
 export interface Env {
   DB: Db;
-  /** Anthropic API key. Stays on the server: containers get a per-run token instead. */
+  /** The model provider's API key (MODEL_API_KEY; ANTHROPIC_API_KEY in older configs). Stays on the server: containers get a per-run token instead. */
   ANTHROPIC_API_KEY: string;
+  /** "anthropic" (Messages API: Anthropic or a compatible endpoint) or "openai" (Chat Completions). See gateway.ts. */
+  MODEL_PROVIDER?: string;
+  /** The provider's model name for each tier; defaults to the Claude models with Anthropic. */
+  MODEL_FAST?: string;
+  MODEL_BUILD?: string;
+  MODEL_DEEP?: string;
+  /** "1" lets the app point the provider at a private/LAN address (a local Ollama or vLLM). */
+  ALLOW_PRIVATE_PROVIDER?: string;
+  /** Your Claude subscription (from `claude setup-token`) for Claude Code on the team machines. Optional. */
+  CLAUDE_CODE_OAUTH_TOKEN?: string;
   /** The config file the server was started with; settings saved from the app go here. */
   ENV_FILE?: string;
   /** Long random token the iPhone app sends as `Authorization: Bearer <APP_TOKEN>`. */
@@ -20,7 +30,7 @@ export interface Env {
   RUNTIME: "docker" | "local";
   /** Image for team containers. */
   WORKSPACE_IMAGE: string;
-  /** Upstream Messages API (override only for tests). */
+  /** The model provider's base URL (MODEL_BASE_URL). Default https://api.anthropic.com. */
   ANTHROPIC_BASE_URL: string;
   /** Apple Push Notification service (optional: without it, results show when the app opens). */
   APNS_KEY_P8?: string;
@@ -57,12 +67,18 @@ export function loadEnvFile(path: string): void {
 export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env {
   return {
     DB: db,
-    ANTHROPIC_API_KEY: e.ANTHROPIC_API_KEY ?? "",
+    ANTHROPIC_API_KEY: e.MODEL_API_KEY || e.ANTHROPIC_API_KEY || "",
+    MODEL_PROVIDER: e.MODEL_PROVIDER,
+    MODEL_FAST: e.MODEL_FAST,
+    MODEL_BUILD: e.MODEL_BUILD,
+    MODEL_DEEP: e.MODEL_DEEP,
+    ALLOW_PRIVATE_PROVIDER: e.FORGE_ALLOW_PRIVATE_PROVIDER,
+    CLAUDE_CODE_OAUTH_TOKEN: e.CLAUDE_CODE_OAUTH_TOKEN || undefined,
     APP_TOKEN: e.APP_TOKEN ?? "",
     DATA_DIR: e.FORGE_DATA_DIR ?? "/srv/forge",
     RUNTIME: e.FORGE_RUNTIME === "local" ? "local" : "docker",
     WORKSPACE_IMAGE: e.FORGE_WORKSPACE_IMAGE ?? "forge-workspace:latest",
-    ANTHROPIC_BASE_URL: e.FORGE_UPSTREAM_URL ?? "https://api.anthropic.com",
+    ANTHROPIC_BASE_URL: e.MODEL_BASE_URL || e.FORGE_UPSTREAM_URL || "https://api.anthropic.com",
     // one line in forge.env, with \n for newlines (systemd passes the escapes through as-is)
     APNS_KEY_P8: e.APNS_KEY_P8?.replace(/\\n/g, "\n"),
     APNS_KEY_ID: e.APNS_KEY_ID,

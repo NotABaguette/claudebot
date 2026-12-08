@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { Env } from "./env.ts";
+import { callProvider } from "./gateway.ts";
 import { safeEqual } from "./http.ts";
 
 /**
  * Team machines never hold the API key. An agent run gets a short-lived token instead and talks to
  * this server's internal model endpoint (ANTHROPIC_BASE_URL inside the machine), which swaps the
- * token for the real key and forwards to Anthropic. A leaked token dies with the run.
+ * token for the real key and forwards to the model provider (gateway.ts). A leaked token dies with the run.
  */
 
 export interface RunGrant {
@@ -47,15 +48,15 @@ export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request
   const grant = tokens.check(token);
   if (!grant) return Response.json({ type: "error", error: { type: "authentication_error", message: "invalid or expired run token" } }, { status: 401 });
   if (!ALLOWED.some((re) => re.test(url.pathname))) return Response.json({ type: "error", error: { type: "permission_error", message: "endpoint not available to team machines" } }, { status: 403 });
-  const headers = new Headers({ "x-api-key": env.ANTHROPIC_API_KEY });
+  const headers = new Headers();
   for (const h of PASS_HEADERS) {
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
-  const upstream = await fetch(env.ANTHROPIC_BASE_URL.replace(/\/+$/, "") + url.pathname + url.search, {
+  const upstream = await callProvider(env, url.pathname + url.search, {
     method: req.method,
     headers,
-    body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer(),
+    body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.text(),
     signal: req.signal,
   });
   const out = new Headers();

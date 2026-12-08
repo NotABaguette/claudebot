@@ -116,13 +116,7 @@ final class AppModel {
         connect(cfg)
         await syncAll()
         PushRegistration.request()
-        if !health.apiKey { banner = "Connected. Add your Claude API key in Settings so the bots can answer." }
-    }
-
-    /// The key goes to your server once, over HTTPS; this phone doesn't keep it.
-    func setApiKey(_ key: String) async throws {
-        guard let client else { throw BackendError(status: 0, message: "Not connected") }
-        try await client.setApiKey(key)
+        if !health.apiKey { banner = "Connected. Add a model API key in Settings → Model provider so the bots can answer." }
     }
 
     func unpair() {

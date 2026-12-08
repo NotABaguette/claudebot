@@ -11,7 +11,7 @@ The only thing that leaves your server is the calls to Claude. Your API key neve
 
 **You need:**
 
-- an Anthropic API key from [console.anthropic.com](https://console.anthropic.com)
+- a model API key: Anthropic's from [console.anthropic.com](https://console.anthropic.com), or any Anthropic- or OpenAI-compatible provider's (see [Model provider](#model-provider-and-claude-subscription))
 - a Linux VPS with Ubuntu 22.04 or 24.04 or Debian 12. 2 vCPU and 4 GB RAM is plenty for a few teams; each team machine is capped at 4 GB and 2 CPUs by default. A Mac works too (see [Running on a Mac](#running-on-a-mac)).
 - HTTPS in front of the server, either:
   - a domain pointed at the VPS (Caddy gets the certificate), or
@@ -19,7 +19,7 @@ The only thing that leaves your server is the calls to Claude. Your API key neve
 - a Mac with Xcode 16 or later, to build the app
 - an Apple Developer account, only if you want push notifications
 
-> **Billing.** A Claude Pro or Max subscription can't power third-party apps, so Forge uses the Claude API. API usage is billed per token on your Console account. Background runs stop at a dollar budget: $2 by default, set with `RUN_BUDGET_USD`, and changeable per run in the app.
+> **Billing.** The app's chat, the Loop Master and the Coach use your model provider's API, billed per token. Claude Code on the team machines (background runs, loop workers, routines) can use your Claude Pro or Max subscription instead, with a token from `claude setup-token`: see [Claude subscription](#claude-subscription-for-the-team-machines). Background runs stop at a dollar budget: $2 by default, set with `RUN_BUDGET_USD`, and changeable per run in the app.
 
 ---
 
@@ -40,7 +40,7 @@ The script does the following, and re-running it upgrades in place:
 1. installs Docker and Node.js 22
 2. copies the server to `/opt/forge/server` and builds it
 3. builds the team machine image `forge-workspace` (Ubuntu 24.04 with git, Node, Python, build tools, tmux and ripgrep)
-4. asks for your API key (or skip it and add it later in the app under **Settings → Claude API key**) and writes `/etc/forge/forge.env`, readable by root only
+4. asks for your API key (or skip it and add it later in the app under **Settings → Model provider**) and writes `/etc/forge/forge.env`, readable by root only
 5. starts the `forge` systemd service on `127.0.0.1:8787`
 6. sets up HTTPS (Caddy, or `tailscale serve`)
 7. prints a pairing link
@@ -87,7 +87,7 @@ The script:
 
 The install finishes about 5–10 minutes after the server boots; its log is `/var/log/forge-install.log`. If it fails twice, `http://<ip>/` shows which step failed and the end of the log, with secrets redacted.
 
-- **API key:** add your Claude API key in the app under **Settings → Claude API key**. To install with it instead, pass `ANTHROPIC_API_KEY=` to the script.
+- **API key:** add it in the app under **Settings → Model provider**. To install with it instead, pass `ANTHROPIC_API_KEY=` to the script.
 - **Your own domain:** use `--domain forge.example.com` and point its A record at the IP.
 - **Emergencies:** with SSH closed, use the server's **Console** in the Hetzner web UI. Hetzner emails you the root password.
 
@@ -175,7 +175,7 @@ Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by al
 | `/workspace` | the team's folder, stored on the server at `/srv/forge/teams/<id>`. It survives restarts and upgrades. Logs of commands are in `/workspace/.forge/logs`. |
 | `/workspace/repo` | the project repo, if you set one |
 | `/mnt/memory/<store>` | the memory stores (`you`, `team-<id>`, `bot-<id>`) and `skills`, which is read-only |
-| network | the internet, plus the server's model proxy. No Docker socket, no host files, no API key. |
+| network | the internet, plus the server's model proxy. No Docker socket, no host files, no API key (a Claude subscription token, if you set one, is in Claude Code's environment). |
 
 **Approvals.** Each bot has a **Team machine** setting in the bot editor:
 
@@ -197,7 +197,8 @@ Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by al
 ## Security model
 
 - **The app ↔ the server.** Every request needs the app token, over HTTPS. Preview links are signed and expire after 12 hours.
-- **The API key** lives only in `/etc/forge/forge.env`.
+- **The API key** lives only in `/etc/forge/forge.env` (`MODEL_API_KEY`).
+  - A provider URL set from the app must be public https. The server resolves it and refuses private, loopback and link-local addresses, so the app can't point it at the updater or cloud metadata. A key is never sent to a new host: changing the address needs the key again.
   - Chat replies are proxied by the server.
   - Background runs get a run token that only works for model calls, only through the server's internal proxy (`FORGE_INTERNAL_PORT`, default 8788, bound to the Docker network gateway), and only until the run ends.
 - **Bots can't change their own permissions.** Background runs ignore any Claude Code settings files in the workspace, so a bot can't grant itself tools.
@@ -303,6 +304,36 @@ API: `POST /loops {chatId, goal, maxLoops, budgetUsd}`, `GET /loops/:id`, `POST 
 
 - Each bot has its own mode, set in the bot editor or, in 1:1 chats, from the **+** menu.
 - Prompts are cached, so long chats stay fast and cheap.
+
+## Model provider and Claude subscription
+
+**Any provider.** Every model call goes through one gateway on your server: the app's chat, the Loop Master, the Coach and reviews, and Claude Code on the team machines. In the app, open **Settings → Model provider** and choose:
+
+| API | Examples | Base URL |
+|---|---|---|
+| Anthropic-compatible | Anthropic (default), or a gateway that speaks Claude's Messages API | `https://api.anthropic.com` |
+| OpenAI-compatible | OpenAI, OpenRouter, Groq, Together, DeepSeek, Mistral, vLLM, Ollama, LM Studio | `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`, `http://<lan-ip>:11434/v1` |
+
+- Give the provider's model name for each tier: **Fast**, **Build** and **Deep**. The Loop Master and the Coach use Deep. With Anthropic you can leave them empty to keep Claude's models.
+- **Test and save** sends one tiny message with the Fast model, and saves only if it works. The server writes `MODEL_PROVIDER`, `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_FAST/BUILD/DEEP` to `forge.env`; you can also set them there and restart.
+- **A model server on your own network** (Ollama, vLLM) needs `FORGE_ALLOW_PRIVATE_PROVIDER=1` in `forge.env`, because by default the server refuses private addresses.
+- **With an OpenAI-compatible provider**, Forge translates Claude's API. Text, images, tools, structured output and streaming work. Web search, PDFs, extended thinking and prompt caching don't. Claude Code on the team machines needs a model that is good at tool calling. Budgets and costs are estimated at Claude's prices, so treat them as rough.
+
+### Claude subscription for the team machines
+
+Claude Code can run on your Claude Pro or Max plan instead of an API key:
+
+1. On your own computer, with Claude Code installed, run `claude setup-token` and sign in with your plan.
+2. In the app, open **Settings → Claude subscription** and paste the token (`sk-ant-oat01-…`).
+
+From the next run, background runs, loop workers and routines use your subscription: Claude Code inside the team machine signs in with `CLAUDE_CODE_OAUTH_TOKEN` and calls Anthropic directly, counting against your plan's usage limits. Remove the token to go back to the API key.
+
+What it doesn't cover:
+
+- **The app's chat, the Loop Master and the Coach** still use the model provider. They call the Messages API directly, and Anthropic documents subscription sign-in for Claude Code only, not for other apps built on the API or the SDK.
+- **It's for your own use.** Anthropic's terms let you use your own plan with Claude Code, and don't allow offering claude.ai sign-in to other people through your product. Don't share this server with others while the token is set.
+- **The token is visible inside the team machines**, unlike the API key, because Claude Code runs there. Anything a bot runs can read it. Revoke it from your claude.ai settings if a machine was compromised.
+- Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; a run that hits a limit fails with Claude Code's message.
 
 ## Cost notes
 

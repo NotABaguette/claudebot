@@ -1,0 +1,254 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import { afterEach, describe, expect, it } from "vitest";
+import { agentEnv } from "../src/agents.ts";
+import type { Env } from "../src/env.ts";
+import { callProvider, checkProviderUrl, gatewayFetch, mapModel, providerOf } from "../src/gateway.ts";
+import { MODES } from "../src/models.ts";
+import { anthropicError, fromChatResponse, fromChatStream, toChatRequest } from "../src/openai.ts";
+
+type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
+
+const servers: { close(): void }[] = [];
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+});
+
+async function upstream(handler: (seen: Seen, res: ServerResponse) => void): Promise<{ url: string; seen: Seen[] }> {
+  const seen: Seen[] = [];
+  const srv = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const s = { method: req.method ?? "", url: req.url ?? "", headers: req.headers, body };
+      seen.push(s);
+      handler(s, res);
+    });
+  });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  servers.push(srv);
+  return { url: `http://127.0.0.1:${(srv.address() as { port: number }).port}`, seen };
+}
+
+const env = (e: Partial<Env>): Env => ({ ANTHROPIC_API_KEY: "key-123", ANTHROPIC_BASE_URL: "https://api.anthropic.com", ...e }) as Env;
+
+async function readAll(s: ReadableStream<Uint8Array>): Promise<string> {
+  return await new Response(s).text();
+}
+function sseEvents(raw: string): Record<string, unknown>[] {
+  return raw
+    .split("\n")
+    .filter((l) => l.startsWith("data: "))
+    .map((l) => JSON.parse(l.slice(6)));
+}
+
+describe("OpenAI translation", () => {
+  it("turns an Anthropic request into Chat Completions", () => {
+    const req = toChatRequest(
+      {
+        model: "x",
+        system: [{ type: "text", text: "Be brief." }],
+        max_tokens: 100,
+        temperature: 0.2,
+        stop_sequences: ["END"],
+        messages: [
+          { role: "user", content: [{ type: "text", text: "look" }, { type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } }] },
+          { role: "assistant", content: [{ type: "thinking", thinking: "hm" }, { type: "text", text: "Checking." }, { type: "tool_use", id: "t1", name: "read", input: { path: "a" } }] },
+          { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "file body" }, { type: "text", text: "and?" }] },
+        ],
+        tools: [{ name: "read", description: "Read a file", input_schema: { type: "object" } }, { type: "web_search_20260318", name: "web_search" }],
+        tool_choice: { type: "any" },
+        stream: true,
+      },
+      "gpt-x",
+      { maxTokensField: "max_completion_tokens" },
+    );
+    expect(req.model).toBe("gpt-x");
+    expect(req.max_completion_tokens).toBe(100);
+    expect(req.temperature).toBe(0.2);
+    expect(req.stop).toEqual(["END"]);
+    expect(req.messages).toEqual([
+      { role: "system", content: "Be brief." },
+      { role: "user", content: [{ type: "text", text: "look" }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] },
+      { role: "assistant", content: "Checking.", tool_calls: [{ id: "t1", type: "function", function: { name: "read", arguments: '{"path":"a"}' } }] },
+      { role: "tool", tool_call_id: "t1", content: "file body" },
+      { role: "user", content: "and?" },
+    ]);
+    expect(req.tools).toEqual([{ type: "function", function: { name: "read", description: "Read a file", parameters: { type: "object" } } }]);
+    expect(req.tool_choice).toBe("required");
+    expect(req.stream_options).toEqual({ include_usage: true });
+  });
+
+  it("asks for JSON when the caller wants structured output", () => {
+    const schema = { type: "object", properties: { ok: { type: "boolean" } } };
+    const req = toChatRequest({ messages: [{ role: "user", content: "hi" }], output_config: { format: { type: "json_schema", schema } } }, "m");
+    expect(req.response_format).toEqual({ type: "json_schema", json_schema: { name: "output", schema, strict: true } });
+    expect((req.messages as { content: string }[])[0].content).toContain('"ok"');
+  });
+
+  it("turns a Chat Completions reply into an Anthropic message", () => {
+    const m = fromChatResponse(
+      { choices: [{ finish_reason: "tool_calls", message: { content: "Sure.", tool_calls: [{ id: "c1", function: { name: "run", arguments: '{"cmd":"ls"}' } }] } }], usage: { prompt_tokens: 12, completion_tokens: 5 } },
+      "claude-asked",
+    );
+    expect(m.model).toBe("claude-asked");
+    expect(m.content).toEqual([{ type: "text", text: "Sure." }, { type: "tool_use", id: "c1", name: "run", input: { cmd: "ls" } }]);
+    expect(m.stop_reason).toBe("tool_use");
+    expect(m.usage).toEqual({ input_tokens: 12, output_tokens: 5 });
+    expect(fromChatResponse({ choices: [{ finish_reason: "length", message: { content: "…" } }] }, "m").stop_reason).toBe("max_tokens");
+  });
+
+  it("turns a Chat Completions stream into Anthropic stream events", async () => {
+    const chunks = [
+      { choices: [{ delta: { content: "Hel" } }] },
+      { choices: [{ delta: { content: "lo" } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "run", arguments: '{"cmd":' } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '"ls"}' } }] }, finish_reason: "tool_calls" }] },
+      { choices: [], usage: { prompt_tokens: 7, completion_tokens: 3 } },
+    ];
+    const raw = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+    // split in awkward places to prove line buffering
+    const bytes = new TextEncoder().encode(raw);
+    const src = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 17) c.enqueue(bytes.slice(i, i + 17));
+        c.close();
+      },
+    });
+    const events = sseEvents(await readAll(fromChatStream(src, "claude-asked")));
+    expect(events.map((e) => e.type)).toEqual([
+      "message_start",
+      "content_block_start",
+      "content_block_delta",
+      "content_block_delta",
+      "content_block_stop",
+      "content_block_start",
+      "content_block_delta",
+      "content_block_delta",
+      "content_block_stop",
+      "message_delta",
+      "message_stop",
+    ]);
+    expect(events[5]).toMatchObject({ index: 1, content_block: { type: "tool_use", id: "c1", name: "run" } });
+    expect(events[9]).toMatchObject({ delta: { stop_reason: "tool_use" }, usage: { output_tokens: 3, input_tokens: 7 } });
+  });
+
+  it("maps provider errors to Anthropic error types", () => {
+    expect(anthropicError(429, JSON.stringify({ error: { message: "slow down" } }))).toEqual({ type: "error", error: { type: "rate_limit_error", message: "slow down" } });
+    expect(anthropicError(401, "nope").error).toMatchObject({ type: "authentication_error" });
+  });
+});
+
+describe("model gateway", () => {
+  it("maps tiers and Claude names to the provider's models", () => {
+    const p = providerOf(env({ MODEL_PROVIDER: "openai", MODEL_FAST: "small", MODEL_BUILD: "mid", MODEL_DEEP: "big" }));
+    expect(mapModel(p, MODES.fast.model)).toBe("small");
+    expect(mapModel(p, MODES.deep.model)).toBe("big");
+    expect(mapModel(p, "claude-haiku-4-5")).toBe("small");
+    expect(mapModel(p, "claude-opus-4-8")).toBe("big");
+    expect(mapModel(p, "anything")).toBe("mid");
+    // Anthropic with no overrides keeps the Claude ids
+    expect(mapModel(providerOf(env({})), MODES.build.model)).toBe(MODES.build.model);
+  });
+
+  it("says clearly when there's no key", async () => {
+    const r = await callProvider(env({ ANTHROPIC_API_KEY: "" }), "/v1/messages", { method: "POST", body: "{}" });
+    expect(r.status).toBe(401);
+    expect(JSON.stringify(await r.json())).toContain("Settings → Model provider");
+  });
+
+  it("forwards to an Anthropic-compatible gateway with the mapped model and both auth headers", async () => {
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", content: [{ type: "text", text: "hi" }], model: "z", stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }));
+    });
+    const e = env({ ANTHROPIC_BASE_URL: up.url, MODEL_BUILD: "their-sonnet" });
+    const r = await callProvider(e, "/v1/messages", {
+      method: "POST",
+      headers: new Headers({ "anthropic-beta": "some-beta", "anthropic-version": "2023-06-01" }),
+      body: JSON.stringify({ model: MODES.build.model, max_tokens: 5, messages: [], fallbacks: [{ model: "x" }] }),
+    });
+    expect(r.status).toBe(200);
+    const s = up.seen[0];
+    expect(s.url).toBe("/v1/messages");
+    expect(s.headers["x-api-key"]).toBe("key-123");
+    expect(s.headers.authorization).toBe("Bearer key-123");
+    expect(s.headers["anthropic-beta"]).toBeUndefined(); // betas only go to Anthropic itself
+    const sent = JSON.parse(s.body);
+    expect(sent.model).toBe("their-sonnet");
+    expect(sent.fallbacks).toBeUndefined();
+  });
+
+  it("serves the Anthropic SDK from an OpenAI-compatible endpoint, streaming and not", async () => {
+    const up = await upstream((s, res) => {
+      const body = JSON.parse(s.body);
+      if (body.stream) {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "streamed " } }] })}\n\n`);
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "reply" }, finish_reason: "stop" }] })}\n\n`);
+        res.end("data: [DONE]\n\n");
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: `you said ${body.messages.at(-1).content}` } }], usage: { prompt_tokens: 4, completion_tokens: 3 } }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_FAST: "llama", MODEL_BUILD: "llama", MODEL_DEEP: "llama" });
+    const client = new Anthropic({ apiKey: "via-gateway", baseURL: "http://model-gateway.invalid", fetch: gatewayFetch(() => e), maxRetries: 0 });
+
+    const msg = await client.messages.create({ model: MODES.fast.model, max_tokens: 50, messages: [{ role: "user", content: "ping" }] });
+    expect(msg.content).toEqual([{ type: "text", text: "you said ping" }]);
+    expect(msg.usage.output_tokens).toBe(3);
+    expect(up.seen[0].url).toBe("/v1/chat/completions");
+    expect(up.seen[0].headers.authorization).toBe("Bearer key-123");
+    expect(JSON.parse(up.seen[0].body).model).toBe("llama");
+
+    const final = await client.messages.stream({ model: MODES.fast.model, max_tokens: 50, messages: [{ role: "user", content: "go" }] }).finalMessage();
+    expect(final.content).toHaveLength(1);
+    expect(final.content[0]).toMatchObject({ type: "text", text: "streamed reply" });
+    expect(final.stop_reason).toBe("end_turn");
+  });
+
+  it("passes provider errors back in Anthropic form, and answers models and token counts itself", async () => {
+    const up = await upstream((_s, res) => {
+      res.writeHead(429, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "quota" } }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: up.url, MODEL_FAST: "a", MODEL_BUILD: "b", MODEL_DEEP: "c" });
+    const r = await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify({ model: "x", max_tokens: 1, messages: [] }) });
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ type: "error", error: { type: "rate_limit_error", message: "quota" } });
+    expect(up.seen[0].url).toBe("/v1/chat/completions"); // /v1 added when the base has no version
+
+    const models = (await (await callProvider(e, "/v1/models?limit=1", { method: "GET" })).json()) as any;
+    expect(models.data.map((m: { id: string }) => m.id)).toEqual([MODES.fast.model, MODES.build.model, MODES.deep.model]);
+    const count = (await (await callProvider(e, "/v1/messages/count_tokens", { method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: "x".repeat(400) }] }) })).json()) as any;
+    expect(count.input_tokens).toBeGreaterThan(90);
+    expect((await callProvider(e, "/v1/files", { method: "GET" })).status).toBe(404);
+  });
+
+  it("only accepts public https provider URLs unless private ones are allowed", async () => {
+    await expect(checkProviderUrl("http://api.example.com", false)).rejects.toThrow(/https/);
+    await expect(checkProviderUrl("https://127.0.0.1:8796", false)).rejects.toThrow(/private/);
+    await expect(checkProviderUrl("https://169.254.169.254/", false)).rejects.toThrow(/private/);
+    await expect(checkProviderUrl("https://[::1]/", false)).rejects.toThrow(/private/);
+    await expect(checkProviderUrl("https://user:pw@1.1.1.1/", false)).rejects.toThrow(/credentials/);
+    expect(await checkProviderUrl("https://1.1.1.1/v1/", false)).toBe("https://1.1.1.1/v1");
+    expect(await checkProviderUrl("http://192.168.1.5:11434/v1", true)).toBe("http://192.168.1.5:11434/v1");
+  });
+});
+
+describe("agent auth", () => {
+  it("uses the run token and proxy without a subscription", () => {
+    const out = agentEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "real", CLAUDE_CODE_OAUTH_TOKEN: "leak" }, "run-token", "http://proxy", "/cfg");
+    expect(out.ANTHROPIC_API_KEY).toBe("run-token");
+    expect(out.ANTHROPIC_BASE_URL).toBe("http://proxy");
+    expect(out.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
+  });
+
+  it("uses the subscription token instead of the proxy when one is set", () => {
+    const out = agentEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "real" }, "run-token", "http://proxy", "/cfg", "sk-ant-oat01-abc");
+    expect(out.CLAUDE_CODE_OAUTH_TOKEN).toBe("sk-ant-oat01-abc");
+    expect(out.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(out.ANTHROPIC_BASE_URL).toBeUndefined();
+  });
+});
