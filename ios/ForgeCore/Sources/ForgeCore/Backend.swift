@@ -206,6 +206,10 @@ public final class BackendClient: @unchecked Sendable {
     @discardableResult public func syncBot(_ bot: Bot) async throws -> JSONValue { try await send("PUT", "bots/\(bot.id)", json: bot) }
     @discardableResult public func syncChat(_ chat: ChatInfo) async throws -> JSONValue { try await send("PUT", "chats/\(chat.id)", json: chat) }
     public func registerDevice(token: String) async throws { _ = try await send("POST", "devices", json: ["token": token]) as JSONValue }
+    /// Sends the Claude API key to the server once. The server checks it with Claude and keeps it only in its config file.
+    public func setApiKey(_ key: String) async throws {
+        _ = try await send("PUT", "settings/api-key", json: ["key": key.trimmingCharacters(in: .whitespacesAndNewlines)]) as JSONValue
+    }
 
     // MARK: cloud runs
     public func startRun(chatId: String, botId: String?, prompt: String, deliverable: Bool = false, budgetUsd: Double? = nil) async throws -> String {

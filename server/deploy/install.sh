@@ -2,8 +2,11 @@
 # Forge server installer for a Linux VPS (Ubuntu/Debian). Run from a checkout of the repo:
 #   sudo bash server/deploy/install.sh                      # HTTPS via Tailscale (set up yourself) or later
 #   sudo FORGE_DOMAIN=forge.example.com bash server/deploy/install.sh   # HTTPS via Caddy + Let's Encrypt
+#   sudo FORGE_DOMAIN=auto bash server/deploy/install.sh               # no domain: https://<public-ip>.sslip.io
+# Optional: ANTHROPIC_API_KEY and APP_TOKEN in the environment (unattended installs, e.g. cloud-init).
 # Re-running it upgrades in place and keeps your data, token and key.
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo."; exit 1; }
 [ "$(uname -s)" = "Linux" ] || { echo "This installer is for Linux. On a Mac see docs/SETUP.md (local runtime)."; exit 1; }
@@ -47,7 +50,7 @@ if [ ! -f "$ENV_FILE" ]; then
   cat > "$ENV_FILE" <<CONF
 # Forge server config. Restart after editing: systemctl restart forge
 ANTHROPIC_API_KEY=$KEY
-APP_TOKEN=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+APP_TOKEN=${APP_TOKEN:-$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')}
 FORGE_DATA_DIR=$DATA
 FORGE_RUNTIME=docker
 FORGE_HOST=127.0.0.1
@@ -62,6 +65,12 @@ CONF
 fi
 chmod 600 "$ENV_FILE"
 
+say "Firewall: team machines can't reach cloud metadata"
+cp "$APP/deploy/forge-firewall.service" /etc/systemd/system/forge-firewall.service
+systemctl daemon-reload
+systemctl enable --now forge-firewall >/dev/null
+systemctl restart forge-firewall
+
 say "Service"
 cp "$APP/deploy/forge.service" /etc/systemd/system/forge.service
 systemctl daemon-reload
@@ -71,6 +80,11 @@ sleep 2
 systemctl --no-pager --lines=5 status forge || true
 
 URL=""
+if [ "${FORGE_DOMAIN:-}" = "auto" ]; then
+  IP=$(curl -fs -m 5 http://169.254.169.254/hetzner/v1/metadata/public-ipv4 || curl -fs -m 5 http://169.254.169.254/latest/meta-data/public-ipv4 || curl -fs -4 -m 10 https://ifconfig.me || true)
+  [[ "$IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Couldn't find this server's public IPv4; set FORGE_DOMAIN yourself."; exit 1; }
+  FORGE_DOMAIN="${IP//./-}.sslip.io"
+fi
 if [ -n "${FORGE_DOMAIN:-}" ]; then
   say "HTTPS with Caddy for $FORGE_DOMAIN"
   if ! command -v caddy >/dev/null 2>&1; then
@@ -91,6 +105,7 @@ fi
 
 if [ -n "$URL" ]; then
   node "$APP/scripts/pair.mjs" "$URL"
+  systemctl restart forge   # picks up FORGE_PUBLIC_URL
 else
   echo
   echo "Server is running on 127.0.0.1:8787. The app needs HTTPS in front of it:"
@@ -98,4 +113,4 @@ else
   echo "  - with Tailscale:  install Tailscale, then re-run this script"
   echo "Then print the pairing link: sudo node $APP/scripts/pair.mjs https://<that address>"
 fi
-grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "Add your ANTHROPIC_API_KEY to $ENV_FILE, then: systemctl restart forge"
+grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "No Claude API key yet: add it in the app (Settings → Claude API key), or in $ENV_FILE and run: systemctl restart forge"

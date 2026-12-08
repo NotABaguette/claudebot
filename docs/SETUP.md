@@ -40,7 +40,7 @@ The script does the following, and re-running it upgrades in place:
 1. installs Docker and Node.js 22
 2. copies the server to `/opt/forge/server` and builds it
 3. builds the team machine image `forge-workspace` (Ubuntu 24.04 with git, Node, Python, build tools, tmux and ripgrep)
-4. asks for your API key and writes `/etc/forge/forge.env`, readable by root only
+4. asks for your API key (or skip it and add it later in the app under **Settings → Claude API key**) and writes `/etc/forge/forge.env`, readable by root only
 5. starts the `forge` systemd service on `127.0.0.1:8787`
 6. sets up HTTPS (Caddy, or `tailscale serve`)
 7. prints a pairing link
@@ -70,6 +70,28 @@ curl -H "Authorization: Bearer <APP_TOKEN>" https://forge.example.com/health
 | Upgrade | `git pull && sudo bash server/deploy/install.sh` |
 
 **Optional: project repositories.** In the app, open the chat menu and choose **Project repo** with an `https://` git URL. The team machine clones it into `/workspace/repo`. Bots work on `forge/<task>` branches, never the default branch, and `git push` waits for your approval. For private GitHub repos, add `GITHUB_TOKEN=` (a fine-grained token with *Contents: read and write* on that repo) to `forge.env`. For other hosts, set up git credentials inside the team machine from the app's terminal.
+
+### Or: a Hetzner Cloud server in one command
+
+From any computer with Node 22 and a checkout of this repo, with a Hetzner Cloud API token (**Security → API tokens**, read & write):
+
+```bash
+HCLOUD_TOKEN=... node server/scripts/hetzner.mjs --type cx33 --location nbg1
+```
+
+The script:
+
+- creates a `forge` firewall (HTTP and HTTPS only; SSH is closed)
+- creates the server with a first-boot script (`server/deploy/cloud-init.sh`) that clones this repo and runs `install.sh`
+- prints the address (`https://<ip>.sslip.io`, so no domain is needed) and the pairing link
+
+The install finishes about 5–10 minutes after the server boots; its log is `/var/log/forge-install.log`.
+
+- **API key:** add your Claude API key in the app under **Settings → Claude API key**. To install with it instead, pass `ANTHROPIC_API_KEY=` to the script.
+- **Your own domain:** use `--domain forge.example.com` and point its A record at the IP.
+- **Emergencies:** with SSH closed, use the server's **Console** in the Hetzner web UI. Hetzner emails you the root password.
+
+Team machines are blocked from the cloud metadata service (`forge-firewall.service`), which holds the install script.
 
 ## 2. Push notifications (optional)
 

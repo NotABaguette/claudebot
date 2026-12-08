@@ -112,11 +112,17 @@ final class AppModel {
     func pair(_ cfg: BackendConfig) async throws {
         let probe = BackendClient(config: cfg)
         let health = try await probe.health()
-        guard health.apiKey else { throw BackendError(status: 500, message: "Your server has no ANTHROPIC_API_KEY yet. Add it to /etc/forge/forge.env and restart forge.") }
         Keychain.save(try JSONEncoder().encode(cfg), account: "backend")
         connect(cfg)
         await syncAll()
         PushRegistration.request()
+        if !health.apiKey { banner = "Connected. Add your Claude API key in Settings so the bots can answer." }
+    }
+
+    /// The key goes to your server once, over HTTPS; this phone doesn't keep it.
+    func setApiKey(_ key: String) async throws {
+        guard let client else { throw BackendError(status: 0, message: "Not connected") }
+        try await client.setApiKey(key)
     }
 
     func unpair() {

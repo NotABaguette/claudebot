@@ -376,3 +376,41 @@ describe("devices", () => {
 });
 
 it("APP_TOKEN in tests is strong", () => expect(APP_TOKEN.length).toBeGreaterThanOrEqual(24));
+
+describe("api key from the app", () => {
+  it("checks the key with Claude, saves it to the config file and uses it right away", async () => {
+    const http = await import("node:http");
+    const seen: string[] = [];
+    const upstream = http.createServer((q, r) => {
+      const k = String(q.headers["x-api-key"] ?? "");
+      seen.push(`${q.method} ${q.url} ${k}`);
+      r.writeHead(k.endsWith("good-key-0123456789abcdef") ? 200 : 401, { "content-type": "application/json" });
+      r.end(JSON.stringify({ data: [] }));
+    });
+    await new Promise<void>((res) => upstream.listen(0, "127.0.0.1", res));
+    const port = (upstream.address() as { port: number }).port;
+    h.ctx.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
+    h.ctx.env.ANTHROPIC_API_KEY = "";
+    const file = join(h.dataDir, "etc", "forge.env");
+    mkdirSync(join(h.dataDir, "etc"));
+    writeFileSync(file, "# config\nANTHROPIC_API_KEY=\nAPP_TOKEN=keep-me\n");
+    h.ctx.env.ENV_FILE = file;
+    try {
+      expect((await call(req("PUT", "/settings/api-key", { key: "nope" }))).status).toBe(400);
+      const rejected = await call(req("PUT", "/settings/api-key", { key: "sk-ant-api03-bad-key-0123456789abcdef" }));
+      expect(rejected.status).toBe(400);
+      expect((await body(rejected)).error).toBe("Claude rejected that key");
+      expect(readFileSync(file, "utf8")).toContain("ANTHROPIC_API_KEY=\n");
+
+      const ok = await call(req("PUT", "/settings/api-key", { key: "sk-ant-api03-good-key-0123456789abcdef" }));
+      expect(ok.status).toBe(200);
+      expect(JSON.stringify(await body(ok))).not.toContain("good-key");
+      expect(readFileSync(file, "utf8")).toBe("# config\nANTHROPIC_API_KEY=sk-ant-api03-good-key-0123456789abcdef\nAPP_TOKEN=keep-me\n");
+      expect((await body(await call(req("GET", "/health")))).apiKey).toBe(true);
+      expect(seen.at(-1)).toBe("GET /v1/models?limit=1 sk-ant-api03-good-key-0123456789abcdef");
+      expect((await call(new Request("http://x/settings/api-key", { method: "PUT", body: JSON.stringify({ key: "sk-ant-x" }) }))).status).toBe(401);
+    } finally {
+      upstream.close();
+    }
+  });
+});

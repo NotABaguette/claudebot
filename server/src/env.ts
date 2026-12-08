@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Db } from "./db.ts";
 
 /**
@@ -9,6 +10,8 @@ export interface Env {
   DB: Db;
   /** Anthropic API key. Stays on the server: containers get a per-run token instead. */
   ANTHROPIC_API_KEY: string;
+  /** The config file the server was started with; settings saved from the app go here. */
+  ENV_FILE?: string;
   /** Long random token the iPhone app sends as `Authorization: Bearer <APP_TOKEN>`. */
   APP_TOKEN: string;
   /** Where teams, brain and logs live. Default /srv/forge. */
@@ -69,5 +72,23 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     GITHUB_TOKEN: e.GITHUB_TOKEN,
     RUN_BUDGET_USD: e.RUN_BUDGET_USD,
     PUBLIC_URL: e.FORGE_PUBLIC_URL,
+    ENV_FILE: e.FORGE_ENV_FILE ?? "/etc/forge/forge.env",
   };
+}
+
+/** Set one KEY=value line in the config file (created 0600 if missing), keeping everything else. */
+export function saveEnvValue(path: string, key: string, value: string): void {
+  if (/[\r\n]/.test(value)) throw new Error("value must be one line");
+  let text = "";
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    // new file
+  }
+  const line = `${key}=${value}`;
+  const re = new RegExp(`^${key}=.*$`, "m");
+  text = re.test(text) ? text.replace(re, () => line) : `${text.trimEnd()}${text.trim() ? "\n" : ""}${line}\n`;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, { mode: 0o600 });
+  chmodSync(path, 0o600);
 }

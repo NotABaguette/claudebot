@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { type StartRunInput, confirmTool, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
 import { buildDigest, ensureStore, normPath, parseSkill, readFile } from "./brain.ts";
 import type { Ctx } from "./context.ts";
+import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
 import { getBot } from "./db.ts";
 import { HttpError, bad, isAuthorized, json, notFound, nowIso, readJson, safeEqual } from "./http.ts";
@@ -36,6 +37,24 @@ route("GET", "/health", async ({ ctx }) =>
 );
 
 // ---- fast lane ----
+/** Save the Claude API key from the app: checked against the API, kept only in the server's config file. */
+route("PUT", "/settings/api-key", async ({ req, ctx }) => {
+  const { key } = await readJson<{ key?: string }>(req);
+  const k = String(key ?? "").trim();
+  if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k)) bad("that doesn't look like an Anthropic API key (sk-ant-…)");
+  const check = await fetch(`${ctx.env.ANTHROPIC_BASE_URL.replace(/\/+$/, "")}/v1/models?limit=1`, {
+    headers: { "x-api-key": k, "anthropic-version": "2023-06-01" },
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  if (!check) throw new HttpError(502, "the server couldn't reach the Claude API to check the key");
+  if (check.status === 401 || check.status === 403) bad("Claude rejected that key");
+  if (!check.ok) throw new HttpError(502, `the Claude API answered ${check.status} while checking the key`);
+  saveEnvValue(ctx.env.ENV_FILE ?? `${ctx.env.DATA_DIR}/forge.env`, "ANTHROPIC_API_KEY", k);
+  ctx.env.ANTHROPIC_API_KEY = k;
+  ctx.client = new Anthropic({ apiKey: k, baseURL: ctx.env.ANTHROPIC_BASE_URL });
+  return json({ ok: true, apiKey: true });
+});
+
 route("POST", "/v1/messages", async ({ req, ctx }) => proxyMessages(ctx.client, await readJson(req), req.signal));
 
 // ---- bots & chats ----

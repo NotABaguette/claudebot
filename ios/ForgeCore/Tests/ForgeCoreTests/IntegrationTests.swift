@@ -22,6 +22,25 @@ final class IntegrationTests: XCTestCase {
         try await client.registerDevice(token: String(repeating: "ab", count: 32))
     }
 
+    func testApiKeyIsCheckedBeforeSaving() async throws {
+        do {
+            try await client.setApiKey("not-a-key")
+            XCTFail("expected 400")
+        } catch let e as BackendError {
+            XCTAssertEqual(e.status, 400)
+            XCTAssertTrue(e.message.contains("sk-ant-"), e.message)
+        }
+        // a well-formed key the API refuses (the test server's upstream answers 401)
+        do {
+            try await client.setApiKey("sk-ant-api03-not-a-real-key-0123456789")
+            XCTFail("expected 400")
+        } catch let e as BackendError {
+            XCTAssertEqual(e.message, "Claude rejected that key")
+        }
+        let health = try await client.health()
+        XCTAssertTrue(health.apiKey, "the server's original key is kept")
+    }
+
     func testWrongTokenIsRejected() async throws {
         let bad = BackendClient(config: BackendConfig(baseURL: client.config.baseURL, token: "wrong-token-wrong-token-wrong"))
         do {

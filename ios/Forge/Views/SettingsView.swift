@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var health: Health?
     @State private var checking = false
     @State private var confirmUnpair = false
+    @State private var apiKey = ""
+    @State private var savingKey = false
 
     var body: some View {
         Form {
@@ -25,6 +27,20 @@ struct SettingsView: View {
                     HStack { Text("Check connection"); Spacer(); if checking { ProgressView() } }
                 }
                 Button("Re-sync bots and chats") { Task { await model.syncAll(); model.banner = "Synced." } }
+            }
+            Section {
+                SecureField(health?.apiKey == true ? "Replace key (sk-ant-…)" : "sk-ant-…", text: $apiKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button {
+                    Task { await saveKey() }
+                } label: {
+                    HStack { Text("Save key to server"); Spacer(); if savingKey { ProgressView() } }
+                }
+                .disabled(savingKey || !apiKey.trimmingCharacters(in: .whitespaces).hasPrefix("sk-ant-"))
+            } header: {
+                Text("Claude API key")
+            } footer: {
+                Text("Get a key at console.anthropic.com. It's checked with Claude and stored only on your server, never on this phone or in the team machines.")
             }
             Section {
                 Button("Enable notifications") { PushRegistration.request() }
@@ -47,6 +63,17 @@ struct SettingsView: View {
         } message: {
             Text("Your chats stay on this phone. You'll need the pairing link to reconnect.")
         }
+    }
+
+    private func saveKey() async {
+        savingKey = true
+        defer { savingKey = false }
+        do {
+            try await model.setApiKey(apiKey)
+            apiKey = ""
+            model.banner = "Key saved. Your bots are ready."
+            await check()
+        } catch { model.show(error) }
     }
 
     private func check() async {
