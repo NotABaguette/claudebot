@@ -98,7 +98,8 @@ public enum RequestBuilder {
             parts.append("Your teammates:\n\(team)")
             if chat.effectiveLeadId == bot.id { parts.append(Prompts.leadGuide) }
         }
-        parts.append(Prompts.toolGuide + (chat.isGroup ? Prompts.handoffGuide : ""))
+        if bot.machinePolicy != .off { parts.append(Prompts.machineRules) }
+        parts.append(Prompts.toolGuide + (bot.machinePolicy != .off ? Prompts.machineToolGuide : "") + (chat.isGroup ? Prompts.handoffGuide : ""))
         return parts.joined(separator: "\n\n")
     }
 
@@ -145,6 +146,39 @@ public enum RequestBuilder {
                 "body": ["type": "string", "description": "markdown: numbered steps and checks"],
                 "reason": ["type": "string", "description": "evidence it works"],
             ]))
+        if bot.machinePolicy != .off {
+            tools.append(clientTool(
+                "bash",
+                "Run a shell command on the team's Linux machine (bash -lc, cwd /workspace). Returns the exit code and output. Risky commands wait for the user's approval.",
+                properties: [
+                    "command": ["type": "string"],
+                    "timeout_s": ["type": "integer", "description": "seconds before the command is killed (1-3600; 120 is a good default)"],
+                    "background": ["type": "boolean", "description": "true for servers and watchers: returns at once, output goes to a log file"],
+                ]))
+            tools.append(clientTool(
+                "read_file",
+                "Read a text file on the team machine with line numbers.",
+                properties: [
+                    "path": ["type": "string", "description": "absolute (/workspace/...) or relative to /workspace"],
+                    "offset": ["type": "integer", "description": "first line, 1-based"],
+                    "limit": ["type": "integer", "description": "max lines (up to 2000)"],
+                ]))
+            tools.append(clientTool(
+                "write_file",
+                "Create or replace a file on the team machine.",
+                properties: [
+                    "path": ["type": "string"],
+                    "content": ["type": "string", "description": "the complete file content"],
+                ]))
+            tools.append(clientTool(
+                "edit_file",
+                "Replace one exact snippet in a file. `old` must appear exactly once; include enough surrounding lines to make it unique.",
+                properties: [
+                    "path": ["type": "string"],
+                    "old": ["type": "string"],
+                    "new": ["type": "string"],
+                ]))
+        }
         if bot.webSearch {
             tools.append(["type": "web_search_20260318", "name": "web_search", "max_uses": 5])
         }

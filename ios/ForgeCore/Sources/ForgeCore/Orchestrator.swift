@@ -37,6 +37,19 @@ public protocol ToolHost: AnyObject, Sendable {
     func remember(chat: ChatInfo, bot: Bot, store: String, note: String) async throws -> String
     func loadSkill(name: String) async throws -> (content: String, versionId: String)
     func proposeSkill(chat: ChatInfo, bot: Bot, name: String, description: String, whenToUse: String, body: String, reason: String) async throws -> String
+    /// Run a command on the team machine. Ends with `.finished`.
+    func runCommand(chat: ChatInfo, bot: Bot, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<CommandEvent, Error>
+    /// read_file / write_file / edit_file: returns the tool_result text.
+    func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String
+}
+
+public extension ToolHost {
+    func runCommand(chat: ChatInfo, bot: Bot, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<CommandEvent, Error> {
+        AsyncThrowingStream { $0.finish(throwing: ToolError("the team machine is not available")) }
+    }
+    func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String {
+        throw ToolError("the team machine is not available")
+    }
 }
 
 public enum OrchestratorEvent: Sendable {
@@ -62,6 +75,8 @@ public final class Orchestrator: @unchecked Sendable {
     public weak var host: ToolHost?
     public var hopLimit: Int
     public var maxToolRounds = 8
+    /// Bots with a machine iterate more (run, read output, fix, rerun).
+    public var machineToolRounds = 30
 
     public init(transport: MessageTransport, host: ToolHost?, hopLimit: Int = 6) {
         self.transport = transport
@@ -140,7 +155,8 @@ public final class Orchestrator: @unchecked Sendable {
         emit(.turnStarted(entry))
         var handoffs: [Handoff] = []
 
-        for _ in 0..<maxToolRounds {
+        let rounds = bot.machinePolicy == .off ? maxToolRounds : max(maxToolRounds, machineToolRounds)
+        for _ in 0..<rounds {
             let body = RequestBuilder.body(bot: bot, chat: chat, bots: bots, digest: digest, messages: history + turn.context + turn.messages)
             var acc = MessageAccumulator()
             var parser = SSEParser()
@@ -202,6 +218,29 @@ public final class Orchestrator: @unchecked Sendable {
                     case "propose_skill":
                         guard let n = input["name"]?.string, let b = input["body"]?.string else { throw ToolError("propose_skill needs name and body") }
                         output = try await requireHost().proposeSkill(chat: chat, bot: bot, name: n, description: input["description"]?.string ?? "", whenToUse: input["when_to_use"]?.string ?? "", body: b, reason: input["reason"]?.string ?? "")
+                    case "bash":
+                        guard let command = input["command"]?.string, !command.trimmingCharacters(in: .whitespaces).isEmpty else { throw ToolError("bash needs command") }
+                        emit(.update(entryId: entry.id, .commandStarted(command)))
+                        var finished: CommandResult?
+                        var approvalId = ""
+                        for try await ev in try requireHost().runCommand(chat: chat, bot: bot, command: command, timeoutS: min(max(input["timeout_s"]?.int ?? 120, 1), 3600), background: input["background"]?.bool ?? false) {
+                            try Task.checkCancellation()
+                            switch ev {
+                            case .output(let s): emit(.update(entryId: entry.id, .commandOutput(s)))
+                            case .approvalNeeded(let id, let reason):
+                                approvalId = id
+                                emit(.update(entryId: entry.id, .approvalNeeded(id: id, command: command, reason: reason)))
+                            case .approvalResolved(let allowed): emit(.update(entryId: entry.id, .approvalResolved(id: approvalId, allowed: allowed)))
+                            case .finished(let r): finished = r
+                            }
+                        }
+                        guard let r = finished else { throw ToolError("the command ended without a result") }
+                        emit(.update(entryId: entry.id, .commandFinished(exitCode: r.denied == nil ? r.exitCode : nil)))
+                        let formatted = MachineFormat.commandResult(r)
+                        output = formatted.text
+                        isError = formatted.isError
+                    case "read_file", "write_file", "edit_file":
+                        output = try await requireHost().fileTool(chat: chat, bot: bot, name: name, input: input)
                     default:
                         throw ToolError("unknown tool \(name)")
                     }

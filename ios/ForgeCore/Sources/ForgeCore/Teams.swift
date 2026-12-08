@@ -149,6 +149,8 @@ public enum FeedMapper {
         case approval(chatId: String, runId: String, toolUseId: String, text: String)
         case runStatus(chatId: String, runId: String, status: String, title: String?)
         case learning(id: String, status: String)
+        /// A risky command or file change waiting for Allow/Deny (or its outcome), from chat or a cloud run.
+        case machineApproval(chatId: String, id: String, runId: String?, bot: String?, command: String, reason: String, status: String)
     }
 
     public static func map(_ rows: [FeedRow], bots: [Bot]) -> [Effect] {
@@ -174,6 +176,8 @@ public enum FeedMapper {
                 return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .handoff, botId: from, toBotId: to, text: d["text"]?.string ?? "", createdAt: date))
             case "approval":
                 return .approval(chatId: chatId, runId: runId, toolUseId: d["toolUseId"]?.string ?? "", text: d["text"]?.string ?? "")
+            case "box_approval":
+                return .machineApproval(chatId: chatId, id: d["id"]?.string ?? "", runId: d["runId"]?.string, bot: d["bot"]?.string, command: d["command"]?.string ?? "", reason: d["reason"]?.string ?? "", status: d["status"]?.string ?? "pending")
             case "status":
                 return .runStatus(chatId: chatId, runId: runId, status: d["status"]?.string ?? "", title: d["title"]?.string)
             default:

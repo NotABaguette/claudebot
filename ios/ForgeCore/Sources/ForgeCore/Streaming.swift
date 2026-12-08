@@ -45,6 +45,12 @@ public enum StreamUpdate: Equatable, Sendable {
     case toolStarted(name: String)
     case searching(query: String)
     case modelSwitched(from: String, to: String)
+    /// Machine tools (emitted by the orchestrator, not the API stream).
+    case commandStarted(String)
+    case commandOutput(String)
+    case approvalNeeded(id: String, command: String, reason: String)
+    case approvalResolved(id: String, allowed: Bool)
+    case commandFinished(exitCode: Int?)
 }
 
 public struct StreamError: Error, Equatable, Sendable, LocalizedError {

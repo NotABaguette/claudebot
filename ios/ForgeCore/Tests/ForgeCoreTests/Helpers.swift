@@ -87,6 +87,28 @@ final class FakeHost: ToolHost, @unchecked Sendable {
     func proposeSkill(chat: ChatInfo, bot: Bot, name: String, description: String, whenToUse: String, body: String, reason: String) async throws -> String {
         "Proposed; waiting for approval."
     }
+
+    /// Scripted events for each `runCommand`, in order; empty means "exit 0, no output".
+    var commandScripts: [[CommandEvent]] = []
+    private(set) var commands: [(command: String, timeoutS: Int, background: Bool)] = []
+    private(set) var fileCalls: [(String, JSONValue)] = []
+
+    func runCommand(chat: ChatInfo, bot: Bot, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<CommandEvent, Error> {
+        let events: [CommandEvent] = lock.withLock {
+            commands.append((command, timeoutS, background))
+            return commandScripts.isEmpty ? [.finished(CommandResult(exitCode: 0))] : commandScripts.removeFirst()
+        }
+        return AsyncThrowingStream { c in
+            for e in events { c.yield(e) }
+            c.finish()
+        }
+    }
+
+    func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String {
+        lock.withLock { fileCalls.append((name, input)) }
+        if input["path"]?.string == "/missing" { throw ToolError("file not found") }
+        return "\(name) ok"
+    }
 }
 
 struct Team {

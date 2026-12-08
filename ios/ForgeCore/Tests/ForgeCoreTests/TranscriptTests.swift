@@ -90,7 +90,7 @@ final class TranscriptTests: XCTestCase {
         XCTAssertTrue(sys.contains(Prompts.leadGuide))
         XCTAssertTrue(body["system"]?.array?[1]["text"]?.string?.contains("<learned_knowledge>") == true)
         let tools = body["tools"]?.array ?? []
-        XCTAssertEqual(tools.map { $0["name"]?.string }, ["handoff", "save_page", "remember", "load_skill", "propose_skill", "web_search"])
+        XCTAssertEqual(tools.map { $0["name"]?.string }, ["handoff", "save_page", "remember", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
         XCTAssertEqual(tools[0]["input_schema"]?["properties"]?["to"]?["enum"], ["Engineer", "Critic"])
         XCTAssertEqual(tools[0]["strict"], true)
 
@@ -99,7 +99,7 @@ final class TranscriptTests: XCTestCase {
         let b2 = RequestBuilder.body(bot: deep, chat: solo, bots: [deep], digest: Digest(), messages: [])
         XCTAssertEqual(b2["thinking"], ["type": "adaptive", "display": "summarized"])
         let names = b2["tools"]?.array?.map { $0["name"]?.string }
-        XCTAssertEqual(names, ["save_page", "remember", "load_skill", "propose_skill", "web_search"])
+        XCTAssertEqual(names, ["save_page", "remember", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
         XCTAssertEqual(b2["tools"]?.array?.last?["type"]?.string, "web_search_20260318")
         XCTAssertFalse((b2["system"]?.array?[0]["text"]?.string ?? "").contains(Prompts.groupRules))
     }
@@ -114,14 +114,14 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(out[0]["content"]?.array?.map(\.type), ["tool_result", "text"])
     }
 
-    /// The fast-lane prompt must match the cloud-lane prompt in backend/src/prompts.ts.
+    /// The fast-lane prompt must match the cloud-lane prompt in server/src/prompts.ts.
     func testPromptParityWithBackend() throws {
         let ts = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("backend/src/prompts.ts")
+            .appendingPathComponent("server/src/prompts.ts")
         guard let src = try? String(contentsOf: ts, encoding: .utf8) else {
-            throw XCTSkip("backend not checked out next to ios/")
+            throw XCTSkip("server not checked out next to ios/")
         }
         func constant(_ name: String) -> String? {
             guard let start = src.range(of: "export const \(name) = `") else { return nil }
@@ -130,5 +130,6 @@ final class TranscriptTests: XCTestCase {
         }
         XCTAssertEqual(constant("BUILDER_CORE"), Prompts.builderCore)
         XCTAssertEqual(constant("GROUP_RULES"), Prompts.groupRules)
+        XCTAssertEqual(constant("MACHINE_RULES"), Prompts.machineRules)
     }
 }

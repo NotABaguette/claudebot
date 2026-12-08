@@ -52,3 +52,92 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(entry.turn?.stopReason, "end_turn")
     }
 }
+
+/// The team machine on a real server (run it with FORGE_RUNTIME=local for a quick check).
+final class MachineIntegrationTests: XCTestCase {
+    var client: BackendClient!
+    let bot = Bot(name: "Machinist", role: "Runs commands", mode: .fast)
+    var chat: ChatInfo!
+
+    override func setUp() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let u = env["FORGE_BACKEND_URL"], let url = URL(string: u), let token = env["FORGE_APP_TOKEN"] else {
+            throw XCTSkip("set FORGE_BACKEND_URL and FORGE_APP_TOKEN to run")
+        }
+        client = BackendClient(config: BackendConfig(baseURL: url, token: token))
+        chat = ChatInfo(title: "machine-it", botIds: [bot.id])
+        try await client.syncBot(bot)
+        try await client.syncChat(chat)
+    }
+
+    private func run(_ command: String, approve: Bool? = nil) async throws -> (events: [CommandEvent], result: CommandResult?) {
+        let host = BackendToolHost(client: client) { _, _, _, _ in }
+        // Decide out of band, like the user tapping a push notification. (Linux Foundation buffers SSE, so the
+        // inline approval event only shows up once the command is done.)
+        let client = self.client!
+        let decider = Task {
+            guard let approve else { return }
+            for _ in 0..<100 {
+                if let row = try await client.approvals().first(where: { $0.command == command }) {
+                    try await client.approve(id: row.id, allow: approve)
+                    return
+                }
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            XCTFail("no approval request for \(command)")
+        }
+        defer { decider.cancel() }
+        var events: [CommandEvent] = []
+        var result: CommandResult?
+        for try await e in host.runCommand(chat: chat, bot: bot, command: command, timeoutS: 30, background: false) {
+            events.append(e)
+            if case .finished(let r) = e { result = r }
+        }
+        try await decider.value
+        return (events, result)
+    }
+
+    func testCommandStreamsAndExits() async throws {
+        let (events, r) = try await run("echo hello-forge; echo oops >&2; exit 3")
+        XCTAssertEqual(r?.exitCode, 3)
+        XCTAssertTrue(r?.output.contains("hello-forge") == true)
+        XCTAssertTrue(events.contains { if case .output(let s) = $0 { return s.contains("hello-forge") } else { return false } })
+        let (text, isError) = MachineFormat.commandResult(try XCTUnwrap(r))
+        XCTAssertTrue(isError)
+        XCTAssertTrue(text.hasPrefix("Exit code 3."))
+    }
+
+    func testRiskyCommandWaitsForApproval() async throws {
+        let (allowedEvents, allowed) = try await run("git push origin main 2>&1 || true", approve: true)
+        XCTAssertTrue(allowedEvents.contains { if case .approvalNeeded = $0 { return true } else { return false } })
+        XCTAssertTrue(allowedEvents.contains(.approvalResolved(allowed: true)))
+        XCTAssertNil(allowed?.denied)
+        XCTAssertNotNil(allowed?.exitCode)
+
+        let (_, denied) = try await run("sudo true", approve: false)
+        XCTAssertEqual(denied?.denied, "the user did not approve this command")
+        let decided = try await client.approvals(status: "denied")
+        XCTAssertTrue(decided.contains { $0.command == "sudo true" })
+    }
+
+    func testFilesAndPreview() async throws {
+        let host = BackendToolHost(client: client) { _, _, _, _ in }
+        let w = try await host.fileTool(chat: chat, bot: bot, name: "write_file", input: ["path": "it/notes.md", "content": "one\ntwo\nthree"])
+        XCTAssertTrue(w.hasSuffix("(13 bytes)."), w)
+        let e = try await host.fileTool(chat: chat, bot: bot, name: "edit_file", input: ["path": "/workspace/it/notes.md", "old": "two", "new": "2"])
+        XCTAssertEqual(e, "Edited /workspace/it/notes.md (1 replacement).")
+        let r = try await host.fileTool(chat: chat, bot: bot, name: "read_file", input: ["path": "it/notes.md", "offset": 2, "limit": 1])
+        XCTAssertEqual(r, "     2\t2\n[lines 2-2 of 3; use offset to read more]")
+        do {
+            _ = try await host.fileTool(chat: chat, bot: bot, name: "read_file", input: ["path": "it/nope.md"])
+            XCTFail("expected an error")
+        } catch let err as ToolError {
+            XCTAssertEqual(err.message, "file not found")
+        }
+        let url = try await client.preview(chatId: chat.id, port: 5173)
+        XCTAssertTrue(url.path.hasPrefix("/preview/"))
+        let term = client.terminalRequest(chatId: chat.id, cols: 80, rows: 24)
+        XCTAssertTrue(["ws", "wss"].contains(term.url?.scheme))
+        XCTAssertNotNil(term.value(forHTTPHeaderField: "Authorization"))
+    }
+}

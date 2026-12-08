@@ -59,6 +59,21 @@ public struct BotLearning: Codable, Hashable, Sendable {
     }
 }
 
+/// What a bot may do on the team machine. Risky commands (sudo, pushes, deleting folders,
+/// anything outside /workspace) wait for the user's Allow / Deny unless the bot runs freely.
+public enum CommandPolicy: String, Codable, CaseIterable, Sendable, Identifiable {
+    case askRisky, free, askAlways, off
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .askRisky: "Ask for risky commands"
+        case .free: "Run freely"
+        case .askAlways: "Ask before every command"
+        case .off: "No machine access"
+        }
+    }
+}
+
 public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var name: String
@@ -69,9 +84,12 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     public var webSearch: Bool
     public var voice: String?
     public var learning: BotLearning
+    /// nil (older saves) means `.askRisky`.
+    public var machine: CommandPolicy?
+    public var machinePolicy: CommandPolicy { machine ?? .askRisky }
 
     public init(id: String = UUID().uuidString.lowercased(), name: String, emoji: String = "🤖", role: String, instructions: String = "",
-                mode: Mode = .build, webSearch: Bool = true, voice: String? = nil, learning: BotLearning = BotLearning()) {
+                mode: Mode = .build, webSearch: Bool = true, voice: String? = nil, learning: BotLearning = BotLearning(), machine: CommandPolicy? = nil) {
         self.id = id
         self.name = name
         self.emoji = emoji
@@ -81,6 +99,7 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
         self.webSearch = webSearch
         self.voice = voice
         self.learning = learning
+        self.machine = machine
     }
 }
 

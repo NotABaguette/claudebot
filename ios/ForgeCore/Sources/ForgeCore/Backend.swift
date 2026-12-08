@@ -101,8 +101,43 @@ public struct LearningRow: Decodable, Sendable, Identifiable, Hashable {
 public struct Health: Decodable, Sendable {
     public var ok: Bool
     public var apiKey: Bool
-    public var webhooks: Bool
     public var push: Bool
+    public var selfHosted: Bool?
+    /// The machine runtime as the server reports it, e.g. `{runtime: "docker", ok: true, teams: 2, running: 1}`.
+    public var machine: JSONValue?
+
+    public var machineSummary: String {
+        guard let m = machine else { return "Unknown" }
+        guard m["ok"]?.bool == true else { return "Not working: \(m["error"]?.string ?? "check the server")" }
+        switch m["runtime"]?.string {
+        case "docker":
+            let teams = m["teams"]?.int ?? 0, running = m["running"]?.int ?? 0
+            return "Docker \(m["docker"]?.string ?? ""), \(running) of \(teams) team machines running"
+        case "local": return "Local folders (no container isolation)"
+        default: return m["runtime"]?.string ?? "Unknown"
+        }
+    }
+}
+
+/// A risky step waiting for the user's Allow/Deny (from chat commands or cloud runs).
+public struct ApprovalRow: Decodable, Sendable, Identifiable, Hashable {
+    public var id: String
+    public var chatId: String
+    public var runId: String?
+    public var botId: String?
+    public var tool: String
+    public var command: String
+    public var reason: String
+    public var status: String // pending | allowed | denied | expired
+    public var createdAt: String
+    public var decidedAt: String?
+    public var isPending: Bool { status == "pending" }
+}
+
+public struct DirEntry: Decodable, Sendable, Hashable {
+    public var name: String
+    public var type: String // file | dir | link
+    public var size: Int
 }
 
 // MARK: - Client
@@ -210,6 +245,73 @@ public final class BackendClient: @unchecked Sendable {
         }
     }
 
+    // MARK: team machine
+    /// Runs a command on the team's machine. Events: output, approval, approval_result, denied, exit, error.
+    public func execStream(chatId: String, botId: String?, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<JSONValue, Error> {
+        var body: [String: JSONValue] = ["command": .string(command), "timeoutS": .number(Double(timeoutS)), "background": .bool(background)]
+        if let botId { body["botId"] = .string(botId) }
+        let req = request("POST", "chats/\(chatId)/machine/exec", body: try? Self.encoder.encode(JSONValue.object(body)))
+        return sseJSON(req)
+    }
+    public func fileOp(chatId: String, op: String, body: [String: JSONValue]) async throws -> JSONValue {
+        try await send("POST", "chats/\(chatId)/machine/files/\(op)", json: JSONValue.object(body))
+    }
+    public func machineStatus() async throws -> JSONValue { try await send("GET", "machine") }
+    public func resetMachine(chatId: String) async throws { _ = try await send("POST", "chats/\(chatId)/machine/reset") as JSONValue }
+    /// A signed link Safari can open (valid 12 hours) to a server running on the team machine.
+    public func preview(chatId: String, port: Int) async throws -> URL {
+        let r: JSONValue = try await send("POST", "chats/\(chatId)/machine/preview", json: ["port": port])
+        guard let s = r["url"]?.string, let u = URL(string: s) else { throw BackendError(status: 500, message: "no preview url") }
+        return u
+    }
+    /// WebSocket request for the team terminal (tmux, survives reconnects). Binary frames are keystrokes; send JSON `{type:"resize",cols,rows}`.
+    public func terminalRequest(chatId: String, cols: Int, rows: Int) -> URLRequest {
+        var r = request("GET", "chats/\(chatId)/machine/terminal", query: ["cols": String(cols), "rows": String(rows)])
+        if var c = URLComponents(url: r.url!, resolvingAgainstBaseURL: false) {
+            c.scheme = c.scheme == "http" ? "ws" : "wss"
+            r.url = c.url
+        }
+        r.timeoutInterval = 30
+        return r
+    }
+
+    // MARK: approvals
+    public func approvals(status: String? = "pending") async throws -> [ApprovalRow] { try await send("GET", "approvals", query: ["status": status]) }
+    @discardableResult public func approve(id: String, allow: Bool) async throws -> ApprovalRow { try await send("POST", "approvals/\(id)", json: ["allow": allow]) }
+    /// New and decided approvals as they happen. Keep it open while the app is in the foreground.
+    public func approvalsStream() -> AsyncThrowingStream<ApprovalRow, Error> {
+        let inner = sseJSON(request("GET", "approvals/stream"))
+        return AsyncThrowingStream { c in
+            let task = Task {
+                do {
+                    for try await v in inner {
+                        if let row = try? Self.decoder.decode(ApprovalRow.self, from: Self.encoder.encode(v)) { c.yield(row) }
+                    }
+                    c.finish()
+                } catch { c.finish(throwing: error) }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func sseJSON(_ req: URLRequest) -> AsyncThrowingStream<JSONValue, Error> {
+        let transport = URLSessionTransport(client: self)
+        return AsyncThrowingStream { c in
+            let task = Task {
+                do {
+                    var parser = SSEParser()
+                    for try await line in try await transport.lines(for: req) {
+                        if let ev = parser.feed(line), let v = try? JSONValue.parse(Data(ev.data.utf8)) { c.yield(v) }
+                    }
+                    c.finish()
+                } catch {
+                    c.finish(throwing: error)
+                }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
+
     // MARK: routines
     public func routines() async throws -> [RoutineRow] { try await send("GET", "routines") }
     public func createRoutine(chatId: String, botId: String?, name: String, cron: String, timezone: String, prompt: String) async throws -> JSONValue {
@@ -306,7 +408,7 @@ public struct URLSessionTransport: MessageTransport {
     }
 }
 
-/// Client tools backed by the Worker (memory, skills) and the app (pages).
+/// Client tools backed by the server (memory, skills, the team machine) and the app (pages).
 public final class BackendToolHost: ToolHost, @unchecked Sendable {
     let client: BackendClient
     let pageSink: @Sendable (_ chatId: String, _ botId: String, _ title: String, _ markdown: String) async -> Void
@@ -337,6 +439,73 @@ public final class BackendToolHost: ToolHost, @unchecked Sendable {
     public func proposeSkill(chat: ChatInfo, bot: Bot, name: String, description: String, whenToUse: String, body: String, reason: String) async throws -> String {
         let row = try await client.proposeSkill(botId: bot.id, chatId: chat.id, name: name, description: description, whenToUse: whenToUse, body: body, reason: reason)
         return Self.describe(row, applied: "Skill saved to the library.")
+    }
+
+    public func runCommand(chat: ChatInfo, bot: Bot, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<CommandEvent, Error> {
+        let events = client.execStream(chatId: chat.id, botId: bot.id, command: command, timeoutS: timeoutS, background: background)
+        return AsyncThrowingStream { c in
+            let task = Task {
+                var output = ""
+                var finished = false
+                do {
+                    for try await e in events {
+                        switch e["type"]?.string {
+                        case "output":
+                            let s = e["data"]?.string ?? ""
+                            if output.count < 2_000_000 { output += s }
+                            c.yield(.output(s))
+                        case "approval":
+                            c.yield(.approvalNeeded(id: e["id"]?.string ?? "", reason: e["reason"]?.string ?? "risky command"))
+                        case "approval_result":
+                            c.yield(.approvalResolved(allowed: e["allow"]?.bool ?? false))
+                        case "denied":
+                            finished = true
+                            c.yield(.finished(CommandResult(denied: e["reason"]?.string ?? "denied")))
+                        case "exit":
+                            finished = true
+                            c.yield(.finished(CommandResult(exitCode: e["code"]?.int, timedOut: e["timedOut"]?.bool ?? false, output: output, logPath: e["logPath"]?.string, truncated: e["truncated"]?.bool ?? false, background: e["background"]?.bool ?? false)))
+                        case "error":
+                            throw ToolError(e["message"]?.string ?? "the machine failed to run the command")
+                        default: break
+                        }
+                    }
+                    if !finished { throw ToolError("the connection to the machine closed before the command finished") }
+                    c.finish()
+                } catch {
+                    c.finish(throwing: error)
+                }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    public func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String {
+        let path = input["path"]?.string ?? ""
+        guard !path.isEmpty else { throw ToolError("path is required") }
+        var body: [String: JSONValue] = ["path": .string(path), "botId": .string(bot.id)]
+        do {
+            switch name {
+            case "read_file":
+                if let o = input["offset"]?.int { body["offset"] = .number(Double(o)) }
+                if let l = input["limit"]?.int { body["limit"] = .number(Double(l)) }
+                let r = try await client.fileOp(chatId: chat.id, op: "read", body: body)
+                return MachineFormat.numbered(r["content"]?.string ?? "", startLine: r["startLine"]?.int ?? 1, totalLines: r["totalLines"]?.int ?? 0)
+            case "write_file":
+                body["content"] = .string(input["content"]?.string ?? "")
+                let r = try await client.fileOp(chatId: chat.id, op: "write", body: body)
+                return "\(r["created"]?.bool == true ? "Created" : "Overwrote") \(path) (\(r["bytes"]?.int ?? 0) bytes)."
+            case "edit_file":
+                body["old"] = .string(input["old"]?.string ?? "")
+                body["new"] = .string(input["new"]?.string ?? "")
+                let r = try await client.fileOp(chatId: chat.id, op: "edit", body: body)
+                let n = r["replacements"]?.int ?? 0
+                return "Edited \(path) (\(n) replacement\(n == 1 ? "" : "s"))."
+            default:
+                throw ToolError("unknown file tool \(name)")
+            }
+        } catch let e as BackendError where e.status == 400 || e.status == 403 || e.status == 404 {
+            throw ToolError(e.message)
+        }
     }
 
     static func describe(_ row: LearningRow, applied: String) -> String {

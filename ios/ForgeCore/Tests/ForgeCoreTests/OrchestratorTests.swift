@@ -156,6 +156,7 @@ final class OrchestratorTests: XCTestCase {
         let transport = FakeTransport { _ in SSE.reply(tools: [("load_skill", ["name": "loop"])]) }
         let orch = Orchestrator(transport: transport, host: FakeHost())
         orch.maxToolRounds = 3
+        orch.machineToolRounds = 3
         let thread = try await orch.collect(chat: ChatInfo(title: "s", botIds: ["eng"]), bots: team.bots, entries: [userEntry("q")])
         let msgs = try XCTUnwrap(thread.last?.turn?.messages)
         XCTAssertEqual(msgs.count, 6)
