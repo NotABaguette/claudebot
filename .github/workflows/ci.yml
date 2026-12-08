@@ -6,28 +6,72 @@ on:
   workflow_dispatch:
 
 jobs:
-  backend:
+  server:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      - name: Boots from the build
+        run: |
+          mkdir -p "$RUNNER_TEMP/forge"
+          FORGE_ENV_FILE=/nonexistent FORGE_DATA_DIR="$RUNNER_TEMP/forge" FORGE_RUNTIME=local FORGE_PORT=8787 \
+            APP_TOKEN=ci-token-ci-token-ci-token-123 ANTHROPIC_API_KEY=placeholder node dist/main.js &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/health -H "Authorization: Bearer ci-token-ci-token-ci-token-123" && exit 0; sleep 1; done
+          exit 1
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Build the team machine image
+        run: docker build -t forge-workspace:latest -f server/deploy/workspace.Dockerfile server/deploy
+      - run: npm ci
+        working-directory: server
+      - name: Team containers (exec, mounts, timeouts, previews, agent binary, reset)
+        working-directory: server
+        run: FORGE_DOCKER_TEST=1 npx vitest run test/docker.test.ts
 
   forgecore:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Test ForgeCore
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Start a local server (local runtime, fake upstream)
+        working-directory: server
+        run: |
+          npm ci
+          node -e 'require("http").createServer((q,r)=>{r.writeHead(401,{"content-type":"application/json"});r.end(JSON.stringify({type:"error",error:{type:"authentication_error",message:"invalid x-api-key"}}))}).listen(8799,"127.0.0.1")' &
+          mkdir -p "$RUNNER_TEMP/forge"
+          FORGE_ENV_FILE=/nonexistent FORGE_DATA_DIR="$RUNNER_TEMP/forge" FORGE_RUNTIME=local FORGE_PORT=8797 FORGE_INTERNAL_PORT=8798 \
+            APP_TOKEN=ci-token-ci-token-ci-token-123 ANTHROPIC_API_KEY=placeholder FORGE_UPSTREAM_URL=http://127.0.0.1:8799 \
+            nohup node --experimental-strip-types src/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8797/health -H "Authorization: Bearer ci-token-ci-token-ci-token-123" && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Test ForgeCore (unit + integration against the server)
         working-directory: ios/ForgeCore
+        env:
+          FORGE_BACKEND_URL: http://127.0.0.1:8797
+          FORGE_APP_TOKEN: ci-token-ci-token-ci-token-123
         run: swift test
 
   ios-app:
