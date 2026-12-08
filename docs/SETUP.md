@@ -83,15 +83,44 @@ The script:
 
 - creates a `forge` firewall (HTTP and HTTPS only; SSH is closed)
 - creates the server with a first-boot script (`server/deploy/cloud-init.sh`) that clones this repo and runs `install.sh`
-- prints the address (`https://<ip>.sslip.io`, so no domain is needed) and the pairing link
+- prints the address (`https://<ip>.sslip.io`, so no domain is needed), the pairing link and the updater token
 
-The install finishes about 5–10 minutes after the server boots; its log is `/var/log/forge-install.log`.
+The install finishes about 5–10 minutes after the server boots; its log is `/var/log/forge-install.log`. If it fails twice, `http://<ip>/` shows which step failed and the end of the log, with secrets redacted.
 
 - **API key:** add your Claude API key in the app under **Settings → Claude API key**. To install with it instead, pass `ANTHROPIC_API_KEY=` to the script.
 - **Your own domain:** use `--domain forge.example.com` and point its A record at the IP.
 - **Emergencies:** with SSH closed, use the server's **Console** in the Hetzner web UI. Hetzner emails you the root password.
 
 Team machines are blocked from the cloud metadata service (`forge-firewall.service`), which holds the install script.
+
+### Updating the server
+
+`install.sh` also sets up **forge-updater**, a small root service that updates Forge on request, so you never need SSH. It listens only on 127.0.0.1, and Caddy forwards `https://<server>/_update/` to it. With Tailscale, it's `tailscale serve --set-path /_update`.
+
+```bash
+FORGE_UPDATE_TOKEN=... node server/scripts/update.mjs https://<server>                    # latest commit of the branch
+FORGE_UPDATE_TOKEN=... node server/scripts/update.mjs https://<server> update --branch main
+FORGE_UPDATE_TOKEN=... node server/scripts/update.mjs https://<server> status             # commit, branch, last jobs
+FORGE_UPDATE_TOKEN=... node server/scripts/update.mjs https://<server> rollback           # the commit before the last update
+FORGE_UPDATE_TOKEN=... node server/scripts/update.mjs https://<server> restart
+```
+
+An **update**:
+
+1. fetches the branch from the repo that was cloned at install
+2. checks it out in `/opt/forge/src`
+3. re-runs `install.sh`, which keeps your data, tokens, key and domain
+4. waits until the server answers again
+
+If the install or that check fails, it reinstalls the commit that was running before. The log streams to your terminal while it works.
+
+**Things to know:**
+
+- **Its own token.** It uses `UPDATE_TOKEN` in `/etc/forge/updater.env`, not the app's token, so the phone can't trigger root actions. `hetzner.mjs` prints it; a manual install prints it once at the end.
+- **Fixed commands.** It accepts only the commands above and never runs a command it's sent. Branch names are checked, and the repo URL can only be changed in its config file.
+- **Lockout.** After 5 bad tokens, the caller is locked out for 10 minutes.
+- **Whoever can push to that branch can run code as root** on your server through an update, just as with any install from git. Keep the branch protected.
+- **Runs in progress are interrupted** when the server restarts. Loops can be resumed afterwards.
 
 ## 2. Push notifications (optional)
 

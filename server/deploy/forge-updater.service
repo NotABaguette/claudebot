@@ -1,0 +1,17 @@
+[Unit]
+Description=Forge updater (pulls the repo and reinstalls Forge on an authenticated request; no SSH needed)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/forge/updater.env
+ExecStart=/usr/bin/node /opt/forge/server/deploy/updater.mjs
+# Runs install.sh, so it needs root. It only listens on 127.0.0.1 (Caddy forwards /_update/ to it).
+User=root
+Restart=always
+RestartSec=2
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

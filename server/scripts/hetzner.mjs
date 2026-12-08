@@ -27,6 +27,7 @@ const repo = args.repo ?? "https://github.com/NotABaguette/claudebot";
 const branch = args.branch ?? "main";
 const apiKey = process.env.ANTHROPIC_API_KEY ?? "";
 const appToken = randomBytes(32).toString("base64url");
+const updateToken = randomBytes(32).toString("base64url"); // for forge-updater (scripts/update.mjs)
 
 const api = async (method, path, body) => {
   const r = await fetch(`https://api.hetzner.cloud/v1${path}`, {
@@ -70,6 +71,7 @@ const userData = readFileSync(join(here, "..", "deploy", "cloud-init.sh"), "utf8
   .replaceAll("__BRANCH__", safe(branch, "branch"))
   .replaceAll("__DOMAIN__", safe(domain, "domain"))
   .replaceAll("__APP_TOKEN__", safe(appToken, "token"))
+  .replaceAll("__UPDATE_TOKEN__", safe(updateToken, "token"))
   .replaceAll("__ANTHROPIC_API_KEY__", safe(apiKey, "API key"));
 
 const created = await api("POST", "/servers", {
@@ -93,6 +95,7 @@ for (let i = 0; i < 60; i++) {
 const ip = server.public_net.ipv4.ip;
 const host = domain === "auto" ? `${ip.replaceAll(".", "-")}.sslip.io` : domain;
 const url = `https://${host}`;
-console.log(JSON.stringify({ id: server.id, ip, url, appToken, pair: `forge://pair?url=${encodeURIComponent(url)}&token=${appToken}` }, null, 2));
+console.log(JSON.stringify({ id: server.id, ip, url, appToken, updateToken, pair: `forge://pair?url=${encodeURIComponent(url)}&token=${appToken}` }, null, 2));
 if (domain !== "auto") console.log(`Point an A record for ${domain} at ${ip} now.`);
 console.log("Forge installs itself in about 5-10 minutes; then open the pairing link on your iPhone.");
+console.log(`Update it later without SSH: FORGE_UPDATE_TOKEN=<updateToken> node scripts/update.mjs ${url}`);

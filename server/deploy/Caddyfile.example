@@ -1,7 +1,13 @@
 # HTTPS for the app: point a DNS name at this server, then:
 #   sudo cp Caddyfile.example /etc/caddy/Caddyfile && sudo systemctl reload caddy
 forge.example.com {
-	reverse_proxy 127.0.0.1:8787 {
-		flush_interval -1
+	# forge-updater (its own token; see docs/SETUP.md, "Updating the server")
+	handle /_update/* {
+		reverse_proxy 127.0.0.1:8796
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
 	}
 }

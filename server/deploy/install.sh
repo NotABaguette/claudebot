@@ -3,8 +3,9 @@
 #   sudo bash server/deploy/install.sh                      # HTTPS via Tailscale (set up yourself) or later
 #   sudo FORGE_DOMAIN=forge.example.com bash server/deploy/install.sh   # HTTPS via Caddy + Let's Encrypt
 #   sudo FORGE_DOMAIN=auto bash server/deploy/install.sh               # no domain: https://<public-ip>.sslip.io
-# Optional: ANTHROPIC_API_KEY and APP_TOKEN in the environment (unattended installs, e.g. cloud-init).
-# Re-running it upgrades in place and keeps your data, token and key.
+# Optional: ANTHROPIC_API_KEY, APP_TOKEN and UPDATE_TOKEN in the environment (unattended installs, e.g. cloud-init).
+# Re-running it upgrades in place and keeps your data, tokens, key and domain. forge-updater re-runs it with
+# FORGE_UPDATE=1 when you ask it to update (see docs/SETUP.md, "Updating the server").
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
@@ -14,8 +15,17 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 APP=/opt/forge/server
 ENV_FILE=/etc/forge/forge.env
 DATA=${FORGE_DATA_DIR:-/srv/forge}
+INSTALL_CONF=/etc/forge/install.conf
+UPDATER_ENV=/etc/forge/updater.env
+UPDATING=${FORGE_UPDATE:-}
+# Keep the HTTPS address from the first install unless a new one is given.
+if [ -z "${FORGE_DOMAIN:-}" ] && [ -f "$INSTALL_CONF" ]; then
+  FORGE_DOMAIN=$(sed -n 's/^FORGE_DOMAIN=//p' "$INSTALL_CONF" | head -1)
+fi
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+# Fresh cloud images run apt at first boot: wait for its lock instead of failing.
+[ -d /etc/apt/apt.conf.d ] && echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/99forge-lock-wait
 
 say "Docker"
 if ! command -v docker >/dev/null 2>&1; then
@@ -71,6 +81,30 @@ systemctl daemon-reload
 systemctl enable --now forge-firewall >/dev/null
 systemctl restart forge-firewall
 
+say "Updater (update this server from anywhere, no SSH)"
+REPO_DIR="$(cd "$SRC/.." && pwd)"
+if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+  if [ ! -f "$UPDATER_ENV" ]; then
+    umask 077
+    cat > "$UPDATER_ENV" <<CONF
+# forge-updater config. Its token is separate from the app's token.
+UPDATE_TOKEN=${UPDATE_TOKEN:-$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')}
+FORGE_SRC=$REPO_DIR
+FORGE_REPO=$(git -C "$REPO_DIR" remote get-url origin)
+FORGE_BRANCH=$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)
+CONF
+    NEW_UPDATER=1
+  fi
+  chmod 600 "$UPDATER_ENV"
+  cp "$APP/deploy/forge-updater.service" /etc/systemd/system/forge-updater.service
+  systemctl daemon-reload
+  systemctl enable forge-updater >/dev/null
+  # While it runs an update it is the caller of this script: it restarts itself when its code changed.
+  systemctl is-active --quiet forge-updater || systemctl start forge-updater
+else
+  echo "Not a git checkout ($REPO_DIR): skipping forge-updater."
+fi
+
 say "Service"
 cp "$APP/deploy/forge.service" /etc/systemd/system/forge.service
 systemctl daemon-reload
@@ -86,6 +120,10 @@ if [ "${FORGE_DOMAIN:-}" = "auto" ]; then
   FORGE_DOMAIN="${IP//./-}.sslip.io"
 fi
 if [ -n "${FORGE_DOMAIN:-}" ]; then
+  printf 'FORGE_DOMAIN=%s\n' "$FORGE_DOMAIN" > "$INSTALL_CONF"
+  chmod 600 "$INSTALL_CONF"
+fi
+if [ -n "${FORGE_DOMAIN:-}" ]; then
   say "HTTPS with Caddy for $FORGE_DOMAIN"
   if ! command -v caddy >/dev/null 2>&1; then
     apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gpg >/dev/null
@@ -99,13 +137,22 @@ if [ -n "${FORGE_DOMAIN:-}" ]; then
 elif command -v tailscale >/dev/null 2>&1; then
   say "HTTPS with Tailscale"
   tailscale serve --bg 8787 >/dev/null 2>&1 || true
+  tailscale serve --bg --set-path /_update http://127.0.0.1:8796 >/dev/null 2>&1 || true
   NAME=$(tailscale status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).Self.DNSName.replace(/\.$/,""))}catch{}})')
   [ -n "$NAME" ] && URL="https://$NAME"
 fi
 
-if [ -n "$URL" ]; then
+if [ -n "$URL" ] && [ -n "$UPDATING" ]; then
+  node "$APP/scripts/pair.mjs" "$URL" >/dev/null   # the pairing link is unchanged; keep it out of update logs
+  systemctl restart forge
+  echo "Updated. Server: $URL"
+elif [ -n "$URL" ]; then
   node "$APP/scripts/pair.mjs" "$URL"
   systemctl restart forge   # picks up FORGE_PUBLIC_URL
+  if [ -n "${NEW_UPDATER:-}" ] && [ -z "${UPDATE_TOKEN:-}" ]; then
+    echo "Updater token (keep it private; updates this server: node server/scripts/update.mjs $URL):"
+    sed -n 's/^UPDATE_TOKEN=//p' "$UPDATER_ENV"
+  fi
 else
   echo
   echo "Server is running on 127.0.0.1:8787. The app needs HTTPS in front of it:"
