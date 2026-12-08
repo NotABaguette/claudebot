@@ -541,6 +541,15 @@ final class AppModel {
         return runId
     }
 
+    /// Loop mode: the Master drives the chat's team on the server until the goal is met or a cap is hit.
+    func startLoop(chatId: String, goal: String, maxLoops: Int, budgetUsd: Double) async throws -> String {
+        guard let client else { throw BackendError(status: 0, message: "Not paired") }
+        let runId = try await client.startLoop(chatId: chatId, goal: goal, maxLoops: maxLoops, budgetUsd: budgetUsd)
+        runStatus[runId] = "running"
+        append(ThreadEntry(id: "run-\(runId)-start", kind: .note, text: "🔁 Loop started (up to \(maxLoops) loops, $\(Int(budgetUsd))): \(goal.prefix(80))"), to: chatId)
+        return runId
+    }
+
     func answer(_ approval: PendingApproval, allow: Bool) {
         answerApproval(id: approval.id, allow: allow)
     }
@@ -653,10 +662,12 @@ final class AppModel {
         case .runStatus(let chatId, let runId, let status, _):
             runStatus[runId] = status
             guard chat(chatId) != nil else { return }
+            let what = runId.hasPrefix("loop_") ? "🔁 Loop" : "☁️ Cloud run"
             switch status {
-            case "failed": append(ThreadEntry(id: "run-\(runId)-failed", kind: .note, text: "☁️ Cloud run failed"), to: chatId)
-            case "budget": append(ThreadEntry(id: "run-\(runId)-budget", kind: .note, text: "☁️ Cloud run stopped at its budget"), to: chatId)
-            case "waiting": append(ThreadEntry(id: "run-\(runId)-waiting-\(UUID().uuidString.prefix(4))", kind: .note, text: "☁️ Cloud run needs your approval"), to: chatId)
+            case "failed": append(ThreadEntry(id: "run-\(runId)-failed", kind: .note, text: "\(what) failed"), to: chatId)
+            case "budget": append(ThreadEntry(id: "run-\(runId)-budget", kind: .note, text: "\(what) stopped at its budget"), to: chatId)
+            case "limit": append(ThreadEntry(id: "run-\(runId)-limit", kind: .note, text: "🔁 Loop reached its loop cap. Open Loop mode to add loops and resume."), to: chatId)
+            case "waiting": append(ThreadEntry(id: "run-\(runId)-waiting-\(UUID().uuidString.prefix(4))", kind: .note, text: "\(what) needs your approval"), to: chatId)
             default: break
             }
         case .learning:

@@ -22,6 +22,12 @@
   - The Lead coordinates teammates as subagents.
   - You get a push when it's done or needs approval.
   - **Routines** run teams on a schedule.
+- **Loop mode.** Give a goal to a **Master** that drives your bots until it's achieved:
+  - The Master writes a checklist that defines "done", then pushes the bots in loops.
+  - Each loop it either hands work to the whole team under its Lead or assigns specific bots tasks in parallel.
+  - After each loop it reads their reports, checks them against the checklist, and writes sharper directions for the next loop.
+  - You can steer it at any time, and you get a push after every loop.
+  - It stops when every check passes, or at the loop cap or dollar cap you set (for example 10 loops / $5). You can pause it, or add loops or budget and resume.
 - **Gets better on its own.** Memories and skills are folders on your server, and every change is versioned.
   - Bots save memories and propose skills as they work.
   - A Coach reviews finished tasks and cleans up every night.

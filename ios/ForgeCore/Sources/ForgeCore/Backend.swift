@@ -51,13 +51,15 @@ public struct FeedRow: Decodable, Sendable, Identifiable {
 
 public struct RunItem: Decodable, Sendable, Identifiable, Hashable {
     public var id: String
-    public var kind: String // message | handoff | activity | approval | status
+    public var kind: String // message | handoff | activity | approval | status | loop
     public var bot: String?
     public var to: String?
     public var text: String?
     public var status: String?
     public var toolUseId: String?
     public var at: String?
+    /// Loop mode items only.
+    public var loop: LoopInfo?
 }
 
 public struct RunRow: Decodable, Sendable, Identifiable, Hashable {

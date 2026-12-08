@@ -132,7 +132,8 @@ open Forge.xcodeproj
    - Open **⋯ → Open preview…** with the dev server's port to see the site, and **⋯ → Terminal** to look around yourself.
 5. Long-press a reply and tap **Needs work** to correct it. Corrections become memories the team uses from then on.
 6. Choose **Background run** and lock your phone. The team keeps working on the machine, and you get a push when it finishes or needs approval.
-7. Choose **Wrap up & learn** when a task is done. The Coach reviews the chat and proposes memories and skills, which appear in **Learning**.
+7. Choose **⋯ → Loop mode → Start a loop** for a bigger goal, for example "the landing page is live and Lighthouse scores 90+". Set the caps and lock your phone. You get a push after every loop; open the loop to see the checklist, read the Master's reviews and steer.
+8. Choose **Wrap up & learn** when a task is done. The Coach reviews the chat and proposes memories and skills, which appear in **Learning**.
 
 ---
 
@@ -232,6 +233,29 @@ Stores are folders under `/srv/forge/brain/`.
 
 **Nightly cleanup.** Every night at 04:17 server time, the Coach merges duplicates and prunes stale memories.
 
+## Loop mode
+
+Loop mode runs on your server, on the chat's team machine, the same way background runs do.
+
+1. **Plan.** The Master (Claude Opus 5.5, called from your server) turns your goal into a checklist of 3–8 checks that define "achieved", and writes the first loop's directions.
+2. **Loop.** It decides who works, each loop:
+   - **Team:** the Lead runs one Claude Code session and coordinates the others as subagents.
+   - **Bots:** it names specific bots, one focused task each. They run as parallel Claude Code sessions on the same machine.
+   - Workers keep their session from loop to loop, so they remember what they already tried.
+3. **Review.** The Master reads every worker's report and marks a check done only when the report shows evidence for it: commands, test output, file paths. It folds in your steers, then writes the next loop's directions and a short note for everyone.
+4. **Stop.** The loop ends when every check passes, or at the loop cap or the dollar cap. The dollar cap counts the workers and the Master's own calls.
+
+**Control.**
+
+- **Steer** at any time from the loop screen, or with a reply to the loop. The Master reads it at its next review.
+- **Pause** takes effect after the current loop's review.
+- **Resume** continues a loop that was paused, stopped, failed, or hit a cap. Add loops or budget when you resume.
+- **Stop now** interrupts the workers mid-task.
+
+A loop's state is saved in SQLite after every step. A loop interrupted by a server restart is marked failed and can be resumed from its last review.
+
+API: `POST /loops {chatId, goal, maxLoops, budgetUsd}`, `GET /loops/:id`, `POST /loops/:id/steer|pause|resume|stop`. Its items stream from `GET /runs/:id/stream`, like any run.
+
 ## Group chat rules
 
 - With no `@mention`, the Lead answers, and only the bots it hands work to reply after it. This is cheaper and calmer than having every bot read every message.
@@ -255,6 +279,7 @@ Stores are folders under `/srv/forge/brain/`.
 
 - **Chat cost** depends on reply length and mode. Fast costs a small fraction of Deep. Commands a bot runs add their (trimmed) output to the conversation.
 - **Caching:** each bot's history is replayed identically every turn, so most of the input is read from cache at a discount.
+- **Loops** stop at their dollar cap, which covers every worker session plus the Master's reviews. A review of a loop costs a few cents on Opus 5.5.
 - **Background runs** stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Routines**.
 - **Your server** is the only other cost, and the team machines sleep (`sleep infinity`) when idle.
 

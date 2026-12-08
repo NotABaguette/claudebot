@@ -24,3 +24,8 @@ export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 export function modeOf(value: unknown): Mode {
   return value === "fast" || value === "deep" ? value : "build";
 }
+
+/** Loop mode's Master: plans the goal, judges each loop and steers the next. */
+export const MASTER_MODEL = MODES.deep.model;
+/** USD per million tokens for the Master's calls, so they count toward the loop's dollar cap. */
+export const MASTER_PRICE = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 };

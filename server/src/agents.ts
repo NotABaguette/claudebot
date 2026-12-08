@@ -127,7 +127,7 @@ export function memberAgents(s: RunSetup): Record<string, AgentDefinition> {
 }
 
 /** Local runtime: the machine's paths are real folders, not /workspace and /mnt/memory. */
-function localize(text: string, box: TeamBox): string {
+export function localize(text: string, box: TeamBox): string {
   if (box.workspaceRoot === "/workspace") return text;
   return text.replaceAll("/workspace", box.workspaceRoot).replaceAll("/mnt/memory", box.memoryRoot);
 }
@@ -148,13 +148,26 @@ export function budgetUsd(env: Ctx["env"], usd?: number | null): number {
 
 export interface FeedItem {
   id: string;
-  kind: "message" | "handoff" | "activity" | "approval" | "status";
+  kind: "message" | "handoff" | "activity" | "approval" | "status" | "loop";
   bot?: string;
   to?: string;
   text?: string;
   status?: string;
   toolUseId?: string;
   at?: string;
+  /** Loop mode only (kind "loop"): see loops.ts. */
+  loop?: LoopFeed;
+}
+
+export interface LoopFeed {
+  phase: "plan" | "start" | "review";
+  n: number;
+  maxLoops: number;
+  checklist?: { item: string; done: boolean; evidence: string }[];
+  directions?: { bot: string; task: string }[];
+  achieved?: boolean;
+  spentUsd?: number;
+  budgetUsd?: number;
 }
 
 function summarizeTool(name: string, input: unknown): string {
@@ -201,7 +214,7 @@ export function normalizeSdkMessage(m: SDKMessage, names: NameMaps): FeedItem[] 
 
 // ---------- live runs ----------
 
-interface Active {
+export interface Active {
   abort: AbortController;
   queue: string[];
 }
@@ -209,7 +222,14 @@ interface Active {
 const active = new Map<string, Active>();
 const seqs = new Map<string, number>();
 
-async function emit(ctx: Ctx, runId: string, item: FeedItem): Promise<void> {
+export function track(runId: string, a: Active): void {
+  active.set(runId, a);
+}
+export function untrack(runId: string): void {
+  active.delete(runId);
+}
+
+export async function emit(ctx: Ctx, runId: string, item: FeedItem): Promise<void> {
   let seq = seqs.get(runId);
   if (seq === undefined) {
     const r = await ctx.db.prepare("SELECT MAX(seq) AS s FROM run_events WHERE run_id = ?").bind(runId).first<{ s: number | null }>();
@@ -221,8 +241,10 @@ async function emit(ctx: Ctx, runId: string, item: FeedItem): Promise<void> {
   ctx.bus.emit(`run:${runId}`, { seq, item });
 }
 
-async function setStatus(ctx: Ctx, runId: string, status: string): Promise<void> {
-  const terminal = ["done", "failed", "budget", "stopped"].includes(status);
+export const TERMINAL = ["done", "failed", "budget", "stopped", "limit"];
+
+export async function setStatus(ctx: Ctx, runId: string, status: string): Promise<void> {
+  const terminal = TERMINAL.includes(status);
   await ctx.db
     .prepare("UPDATE runs SET status = ?, finished_at = CASE WHEN ? THEN ? ELSE finished_at END WHERE id = ?")
     .bind(status, terminal ? 1 : 0, nowIso(), runId)
@@ -237,7 +259,7 @@ export interface StartRunInput {
   budgetUsd?: number;
 }
 
-interface RunRow {
+export interface RunRow {
   id: string;
   chat_id: string;
   bot_id: string | null;
@@ -250,7 +272,7 @@ interface RunRow {
   created_at: string;
 }
 
-async function getRun(ctx: Ctx, runId: string): Promise<RunRow> {
+export async function getRun(ctx: Ctx, runId: string): Promise<RunRow> {
   const r = await ctx.db.prepare("SELECT * FROM runs WHERE id = ?").bind(runId).first<RunRow>();
   if (!r) notFound("run not found");
   return r;
@@ -273,7 +295,7 @@ export async function startRun(ctx: Ctx, input: StartRunInput, kind: "run" | "ro
   return { runId };
 }
 
-async function prepareRepo(ctx: Ctx, box: TeamBox, chat: ChatRecord): Promise<void> {
+export async function prepareRepo(ctx: Ctx, box: TeamBox, chat: ChatRecord): Promise<void> {
   if (!chat.repo?.url) return;
   if (!/^https:\/\/[A-Za-z0-9.-]+\/[\w.\-/]+$/.test(chat.repo.url)) return;
   const auth = ctx.env.GITHUB_TOKEN && chat.repo.url.startsWith("https://github.com/") ? `-c http.extraHeader="Authorization: Basic ${Buffer.from(`x-access-token:${ctx.env.GITHUB_TOKEN}`).toString("base64")}" ` : "";
@@ -351,7 +373,7 @@ export function agentEnv(sdkEnv: Record<string, string | undefined>, token: stri
   return out;
 }
 
-async function oneQuery(
+export async function oneQuery(
   ctx: Ctx,
   runId: string,
   setup: RunSetup,
@@ -361,6 +383,7 @@ async function oneQuery(
   resume: string | undefined,
   a: Active,
   budget: number,
+  onSession?: (sessionId: string) => Promise<void>,
 ): Promise<{ status: string; sessionId?: string; cost: number; finalText: string }> {
   const lead = setup.primaryBot;
   const mode = MODES[modeOf(lead.mode)];
@@ -418,7 +441,8 @@ async function oneQuery(
   for await (const m of q) {
     if ("session_id" in m && m.session_id && !sessionId) {
       sessionId = m.session_id;
-      await ctx.db.prepare("UPDATE runs SET session_id = ? WHERE id = ?").bind(sessionId, runId).run();
+      if (onSession) await onSession(sessionId);
+      else await ctx.db.prepare("UPDATE runs SET session_id = ? WHERE id = ?").bind(sessionId, runId).run();
     }
     for (const item of normalizeSdkMessage(m, names)) await emit(ctx, runId, item);
     if (m.type === "result") {
@@ -509,6 +533,10 @@ export async function stopRun(ctx: Ctx, runId: string): Promise<void> {
   active.get(runId)?.abort.abort();
 }
 
+export function abortRun(runId: string): void {
+  active.get(runId)?.abort.abort();
+}
+
 export function isActive(runId: string): boolean {
   return active.has(runId);
 }
@@ -521,7 +549,7 @@ export async function failInterruptedRuns(ctx: Ctx): Promise<number> {
 
 // ---------- after a run ----------
 
-async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: string): Promise<void> {
+export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: string, push?: { title: string; body: string }): Promise<void> {
   const run = await getRun(ctx, runId);
   const items = (await ctx.db.prepare("SELECT json FROM run_events WHERE run_id = ? ORDER BY seq").bind(runId).all<{ json: string }>()).results.map((r) => JSON.parse(r.json) as FeedItem);
   const already = await ctx.db.prepare("SELECT value FROM kv WHERE key = ?").bind(`fed:${runId}`).first<{ value: string }>();
@@ -529,7 +557,7 @@ async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: string):
   let n = 0;
   for (const item of items) {
     n++;
-    if (n <= skip || item.kind === "activity" || item.kind === "approval") continue;
+    if (n <= skip || item.kind === "activity" || item.kind === "approval" || (item.kind === "loop" && item.loop?.phase === "start")) continue;
     await addFeed(ctx.db, run.chat_id, item.kind, { runId, ...item });
   }
   await ctx.db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(`fed:${runId}`, String(n)).run();
@@ -538,9 +566,9 @@ async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: string):
   const botName = setup.primaryBot.name;
   const lastMessage = [...items].reverse().find((i) => i.kind === "message");
   const title = status === "budget" ? `${botName} hit the run budget` : status === "failed" ? `${botName}'s run failed` : status === "stopped" ? `${botName} stopped` : `${botName} finished`;
-  await pushAll(ctx.env, ctx.db, { title, body: lastMessage?.text ?? "Open Forge to see the result.", chatId: run.chat_id, runId }).catch((e) => console.warn("push failed", e));
+  await pushAll(ctx.env, ctx.db, { title: push?.title ?? title, body: push?.body ?? lastMessage?.text ?? "Open Forge to see the result.", chatId: run.chat_id, runId }).catch((e) => console.warn("push failed", e));
 
-  if (status === "done" || status === "budget") {
+  if (status === "done" || status === "budget" || status === "limit") {
     await ingestCloudLearning(ctx, { chatId: run.chat_id, storeNames: setup.storeNames, botIds: setup.botIds });
     const transcript = items
       .filter((i) => i.kind === "message" || i.kind === "handoff")

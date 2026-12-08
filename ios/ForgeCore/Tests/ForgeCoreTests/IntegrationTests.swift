@@ -41,6 +41,32 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(health.apiKey, "the server's original key is kept")
     }
 
+    /// The test server's Claude upstream refuses every call, so the Master can't plan: the loop must fail cleanly and stay resumable.
+    func testLoopStartsStreamsAndFailsCleanlyWithoutClaude() async throws {
+        let bot = Bot(name: "Looper", role: "Works in loops", mode: .fast)
+        let chat = ChatInfo(title: "loop-it", botIds: [bot.id])
+        try await client.syncBot(bot)
+        try await client.syncChat(chat)
+        do {
+            _ = try await client.startLoop(chatId: chat.id, goal: "  ", maxLoops: 3, budgetUsd: 1)
+            XCTFail("expected 400")
+        } catch let e as BackendError { XCTAssertEqual(e.status, 400) }
+        let runId = try await client.startLoop(chatId: chat.id, goal: "Write hello.txt", maxLoops: 3, budgetUsd: 1)
+        var items: [RunItem] = []
+        for try await item in client.streamRun(runId: runId) { items.append(item) }
+        XCTAssertEqual(items.last?.status, "failed", "\(items)")
+        let state = try await client.loop(runId: runId)
+        XCTAssertEqual(state.goal, "Write hello.txt")
+        XCTAssertEqual(state.maxLoops, 3)
+        XCTAssertEqual(state.loop, 0)
+        XCTAssertTrue(state.canResume)
+        try await client.steerLoop(runId: runId, text: "Keep it short")
+        let steered = try await client.loop(runId: runId)
+        XCTAssertEqual(steered.pendingSteers, 1)
+        let runs = try await client.runs(chatId: chat.id)
+        XCTAssertEqual(runs.first?.kind, "loop")
+    }
+
     func testWrongTokenIsRejected() async throws {
         let bad = BackendClient(config: BackendConfig(baseURL: client.config.baseURL, token: "wrong-token-wrong-token-wrong"))
         do {

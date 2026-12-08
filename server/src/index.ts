@@ -10,6 +10,7 @@ import { HttpError, bad, isAuthorized, json, notFound, nowIso, readJson, safeEqu
 import { type FeedbackInput, approve, applyOp, forget, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
 import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
+import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
 import { proxyMessages } from "./proxy.ts";
 import { type RoutineInput, createRoutine, deleteRoutine, listRoutines, runRoutineNow, setRoutinePaused } from "./routines.ts";
 import { teamBox } from "./team.ts";
@@ -74,6 +75,7 @@ route("POST", "/runs", async ({ req, ctx }) => json(await startRun(ctx, await re
 route("GET", "/runs/:id/stream", async ({ req, ctx, params }) => streamRun(ctx, params.id, req.signal));
 route("POST", "/runs/:id/reply", async ({ req, ctx, params }) => {
   const { text } = await readJson<{ text: string }>(req);
+  if (params.id.startsWith("loop_")) return json(await steerLoop(ctx, params.id, text ?? "")); // a reply to a loop is a steer
   await replyToRun(ctx, params.id, text ?? "");
   return json({ ok: true });
 });
@@ -84,7 +86,25 @@ route("POST", "/runs/:id/confirm", async ({ req, ctx, params }) => {
   return json({ ok: true });
 });
 route("POST", "/runs/:id/stop", async ({ ctx, params }) => {
-  await stopRun(ctx, params.id);
+  if (params.id.startsWith("loop_")) await stopLoop(ctx, params.id);
+  else await stopRun(ctx, params.id);
+  return json({ ok: true });
+});
+
+// ---- loop mode: a Master drives the workers in loops until the goal is met ----
+route("POST", "/loops", async ({ req, ctx }) => json(await startLoop(ctx, await readJson<StartLoopInput>(req))));
+route("GET", "/loops/:id", async ({ ctx, params }) => json(await loopView(ctx, params.id)));
+route("POST", "/loops/:id/steer", async ({ req, ctx, params }) => {
+  const { text } = await readJson<{ text: string }>(req);
+  return json(await steerLoop(ctx, params.id, text ?? ""));
+});
+route("POST", "/loops/:id/pause", async ({ ctx, params }) => json(await pauseLoop(ctx, params.id)));
+route("POST", "/loops/:id/resume", async ({ req, ctx, params }) => {
+  const body = await readJson<{ extraLoops?: number; extraBudgetUsd?: number }>(req).catch(() => ({}));
+  return json(await resumeLoop(ctx, params.id, body));
+});
+route("POST", "/loops/:id/stop", async ({ ctx, params }) => {
+  await stopLoop(ctx, params.id);
   return json({ ok: true });
 });
 route("GET", "/runs", async ({ ctx, url }) => {

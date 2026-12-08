@@ -180,6 +180,9 @@ public enum FeedMapper {
                 return .machineApproval(chatId: chatId, id: d["id"]?.string ?? "", runId: d["runId"]?.string, bot: d["bot"]?.string, command: d["command"]?.string ?? "", reason: d["reason"]?.string ?? "", status: d["status"]?.string ?? "pending")
             case "status":
                 return .runStatus(chatId: chatId, runId: runId, status: d["status"]?.string ?? "", title: d["title"]?.string)
+            case "loop":
+                guard let raw = d["loop"], let info = try? JSONDecoder().decode(LoopInfo.self, from: JSONEncoder().encode(raw)) else { return nil }
+                return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .note, text: LoopFormat.feedLine(info, text: d["text"]?.string ?? ""), createdAt: date))
             default:
                 return nil
             }

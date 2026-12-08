@@ -8,6 +8,7 @@ struct ChatView: View {
 
     @State private var showLibrary = false
     @State private var showCloud = false
+    @State private var showLoops = false
     @State private var showVoice = false
     @State private var editingGoal = false
     @State private var goalDraft = ""
@@ -64,6 +65,7 @@ struct ChatView: View {
                 Menu {
                     Button { showLibrary = true } label: { Label("Library", systemImage: "books.vertical") }
                     Button { showCloud = true } label: { Label("Background run", systemImage: "cloud") }
+                    Button { showLoops = true } label: { Label("Loop mode", systemImage: "repeat") }
                     Button { goalDraft = meta?.info.goal ?? ""; editingGoal = true } label: { Label("Lock goal", systemImage: "scope") }
                     Button { showVoice = true } label: { Label("Voice mode", systemImage: "waveform") }
                     Button { repoDraft = meta?.info.repo?.url ?? ""; editingRepo = true } label: { Label("Project repo", systemImage: "arrow.triangle.branch") }
@@ -79,6 +81,7 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showLibrary) { NavigationStack { LibraryView(chatId: chatId) } }
         .sheet(isPresented: $showCloud) { NavigationStack { CloudRunStartView(chatId: chatId) } }
+        .sheet(isPresented: $showLoops) { NavigationStack { LoopHubView(chatId: chatId) } }
         .fullScreenCover(isPresented: $showVoice) { VoiceView(chatId: chatId) }
         .fullScreenCover(isPresented: $showTerminal) { TerminalScreen(chatId: chatId) }
         .sheet(item: $preview) { p in SafariView(url: p.url).ignoresSafeArea() }
