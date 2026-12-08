@@ -47,9 +47,6 @@ cd "$APP"
 npm ci --no-audit --no-fund
 npm run build
 
-say "Team machine image (forge-workspace)"
-docker build -t forge-workspace:latest -f "$APP/deploy/workspace.Dockerfile" "$APP/deploy"
-
 say "Config ($ENV_FILE)"
 if [ ! -f "$ENV_FILE" ]; then
   umask 077
@@ -160,4 +157,15 @@ else
   echo "  - with Tailscale:  install Tailscale, then re-run this script"
   echo "Then print the pairing link: sudo node $APP/scripts/pair.mjs https://<that address>"
 fi
+# Built last: the server, the updater and HTTPS are already up, so if this fails (a package mirror hiccup)
+# the server stays reachable and an update can retry it.
+say "Team machine image (forge-workspace)"
+IMAGE_OK=""
+for i in 1 2 3; do
+  if docker build -t forge-workspace:latest -f "$APP/deploy/workspace.Dockerfile" "$APP/deploy"; then IMAGE_OK=1; break; fi
+  echo "Image build failed (try $i); retrying in 60s"
+  sleep 60
+done
+[ -n "$IMAGE_OK" ] || { echo "The team machine image failed to build. Run the install (or an update) again."; exit 1; }
+
 grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "No Claude API key yet: add it in the app (Settings → Claude API key), or in $ENV_FILE and run: systemctl restart forge"

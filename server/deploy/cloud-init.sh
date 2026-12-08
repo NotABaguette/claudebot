@@ -31,7 +31,8 @@ report_failure() {
     echo "Last lines of the log:"
     tail -n 40 "$LOG"
   } | sed -E 's/sk-ant-[A-Za-z0-9_-]+/sk-ant-[redacted]/g; s/[A-Za-z0-9_-]{32,}/[redacted]/g' > /var/lib/forge-status/index.html
-  systemctl stop caddy 2>/dev/null || true
+  # If HTTPS already came up, the updater is reachable: leave it running so an update can fix the rest.
+  if systemctl is-active --quiet caddy; then return; fi
   cd /var/lib/forge-status && setsid nohup python3 -m http.server 80 >/dev/null 2>&1 &
 }
 
