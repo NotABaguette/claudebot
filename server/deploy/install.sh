@@ -24,6 +24,9 @@ if [ -z "${FORGE_DOMAIN:-}" ] && [ -f "$INSTALL_CONF" ]; then
 fi
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+# Earlier versions of this script added Caddy's own apt repo, whose signing key no longer verifies and
+# breaks apt-get update. Ubuntu's caddy package is used instead.
+rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 # Fresh cloud images run apt at first boot: wait for its lock instead of failing.
 [ -d /etc/apt/apt.conf.d ] && echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/99forge-lock-wait
 
@@ -123,12 +126,14 @@ fi
 if [ -n "${FORGE_DOMAIN:-}" ]; then
   say "HTTPS with Caddy for $FORGE_DOMAIN"
   if ! command -v caddy >/dev/null 2>&1; then
-    apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gpg >/dev/null
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-    curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-    apt-get update >/dev/null && apt-get install -y caddy >/dev/null
+    # Ubuntu's own (signed) package. Caddy's third-party apt repo is no longer used: its key stopped verifying,
+    # which also broke every later apt-get update.
+    apt-get update -q >/dev/null
+    apt-get install -y -q caddy >/dev/null
   fi
+  mkdir -p /etc/caddy
   sed "s/forge.example.com/$FORGE_DOMAIN/" "$APP/deploy/Caddyfile.example" > /etc/caddy/Caddyfile
+  systemctl enable caddy >/dev/null 2>&1 || true
   systemctl reload caddy || systemctl restart caddy
   URL="https://$FORGE_DOMAIN"
 elif command -v tailscale >/dev/null 2>&1; then
