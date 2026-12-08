@@ -173,4 +173,4 @@ for i in 1 2 3; do
 done
 [ -n "$IMAGE_OK" ] || { echo "The team machine image failed to build. Run the install (or an update) again."; exit 1; }
 
-grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "No Claude API key yet: add it in the app (Settings → Claude API key), or in $ENV_FILE and run: systemctl restart forge"
+grep -qE '^(ANTHROPIC|MODEL)_API_KEY=.+' "$ENV_FILE" || echo "No model API key yet: add it in the app (Settings → Model provider), or in $ENV_FILE and run: systemctl restart forge"
