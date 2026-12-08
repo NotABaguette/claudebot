@@ -60,7 +60,8 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     RUNTIME: e.FORGE_RUNTIME === "local" ? "local" : "docker",
     WORKSPACE_IMAGE: e.FORGE_WORKSPACE_IMAGE ?? "forge-workspace:latest",
     ANTHROPIC_BASE_URL: e.FORGE_UPSTREAM_URL ?? "https://api.anthropic.com",
-    APNS_KEY_P8: e.APNS_KEY_P8,
+    // one line in forge.env, with \n for newlines (systemd passes the escapes through as-is)
+    APNS_KEY_P8: e.APNS_KEY_P8?.replace(/\\n/g, "\n"),
     APNS_KEY_ID: e.APNS_KEY_ID,
     APNS_TEAM_ID: e.APNS_TEAM_ID,
     APNS_BUNDLE_ID: e.APNS_BUNDLE_ID,

@@ -2,129 +2,185 @@
 
 Forge has two parts:
 
-- **The backend** is a Cloudflare Worker you deploy to your own account. It holds your Anthropic API key, streams chat replies, runs cloud bots, and stores what the team learns.
+- **The server** runs on your machine. It holds your Anthropic API key, streams chat replies, runs each team's Linux machine, runs background work and routines, and stores what the team learns. It runs on a Linux VPS or on a Mac at home.
 - **The app** is a native iPhone app that you build with Xcode.
 
-Your API key never leaves the Worker. The phone only holds a pairing token for your Worker.
+The only thing that leaves your server is the calls to Claude. Your API key never leaves the server: the phone holds only a pairing token, and the team machines get a short-lived run token instead.
 
 **Time:** about 20 minutes.
 
 **You need:**
 
 - an Anthropic API key from [console.anthropic.com](https://console.anthropic.com)
-- a free Cloudflare account
-- a Mac with Xcode 16 or later
+- a Linux VPS with Ubuntu 22.04 or 24.04 or Debian 12. 2 vCPU and 4 GB RAM is plenty for a few teams; each team machine is capped at 4 GB and 2 CPUs by default. A Mac works too (see [Running on a Mac](#running-on-a-mac)).
+- HTTPS in front of the server, either:
+  - a domain pointed at the VPS (Caddy gets the certificate), or
+  - [Tailscale](https://tailscale.com), which gives you a private `https://<machine>.<tailnet>.ts.net` address with nothing exposed to the internet
+- a Mac with Xcode 16 or later, to build the app
 - an Apple Developer account, only if you want push notifications
 
-> **Billing.** A Claude Pro or Max subscription can't power third-party apps, so Forge uses the Claude API.
-> - API usage is billed per token on your Console account.
-> - Cloud runs (Managed Agents) also bill session runtime. Each run has a dollar budget and stops when it's spent ($2 default, `RUN_BUDGET_USD`).
+> **Billing.** A Claude Pro or Max subscription can't power third-party apps, so Forge uses the Claude API. API usage is billed per token on your Console account. Background runs stop at a dollar budget: $2 by default, set with `RUN_BUDGET_USD`, and changeable per run in the app.
 
 ---
 
-## 1. Deploy the backend
+## 1. Install the server (VPS)
 
 ```bash
-cd backend
-npm install
-npx wrangler login
+git clone <this repo> forge && cd forge
 
-# database
-npx wrangler d1 create forge          # copy the database_id into wrangler.toml
-npm run db:migrate
+# With a domain (point an A/AAAA record at the VPS first; ports 80 and 443 open):
+sudo FORGE_DOMAIN=forge.example.com bash server/deploy/install.sh
 
-# secrets
-npx wrangler secret put ANTHROPIC_API_KEY
-npm run deploy                        # prints https://forge-backend.<you>.workers.dev
+# Or with Tailscale (run `tailscale up` first), with nothing exposed publicly:
+sudo bash server/deploy/install.sh
 ```
 
-Next, pair your phone. This script creates a random `APP_TOKEN`, stores it as a Worker secret, and prints a link:
+The script does the following, and re-running it upgrades in place:
+
+1. installs Docker and Node.js 22
+2. copies the server to `/opt/forge/server` and builds it
+3. builds the team machine image `forge-workspace` (Ubuntu 24.04 with git, Node, Python, build tools, tmux and ripgrep)
+4. asks for your API key and writes `/etc/forge/forge.env`, readable by root only
+5. starts the `forge` systemd service on `127.0.0.1:8787`
+6. sets up HTTPS (Caddy, or `tailscale serve`)
+7. prints a pairing link
+
+Keep the `forge://pair?...` link private: anyone with it can use your server and spend on your API key. To print it again, or to rotate the token:
 
 ```bash
-node scripts/pair.mjs https://forge-backend.<you>.workers.dev
+sudo node /opt/forge/server/scripts/pair.mjs https://forge.example.com            # print
+sudo node /opt/forge/server/scripts/pair.mjs https://forge.example.com --rotate   # new token, old links stop working
 ```
 
-Keep the `forge://pair?...` link private. Anyone with it can spend on your API key. To rotate it, run the script again.
-
-Check that the backend is up:
+Check that the server is up:
 
 ```bash
-curl -H "Authorization: Bearer <APP_TOKEN>" https://forge-backend.<you>.workers.dev/health
-# {"ok":true,"apiKey":true,"webhooks":false,"push":false}
+curl -H "Authorization: Bearer <APP_TOKEN>" https://forge.example.com/health
+# {"ok":true,"apiKey":true,"push":false,"selfHosted":true,"machine":{"runtime":"docker","ok":true,"docker":"27.x","teams":0,"running":0}}
 ```
 
-Chat works at this point. The next two steps turn on cloud results and pushes.
+**Day to day:**
 
-## 2. Cloud runs: register the webhook
+| | |
+|---|---|
+| Logs | `journalctl -u forge -f` |
+| Config | `/etc/forge/forge.env`, then `systemctl restart forge` |
+| Data | `/srv/forge`: `forge.db` (SQLite), `brain/` (memories and skills), `teams/` (each team's `/workspace`). Back up this folder. |
+| Team machines | `docker ps --filter label=forge.chat` |
+| Upgrade | `git pull && sudo bash server/deploy/install.sh` |
 
-Cloud bots run as Claude Managed Agents sessions. Anthropic tells the Worker when a run finishes or needs you.
+**Optional: project repositories.** In the app, open the chat menu and choose **Project repo** with an `https://` git URL. The team machine clones it into `/workspace/repo`. Bots work on `forge/<task>` branches, never the default branch, and `git push` waits for your approval. For private GitHub repos, add `GITHUB_TOKEN=` (a fine-grained token with *Contents: read and write* on that repo) to `forge.env`. For other hosts, set up git credentials inside the team machine from the app's terminal.
 
-1. In the Claude Console, open **Settings → Webhooks** and add the endpoint `https://forge-backend.<you>.workers.dev/webhook`.
-2. Subscribe it to these events:
-   - `session.status_idled`
-   - `session.requires_action`
-   - `session.budget_reached`
-   - `session.status_terminated`
-   - `deployment_run.started`
-   - `deployment_run.succeeded`
-   - `deployment_run.failed`
-3. Copy the signing secret, then store it:
+## 2. Push notifications (optional)
 
-   ```bash
-   npx wrangler secret put ANTHROPIC_WEBHOOK_SIGNING_KEY
-   ```
+Skip this step if you don't have an Apple Developer account. Without it, results and approvals show up when you open the app.
 
-The Worker rejects any webhook with a bad signature, and it ignores duplicate deliveries.
-
-**Optional: project repositories.** Cloud bots can work in a GitHub repo and push to `forge/<task>` branches. They never push to the default branch.
-
-1. Create a fine-grained token with *Contents: read and write* on that repo.
-2. Store it:
+1. At [developer.apple.com](https://developer.apple.com), go to **Certificates, IDs & Profiles → Keys**. Create a key with **Apple Push Notifications service** and download the `.p8` file.
+2. Add the key and its details to `/etc/forge/forge.env`, then run `systemctl restart forge`:
 
    ```bash
-   npx wrangler secret put GITHUB_TOKEN
+   APNS_KEY_P8="-----BEGIN PRIVATE KEY-----\nMIGT...\n-----END PRIVATE KEY-----"   # the .p8 contents, with newlines as \n
+   APNS_KEY_ID=ABC123DEFG
+   APNS_TEAM_ID=TEAM123456
+   APNS_BUNDLE_ID=com.yourname.forge.app    # must match the app's bundle ID (step 3)
+   APNS_SANDBOX=true                         # true for builds run from Xcode; false for TestFlight or the App Store
    ```
 
-3. In the app, open the chat menu and choose **Project repo**.
-
-## 3. Push notifications (optional)
-
-Skip this step if you don't have an Apple Developer account. Without it, cloud results show up when you open the app.
-
-1. At [developer.apple.com](https://developer.apple.com), go to **Certificates, IDs & Profiles → Keys**. Create a key with **Apple Push Notifications service**, then download the `.p8` file.
-2. Store the key and its details:
-
-   ```bash
-   npx wrangler secret put APNS_KEY_P8      # paste the whole .p8 file, including BEGIN/END lines
-   npx wrangler secret put APNS_KEY_ID      # the key's 10-character ID
-   npx wrangler secret put APNS_TEAM_ID     # your team ID
-   npx wrangler secret put APNS_BUNDLE_ID   # must match the app's bundle ID (step 4)
-   ```
-
-3. `APNS_SANDBOX = "true"` in `wrangler.toml` is right for builds run from Xcode. Set it to `"false"` for TestFlight or App Store builds, then redeploy.
-
-## 4. Build the app
+## 3. Build the app
 
 ```bash
 brew install xcodegen
 cd ios
-xcodegen generate       # creates Forge.xcodeproj from project.yml
+xcodegen generate       # creates Forge.xcodeproj from project.yml (pulls SwiftTerm for the terminal)
 open Forge.xcodeproj
 ```
 
 1. In `project.yml`, set `bundleIdPrefix` and `PRODUCT_BUNDLE_IDENTIFIER` to your own reverse-DNS names (for example `com.yourname.forge.app`). Run `xcodegen generate` again afterwards.
 2. In Xcode, under **Signing & Capabilities**, pick your team. If you have no paid account, remove the Push Notifications capability; everything else still works.
-3. Run the app on your iPhone. Paste the pairing link, or open it from Notes or Messages, and tap **Connect**.
+3. Run the app on your iPhone. Paste the pairing link, or open it from Notes or Messages, and tap **Connect**. With Tailscale, the phone must be on your tailnet too: install the Tailscale app.
 
-## 5. Try it
+## 4. Try it
 
 1. Tap **New chat**, then **Build Team**. You get a Lead, an Engineer, a Researcher and a Critic.
 2. Tap the goal bar and lock a goal, for example "Ship a landing page for my app this week".
 3. Send "Plan it." The Lead writes a **Plan** page (open it from **Library**) and hands work to teammates. Each handoff shows up as a chip in the chat.
-4. Talk to one bot directly with `@Engineer …`, or ask everyone at once with `@everyone status?`.
+4. Ask `@Engineer scaffold it and start the dev server`.
+   - The commands run on the team machine, and their output streams into the chat.
+   - Anything risky shows **Allow / Deny**.
+   - Open **⋯ → Open preview…** with the dev server's port to see the site, and **⋯ → Terminal** to look around yourself.
 5. Long-press a reply and tap **Needs work** to correct it. Corrections become memories the team uses from then on.
-6. Choose **Run in cloud** and lock your phone. You get a push when the team finishes or needs approval.
+6. Choose **Background run** and lock your phone. The team keeps working on the machine, and you get a push when it finishes or needs approval.
 7. Choose **Wrap up & learn** when a task is done. The Coach reviews the chat and proposes memories and skills, which appear in **Learning**.
+
+---
+
+## The team machine
+
+Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by all its bots, both in chat and in background runs.
+
+| Inside the machine | |
+|---|---|
+| `/workspace` | the team's folder, stored on the server at `/srv/forge/teams/<id>`. It survives restarts and upgrades. Logs of commands are in `/workspace/.forge/logs`. |
+| `/workspace/repo` | the project repo, if you set one |
+| `/mnt/memory/<store>` | the memory stores (`you`, `team-<id>`, `bot-<id>`) and `skills`, which is read-only |
+| network | the internet, plus the server's model proxy. No Docker socket, no host files, no API key. |
+
+**Approvals.** Each bot has a **Team machine** setting in the bot editor:
+
+| Setting | What happens |
+|---|---|
+| Ask for risky commands (default) | Most commands run straight away. These wait for your **Allow**: `sudo`, system package installs, global installs, `pip install`, `curl … \| sh`, `rm -r` (except temporary and rebuildable folders such as `node_modules`), `git push`, `git reset --hard`, `git clean`, disk tools, recursive `chmod`/`chown`, `docker`/`kubectl`, `ssh`/`scp`, `shutdown`/`reboot`, and writes outside `/workspace`, `/tmp` and `/mnt/memory`. |
+| Run freely | Nothing waits. |
+| Ask before every command | Every command and file change waits. |
+| No machine access | The bot only talks. |
+
+- Approvals show up inline in the chat, in **Waiting for you** on the chat list, and as a push notification.
+- An approval nobody answers expires after 10 minutes and counts as **Deny**. The bot is told and finds another way.
+- The approval rules are a guardrail against mistakes, not a security boundary. **The container is the boundary.** A bot can do anything a root user inside that container can, and nothing outside it.
+
+**Restarting.** **⋯ → Restart machine** removes the container and starts a fresh one. `/workspace` and memories are kept, but anything installed outside `/workspace` (for example with `apt`) is gone. The container is also recreated when the team's members change, because its memory mounts change.
+
+**Limits.** Set `FORGE_TEAM_MEMORY` (default `4g`) and `FORGE_TEAM_CPUS` (default `2`) in `forge.env`. Commands time out after 2 minutes unless the bot asks for longer (up to an hour), and servers run in the background.
+
+## Security model
+
+- **The app ↔ the server.** Every request needs the app token, over HTTPS. Preview links are signed and expire after 12 hours.
+- **The API key** lives only in `/etc/forge/forge.env`.
+  - Chat replies are proxied by the server.
+  - Background runs get a run token that only works for model calls, only through the server's internal proxy (`FORGE_INTERNAL_PORT`, default 8788, bound to the Docker network gateway), and only until the run ends.
+- **Bots can't change their own permissions.** Background runs ignore any Claude Code settings files in the workspace, so a bot can't grant itself tools.
+- **The server runs as root**, because it manages Docker, which is root-equivalent. Run it on a machine you'd trust with that, and don't add other services to the `forge` Docker network.
+
+## Running on a Mac
+
+For a Mac at home that's always on:
+
+```bash
+cd server
+npm install
+mkdir -p ~/forge-data
+cat > ~/forge-data/forge.env <<'EOF'
+ANTHROPIC_API_KEY=sk-ant-...
+APP_TOKEN=<run: openssl rand -base64 32>
+FORGE_DATA_DIR=/Users/<you>/forge-data
+FORGE_RUNTIME=local
+EOF
+FORGE_ENV_FILE=~/forge-data/forge.env npm run dev
+```
+
+Choose a runtime:
+
+- **`FORGE_RUNTIME=local`** runs each team's commands directly in a folder under `forge-data/teams/` as your user, with no container. It's simple and fast, but **it isn't isolated**: keep the approvals on **Ask for risky commands** or stricter.
+- **`FORGE_RUNTIME=docker`** gives each team a container, the same as on a VPS. Install Docker Desktop and build the image with `docker build -t forge-workspace:latest -f deploy/workspace.Dockerfile deploy`. Background runs execute Claude Code inside the Linux container, so the server needs the Linux build of the agent binary:
+
+  ```bash
+  mkdir -p ~/forge-data/agent && cd ~/forge-data/agent
+  V=$(node -p "require('$OLDPWD/node_modules/@anthropic-ai/claude-agent-sdk/package.json').version")   # same version as the server's SDK
+  npm pack "@anthropic-ai/claude-agent-sdk-linux-arm64@$V" && tar xzf anthropic-ai-claude-agent-sdk-linux-arm64-*.tgz
+  echo "FORGE_AGENT_BIN_DIR=$HOME/forge-data/agent/package" >> ~/forge-data/forge.env
+  ```
+
+For HTTPS, install Tailscale on the Mac and the phone, run `tailscale serve --bg 8787`, and pair with `FORGE_ENV_FILE=~/forge-data/forge.env node scripts/pair.mjs https://<mac>.<tailnet>.ts.net`. To keep the server running, use a launchd agent or `brew services`-style wrapper, and stop the Mac from sleeping.
 
 ---
 
@@ -137,20 +193,22 @@ open Forge.xcodeproj
 | `bot-<id>` | one bot's own lessons | that bot, the Coach |
 | `skills` | reusable procedures plus `INDEX.md` | proposed by bots, written by the Coach |
 
-**Writing.** Every write goes through the Worker.
+Stores are folders under `/srv/forge/brain/`.
 
-- Each write is checked: secrets are rejected, files have size caps, and text that tries to change a bot's rules is rejected.
-- Each write is versioned, so **Undo** restores the previous version and **Forget** deletes the memory and redacts every version.
+**Writing.** Every write is checked and versioned in SQLite.
+
+- Checks: secrets are rejected, files have size caps, and text that tries to change a bot's rules is rejected.
+- **Undo** restores the previous version. **Forget** deletes the memory and redacts every version.
 - Each bot has a Learning setting: memories are *Auto* by default, and skills are *Ask first* (they wait for your approval in Learning).
 
 **How memories and skills reach the bots:**
 
 - **Chat bots** get a short digest of the skills index and memories in their prompt, and load a full skill when they need it.
-- **Cloud bots** get the stores mounted as folders at `/mnt/memory/` and read and write them directly.
+- **Background runs** see the stores at `/mnt/memory/` and read and write them directly. After each run, the server records the changes as versions, forgets anything that looks like a secret, and turns skill drafts into proposals for you to approve.
 
 **Feedback and rollback.** 👍 and 👎 on replies count toward the skills a reply used. If a new skill version does worse than the version before it, it's rolled back automatically.
 
-**Nightly cleanup.** Every night at 04:17 UTC, a Worker cron has the Coach merge duplicates and prune stale memories.
+**Nightly cleanup.** Every night at 04:17 server time, the Coach merges duplicates and prunes stale memories.
 
 ## Group chat rules
 
@@ -158,6 +216,7 @@ open Forge.xcodeproj
 - `@Name` messages only that bot. `@everyone` asks each bot in turn, and each one sees the earlier replies.
 - Each message allows at most 6 bot turns. After that, the Lead sums up and names the next step, so handoffs can't loop forever.
 - A team has 2–5 bots, and the first one is the Lead by default. To make a different bot the Lead, long-press it while creating the team.
+- In background runs, the Lead is the main Claude Code session and teammates are its subagents, so the Lead keeps the plan and delegates.
 
 ## Modes
 
@@ -172,25 +231,32 @@ open Forge.xcodeproj
 
 ## Cost notes
 
-- **Chat cost** depends on reply length and mode. Fast costs a small fraction of Deep.
+- **Chat cost** depends on reply length and mode. Fast costs a small fraction of Deep. Commands a bot runs add their (trimmed) output to the conversation.
 - **Caching:** each bot's history is replayed identically every turn, so most of the input is read from cache at a discount.
-- **Cloud runs** bill tokens plus session runtime and stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Routines**.
+- **Background runs** stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Routines**.
+- **Your server** is the only other cost, and the team machines sleep (`sleep infinity`) when idle.
 
 ## Development
 
 ```bash
-cd backend && npm test            # vitest; the Anthropic SDK is faked, D1 runs on node:sqlite
-cd ios/ForgeCore && swift test    # runs on macOS or Linux
+cd server && npm install && npm test       # vitest: API, proxy, memory on disk, approvals, runs with a fake agent, policy table
+cd server && FORGE_DOCKER_TEST=1 npx vitest run test/docker.test.ts   # real team containers (needs Docker and the image)
+cd ios/ForgeCore && swift test             # runs on macOS or Linux
 ```
 
-CI (`.github/workflows/ci.yml`) runs both test suites and builds the iOS app on macOS.
-
-To run the backend locally:
+To run the server locally without Docker:
 
 ```bash
-cd backend
-echo 'ANTHROPIC_API_KEY=...' > .dev.vars
-echo 'APP_TOKEN=<24+ chars>' >> .dev.vars
-npx wrangler d1 migrations apply forge --local
-npm run dev
+cd server
+FORGE_ENV_FILE=/dev/null FORGE_DATA_DIR=/tmp/forge FORGE_RUNTIME=local \
+  APP_TOKEN=dev-token-dev-token-dev-token ANTHROPIC_API_KEY=sk-ant-... npm run dev
 ```
+
+Point the ForgeCore integration tests at it with `FORGE_BACKEND_URL=http://127.0.0.1:8787 FORGE_APP_TOKEN=dev-token-dev-token-dev-token swift test`.
+
+CI (`.github/workflows/ci.yml`) runs four jobs:
+
+- **server:** tests, a build, and a boot of the build
+- **docker:** builds the team machine image and tests real team containers on Ubuntu
+- **forgecore:** ForgeCore's tests, including the integration tests against a live server on macOS
+- **ios-app:** builds the iOS app
