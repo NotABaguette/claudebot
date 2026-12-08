@@ -81,6 +81,15 @@ struct BotEditor: View {
             } footer: {
                 Text("Auto saves right away (you can undo it in Learning). Ask first waits for your approval. Off never saves.")
             }
+            Section {
+                Picker("Machine", selection: Binding(get: { bot.machinePolicy }, set: { bot.machine = $0 })) {
+                    ForEach(CommandPolicy.allCases) { p in Text(p.label).tag(p) }
+                }
+            } header: {
+                Text("Team machine")
+            } footer: {
+                Text(machineHelp)
+            }
             Section("Voice") {
                 Picker("Voice", selection: Binding(get: { bot.voice ?? "" }, set: { bot.voice = $0.isEmpty ? nil : $0 })) {
                     Text("Automatic").tag("")
@@ -108,6 +117,15 @@ struct BotEditor: View {
         Text("Auto").tag(LearningPolicy.auto)
         Text("Ask first").tag(LearningPolicy.ask)
         Text("Off").tag(LearningPolicy.off)
+    }
+
+    private var machineHelp: String {
+        switch bot.machinePolicy {
+        case .askRisky: return "Runs commands and edits files on the team's Linux machine. Risky steps (sudo, installs, git push, deleting folders, anything outside /workspace) wait for your Allow."
+        case .free: return "Runs everything without asking. The container is still the boundary: no access to your server, keys or other teams."
+        case .askAlways: return "Every command and file change waits for your Allow."
+        case .off: return "This bot can't use the machine. It only talks."
+        }
     }
 
     private var modeHelp: String {

@@ -12,14 +12,30 @@ struct LiveReply: Identifiable, Equatable {
     var activity: String?
     var model = ""
     var startedAt = Date()
+    var commands: [LiveCommand] = []
 }
 
+/// A command a bot is running on the team machine, as it happens.
+struct LiveCommand: Identifiable, Equatable {
+    enum Approval: Equatable { case waiting(id: String, reason: String), allowed, denied }
+    var id = UUID().uuidString
+    var command: String
+    var output = ""
+    var exitCode: Int?
+    var finished = false
+    var approval: Approval?
+
+    static let outputCap = 12_000
+}
+
+/// A risky step waiting for Allow/Deny: a chat command, a file change, or a step in a background run.
 struct PendingApproval: Identifiable, Hashable {
+    var id: String
     var chatId: String
-    var runId: String
-    var toolUseId: String
-    var text: String
-    var id: String { toolUseId }
+    var runId: String?
+    var bot: String?
+    var command: String
+    var reason: String
 }
 
 /// All app state. Lives on the main actor; network and streaming run in tasks it owns.
@@ -51,6 +67,8 @@ final class AppModel {
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pendingText: [String: String] = [:]
     @ObservationIgnored private var pendingThinking: [String: String] = [:]
+    @ObservationIgnored private var pendingOutput: [String: String] = [:]
+    @ObservationIgnored private var approvalsTask: Task<Void, Never>?
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var digestCache: [String: (at: Date, digest: Digest)] = [:]
     @ObservationIgnored private var deviceToken: String?
@@ -94,7 +112,7 @@ final class AppModel {
     func pair(_ cfg: BackendConfig) async throws {
         let probe = BackendClient(config: cfg)
         let health = try await probe.health()
-        guard health.apiKey else { throw BackendError(status: 500, message: "The backend has no ANTHROPIC_API_KEY secret yet.") }
+        guard health.apiKey else { throw BackendError(status: 500, message: "Your server has no ANTHROPIC_API_KEY yet. Add it to /etc/forge/forge.env and restart forge.") }
         Keychain.save(try JSONEncoder().encode(cfg), account: "backend")
         connect(cfg)
         await syncAll()
@@ -103,6 +121,7 @@ final class AppModel {
 
     func unpair() {
         Keychain.delete(account: "backend")
+        stopWatchingApprovals()
         config = nil
         client = nil
         toolHost = nil
@@ -116,6 +135,8 @@ final class AppModel {
             await self?.savePage(chatId: chatId, botId: botId, title: title, markdown: markdown)
         }
         if let deviceToken { Task { try? await client.registerDevice(token: deviceToken) } }
+        stopWatchingApprovals()
+        watchApprovals()
     }
 
     func registerDevice(_ token: String) {
@@ -265,7 +286,7 @@ final class AppModel {
     func send(chatId: String, text: String, attachments: [Attachment] = [], spoken: Bool = false) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty || !attachments.isEmpty else { return }
-        guard client != nil else { banner = "Pair your backend in Settings first."; return }
+        guard client != nil else { banner = "Connect your server in Settings first."; return }
         append(ThreadEntry(kind: .user, text: t, attachments: attachments), to: chatId)
         Haptics.send()
         run(chatId: chatId, spoken: spoken)
@@ -342,6 +363,27 @@ final class AppModel {
                 live[id]?.activity = "Searching “\(q)”"
             case .modelSwitched(_, let to):
                 live[id]?.activity = "Switched to \(Self.modelLabel(to))"
+            case .commandStarted(let command):
+                flushPending()
+                live[id]?.commands.append(LiveCommand(command: command))
+                live[id]?.activity = "Running a command…"
+            case .commandOutput(let out):
+                pendingOutput[id, default: ""] += out
+            case .approvalNeeded(let approvalId, let command, let reason):
+                setLastCommand(id) { $0.approval = .waiting(id: approvalId, reason: reason) }
+                live[id]?.activity = "Waiting for your approval…"
+                if !approvals.contains(where: { $0.id == approvalId }) {
+                    approvals.append(PendingApproval(id: approvalId, chatId: chatId, runId: nil, bot: bot(live[id]?.botId)?.name, command: command, reason: reason))
+                }
+                Haptics.handoff()
+            case .approvalResolved(let approvalId, let allowed):
+                setLastCommand(id) { $0.approval = allowed ? .allowed : .denied }
+                approvals.removeAll { $0.id == approvalId }
+                live[id]?.activity = allowed ? "Running a command…" : nil
+            case .commandFinished(let code):
+                flushPending()
+                setLastCommand(id) { $0.finished = true; $0.exitCode = code }
+                live[id]?.activity = nil
             }
         case .turnFinished(let e):
             pendingText[e.id] = nil
@@ -359,8 +401,18 @@ final class AppModel {
         }
     }
 
+    private func setLastCommand(_ replyId: String, _ change: (inout LiveCommand) -> Void) {
+        guard var r = live[replyId], !r.commands.isEmpty else { return }
+        change(&r.commands[r.commands.count - 1])
+        live[replyId] = r
+        tick &+= 1
+    }
+
     static func activityLabel(_ tool: String) -> String {
         switch tool {
+        case "bash": return "Running a command…"
+        case "read_file": return "Reading a file…"
+        case "write_file", "edit_file": return "Editing a file…"
         case "web_search": return "Searching the web…"
         case "handoff": return "Handing off…"
         case "save_page": return "Writing a page…"
@@ -392,11 +444,19 @@ final class AppModel {
     }
 
     private func flushPending() {
-        guard !pendingText.isEmpty || !pendingThinking.isEmpty else { return }
+        guard !pendingText.isEmpty || !pendingThinking.isEmpty || !pendingOutput.isEmpty else { return }
         for (id, t) in pendingText { live[id]?.text += t }
         for (id, t) in pendingThinking { live[id]?.thinking += t }
+        for (id, out) in pendingOutput {
+            setLastCommand(id) { c in
+                c.output += out
+                // the screen shows the tail; the bot gets the full result and the log stays on the machine
+                if c.output.count > LiveCommand.outputCap { c.output = "…" + String(c.output.suffix(LiveCommand.outputCap)) }
+            }
+        }
         pendingText.removeAll(keepingCapacity: true)
         pendingThinking.removeAll(keepingCapacity: true)
+        pendingOutput.removeAll(keepingCapacity: true)
         tick &+= 1
     }
 
@@ -476,10 +536,74 @@ final class AppModel {
     }
 
     func answer(_ approval: PendingApproval, allow: Bool) {
+        answerApproval(id: approval.id, allow: allow)
+    }
+
+    func answerApproval(id: String, allow: Bool) {
         guard let client else { return }
-        approvals.removeAll { $0.id == approval.id }
+        approvals.removeAll { $0.id == id }
+        if allow { Haptics.send() } else { Haptics.tap() }
         Task {
-            do { try await client.confirm(runId: approval.runId, toolUseId: approval.toolUseId, allow: allow) } catch { show(error) }
+            do { try await client.approve(id: id, allow: allow) } catch let e as BackendError where e.status == 400 {
+                banner = "That request already ended: \(e.message)."
+            } catch { show(error) }
+        }
+    }
+
+    /// While the app is open, new approvals (from chat commands, background runs and routines) arrive live.
+    func watchApprovals() {
+        guard approvalsTask == nil, let client else { return }
+        approvalsTask = Task { [weak self] in
+            var delay: UInt64 = 1
+            while !Task.isCancelled {
+                if let pending = try? await client.approvals(status: "pending") { self?.mergeApprovals(pending, replace: true) }
+                do {
+                    for try await row in client.approvalsStream() {
+                        delay = 1
+                        self?.mergeApprovals([row], replace: false)
+                    }
+                } catch {}
+                if Task.isCancelled { return }
+                try? await Task.sleep(nanoseconds: delay * 1_000_000_000)
+                delay = min(delay * 2, 30)
+            }
+        }
+    }
+
+    func stopWatchingApprovals() {
+        approvalsTask?.cancel()
+        approvalsTask = nil
+    }
+
+    private func mergeApprovals(_ rows: [ApprovalRow], replace: Bool) {
+        if replace { approvals.removeAll { a in !rows.contains { $0.id == a.id } } }
+        for r in rows {
+            if r.isPending {
+                guard chat(r.chatId) != nil, !approvals.contains(where: { $0.id == r.id }) else { continue }
+                approvals.append(PendingApproval(id: r.id, chatId: r.chatId, runId: r.runId, bot: bot(r.botId)?.name, command: r.command, reason: r.reason))
+            } else {
+                approvals.removeAll { $0.id == r.id }
+            }
+        }
+    }
+
+    // MARK: - Team machine
+
+    func resetMachine(chatId: String) {
+        guard let client else { return }
+        Task {
+            do {
+                try await client.resetMachine(chatId: chatId)
+                banner = "Machine restarted. Files in /workspace are kept."
+            } catch { show(error) }
+        }
+    }
+
+    func previewURL(chatId: String, port: Int) async -> URL? {
+        guard let client else { return nil }
+        do { return try await client.preview(chatId: chatId, port: port) } catch {
+            show(error)
+            return nil
         }
     }
 
@@ -497,6 +621,7 @@ final class AppModel {
                 disk.save(state, "state.json")
             }
             await refreshLearningCount()
+            if let pending = try? await client.approvals(status: "pending") { mergeApprovals(pending, replace: true) }
         } catch {
             // quiet: the feed is retried on the next foreground or push
         }
@@ -508,8 +633,16 @@ final class AppModel {
             guard chat(chatId) != nil else { return }
             append(e, to: chatId)
         case .approval(let chatId, let runId, let toolUseId, let text):
-            if !approvals.contains(where: { $0.toolUseId == toolUseId }) {
-                approvals.append(PendingApproval(chatId: chatId, runId: runId, toolUseId: toolUseId, text: text))
+            if !approvals.contains(where: { $0.id == toolUseId }) {
+                approvals.append(PendingApproval(id: toolUseId, chatId: chatId, runId: runId, bot: nil, command: text, reason: ""))
+            }
+        case .machineApproval(let chatId, let id, let runId, let botName, let command, let reason, let status):
+            if status == "pending" {
+                if chat(chatId) != nil, !approvals.contains(where: { $0.id == id }) {
+                    approvals.append(PendingApproval(id: id, chatId: chatId, runId: runId, bot: botName, command: command, reason: reason))
+                }
+            } else {
+                approvals.removeAll { $0.id == id }
             }
         case .runStatus(let chatId, let runId, let status, _):
             runStatus[runId] = status

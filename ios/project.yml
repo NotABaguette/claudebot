@@ -13,6 +13,9 @@ settings:
 packages:
   ForgeCore:
     path: ForgeCore
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.2.5   # newer releases need Xcode 26
 targets:
   Forge:
     type: application
@@ -21,6 +24,7 @@ targets:
       - path: Forge
     dependencies:
       - package: ForgeCore
+      - package: SwiftTerm
     entitlements:
       path: Forge/Resources/Forge.entitlements
       properties:

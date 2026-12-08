@@ -152,3 +152,25 @@ final class MachineToolTests: XCTestCase {
         XCTAssertEqual(FeedMapper.map(rows, bots: team.bots), [.machineApproval(chatId: "c", id: "appr_1", runId: nil, bot: "Engineer", command: "sudo apt install jq", reason: "uses sudo", status: "pending")])
     }
 }
+
+final class MachineStepTests: XCTestCase {
+    func testStepsRebuildFromTurnMessages() {
+        let messages: [JSONValue] = [
+            ["role": "assistant", "content": [
+                ["type": "text", "text": "Checking."],
+                ["type": "tool_use", "id": "t1", "name": "bash", "input": ["command": "npm test"]],
+                ["type": "tool_use", "id": "t2", "name": "write_file", "input": ["path": "a.txt", "content": "x"]],
+                ["type": "tool_use", "id": "t3", "name": "remember", "input": ["store": "you", "note": "n"]],
+            ]],
+            ["role": "user", "content": [
+                ["type": "tool_result", "tool_use_id": "t1", "content": "Exit code 1.\nfail", "is_error": true],
+                ["type": "tool_result", "tool_use_id": "t2", "content": "Created a.txt (1 bytes)."],
+                ["type": "tool_result", "tool_use_id": "t3", "content": "Saved."],
+            ]],
+        ]
+        let steps = MachineStep.steps(in: messages)
+        XCTAssertEqual(steps.map(\.title), ["$ npm test", "write a.txt"])
+        XCTAssertEqual(steps[0].isError, true)
+        XCTAssertEqual(steps[1].result, "Created a.txt (1 bytes).")
+    }
+}

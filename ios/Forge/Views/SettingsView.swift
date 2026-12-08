@@ -10,12 +10,14 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Backend") {
-                LabeledContent("URL", value: model.config?.baseURL.host ?? "Not paired")
+            Section("Your server") {
+                LabeledContent("Address", value: model.config?.baseURL.host ?? "Not connected")
                 if let health {
                     LabeledContent("Claude API key", value: health.apiKey ? "✅" : "❌ missing")
-                    LabeledContent("Cloud webhooks", value: health.webhooks ? "✅" : "⚠️ not set")
                     LabeledContent("Push notifications", value: health.push ? "✅" : "⚠️ not set")
+                    LabeledContent("Team machines") {
+                        Text(health.machineSummary).multilineTextAlignment(.trailing)
+                    }
                 }
                 Button {
                     Task { await check() }
@@ -27,10 +29,10 @@ struct SettingsView: View {
             Section {
                 Button("Enable notifications") { PushRegistration.request() }
             } footer: {
-                Text("Get a push when a cloud run finishes or needs your approval.")
+                Text("Get a push when a background run finishes or a bot needs your approval.")
             }
             Section("How billing works") {
-                Text("Forge uses your Anthropic API key on your own backend; usage is billed per token by Anthropic (Fast is cheapest, Deep costs the most). Cloud runs also bill runtime and stop at their budget. A Claude Pro/Max subscription doesn't cover API usage.")
+                Text("Everything runs on your server: chats, memory, skills, routines and the team machines. The only thing that leaves it is the call to Claude, made with your API key and billed per token by Anthropic (Fast is cheapest, Deep costs the most). Background runs stop at their budget. A Claude Pro/Max subscription doesn't cover API usage.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {

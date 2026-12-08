@@ -21,8 +21,12 @@ struct ForgeApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: Task { await model.syncFeed() }
-            case .background: model.disk.flush()
+            case .active:
+                model.watchApprovals()
+                Task { await model.syncFeed() }
+            case .background:
+                model.stopWatchingApprovals()
+                model.disk.flush()
             default: break
             }
         }

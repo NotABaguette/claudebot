@@ -146,8 +146,12 @@ struct ApprovalRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(model.chat(approval.chatId)?.info.title ?? "Cloud run").font(.caption).foregroundStyle(.secondary)
-            Text(approval.text).font(.callout.monospaced()).lineLimit(4)
+            Text([model.chat(approval.chatId)?.info.title, approval.bot, approval.runId == nil ? nil : "background run"].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(approval.command).font(.callout.monospaced()).lineLimit(4)
+            if !approval.reason.isEmpty {
+                Label(approval.reason, systemImage: "exclamationmark.shield").font(.caption).foregroundStyle(.orange)
+            }
             HStack {
                 Button("Allow") { model.answer(approval, allow: true) }.buttonStyle(.borderedProminent)
                 Button("Deny", role: .destructive) { model.answer(approval, allow: false) }.buttonStyle(.bordered)
@@ -194,7 +198,7 @@ struct PairView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("⚒️ Forge").font(.largeTitle.bold())
-                        Text("Teams of focused Claude bots that build toward one goal. Connect the backend you deployed (see docs/SETUP.md); your API key stays there, never on this phone.")
+                        Text("Teams of focused Claude bots that build toward one goal, with a real machine to work on. Connect the Forge server you installed on your own VPS or Mac (see docs/SETUP.md); your API key stays there, never on this phone.")
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
@@ -205,7 +209,7 @@ struct PairView: View {
                     Button("Paste") { link = UIPasteboard.general.string ?? "" }
                 }
                 Section("Or enter it yourself") {
-                    TextField("https://forge-backend.you.workers.dev", text: $url)
+                    TextField("https://forge.example.com", text: $url)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("App token", text: $token)
                 }

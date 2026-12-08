@@ -67,3 +67,43 @@ public enum MachineFormat {
         return trim(out, logPath: nil)
     }
 }
+
+/// One machine step a bot took, rebuilt from its saved turn (tool_use + tool_result), for the chat's command log.
+public struct MachineStep: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var tool: String // bash | read_file | write_file | edit_file
+    public var title: String // "$ npm test", "write src/app.ts"
+    public var result: String
+    public var isError: Bool
+
+    public static let tools: Set<String> = ["bash", "read_file", "write_file", "edit_file"]
+
+    public static func steps(in messages: [JSONValue]) -> [MachineStep] {
+        var results: [String: (String, Bool)] = [:]
+        for m in messages where m["role"]?.string == "user" {
+            for b in m["content"]?.array ?? [] where b.type == "tool_result" {
+                guard let id = b["tool_use_id"]?.string else { continue }
+                let text = b["content"]?.string ?? (b["content"]?.array ?? []).compactMap { $0["text"]?.string }.joined(separator: "\n")
+                results[id] = (text, b["is_error"]?.bool ?? false)
+            }
+        }
+        var out: [MachineStep] = []
+        for m in messages where m["role"]?.string == "assistant" {
+            for b in m["content"]?.array ?? [] where b.type == "tool_use" {
+                guard let name = b["name"]?.string, tools.contains(name), let id = b["id"]?.string else { continue }
+                let input = b["input"] ?? .object([:])
+                let path = input["path"]?.string ?? ""
+                let title: String
+                switch name {
+                case "bash": title = "$ " + (input["command"]?.string ?? "") + (input["background"]?.bool == true ? "  &" : "")
+                case "read_file": title = "read \(path)"
+                case "write_file": title = "write \(path)"
+                default: title = "edit \(path)"
+                }
+                let r = results[id]
+                out.append(MachineStep(id: id, tool: name, title: title, result: r?.0 ?? "", isError: r?.1 ?? false))
+            }
+        }
+        return out
+    }
+}

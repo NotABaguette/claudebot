@@ -1,7 +1,7 @@
 import SwiftUI
 import ForgeCore
 
-/// Hand the goal to the team in the cloud: they keep working with a real computer after you close the app.
+/// Hand the goal to the team on your server: they keep working on the team machine after you close the app.
 struct CloudRunStartView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -29,7 +29,7 @@ struct CloudRunStartView: View {
             Section {
                 TextField("What should the team get done?", text: $prompt, axis: .vertical).lineLimit(3...10)
             } footer: {
-                Text("Cloud bots get their own computer (shell, files, web) and your team's memory and skills. You'll get a notification when they finish or need approval.")
+                Text("The team works on its machine as Claude Code sessions (shell, files, web), with your memory and skills, and keeps going after you close the app. You'll get a notification when they finish or need approval.")
             }
             if chat?.info.isGroup == true {
                 Section("Who") {
@@ -48,10 +48,10 @@ struct CloudRunStartView: View {
                 Text("With a rubric, the run is graded against what \"done\" means and keeps going until it passes. The run stops at the budget.")
             }
             if chat?.info.repo != nil {
-                Section { Label("Your repo is mounted; work lands on a forge/ branch.", systemImage: "arrow.triangle.branch").font(.caption) }
+                Section { Label("Your repo is at /workspace/repo; work lands on a forge/ branch.", systemImage: "arrow.triangle.branch").font(.caption) }
             }
         }
-        .navigationTitle("Run in cloud")
+        .navigationTitle("Background run")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if prompt.isEmpty {
@@ -80,7 +80,7 @@ struct CloudRunStartView: View {
     }
 }
 
-/// Live view of a cloud run while the app is open. Results also land in the chat via the feed.
+/// Live view of a background run while the app is open. Results also land in the chat via the feed.
 struct CloudRunView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -130,7 +130,7 @@ struct CloudRunView: View {
         case "waiting": return "Needs you"
         case "failed", "stream_error": return "Failed"
         case "budget": return "Budget reached"
-        default: return "Running in cloud"
+        default: return "Running on your server"
         }
     }
 
@@ -201,7 +201,7 @@ struct CloudRunView: View {
 
     private func confirm(_ toolUseId: String, _ allow: Bool) {
         answered.insert(toolUseId)
-        model.approvals.removeAll { $0.toolUseId == toolUseId }
+        model.approvals.removeAll { $0.id == toolUseId }
         Task {
             do { try await model.client?.confirm(runId: runId, toolUseId: toolUseId, allow: allow) } catch { model.show(error) }
             status = "running"

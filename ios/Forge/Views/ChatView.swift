@@ -15,6 +15,11 @@ struct ChatView: View {
     @State private var correction = ""
     @State private var editingRepo = false
     @State private var repoDraft = ""
+    @State private var showTerminal = false
+    @State private var askingPort = false
+    @State private var portDraft = "3000"
+    @State private var preview: PreviewLink?
+    @State private var confirmReset = false
 
     var body: some View {
         let meta = model.chat(chatId)
@@ -58,10 +63,15 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { showLibrary = true } label: { Label("Library", systemImage: "books.vertical") }
-                    Button { showCloud = true } label: { Label("Run in cloud", systemImage: "cloud") }
+                    Button { showCloud = true } label: { Label("Background run", systemImage: "cloud") }
                     Button { goalDraft = meta?.info.goal ?? ""; editingGoal = true } label: { Label("Lock goal", systemImage: "scope") }
                     Button { showVoice = true } label: { Label("Voice mode", systemImage: "waveform") }
                     Button { repoDraft = meta?.info.repo?.url ?? ""; editingRepo = true } label: { Label("Project repo", systemImage: "arrow.triangle.branch") }
+                    Section("Team machine") {
+                        Button { showTerminal = true } label: { Label("Terminal", systemImage: "terminal") }
+                        Button { askingPort = true } label: { Label("Open preview…", systemImage: "safari") }
+                        Button(role: .destructive) { confirmReset = true } label: { Label("Restart machine", systemImage: "arrow.counterclockwise") }
+                    }
                     Divider()
                     Button { model.wrapUp(chatId: chatId) } label: { Label("Wrap up & learn", systemImage: "brain") }
                 } label: { Image(systemName: "ellipsis.circle") }
@@ -70,6 +80,23 @@ struct ChatView: View {
         .sheet(isPresented: $showLibrary) { NavigationStack { LibraryView(chatId: chatId) } }
         .sheet(isPresented: $showCloud) { NavigationStack { CloudRunStartView(chatId: chatId) } }
         .fullScreenCover(isPresented: $showVoice) { VoiceView(chatId: chatId) }
+        .fullScreenCover(isPresented: $showTerminal) { TerminalScreen(chatId: chatId) }
+        .sheet(item: $preview) { p in SafariView(url: p.url).ignoresSafeArea() }
+        .alert("Open a preview", isPresented: $askingPort) {
+            TextField("Port", text: $portDraft).keyboardType(.numberPad)
+            Button("Open") {
+                guard let port = Int(portDraft), (1...65535).contains(port) else { model.banner = "Enter a port from 1 to 65535."; return }
+                Task { if let url = await model.previewURL(chatId: chatId, port: port) { preview = PreviewLink(url: url) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Opens a server a bot started on the team machine (e.g. a dev server on port 3000). The link works for 12 hours.")
+        }
+        .confirmationDialog("Restart the team machine?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Restart", role: .destructive) { model.resetMachine(chatId: chatId) }
+        } message: {
+            Text("Stops everything running on it and starts a fresh container. Files in /workspace and memories are kept.")
+        }
         .alert("Lock a goal", isPresented: $editingGoal) {
             TextField("e.g. Launch the landing page by Friday", text: $goalDraft)
             Button("Lock") { model.setGoal(goalDraft, chatId: chatId) }
@@ -84,7 +111,7 @@ struct ChatView: View {
             Button("Save") { model.setRepo(repoDraft, chatId: chatId) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Cloud runs work in this repo and push to forge/ branches, never the default branch. Leave empty to remove.")
+            Text("The team machine clones this repo into /workspace/repo. Bots work on forge/ branches, never the default branch, and pushing asks you first. Leave empty to remove.")
         }
         .alert("What should it have done?", isPresented: Binding(get: { correcting != nil }, set: { if !$0 { correcting = nil } })) {
             TextField("Correction (optional)", text: $correction)
@@ -189,6 +216,10 @@ struct EntryRow: View {
             if let thinking = entry.turn?.thinkingSummary, !thinking.isEmpty {
                 ThinkingView(text: thinking, live: false)
             }
+            if let messages = entry.turn?.messages {
+                let steps = MachineStep.steps(in: messages)
+                if !steps.isEmpty { MachineStepsView(steps: steps) }
+            }
             MarkdownText(text: entry.text)
             if let citations = entry.turn?.citations, !citations.isEmpty {
                 SourcesView(citations: citations)
@@ -231,6 +262,7 @@ struct LiveRow: View {
             if !reply.thinking.isEmpty && reply.text.isEmpty {
                 ThinkingView(text: reply.thinking, live: true)
             }
+            ForEach(reply.commands) { c in LiveCommandView(command: c) }
             if reply.text.isEmpty {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
