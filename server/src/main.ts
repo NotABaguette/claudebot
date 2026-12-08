@@ -1,0 +1,235 @@
+#!/usr/bin/env node
+import Anthropic from "@anthropic-ai/sdk";
+import { existsSync, mkdirSync } from "node:fs";
+import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { Readable } from "node:stream";
+import { WebSocketServer, type WebSocket } from "ws";
+import { failInterruptedRuns } from "./agents.ts";
+import { Approvals } from "./approvals.ts";
+import { Brain } from "./brain.ts";
+import { type Ctx, newBus } from "./context.ts";
+import { openDb } from "./db.ts";
+import { envFromProcess, loadEnvFile } from "./env.ts";
+import { isAuthorized } from "./http.ts";
+import { handle } from "./index.ts";
+import { DockerRuntime, LocalRuntime, type Runtime } from "./machine.ts";
+import { startScheduler } from "./routines.ts";
+import { RunTokens, forwardModelCall } from "./runproxy.ts";
+import { teamBox } from "./team.ts";
+
+// ---------- Node http <-> fetch Request/Response ----------
+
+export function toRequest(req: IncomingMessage, res: ServerResponse, base: string): Request {
+  const ac = new AbortController();
+  res.on("close", () => ac.abort());
+  const headers = new Headers();
+  for (let i = 0; i < req.rawHeaders.length; i += 2) headers.append(req.rawHeaders[i], req.rawHeaders[i + 1]);
+  const method = req.method ?? "GET";
+  const body = method === "GET" || method === "HEAD" ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>);
+  return new Request(new URL(req.url ?? "/", base), { method, headers, body, signal: ac.signal, duplex: "half" } as RequestInit);
+}
+
+export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
+  const headers: Record<string, string | string[]> = {};
+  response.headers.forEach((v, k) => (headers[k] = v));
+  res.writeHead(response.status, headers);
+  if (!response.body) return void res.end();
+  if (response.headers.get("content-type")?.includes("text/event-stream")) res.flushHeaders();
+  try {
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      if (res.destroyed) break;
+      if (!res.write(chunk)) await new Promise((r) => res.once("drain", r));
+    }
+  } catch {
+    // client went away mid-stream
+  } finally {
+    res.end();
+  }
+}
+
+// ---------- the agent binary (Claude Code, shipped with the Agent SDK) ----------
+
+export function findAgentBinary(): string {
+  if (process.env.FORGE_AGENT_BIN) return process.env.FORGE_AGENT_BIN;
+  const require = createRequire(import.meta.url);
+  const plat = `${process.platform}-${process.arch}`;
+  for (const name of [`@anthropic-ai/claude-agent-sdk-${plat}`, `@anthropic-ai/claude-agent-sdk-${plat}-musl`]) {
+    try {
+      return join(dirname(require.resolve(`${name}/package.json`)), "claude");
+    } catch {
+      // try the next one
+    }
+  }
+  throw new Error("Claude Code binary not found: run `npm install` in the server folder, or set FORGE_AGENT_BIN");
+}
+
+// ---------- terminal: WebSocket <-> pty running tmux in the team machine ----------
+
+async function attachTerminal(ctx: Ctx, ws: WebSocket, chatId: string, cols: number, rows: number): Promise<void> {
+  let pty: typeof import("node-pty");
+  try {
+    pty = await import("node-pty");
+  } catch {
+    ws.send(JSON.stringify({ type: "error", message: "terminal support (node-pty) is not installed on the server" }));
+    return ws.close();
+  }
+  const { box } = await teamBox(ctx, chatId);
+  const cmd = ctx.runtime.ptyCommand(box);
+  const term = pty.spawn(cmd.file, cmd.args, { name: "xterm-256color", cols, rows, cwd: cmd.cwd, env: cmd.env });
+  term.onData((d) => ws.readyState === ws.OPEN && ws.send(Buffer.from(d, "utf8"), { binary: true }));
+  term.onExit(() => ws.readyState === ws.OPEN && ws.close(1000, "shell exited"));
+  ws.on("message", (data, isBinary) => {
+    if (isBinary) return term.write((data as Buffer).toString("utf8"));
+    const text = data.toString();
+    try {
+      const msg = JSON.parse(text) as { type?: string; cols?: number; rows?: number; data?: string };
+      if (msg.type === "resize" && msg.cols && msg.rows) return term.resize(Math.min(500, msg.cols), Math.min(200, msg.rows));
+      if (msg.type === "input" && typeof msg.data === "string") return term.write(msg.data);
+    } catch {
+      term.write(text); // plain text frames are keystrokes too
+    }
+  });
+  // closing the socket detaches; tmux keeps the session (and anything running in it) alive
+  ws.on("close", () => term.kill());
+  const keepAlive = setInterval(() => ws.readyState === ws.OPEN && ws.ping(), 20_000);
+  ws.on("close", () => clearInterval(keepAlive));
+}
+
+// ---------- boot ----------
+
+export interface Started {
+  ctx: Ctx;
+  url: string;
+  internalUrl: string;
+  close: () => Promise<void>;
+}
+
+export async function start(opts: { port?: number; host?: string; runtime?: Runtime } = {}): Promise<Started> {
+  loadEnvFile(process.env.FORGE_ENV_FILE ?? "/etc/forge/forge.env");
+  const dataDir = process.env.FORGE_DATA_DIR ?? "/srv/forge";
+  mkdirSync(dataDir, { recursive: true });
+  const db = openDb(join(dataDir, "forge.db"));
+  const env = envFromProcess(db);
+  if (env.APP_TOKEN.length < 24) throw new Error("APP_TOKEN missing or shorter than 24 characters (see /etc/forge/forge.env)");
+  if (!env.ANTHROPIC_API_KEY) console.warn("ANTHROPIC_API_KEY is not set: bots can't answer until you add it");
+
+  const agentBin = (() => {
+    try {
+      return findAgentBinary();
+    } catch (e) {
+      console.warn(String((e as Error).message));
+      return "claude";
+    }
+  })();
+  let runtime: Runtime;
+  let internalHost = "127.0.0.1";
+  if (opts.runtime) runtime = opts.runtime;
+  else if (env.RUNTIME === "local") runtime = new LocalRuntime(dataDir);
+  else {
+    const agentBinDir = process.env.FORGE_AGENT_BIN_DIR ?? dirname(agentBin);
+    if (process.platform !== "linux" && !process.env.FORGE_AGENT_BIN_DIR) console.warn("Docker runtime on a non-Linux host: set FORGE_AGENT_BIN_DIR to a folder with the Linux `claude` binary (install.sh does this)");
+    const docker = new DockerRuntime({ dataDir, image: env.WORKSPACE_IMAGE, agentBinDir, memory: process.env.FORGE_TEAM_MEMORY, cpus: process.env.FORGE_TEAM_CPUS });
+    runtime = docker;
+    try {
+      internalHost = await docker.ensureNetwork(); // team machines reach the model proxy on their network's gateway
+    } catch (e) {
+      console.warn("Docker is not available yet:", String((e as Error).message).slice(0, 200));
+    }
+  }
+
+  const bus = newBus();
+  const pending = new Set<Promise<unknown>>();
+  const internalPort = Number(process.env.FORGE_INTERNAL_PORT ?? (opts.port === 0 ? 0 : 8788));
+  const ctx: Ctx = {
+    env,
+    db,
+    client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY || "missing", baseURL: env.ANTHROPIC_BASE_URL }),
+    brain: new Brain(join(dataDir, "brain"), db),
+    runtime,
+    approvals: new Approvals(db, env, bus),
+    bus,
+    runTokens: new RunTokens(),
+    agentBin,
+    internalUrl: "",
+    defer: (p) => {
+      const tracked = p.catch((e) => console.error("background task failed", e)).finally(() => pending.delete(tracked));
+      pending.add(tracked);
+    },
+  };
+  await ctx.approvals.expireStale();
+  const interrupted = await failInterruptedRuns(ctx);
+  if (interrupted) console.log(`${interrupted} run(s) were interrupted by a restart`);
+
+  // internal listener: only the model proxy, only per-run tokens
+  const internal = createServer(async (req, res) => {
+    const request = toRequest(req, res, "http://internal");
+    await sendResponse(res, await forwardModelCall(env, ctx.runTokens, request).catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
+  });
+  await new Promise<void>((r) => internal.listen(internalPort, internalHost, r));
+  const ia = internal.address();
+  ctx.internalUrl = `http://${internalHost}:${typeof ia === "object" && ia ? ia.port : internalPort}`;
+
+  // public listener: the app's API (put Caddy or Tailscale in front for HTTPS)
+  const host = opts.host ?? process.env.FORGE_HOST ?? "127.0.0.1";
+  const port = opts.port ?? Number(process.env.FORGE_PORT ?? 8787);
+  const server = createServer(async (req, res) => {
+    const request = toRequest(req, res, `http://${req.headers.host ?? "localhost"}`);
+    await sendResponse(res, await handle(request, ctx));
+  });
+  server.requestTimeout = 0; // SSE and long commands
+  server.headersTimeout = 60_000;
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
+  server.on("upgrade", (req, socket, head) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    const m = /^\/chats\/([^/]+)\/machine\/terminal$/.exec(url.pathname);
+    const fake = new Request("http://x", { headers: { authorization: String(req.headers.authorization ?? "") } });
+    if (!m || !isAuthorized(fake, env.APP_TOKEN)) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      return socket.destroy();
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const cols = Math.max(20, Math.min(500, Number(url.searchParams.get("cols") ?? 80) || 80));
+      const rows = Math.max(5, Math.min(200, Number(url.searchParams.get("rows") ?? 24) || 24));
+      attachTerminal(ctx, ws, decodeURIComponent(m[1]), cols, rows).catch((e) => {
+        ws.send(JSON.stringify({ type: "error", message: String((e as Error).message ?? e) }));
+        ws.close();
+      });
+    });
+  });
+  await new Promise<void>((r) => server.listen(port, host, r));
+  const a = server.address();
+  const url = `http://${host}:${typeof a === "object" && a ? a.port : port}`;
+  const stopScheduler = startScheduler(ctx);
+  console.log(`Forge server on ${url} (runtime: ${runtime.kind}, data: ${dataDir})`);
+  return {
+    ctx,
+    url,
+    internalUrl: ctx.internalUrl,
+    close: async () => {
+      stopScheduler();
+      wss.clients.forEach((c) => c.terminate());
+      await new Promise((r) => server.close(r));
+      server.closeAllConnections();
+      await new Promise((r) => internal.close(r));
+    },
+  };
+}
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop() ?? "\0")) {
+  if (!existsSync(process.env.FORGE_ENV_FILE ?? "/etc/forge/forge.env") && !process.env.APP_TOKEN) {
+    console.error("No config found. Run install.sh, or set APP_TOKEN and ANTHROPIC_API_KEY.");
+  }
+  start().then(
+    (s) => {
+      const stop = () => s.close().finally(() => process.exit(0));
+      process.on("SIGTERM", stop);
+      process.on("SIGINT", stop);
+    },
+    (e) => {
+      console.error(String((e as Error).message ?? e));
+      process.exit(1);
+    },
+  );
+}

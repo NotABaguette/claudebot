@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { bad } from "./http";
-import { ALLOWED_MODELS, FALLBACK_BETA, FALLBACK_MODELS } from "./models";
+import { bad } from "./http.ts";
+import { ALLOWED_MODELS, FALLBACK_BETA, FALLBACK_MODELS } from "./models.ts";
 
 /** Fields the app may send. Everything else is dropped. */
 const ALLOWED_FIELDS = [

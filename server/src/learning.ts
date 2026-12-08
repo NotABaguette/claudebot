@@ -1,10 +1,12 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { Brain } from "./brain.ts";
 import {
   MAX_MEMORY_BYTES,
   MAX_SKILL_BYTES,
   buildDigest,
   deleteFile,
   ensureStore,
+  getVersion,
   findSecret,
   forgetMemory,
   listFiles,
@@ -16,17 +18,19 @@ import {
   skillPath,
   skillSlug,
   storeIdByName,
+  syncStore,
   validateLearnedText,
   writeFile,
-} from "./brain";
-import { BotRecord, addFeed, getBot, getChat, newId } from "./db";
-import { bad, notFound, nowIso, slug } from "./http";
-import { COACH_MODEL } from "./models";
-import { COACH_SYSTEM, CONSOLIDATE_SYSTEM } from "./prompts";
+} from "./brain.ts";
+import { type BotRecord, type Db, addFeed, getBot, getChat, newId } from "./db.ts";
+import { bad, notFound, nowIso, slug } from "./http.ts";
+import { COACH_MODEL } from "./models.ts";
+import { COACH_SYSTEM, CONSOLIDATE_SYSTEM } from "./prompts.ts";
 
 export interface Ctx {
   client: Anthropic;
-  db: D1Database;
+  db: Db;
+  brain: Brain;
 }
 
 export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback";
@@ -78,23 +82,23 @@ export interface LearningRow {
 
 const DEFAULT_POLICY = { memory: "auto" as Policy, skills: "ask" as Policy };
 
-async function policyFor(db: D1Database, botId: string | undefined, kind: "memory" | "skill"): Promise<Policy> {
+async function policyFor(db: Db, botId: string | undefined, kind: "memory" | "skill"): Promise<Policy> {
   const bot: BotRecord | undefined = botId ? (await getBot(db, botId))?.bot : undefined;
   const l = bot?.learning ?? {};
   return kind === "memory" ? l.memory ?? DEFAULT_POLICY.memory : l.skills ?? DEFAULT_POLICY.skills;
 }
 
 async function resolveStore(ctx: Ctx, op: MemoryOp): Promise<{ id: string; name: string }> {
-  if (op.store === "you") return ensureStore(ctx.client, ctx.db, "you");
+  if (op.store === "you") return ensureStore(ctx.brain, "you");
   if (op.store === "team") {
     if (!op.chatId) bad("team memory needs chatId");
-    return ensureStore(ctx.client, ctx.db, "team", op.chatId);
+    return ensureStore(ctx.brain, "team", op.chatId);
   }
   if (!op.botId) bad("bot memory needs botId");
-  return ensureStore(ctx.client, ctx.db, "bot", op.botId);
+  return ensureStore(ctx.brain, "bot", op.botId);
 }
 
-async function insertRow(db: D1Database, r: LearningRow): Promise<void> {
+async function insertRow(db: Db, r: LearningRow): Promise<void> {
   await db
     .prepare(
       `INSERT INTO learning (id, bot_id, chat_id, source, kind, action, store, path, content, prev_content, memory_id, version_id, reason, status, created_at)
@@ -104,7 +108,7 @@ async function insertRow(db: D1Database, r: LearningRow): Promise<void> {
     .run();
 }
 
-async function updateRow(db: D1Database, id: string, patch: Partial<LearningRow>): Promise<void> {
+async function updateRow(db: Db, id: string, patch: Partial<LearningRow>): Promise<void> {
   const keys = Object.keys(patch);
   if (!keys.length) return;
   await db
@@ -113,7 +117,7 @@ async function updateRow(db: D1Database, id: string, patch: Partial<LearningRow>
     .run();
 }
 
-export async function getRow(db: D1Database, id: string): Promise<LearningRow> {
+export async function getRow(db: Db, id: string): Promise<LearningRow> {
   const r = await db.prepare("SELECT * FROM learning WHERE id = ?").bind(id).first<LearningRow>();
   if (!r) notFound("learning entry not found");
   return r;
@@ -121,9 +125,9 @@ export async function getRow(db: D1Database, id: string): Promise<LearningRow> {
 
 /** Build the final skill file text for a skill op, carrying the changelog forward. */
 async function renderSkillOp(ctx: Ctx, op: SkillOp): Promise<{ path: string; content: string; existing: string | null }> {
-  const skills = await ensureStore(ctx.client, ctx.db, "skills");
+  const skills = await ensureStore(ctx.brain, "skills");
   const path = skillPath(op.name);
-  const existing = await readFile(ctx.client, skills.id, path);
+  const existing = await readFile(ctx.brain, skills.id, path);
   const prev = existing ? parseSkill(existing.content) : null;
   const changelog = prev?.changelog ?? [];
   const v = changelog.length + 1;
@@ -173,7 +177,7 @@ export async function applyOp(ctx: Ctx, op: LearningOp, source: Source): Promise
   }
 
   // skill
-  const skills = await ensureStore(ctx.client, ctx.db, "skills");
+  const skills = await ensureStore(ctx.brain, "skills");
   const { path, content, existing } = await renderSkillOp(ctx, op);
   const row: LearningRow = { ...base, action: "upsert", store: skills.name, path, content, prev_content: existing, status: "pending" };
   const problem = validateLearnedText(content, MAX_SKILL_BYTES);
@@ -203,10 +207,10 @@ async function commit(ctx: Ctx, row: LearningRow, existingRow = false): Promise<
   if (!storeId) bad(`unknown store ${row.store}`);
   let applied: LearningRow;
   if (row.action === "delete") {
-    const { prevContent, memoryId } = await deleteFile(ctx.client, storeId, row.path);
+    const { prevContent, memoryId } = await deleteFile(ctx.brain, storeId, row.path);
     applied = { ...row, prev_content: prevContent, memory_id: memoryId, status: "applied" };
   } else {
-    const { file, prevContent } = await writeFile(ctx.client, storeId, row.path, row.content ?? "");
+    const { file, prevContent } = await writeFile(ctx.brain, storeId, row.path, row.content ?? "");
     applied = { ...row, prev_content: row.kind === "skill" ? row.prev_content ?? prevContent : prevContent, memory_id: file.id, version_id: file.versionId, status: "applied" };
     if (row.kind === "skill") await afterSkillWrite(ctx, storeId, row.path, file.versionId);
   }
@@ -217,7 +221,7 @@ async function commit(ctx: Ctx, row: LearningRow, existingRow = false): Promise<
 }
 
 async function afterSkillWrite(ctx: Ctx, skillsStoreId: string, path: string, versionId: string): Promise<void> {
-  await rebuildSkillIndex(ctx.client, skillsStoreId);
+  await rebuildSkillIndex(ctx.brain, skillsStoreId);
   const name = path.replace(/^\//, "").replace(/\.md$/, "");
   const prev = await ctx.db
     .prepare("SELECT version_id FROM skill_stats WHERE skill = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
@@ -237,7 +241,7 @@ export async function approve(ctx: Ctx, id: string): Promise<LearningRow> {
   if (row.kind === "skill") {
     // re-render against the current file so a concurrent change isn't lost
     const storeId = await storeIdByName(ctx.db, row.store);
-    const current = storeId ? await readFile(ctx.client, storeId, row.path) : null;
+    const current = storeId ? await readFile(ctx.brain, storeId, row.path) : null;
     row.prev_content = current?.content ?? null;
   }
   return commit(ctx, row, true);
@@ -256,9 +260,9 @@ export async function undo(ctx: Ctx, id: string): Promise<LearningRow> {
   if (row.status !== "applied") bad(`entry is ${row.status}, not applied`);
   const storeId = await storeIdByName(ctx.db, row.store);
   if (!storeId) bad(`unknown store ${row.store}`);
-  if (row.prev_content === null) await deleteFile(ctx.client, storeId, row.path);
-  else await writeFile(ctx.client, storeId, row.path, row.prev_content);
-  if (row.kind === "skill") await rebuildSkillIndex(ctx.client, storeId);
+  if (row.prev_content === null) await deleteFile(ctx.brain, storeId, row.path);
+  else await writeFile(ctx.brain, storeId, row.path, row.prev_content);
+  if (row.kind === "skill") await rebuildSkillIndex(ctx.brain, storeId);
   await updateRow(ctx.db, id, { status: "undone" });
   return { ...row, status: "undone" };
 }
@@ -268,14 +272,14 @@ export async function forget(ctx: Ctx, id: string): Promise<LearningRow> {
   const row = await getRow(ctx.db, id);
   const storeId = await storeIdByName(ctx.db, row.store);
   if (!storeId) bad(`unknown store ${row.store}`);
-  const memoryId = row.memory_id ?? (await readFile(ctx.client, storeId, row.path))?.id;
-  if (memoryId) await forgetMemory(ctx.client, storeId, memoryId);
-  if (row.kind === "skill") await rebuildSkillIndex(ctx.client, storeId);
+  const memoryId = row.memory_id ?? (await readFile(ctx.brain, storeId, row.path))?.id;
+  if (memoryId) await forgetMemory(ctx.brain, storeId, memoryId);
+  if (row.kind === "skill") await rebuildSkillIndex(ctx.brain, storeId);
   await updateRow(ctx.db, id, { status: "forgotten", content: null, prev_content: null });
   return { ...row, status: "forgotten", content: null, prev_content: null };
 }
 
-export async function listLearning(db: D1Database, limit = 100, status?: string): Promise<LearningRow[]> {
+export async function listLearning(db: Db, limit = 100, status?: string): Promise<LearningRow[]> {
   const q = status
     ? db.prepare("SELECT * FROM learning WHERE status = ? ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(status, limit)
     : db.prepare("SELECT * FROM learning ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(limit);
@@ -287,7 +291,7 @@ export async function listLearning(db: D1Database, limit = 100, status?: string)
 export const ROLLBACK_MIN_USES = 5;
 export const ROLLBACK_MARGIN = 0.15;
 
-export async function recordSkillUses(db: D1Database, messageId: string, uses: { skill: string; versionId: string }[]): Promise<void> {
+export async function recordSkillUses(db: Db, messageId: string, uses: { skill: string; versionId: string }[]): Promise<void> {
   for (const u of uses) {
     const r = await db
       .prepare("INSERT OR IGNORE INTO skill_uses (message_id, skill, version_id) VALUES (?, ?, ?)")
@@ -356,17 +360,17 @@ export async function maybeRollback(ctx: Ctx, skill: string, versionId: string):
   if (!prev || prev.uses < 3) return false;
   if (successRate(cur) + ROLLBACK_MARGIN >= successRate(prev)) return false;
 
-  const skills = await ensureStore(ctx.client, ctx.db, "skills");
+  const skills = await ensureStore(ctx.brain, "skills");
   const path = `/${skill}.md`;
-  const current = await readFile(ctx.client, skills.id, path);
+  const current = await readFile(ctx.brain, skills.id, path);
   if (!current || current.versionId !== versionId) return false; // already changed since
-  const old = await ctx.client.beta.memoryStores.memoryVersions.retrieve(cur.prev_version_id, { memory_store_id: skills.id });
-  if (!old.content) return false;
+  const old = await getVersion(ctx.brain, cur.prev_version_id);
+  if (!old?.content) return false;
   const parsed = parseSkill(old.content);
   const reason = `v${(parseSkill(current.content)?.changelog.length ?? 0)} success ${(successRate(cur) * 100).toFixed(0)}% over ${cur.uses} uses vs ${(successRate(prev) * 100).toFixed(0)}% before; restored previous version`;
   const content = parsed ? renderSkill(parsed, [...parsed.changelog, `rollback: ${reason}`]) : old.content;
-  const { file } = await writeFile(ctx.client, skills.id, path, content);
-  await rebuildSkillIndex(ctx.client, skills.id);
+  const { file } = await writeFile(ctx.brain, skills.id, path, content);
+  await rebuildSkillIndex(ctx.brain, skills.id);
   // the restored text starts a fresh stats row, linked to the version it replaced
   await ctx.db
     .prepare("INSERT OR IGNORE INTO skill_stats (skill, version_id, prev_version_id, created_at) VALUES (?, ?, ?, ?)")
@@ -458,11 +462,11 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
     const b = await getBot(ctx.db, id);
     if (b) bots.push(b.bot);
   }
-  const digest = await buildDigest(ctx.client, ctx.db, undefined, input.chatId);
+  const digest = await buildDigest(ctx.brain, undefined, input.chatId);
   const botMem: string[] = [];
   for (const b of bots) {
-    const store = await ensureStore(ctx.client, ctx.db, "bot", b.id);
-    const files = await listFiles(ctx.client, store.id, "/");
+    const store = await ensureStore(ctx.brain, "bot", b.id);
+    const files = await listFiles(ctx.brain, store.id, "/");
     botMem.push(`### ${b.name} (${b.role})\n` + (files.filter((f) => !f.path.startsWith("/skill-drafts/")).map((f) => `#### ${f.path}\n${f.content}`).join("\n") || "(empty)"));
   }
   let transcript = input.transcript;
@@ -552,7 +556,7 @@ export async function consolidateAll(ctx: Ctx, maxStores = 10): Promise<number> 
     .filter((s) => s.name !== "skills");
   let changed = 0;
   for (const s of stores.slice(0, maxStores)) {
-    const files = (await listFiles(ctx.client, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
+    const files = (await listFiles(ctx.brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
     const size = files.reduce((n, f) => n + f.content.length, 0);
     if (files.length < 3 && size < 3000) continue;
     const res = await ctx.client.messages.create({
@@ -593,43 +597,40 @@ function storeTarget(name: string): { store: "you" | "team" | "bot"; botId?: str
   return null;
 }
 
-// ---------- cloud runs: pick up what the bots learned in the sandbox ----------
+// ---------- cloud runs: pick up what the bots learned on the machine ----------
 
 /**
- * After a cloud session goes idle: log every memory version the bots wrote (so it shows in the
+ * After a cloud run: record every memory file the bots wrote under /mnt/memory (so it shows in the
  * Learning feed and can be undone), forget anything that looks like a secret, and turn skill
  * drafts into skill proposals.
  */
-export async function ingestCloudLearning(ctx: Ctx, args: { chatId: string; since: string; storeNames: string[]; botIds: string[] }): Promise<number> {
+export async function ingestCloudLearning(ctx: Ctx, args: { chatId: string; storeNames: string[]; botIds: string[] }): Promise<number> {
   let n = 0;
   for (const name of args.storeNames) {
+    if (name === "skills") continue;
     const storeId = await storeIdByName(ctx.db, name);
-    if (!storeId || name === "skills") continue;
+    if (!storeId) continue;
     const ownerBot = name.startsWith("bot-") ? args.botIds.find((id) => `bot-${slug(id)}` === name) : undefined;
-    for await (const v of ctx.client.beta.memoryStores.memoryVersions.list(storeId, { "created_at[gte]": args.since })) {
-      const full = await ctx.client.beta.memoryStores.memoryVersions.retrieve(v.id, { memory_store_id: storeId });
-      const path = full.path ?? "";
-      if (path.startsWith("/skill-drafts/")) continue;
-      const content = full.content ?? null;
-      if (content && findSecret(content)) {
-        await forgetMemory(ctx.client, storeId, full.memory_id);
-        await insertRow(ctx.db, { id: newId("lrn"), bot_id: ownerBot ?? null, chat_id: args.chatId, source: "cloud", kind: "memory", action: "upsert", store: name, path, content: null, prev_content: null, memory_id: full.memory_id, version_id: v.id, reason: "removed: looked like a secret", status: "forgotten", created_at: nowIso() });
+    for (const c of await syncStore(ctx.brain, storeId)) {
+      if (c.path.startsWith("/skill-drafts/")) continue;
+      if (c.content && findSecret(c.content)) {
+        await forgetMemory(ctx.brain, storeId, c.memoryId);
+        await insertRow(ctx.db, { id: newId("lrn"), bot_id: ownerBot ?? null, chat_id: args.chatId, source: "cloud", kind: "memory", action: "upsert", store: name, path: c.path, content: null, prev_content: null, memory_id: c.memoryId, version_id: c.versionId, reason: "removed: looked like a secret", status: "forgotten", created_at: nowIso() });
         continue;
       }
-      const prev = await previousContent(ctx, storeId, full.memory_id, v.id);
       const row: LearningRow = {
         id: newId("lrn"),
         bot_id: ownerBot ?? null,
         chat_id: args.chatId,
         source: "cloud",
         kind: "memory",
-        action: full.operation === "deleted" ? "delete" : "upsert",
+        action: c.operation === "deleted" ? "delete" : "upsert",
         store: name,
-        path,
-        content,
-        prev_content: prev,
-        memory_id: full.memory_id,
-        version_id: v.id,
+        path: c.path,
+        content: c.content,
+        prev_content: c.prevContent,
+        memory_id: c.memoryId,
+        version_id: c.versionId,
         reason: "written during a cloud run",
         status: "applied",
         created_at: nowIso(),
@@ -641,25 +642,15 @@ export async function ingestCloudLearning(ctx: Ctx, args: { chatId: string; sinc
   }
   // skill drafts -> proposals (policy decides auto vs ask)
   for (const botId of args.botIds) {
-    const store = await ensureStore(ctx.client, ctx.db, "bot", botId);
-    for (const f of await listFiles(ctx.client, store.id, "/skill-drafts/")) {
+    const store = await ensureStore(ctx.brain, "bot", botId);
+    for (const f of await listFiles(ctx.brain, store.id, "/skill-drafts/")) {
       const s = parseSkill(f.content);
       if (s) {
         await applyOp(ctx, { kind: "skill", name: s.name, description: s.description, whenToUse: s.whenToUse, body: s.body, changelog: "drafted during a cloud run", action: "create", reason: `drafted by bot in chat ${args.chatId}`, botId, chatId: args.chatId }, "cloud");
         n++;
       }
-      await deleteFile(ctx.client, store.id, f.path);
+      await deleteFile(ctx.brain, store.id, f.path);
     }
   }
   return n;
-}
-
-async function previousContent(ctx: Ctx, storeId: string, memoryId: string, versionId: string): Promise<string | null> {
-  const versions: { id: string; created_at: string }[] = [];
-  for await (const v of ctx.client.beta.memoryStores.memoryVersions.list(storeId, { memory_id: memoryId })) versions.push({ id: v.id, created_at: v.created_at });
-  versions.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const i = versions.findIndex((v) => v.id === versionId);
-  if (i <= 0) return null;
-  const prev = await ctx.client.beta.memoryStores.memoryVersions.retrieve(versions[i - 1].id, { memory_store_id: storeId });
-  return prev.operation === "deleted" ? null : prev.content ?? null;
 }

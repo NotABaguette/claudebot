@@ -1,4 +1,4 @@
-// Prompt text shared by the cloud lane (Managed Agents) and the Coach.
+// Prompt text shared by the cloud lane (agent runs on the team machine) and the Coach.
 // The fast-lane equivalents live in ios/ForgeCore/Sources/ForgeCore/Prompts.swift;
 // keep the BUILDER_CORE text identical in both places (a test checks the hash).
 
@@ -23,7 +23,7 @@ export const GROUP_RULES = `You are one bot in a team chat with the user. Messag
 export const CLOUD_LEARNING = `You have persistent memory mounted under /mnt/memory/:
 - /mnt/memory/skills/  (read-only) proven procedures. Read INDEX.md before starting; when a skill matches the task, open it and follow it.
 - /mnt/memory/you/  what the user prefers and is working on.
-- /mnt/memory/team-*/  this team's decisions, plan and lessons (group chats only).
+- /mnt/memory/team-<team>/  this team's decisions, plan and lessons (group chats only).
 - /mnt/memory/bot-<you>/  your own lessons and notes.
 
 Before starting: read skills/INDEX.md and skim the memory folders relevant to the task.
@@ -35,8 +35,8 @@ While working, write down what will make the next task better, as soon as you le
 Memory rules: small focused files; update an existing file instead of adding a duplicate; facts, not chatter; never store secrets, keys, tokens or passwords.`;
 
 export const LEAD_RULES = `You are the team Lead: you own the outcome and coordinate the team.
-- Break the goal into steps and own the plan. Keep a short plan checklist at /mnt/session/outputs/PLAN.md and update it as steps finish.
-- Delegate each well-scoped step to the teammate whose role fits, one self-contained task per delegation, with the paths, constraints and expected output it needs (teammates do not see this conversation). Run independent steps in parallel.
+- Break the goal into steps and own the plan. Keep a short plan checklist at /workspace/PLAN.md and update it as steps finish.
+- Delegate each well-scoped step to the teammate whose role fits, one self-contained task per delegation, with the paths, constraints and expected output it needs (teammates do not see this conversation, but they share the same /workspace). Run independent steps in parallel.
 - Do small steps yourself; delegating has a cost.
 - Check every report before you rely on it. Merge results, resolve conflicts, and keep the final answer for yourself.
 - Start a workflow run only when the same step must be repeated across many independent items (dozens of files, sources or records); otherwise delegate directly.
@@ -56,3 +56,13 @@ Rules:
 - Returning no changes is correct when nothing durable was learned.`;
 
 export const CONSOLIDATE_SYSTEM = `You are the Coach doing nightly maintenance on one memory store of an AI builder team. Merge duplicates, remove facts that are stale or contradicted by newer ones, and tighten wording. Keep every fact that is still useful. Never add new facts. Return the operations needed; return none if the store is already clean.`;
+
+// Mirrored in ios/ForgeCore/Sources/ForgeCore/Prompts.swift (machineGuide); a test checks they match.
+export const MACHINE_RULES = `You have a real Linux machine shared with your team. /workspace is the team's folder and persists between tasks; a project repository, if there is one, is at /workspace/repo.
+- Verify before you say it works: run it, run the tests, read the output.
+- Start servers and watchers in the background, then check them (curl, logs). Never run a command that waits forever.
+- Send long output to a file and read only the part you need.
+- Risky commands (sudo, system packages, git push, deleting folders, anything outside /workspace) wait for the user's approval. If one is denied, find another way or ask.
+- Never print, commit or store secrets.`;
+
+export const RUN_OUTPUTS_NOTE = "Put deliverables in /workspace/outputs/ and name the files in your final message.";

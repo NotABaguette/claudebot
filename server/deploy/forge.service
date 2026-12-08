@@ -1,0 +1,20 @@
+[Unit]
+Description=Forge server (bots, team machines, memory, routines)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/forge/forge.env
+WorkingDirectory=/opt/forge/server
+ExecStart=/usr/bin/node /opt/forge/server/dist/main.js
+Restart=always
+RestartSec=3
+# Needs the Docker socket to manage team machines (Docker access is root-equivalent).
+User=root
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+{
+  "name": "forge-server",
+  "version": "2.0.0",
+  "description": "Forge server: runs your bots, team machines, memory and routines on your own VPS",
+  "type": "module",
+  "private": true,
+  "bin": { "forge-server": "dist/main.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "start": "node dist/main.js",
+    "dev": "node --experimental-strip-types src/main.ts"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@anthropic-ai/sdk": "^1.18.0",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "node-pty": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
