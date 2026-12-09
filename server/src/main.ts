@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 import Anthropic from "@anthropic-ai/sdk";
-import { gatewayFetch } from "./gateway.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { failInterruptedRuns } from "./agents.ts";
 import { Approvals } from "./approvals.ts";
 import { Brain } from "./brain.ts";
 import { type Ctx, newBus } from "./context.ts";
@@ -16,6 +14,8 @@ import { envFromProcess, loadEnvFile } from "./env.ts";
 import { isAuthorized } from "./http.ts";
 import { handle } from "./index.ts";
 import { DockerRuntime, LocalRuntime, type Runtime } from "./machine.ts";
+import { Meter, meteredFetch } from "./meter.ts";
+import { dispatch, installRuntime, requeueInterrupted } from "./queue.ts";
 import { startScheduler } from "./routines.ts";
 import { RunTokens, forwardModelCall } from "./runproxy.ts";
 import { teamBox } from "./team.ts";
@@ -143,16 +143,18 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const bus = newBus();
   const pending = new Set<Promise<unknown>>();
   const internalPort = Number(process.env.FORGE_INTERNAL_PORT ?? (opts.port === 0 ? 0 : 8788));
+  const meter = new Meter(db, bus, env);
   const ctx: Ctx = {
     env,
     db,
     // every call goes through the gateway, which reads the live provider settings (Anthropic or OpenAI-compatible)
-    client: new Anthropic({ apiKey: "via-gateway", baseURL: "http://model-gateway.invalid", fetch: gatewayFetch(() => env), maxRetries: 2 }),
+    client: new Anthropic({ apiKey: "via-gateway", baseURL: "http://model-gateway.invalid", fetch: meteredFetch(() => env, meter), maxRetries: 2 }),
     brain: new Brain(join(dataDir, "brain"), db),
     runtime,
     approvals: new Approvals(db, env, bus),
     bus,
     runTokens: new RunTokens(),
+    meter,
     agentBin,
     internalUrl: "",
     defer: (p) => {
@@ -161,13 +163,15 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     },
   };
   await ctx.approvals.expireStale();
-  const interrupted = await failInterruptedRuns(ctx);
-  if (interrupted) console.log(`${interrupted} run(s) were interrupted by a restart`);
+  const interrupted = await requeueInterrupted(ctx);
+  if (interrupted.requeued) console.log(`${interrupted.requeued} run(s) interrupted by a restart will resume`);
+  if (interrupted.failed) console.log(`${interrupted.failed} run(s) were interrupted too many times and failed`);
+  installRuntime(ctx);
 
   // internal listener: only the model proxy, only per-run tokens
   const internal = createServer(async (req, res) => {
     const request = toRequest(req, res, "http://internal");
-    await sendResponse(res, await forwardModelCall(env, ctx.runTokens, request).catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
+    await sendResponse(res, await forwardModelCall(env, ctx.runTokens, request, meter).catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
   });
   await new Promise<void>((r) => internal.listen(internalPort, internalHost, r));
   const ia = internal.address();
@@ -204,6 +208,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const a = server.address();
   const url = `http://${host}:${typeof a === "object" && a ? a.port : port}`;
   const stopScheduler = startScheduler(ctx);
+  void dispatch(ctx); // resume what the restart interrupted, start what was queued
   console.log(`Forge server on ${url} (runtime: ${runtime.kind}, data: ${dataDir})`);
   return {
     ctx,

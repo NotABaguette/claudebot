@@ -45,6 +45,25 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(health.provider?.kind, before.kind)
     }
 
+    func testSafetyLimitsAndKillSwitch() async throws {
+        let before = try await client.spend()
+        let saved = try await client.setLimits(SpendLimits(dailyUsd: 42, hourlyUsd: before.limits.hourlyUsd, maxConcurrentRuns: 2))
+        XCTAssertEqual(saved.limits.dailyUsd, 42)
+        XCTAssertEqual(saved.limits.maxConcurrentRuns, 2)
+        try await client.setLimits(before.limits)
+
+        _ = try await client.stopAll()
+        let halted = try await client.health()
+        XCTAssertEqual(halted.halted, true)
+        try await client.resumeAll()
+        let resumed = try await client.health()
+        XCTAssertEqual(resumed.halted, false)
+        let data = try await client.auditCSV()
+        let csv = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(csv.hasPrefix("id,at,actor,action"), csv)
+        XCTAssertTrue(csv.contains("kill_switch.on"))
+    }
+
     func testApiKeyIsCheckedBeforeSaving() async throws {
         do {
             try await client.setApiKey("not-a-key")

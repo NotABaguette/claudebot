@@ -335,6 +335,28 @@ What it doesn't cover:
 - **The token is visible inside the team machines**, unlike the API key, because Claude Code runs there. Anything a bot runs can read it. Revoke it from your claude.ai settings if a machine was compromised.
 - Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; a run that hits a limit fails with Claude Code's message.
 
+## Safety: spend caps, the queue, the kill switch
+
+**Spend caps.** Every model call the server makes or forwards is priced and written to a ledger: chat, background runs, loops, the Coach and reviews. In **Settings → Safety** you set a cap for the last hour (default $5) and the last 24 hours (default $20); 0 means no cap.
+- When a cap is reached, model calls are refused with a clear message, running work stops with status "budget", and scheduled work is skipped.
+- Work resumes by itself once the window's spend drops, or when you raise the cap.
+- Runs on your Claude subscription are shown separately at API prices and don't count toward the caps.
+- With another provider the prices are Claude's, so treat them as estimates.
+- Defaults can also be set in `forge.env`: `FORGE_DAILY_SPEND_USD`, `FORGE_HOURLY_SPEND_USD`, `FORGE_MAX_CONCURRENT_RUNS`.
+
+**The queue.** At most 3 background runs and loops work at once (Settings → Safety → Runs at once). The rest wait as "queued". What you start beats triggered work, which beats scheduled work.
+
+**Surviving restarts.** A server restart or update no longer kills work. Runs and loops that were working go back on the queue and resume from their saved session, told to check what's already done first. A run interrupted twice is marked failed, so it can't loop forever. Approvals that were pending are asked again.
+
+**Messaging a busy run.** In a run's view, **Send** has three choices while it works:
+- **Send after this step** (default): picked up when the current step ends.
+- **Interrupt and send**: the current step stops now and your message becomes the next request.
+- **Steer**: the same, framed as a course correction that keeps what's done.
+
+**The kill switch.** **Settings → Safety → Stop everything** stops every run and loop, running or queued, and pauses schedules and triggers until you tap **Resume**. Chat keeps working.
+
+**Audit log.** The server records who did what: every command and file change by a bot (allowed, approved or denied), approvals, settings changes (never the secret values), the kill switch and spend caps. **Export audit log** shares it as CSV; the API also serves `GET /audit?format=jsonl`.
+
 ## Cost notes
 
 - **Chat cost** depends on reply length and mode. Fast costs a small fraction of Deep. Commands a bot runs add their (trimmed) output to the conversation.

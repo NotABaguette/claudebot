@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Env } from "./env.ts";
-import { callProvider } from "./gateway.ts";
 import { safeEqual } from "./http.ts";
+import { type Meter, meteredCall } from "./meter.ts";
 
 /**
  * Team machines never hold the API key. An agent run gets a short-lived token instead and talks to
@@ -42,7 +42,7 @@ const ALLOWED = [/^\/v1\/messages$/, /^\/v1\/messages\/count_tokens$/, /^\/v1\/m
 const PASS_HEADERS = ["content-type", "anthropic-version", "anthropic-beta", "accept", "x-stainless-helper-method"];
 
 /** Handle a request on the internal listener: /v1/* with a run token. */
-export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request): Promise<Response> {
+export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request, meter?: Meter): Promise<Response> {
   const url = new URL(req.url);
   const token = req.headers.get("x-api-key") ?? /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
   const grant = tokens.check(token);
@@ -53,7 +53,7 @@ export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
-  const upstream = await callProvider(env, url.pathname + url.search, {
+  const upstream = await meteredCall(env, meter, { source: grant.runId.startsWith("loop_") ? "loop" : "run", runId: grant.runId, chatId: grant.chatId }, url.pathname + url.search, {
     method: req.method,
     headers,
     body: req.method === "GET" || req.method === "HEAD" ? undefined : await req.text(),

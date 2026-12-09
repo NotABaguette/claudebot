@@ -61,6 +61,18 @@ final class BackendTests: XCTestCase {
         XCTAssertNil(try BackendClient.decoder.decode(Health.self, from: Data(#"{"ok":true,"apiKey":false,"push":false}"#.utf8)).provider)
     }
 
+    func testDecodesSafetyAndNotices() throws {
+        let health = #"{"ok":true,"apiKey":true,"push":false,"halted":true,"spend":{"hourUsd":1.234,"dayUsd":0.004,"subscriptionDayUsd":0,"limits":{"dailyUsd":20,"hourlyUsd":0,"maxConcurrentRuns":3},"blocked":null}}"#
+        let h = try BackendClient.decoder.decode(Health.self, from: Data(health.utf8))
+        XCTAssertEqual(h.halted, true)
+        XCTAssertEqual(h.spend?.hourLine, "$1.23")
+        XCTAssertEqual(h.spend?.dayLine, "<$0.01 of $20.00")
+        XCTAssertNil(h.spend?.blocked)
+        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":9,"chatId":null,"kind":"notice","data":{"id":"cap_1","text":"The hourly spend cap ($5) is reached."},"at":"2026-12-09T00:00:00Z"}]"#.utf8))
+        XCTAssertEqual(FeedMapper.map(rows, bots: []), [.notice(id: "cap_1", text: "The hourly spend cap ($5) is reached.")])
+        XCTAssertEqual(ReplyMode.allCases.map(\.rawValue), ["queue", "interrupt", "steer"])
+    }
+
     func testBotEncodesLikeBackendRecord() throws {
         let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
         let json = try JSONValue.parse(BackendClient.encoder.encode(bot))

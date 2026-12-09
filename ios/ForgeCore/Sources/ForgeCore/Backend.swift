@@ -109,6 +109,10 @@ public struct Health: Decodable, Sendable {
     public var provider: ProviderInfo?
     /// Claude Code on the team machines uses your Claude subscription.
     public var subscription: Bool?
+    /// The kill switch is on: background work is stopped until you resume it.
+    public var halted: Bool?
+    /// Model spend against the caps.
+    public var spend: SpendStatus?
     /// The machine runtime as the server reports it, e.g. `{runtime: "docker", ok: true, teams: 2, running: 1}`.
     public var machine: JSONValue?
 

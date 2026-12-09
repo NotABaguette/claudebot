@@ -151,6 +151,8 @@ public enum FeedMapper {
         case learning(id: String, status: String)
         /// A risky command or file change waiting for Allow/Deny (or its outcome), from chat or a cloud run.
         case machineApproval(chatId: String, id: String, runId: String?, bot: String?, command: String, reason: String, status: String)
+        /// A server-wide notice, e.g. a spend cap was reached.
+        case notice(id: String, text: String)
     }
 
     public static func map(_ rows: [FeedRow], bots: [Bot]) -> [Effect] {
@@ -163,6 +165,9 @@ public enum FeedMapper {
             let date = iso.date(from: row.at) ?? ISO8601DateFormatter().date(from: row.at) ?? Date()
             if row.kind == "learning" {
                 return .learning(id: d["id"]?.string ?? "", status: d["status"]?.string ?? "")
+            }
+            if row.kind == "notice" {
+                return .notice(id: d["id"]?.string ?? "notice-\(row.seq)", text: d["text"]?.string ?? "")
             }
             guard let chatId = row.chatId else { return nil }
             switch row.kind {

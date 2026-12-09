@@ -91,21 +91,35 @@ struct CloudRunView: View {
     @State private var status = "running"
     @State private var reply = ""
     @State private var answered: Set<String> = []
+    @State private var mode: ReplyMode = .queue
 
     var body: some View {
         List {
             ForEach(items) { item in row(item) }
             if status == "running" {
                 HStack { ProgressView(); Text("Working…").foregroundStyle(.secondary) }
+            } else if status == "queued" {
+                HStack { Image(systemName: "hourglass"); Text("Queued: starts when a slot is free").foregroundStyle(.secondary) }
             }
         }
         .listStyle(.plain)
         .safeAreaInset(edge: .bottom) {
-            if status == "waiting" || status == "done" {
+            if ["waiting", "done", "running", "queued"].contains(status) {
                 HStack {
-                    TextField("Reply to the team", text: $reply)
+                    TextField(status == "running" ? "Message while it works" : "Reply to the team", text: $reply)
                         .textFieldStyle(.roundedBorder)
-                    Button("Send") { send() }.disabled(reply.isEmpty)
+                    if status == "running" {
+                        Menu {
+                            ForEach(ReplyMode.allCases, id: \.self) { m in
+                                Button(m.label) { mode = m; send() }
+                            }
+                        } label: {
+                            Text("Send")
+                        } primaryAction: { send() }
+                        .disabled(reply.isEmpty)
+                    } else {
+                        Button("Send") { send() }.disabled(reply.isEmpty)
+                    }
                 }
                 .padding()
                 .background(.bar)
@@ -115,7 +129,7 @@ struct CloudRunView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            if status == "running" {
+            if status == "running" || status == "queued" {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Stop", role: .destructive) { Task { try? await model.client?.stop(runId: runId) } }
                 }
@@ -130,6 +144,8 @@ struct CloudRunView: View {
         case "waiting": return "Needs you"
         case "failed", "stream_error": return "Failed"
         case "budget": return "Budget reached"
+        case "queued": return "Queued"
+        case "stopped": return "Stopped"
         default: return "Running on your server"
         }
     }
@@ -178,6 +194,8 @@ struct CloudRunView: View {
         case "waiting": return "⏸ Waiting for you"
         case "budget": return "💸 Stopped at budget"
         case "failed": return "❌ Failed"
+        case "queued": return "⏳ Queued"
+        case "stopped": return "⏹ Stopped"
         default: return s ?? ""
         }
     }
@@ -194,7 +212,7 @@ struct CloudRunView: View {
             } catch {
                 if Task.isCancelled { return }
             }
-            if ["done", "failed", "budget", "waiting"].contains(status) { return }
+            if ["done", "failed", "budget", "waiting", "stopped", "limit"].contains(status) { return }
             try? await Task.sleep(for: .seconds(2))
         }
     }
@@ -211,10 +229,13 @@ struct CloudRunView: View {
 
     private func send() {
         let text = reply
+        let how = mode
         reply = ""
+        mode = .queue
         Task {
             do {
-                try await model.client?.reply(runId: runId, text: text)
+                if status == "running" { try await model.client?.reply(runId: runId, text: text, mode: how) }
+                else { try await model.client?.reply(runId: runId, text: text) }
                 status = "running"
                 await follow()
             } catch { model.show(error) }

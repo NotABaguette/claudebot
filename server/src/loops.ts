@@ -21,6 +21,8 @@ import {
   untrack,
 } from "./agents.ts";
 import { MASTER_MODEL, MASTER_PRICE } from "./models.ts";
+import { tagHeaders } from "./meter.ts";
+import { dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
 
 /**
@@ -155,7 +157,14 @@ export async function startLoop(ctx: Ctx, input: StartLoopInput): Promise<{ runI
 function launch(ctx: Ctx, runId: string): void {
   const a: Active = { abort: new AbortController(), queue: [] };
   track(runId, a);
-  ctx.defer(driveLoop(ctx, runId, a));
+  ctx.defer(driveLoop(ctx, runId, a).finally(() => dispatch(ctx)));
+}
+
+/** Called by the queue for a loop it requeued after a restart: carry on from the saved state. */
+export async function launchLoop(ctx: Ctx, runId: string): Promise<void> {
+  await loadLoop(ctx, runId);
+  await emit(ctx, runId, { id: newId("go"), kind: "status", status: "running", at: nowIso() });
+  launch(ctx, runId);
 }
 
 /** The user steers the loop. The Master reads it at its next review (or when a paused loop resumes). */
@@ -242,7 +251,7 @@ async function driveLoop(ctx: Ctx, runId: string, a: Active): Promise<void> {
     while (true) {
       l = await loadLoop(ctx, runId);
       if (a.abort.signal.aborted) {
-        status = "stopped";
+        status = a.reason ?? "stopped";
         break;
       }
       if (l.paused) {
@@ -277,7 +286,7 @@ async function driveLoop(ctx: Ctx, runId: string, a: Active): Promise<void> {
       await saveLoop(ctx, runId, { spent_usd: l.spent_usd + workerCost });
       l.spent_usd += workerCost;
       if (a.abort.signal.aborted) {
-        status = "stopped";
+        status = a.reason ?? "stopped";
         break;
       }
 
@@ -301,7 +310,7 @@ async function driveLoop(ctx: Ctx, runId: string, a: Active): Promise<void> {
       }
     }
   } catch (e) {
-    status = a.abort.signal.aborted ? "stopped" : "failed";
+    status = a.abort.signal.aborted ? a.reason ?? "stopped" : "failed";
     if (!a.abort.signal.aborted) {
       console.error("loop failed", runId, e);
       await emit(ctx, runId, { id: newId("err"), kind: "status", status: "failed", text: String((e as Error).message ?? e).slice(0, 500), at: nowIso() });
@@ -515,7 +524,7 @@ async function master(ctx: Ctx, runId: string, l: LoopRow, roster: Member[], set
     output_config: { effort: "medium", format: { type: "json_schema", schema: MASTER_SCHEMA as unknown as Record<string, unknown> } },
     system: MASTER_SYSTEM,
     messages: [{ role: "user", content: parts.join("\n\n") }],
-  });
+  }, { headers: tagHeaders({ source: "loop", runId, chatId: setup.chat.id }) });
   const u = (res.usage ?? {}) as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
   const cost =
     ((u.input_tokens ?? 0) * MASTER_PRICE.input +

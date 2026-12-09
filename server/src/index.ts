@@ -16,6 +16,8 @@ import { ANTHROPIC_URL, callProvider, checkProviderUrl, providerOf } from "./gat
 import { MODES } from "./models.ts";
 import { type RoutineInput, createRoutine, deleteRoutine, listRoutines, runRoutineNow, setRoutinePaused } from "./routines.ts";
 import { teamBox } from "./team.ts";
+import { audit, auditCsv, auditRows } from "./audit.ts";
+import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 
 type Handler = (args: { req: Request; ctx: Ctx; params: Record<string, string>; url: URL }) => Promise<Response>;
 
@@ -42,6 +44,8 @@ route("GET", "/health", async ({ ctx }) => {
     apiKey: !!ctx.env.ANTHROPIC_API_KEY,
     provider: { kind: p.kind, host: hostOf(p.baseUrl), models: p.models },
     subscription: !!ctx.env.CLAUDE_CODE_OAUTH_TOKEN,
+    halted: await isHalted(ctx),
+    spend: await spendView(ctx),
     push: !!ctx.env.APNS_KEY_P8,
     selfHosted: true,
     machine: await ctx.runtime.status(),
@@ -80,6 +84,7 @@ route("PUT", "/settings/api-key", async ({ req, ctx }) => {
   saveEnvValue(file, "MODEL_BASE_URL", base);
   saveEnvValue(file, "MODEL_API_KEY", k);
   Object.assign(ctx.env, { MODEL_PROVIDER: "anthropic", ANTHROPIC_BASE_URL: base, ANTHROPIC_API_KEY: k });
+  await audit(ctx.db, { actor: "app", action: "settings.api_key", target: hostOf(base) });
   return json({ ok: true, apiKey: true });
 });
 
@@ -128,6 +133,7 @@ route("PUT", "/settings/provider", async ({ req, ctx }) => {
   saveEnvValue(file, "MODEL_BUILD", models.build);
   saveEnvValue(file, "MODEL_DEEP", models.deep);
   Object.assign(ctx.env, candidate);
+  await audit(ctx.db, { actor: "app", action: "settings.provider", target: hostOf(baseUrl), detail: { kind: b.kind, models, newKey: !!key } });
   return json(providerView(ctx));
 });
 
@@ -142,11 +148,13 @@ route("PUT", "/settings/subscription", async ({ req, ctx }) => {
   if (!/^sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,500}$/.test(t)) bad("that doesn't look like a token from `claude setup-token` (sk-ant-oat01-…)");
   saveEnvValue(configFile(ctx), "CLAUDE_CODE_OAUTH_TOKEN", t);
   ctx.env.CLAUDE_CODE_OAUTH_TOKEN = t;
+  await audit(ctx.db, { actor: "app", action: "settings.subscription.set" });
   return json(providerView(ctx));
 });
 route("DELETE", "/settings/subscription", async ({ ctx }) => {
   saveEnvValue(configFile(ctx), "CLAUDE_CODE_OAUTH_TOKEN", "");
   ctx.env.CLAUDE_CODE_OAUTH_TOKEN = undefined;
+  await audit(ctx.db, { actor: "app", action: "settings.subscription.remove" });
   return json(providerView(ctx));
 });
 
@@ -181,14 +189,15 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
 // ---- cloud runs (agent sessions on the team machine) ----
 route("POST", "/runs", async ({ req, ctx }) => {
   needAgentAuth(ctx);
+  await notHalted(ctx);
   return json(await startRun(ctx, await readJson<StartRunInput>(req)));
 });
 route("GET", "/runs/:id/stream", async ({ req, ctx, params }) => streamRun(ctx, params.id, req.signal));
 route("POST", "/runs/:id/reply", async ({ req, ctx, params }) => {
-  const { text } = await readJson<{ text: string }>(req);
+  const { text, mode } = await readJson<{ text: string; mode?: string }>(req);
   if (params.id.startsWith("loop_")) return json(await steerLoop(ctx, params.id, text ?? "")); // a reply to a loop is a steer
-  await replyToRun(ctx, params.id, text ?? "");
-  return json({ ok: true });
+  if (mode !== undefined && mode !== "queue" && mode !== "interrupt" && mode !== "steer") bad('mode must be "queue", "interrupt" or "steer"');
+  return json({ ok: true, ...(await replyToRun(ctx, params.id, text ?? "", mode)) });
 });
 route("POST", "/runs/:id/confirm", async ({ req, ctx, params }) => {
   const { toolUseId, allow } = await readJson<{ toolUseId: string; allow: boolean }>(req);
@@ -205,6 +214,7 @@ route("POST", "/runs/:id/stop", async ({ ctx, params }) => {
 // ---- loop mode: a Master drives the workers in loops until the goal is met ----
 route("POST", "/loops", async ({ req, ctx }) => {
   needKey(ctx);
+  await notHalted(ctx);
   return json(await startLoop(ctx, await readJson<StartLoopInput>(req)));
 });
 route("GET", "/loops/:id", async ({ ctx, params }) => json(await loopView(ctx, params.id)));
@@ -215,6 +225,7 @@ route("POST", "/loops/:id/steer", async ({ req, ctx, params }) => {
 route("POST", "/loops/:id/pause", async ({ ctx, params }) => json(await pauseLoop(ctx, params.id)));
 route("POST", "/loops/:id/resume", async ({ req, ctx, params }) => {
   needKey(ctx);
+  await notHalted(ctx);
   const body = await readJson<{ extraLoops?: number; extraBudgetUsd?: number }>(req).catch(() => ({}));
   return json(await resumeLoop(ctx, params.id, body));
 });
@@ -240,6 +251,7 @@ route("PATCH", "/routines/:id", async ({ req, ctx, params }) => {
 });
 route("POST", "/routines/:id/run", async ({ ctx, params }) => {
   needAgentAuth(ctx);
+  await notHalted(ctx);
   return json(await runRoutineNow(ctx, params.id));
 });
 route("DELETE", "/routines/:id", async ({ ctx, params }) => {
@@ -383,6 +395,7 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
             return;
           }
         }
+        await audit(ctx.db, { actor: `bot:${name}`, action: "exec", target: command.slice(0, 2000), detail: { chat: params.id, decision: decision.action } });
         const r = await ctx.runtime.shell(box, command, { timeoutS: body.timeoutS, background: body.background, signal: abort.signal, onOutput: (s, data) => send({ type: "output", stream: s, data }) });
         send({ type: "exit", ...r });
       } catch (e) {
@@ -416,6 +429,7 @@ route("POST", "/chats/:id/machine/files/:op", async ({ req, ctx, params }) => {
     const ok = await ctx.approvals.request({ chatId: params.id, botId: body.botId, botName: name, tool: params.op === "write" ? "write_file" : "edit_file", command: virtual, reason: decision.reason }, undefined, req.signal);
     if (!ok) throw new HttpError(403, "the user did not approve this change");
   }
+  await audit(ctx.db, { actor: `bot:${name}`, action: "file_write", target: virtual, detail: { chat: params.id, op: params.op } });
   if (params.op === "write") return json(writeText(target.full, String(body.content ?? "")));
   return json(editText(target.full, String(body.old ?? ""), String(body.new ?? ""), !!body.all));
 });
@@ -435,11 +449,54 @@ route("POST", "/chats/:id/machine/preview", async ({ req, ctx, params, url }) =>
   return json({ url: `${base}/preview/${token}/` });
 });
 
+// ---- safety: spend caps, kill switch, audit ----
+async function spendView(ctx: Ctx) {
+  const t = await ctx.meter.totals();
+  const round = (n: number) => Math.round(n * 10000) / 10000;
+  return { hourUsd: round(t.hourUsd), dayUsd: round(t.dayUsd), subscriptionDayUsd: round(t.notionalDayUsd), limits: await ctx.meter.limits(), blocked: await ctx.meter.blocked() };
+}
+route("GET", "/settings/limits", async ({ ctx }) => json(await spendView(ctx)));
+route("PUT", "/settings/limits", async ({ req, ctx }) => {
+  const b = await readJson<{ dailyUsd?: number; hourlyUsd?: number; maxConcurrentRuns?: number }>(req);
+  for (const k of ["dailyUsd", "hourlyUsd", "maxConcurrentRuns"] as const) {
+    if (b[k] !== undefined && (typeof b[k] !== "number" || !Number.isFinite(b[k]) || b[k]! < 0)) bad(`${k} must be a number ≥ 0`);
+  }
+  const limits = await ctx.meter.setLimits(b);
+  await audit(ctx.db, { actor: "app", action: "settings.limits", detail: limits });
+  return json(await spendView(ctx));
+});
+/** Spend per day and per source, for the last N days. */
+route("GET", "/spend", async ({ ctx, url }) => {
+  const days = Math.max(1, Math.min(Number(url.searchParams.get("days") ?? 7) || 7, 90));
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const rows = (
+    await ctx.db
+      .prepare("SELECT substr(at, 1, 10) AS day, source, notional, ROUND(SUM(usd), 4) AS usd, COUNT(*) AS calls FROM spend WHERE at >= ? GROUP BY day, source, notional ORDER BY day")
+      .bind(since)
+      .all()
+  ).results;
+  return json({ since, rows });
+});
+route("POST", "/control/stop-all", async ({ ctx }) => json({ ok: true, ...(await stopAll(ctx)) }));
+route("POST", "/control/resume", async ({ ctx }) => {
+  await resumeAll(ctx);
+  return json({ ok: true });
+});
+route("GET", "/audit", async ({ ctx, url }) => {
+  const rows = await auditRows(ctx.db, { since: url.searchParams.get("since") ?? undefined, limit: Number(url.searchParams.get("limit") ?? 1000) });
+  const format = url.searchParams.get("format") ?? "json";
+  if (format === "csv") return new Response(auditCsv(rows), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="forge-audit.csv"' } });
+  if (format === "jsonl") return new Response(rows.map((r) => JSON.stringify(r)).join("\n") + "\n", { headers: { "content-type": "application/x-ndjson" } });
+  return json(rows);
+});
+
 // ---- approvals ----
 route("GET", "/approvals", async ({ ctx, url }) => json(await ctx.approvals.list(url.searchParams.get("status") ?? undefined)));
 route("POST", "/approvals/:id", async ({ req, ctx, params }) => {
   const { allow } = await readJson<{ allow: boolean }>(req);
-  return json(await ctx.approvals.decide(params.id, !!allow));
+  const row = await ctx.approvals.decide(params.id, !!allow);
+  await audit(ctx.db, { actor: "app", action: allow ? "approval.allow" : "approval.deny", target: row.command ?? undefined, runId: row.run_id ?? undefined });
+  return json(row);
 });
 /** New and decided approvals as they happen (the app keeps this open while in the foreground). */
 route("GET", "/approvals/stream", async ({ req, ctx }) => {

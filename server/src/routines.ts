@@ -4,6 +4,7 @@ import { cronMatches, parseCron, upcoming, validTimeZone, zonedParts } from "./c
 import { newId } from "./db.ts";
 import { bad, notFound, nowIso } from "./http.ts";
 import { consolidateAll } from "./learning.ts";
+import { dispatch, isHalted } from "./queue.ts";
 
 /** Routines: scheduled runs, fired by this server's own clock. */
 
@@ -82,6 +83,9 @@ export async function listRoutines(ctx: Ctx): Promise<(RoutineRow & { upcoming: 
 /** Called once a minute: fire every routine whose schedule matches this minute (at most once). */
 export async function tick(ctx: Ctx, now = new Date()): Promise<string[]> {
   const fired: string[] = [];
+  if (await isHalted(ctx)) return fired; // the kill switch pauses schedules
+  const capped = await ctx.meter.blocked();
+  if (capped) return fired; // over a spend cap: skip (they run again at their next time)
   const rows = (await ctx.db.prepare("SELECT * FROM routines WHERE paused = 0").all<RoutineRow>()).results;
   for (const r of rows) {
     try {
@@ -105,6 +109,7 @@ export function startScheduler(ctx: Ctx): () => void {
   const everyMinute = () => {
     const now = new Date();
     void tick(ctx, now);
+    void dispatch(ctx); // queued work waiting for a cap or a free slot
     const day = now.toISOString().slice(0, 10);
     if (now.getHours() === 4 && now.getMinutes() === 17 && lastNightly !== day) {
       lastNightly = day;

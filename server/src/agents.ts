@@ -1,5 +1,7 @@
 import { type AgentDefinition, type CanUseTool, type Options, type Query, type SDKMessage, query } from "@anthropic-ai/claude-agent-sdk";
 import { pushAll } from "./apns.ts";
+import { audit } from "./audit.ts";
+import { tagHeaders } from "./meter.ts";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId } from "./db.ts";
 import { bad, notFound, nowIso, slug } from "./http.ts";
@@ -8,6 +10,7 @@ import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES } from "./prompts.ts";
+import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
 
 /**
@@ -217,6 +220,12 @@ export function normalizeSdkMessage(m: SDKMessage, names: NameMaps): FeedItem[] 
 export interface Active {
   abort: AbortController;
   queue: string[];
+  /** Why the run was aborted: "stopped" (default) or "budget" (a spend cap). */
+  reason?: string;
+  /** The current model turn, so a reply can interrupt it without stopping the run. */
+  turn?: AbortController;
+  /** Set when a reply interrupted the turn: the run continues with the queue's first message. */
+  interrupt?: boolean;
 }
 
 const active = new Map<string, Active>();
@@ -227,6 +236,10 @@ export function track(runId: string, a: Active): void {
 }
 export function untrack(runId: string): void {
   active.delete(runId);
+}
+/** Runs and loops working right now. */
+export function activeIds(): string[] {
+  return [...active.keys()];
 }
 
 export async function emit(ctx: Ctx, runId: string, item: FeedItem): Promise<void> {
@@ -259,6 +272,14 @@ export interface StartRunInput {
   budgetUsd?: number;
 }
 
+/** What a queued run needs to start (runs.input). */
+interface QueuedInput {
+  prompt?: string;
+  deliverable?: boolean;
+  budget?: number;
+  restarted?: boolean;
+}
+
 export interface RunRow {
   id: string;
   chat_id: string;
@@ -270,6 +291,13 @@ export interface RunRow {
   session_id: string | null;
   cost_usd: number;
   created_at: string;
+  priority?: number;
+  attempts?: number;
+  input?: string | null;
+  trigger_id?: string | null;
+  score?: number | null;
+  flags?: string | null;
+  outcome?: string | null;
 }
 
 export async function getRun(ctx: Ctx, runId: string): Promise<RunRow> {
@@ -278,21 +306,58 @@ export async function getRun(ctx: Ctx, runId: string): Promise<RunRow> {
   return r;
 }
 
-/** Start a cloud run on the team machine. Returns at once; the work continues in the background. */
-export async function startRun(ctx: Ctx, input: StartRunInput, kind: "run" | "routine" = "run", title?: string): Promise<{ runId: string }> {
+/**
+ * Queue a cloud run on the team machine. Returns at once: the run starts as soon as there is room
+ * (see queue.ts), by priority: what you start beats events, which beat schedules.
+ */
+export async function startRun(
+  ctx: Ctx,
+  input: StartRunInput,
+  kind: "run" | "routine" = "run",
+  title?: string,
+  opts: { priority?: Priority; triggerId?: string } = {},
+): Promise<{ runId: string; status: string }> {
   if (!input.prompt?.trim()) bad("prompt required");
   const setup = await runSetup(ctx, input.chatId, input.botId);
   const runId = newId("run");
   const t = (title ?? input.prompt).slice(0, 120);
+  const queued: QueuedInput = { prompt: input.prompt.trim(), deliverable: !!input.deliverable, budget: budgetUsd(ctx.env, input.budgetUsd) };
+  const priority = PRIORITY[opts.priority ?? (kind === "routine" ? "scheduled" : "interactive")];
   await ctx.db
-    .prepare("INSERT INTO runs (id, chat_id, bot_id, solo_bot_id, kind, status, title, created_at) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)")
-    .bind(runId, input.chatId, setup.primaryBot.id, input.botId ?? null, kind, t, nowIso())
+    .prepare("INSERT INTO runs (id, chat_id, bot_id, solo_bot_id, kind, status, title, created_at, priority, input, trigger_id) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)")
+    .bind(runId, input.chatId, setup.primaryBot.id, input.botId ?? null, kind, t, nowIso(), priority, JSON.stringify(queued), opts.triggerId ?? null)
     .run();
-  await addFeed(ctx.db, input.chatId, "status", { runId, status: "running", title: kind === "routine" ? `Routine: ${t}` : t });
+  await addFeed(ctx.db, input.chatId, "status", { runId, status: "queued", title: kind === "routine" ? `Routine: ${t}` : t });
+  await dispatch(ctx);
+  return { runId, status: (await getRun(ctx, runId)).status };
+}
+
+/** Called by the queue: start (or, after a restart, resume) a run it just claimed. */
+export async function launchQueuedRun(ctx: Ctx, runId: string): Promise<void> {
+  const run = await getRun(ctx, runId);
+  const input = (run.input ? JSON.parse(run.input) : {}) as QueuedInput;
+  const setup = await runSetup(ctx, run.chat_id, run.solo_bot_id ?? undefined);
+  const resumeSession = input.restarted && run.session_id ? run.session_id : undefined;
+  const prompt = resumeSession ? RESTART_PROMPT : input.prompt;
+  if (!prompt) throw new Error("this run has nothing to resume from");
   const a: Active = { abort: new AbortController(), queue: [] };
   active.set(runId, a);
-  ctx.defer(execute(ctx, runId, setup, input.prompt.trim(), { deliverable: !!input.deliverable, budget: budgetUsd(ctx.env, input.budgetUsd) }, a));
-  return { runId };
+  await addFeed(ctx.db, run.chat_id, "status", { runId, status: "running" });
+  if (input.restarted) await emit(ctx, runId, { id: newId("go"), kind: "status", status: "running", at: nowIso() });
+  ctx.defer(
+    execute(ctx, runId, setup, prompt, { deliverable: !!input.deliverable && !resumeSession, budget: input.budget ?? budgetUsd(ctx.env), resume: resumeSession }, a).finally(() => dispatch(ctx)),
+  );
+}
+
+/** Close out a run that isn't running (queued, or interrupted by a restart): status, run event, feed, push. */
+export async function settleInterrupted(ctx: Ctx, runId: string, status: string, text: string): Promise<void> {
+  await setStatus(ctx, runId, status);
+  await emit(ctx, runId, { id: newId("end"), kind: "status", status, text, at: nowIso() });
+  ctx.bus.emit(`run-end:${runId}`);
+  const run = await getRun(ctx, runId);
+  const setup = await runSetup(ctx, run.chat_id, run.kind === "loop" ? undefined : run.solo_bot_id ?? undefined).catch(() => null);
+  if (setup) await settle(ctx, runId, setup, status, { title: status === "stopped" ? "Run stopped" : "Run failed", body: `${run.title ?? ""}: ${text}`.slice(0, 300) }).catch(() => {});
+  else await addFeed(ctx.db, run.chat_id, "status", { runId, status });
 }
 
 export async function prepareRepo(ctx: Ctx, box: TeamBox, chat: ChatRecord): Promise<void> {
@@ -317,7 +382,22 @@ async function execute(ctx: Ctx, runId: string, setup: RunSetup, prompt: string,
     let reviews = 0;
     let spent = 0;
     while (next) {
-      const r = await oneQuery(ctx, runId, setup, box, token, localize(next, box), resume, a, opts.budget - spent);
+      let r: Awaited<ReturnType<typeof oneQuery>>;
+      try {
+        r = await oneQuery(ctx, runId, setup, box, token, localize(next, box), resume, a, opts.budget - spent);
+      } catch (e) {
+        if (!a.interrupt || a.abort.signal.aborted) throw e;
+        r = { status: "running", cost: 0, finalText: "" };
+      }
+      if (a.interrupt && !a.abort.signal.aborted) {
+        // a reply interrupted this turn: continue the same session with it
+        a.interrupt = false;
+        spent += r.cost;
+        resume = r.sessionId ?? (await getRun(ctx, runId)).session_id ?? resume;
+        next = a.queue.shift() ?? null;
+        status = "done";
+        continue;
+      }
       spent += r.cost;
       resume = r.sessionId ?? resume;
       status = r.status;
@@ -336,9 +416,9 @@ async function execute(ctx: Ctx, runId: string, setup: RunSetup, prompt: string,
         await emit(ctx, runId, { id: newId("usr"), kind: "status", status: "running", at: nowIso() });
       }
     }
-    if (a.abort.signal.aborted) status = "stopped";
+    if (a.abort.signal.aborted) status = a.reason ?? "stopped";
   } catch (e) {
-    status = a.abort.signal.aborted ? "stopped" : "failed";
+    status = a.abort.signal.aborted ? a.reason ?? "stopped" : "failed";
     if (!a.abort.signal.aborted) {
       console.error("run failed", runId, e);
       await emit(ctx, runId, { id: newId("err"), kind: "status", status: "failed", text: String((e as Error).message ?? e).slice(0, 500), at: nowIso() });
@@ -348,7 +428,7 @@ async function execute(ctx: Ctx, runId: string, setup: RunSetup, prompt: string,
     if (token) ctx.runTokens.revoke(token);
   }
   await setStatus(ctx, runId, status);
-  if (status === "stopped") await emit(ctx, runId, { id: newId("stp"), kind: "status", status: "stopped", at: nowIso() });
+  if (status === "stopped" || (status === "budget" && a.reason === "budget")) await emit(ctx, runId, { id: newId("stp"), kind: "status", status, at: nowIso() });
   ctx.bus.emit(`run-end:${runId}`);
   await settle(ctx, runId, setup, status).catch((e) => console.error("settle failed", runId, e));
 }
@@ -405,9 +485,18 @@ export async function oneQuery(
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
     else decision = policy === "off" && toolName !== "Read" && toolName !== "Glob" && toolName !== "Grep" ? { action: "deny" as const, reason: "machine access is off for this bot" } : { action: "allow" as const };
-    if (decision.action === "allow") return { behavior: "allow", updatedInput: input };
-    if (decision.action === "deny") return { behavior: "deny", message: `Not allowed: ${decision.reason}.` };
     const shown = toolName === "Bash" ? String(input.command ?? "") : `${toolName} ${String(input.file_path ?? input.notebook_path ?? "")}`;
+    const audited = toolName === "Bash" || ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName);
+    const log = (result: string) =>
+      audited ? audit(ctx.db, { actor: `bot:${lead.name}`, action: toolName === "Bash" ? "exec" : "file_write", target: shown, detail: { result, chat: setup.chat.id }, runId }) : Promise.resolve();
+    if (decision.action === "allow") {
+      await log("allowed");
+      return { behavior: "allow", updatedInput: input };
+    }
+    if (decision.action === "deny") {
+      await log("denied by policy");
+      return { behavior: "deny", message: `Not allowed: ${decision.reason}.` };
+    }
     await setStatus(ctx, runId, "waiting");
     const allowed = await ctx.approvals.request(
       { chatId: setup.chat.id, runId, botId: lead.id, botName: lead.name, tool: toolName === "Bash" ? "bash" : toolName, command: shown, reason: decision.reason },
@@ -415,10 +504,16 @@ export async function oneQuery(
       signal,
     );
     await setStatus(ctx, runId, "running");
+    await log(allowed ? "approved by you" : "not approved");
     return allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "The user did not approve this command (denied or no answer in 10 minutes). Find another way, or explain what you need and why." };
   };
 
   const configDir = localize("/workspace/.forge/claude", box);
+  // this turn can be interrupted on its own (a reply), and stops with the run
+  const turn = new AbortController();
+  const stopTurn = () => turn.abort();
+  a.abort.signal.addEventListener("abort", stopTurn, { once: true });
+  a.turn = turn;
   const options: Options = {
     cwd: box.workspaceRoot,
     model: mode.model,
@@ -430,7 +525,7 @@ export async function oneQuery(
     settingSources: [], // never load settings from the workspace: a bot could grant itself permissions there
     disallowedTools: [...HEADLESS_DISALLOWED, ...(lead.webSearch === false ? ["WebSearch", "WebFetch"] : [])],
     maxBudgetUsd: Math.max(0.05, budget),
-    abortController: a.abort,
+    abortController: turn,
     resume,
     pathToClaudeCodeExecutable: ctx.agentBin,
     env: { CLAUDE_CONFIG_DIR: configDir },
@@ -448,19 +543,26 @@ export async function oneQuery(
   let cost = 0;
   let finalText = "";
   const q = runQuery({ prompt, options });
-  for await (const m of q) {
-    if ("session_id" in m && m.session_id && !sessionId) {
-      sessionId = m.session_id;
-      if (onSession) await onSession(sessionId);
-      else await ctx.db.prepare("UPDATE runs SET session_id = ? WHERE id = ?").bind(sessionId, runId).run();
+  try {
+    for await (const m of q) {
+      if ("session_id" in m && m.session_id && !sessionId) {
+        sessionId = m.session_id;
+        if (onSession) await onSession(sessionId);
+        else await ctx.db.prepare("UPDATE runs SET session_id = ? WHERE id = ?").bind(sessionId, runId).run();
+      }
+      for (const item of normalizeSdkMessage(m, names)) await emit(ctx, runId, item);
+      if (m.type === "result") {
+        status = m.subtype === "success" ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
+        cost = m.total_cost_usd ?? 0;
+        if (m.subtype === "success") finalText = m.result ?? "";
+        await ctx.db.prepare("UPDATE runs SET cost_usd = cost_usd + ? WHERE id = ?").bind(cost, runId).run();
+        // on a subscription the gateway never sees these calls: record what Claude Code reports, as notional
+        if (ctx.env.CLAUDE_CODE_OAUTH_TOKEN) await ctx.meter.record({ source: runId.startsWith("loop_") ? "loop" : "run", runId, chatId: setup.chat.id }, mode.model, cost, true);
+      }
     }
-    for (const item of normalizeSdkMessage(m, names)) await emit(ctx, runId, item);
-    if (m.type === "result") {
-      status = m.subtype === "success" ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
-      cost = m.total_cost_usd ?? 0;
-      if (m.subtype === "success") finalText = m.result ?? "";
-      await ctx.db.prepare("UPDATE runs SET cost_usd = cost_usd + ? WHERE id = ?").bind(cost, runId).run();
-    }
+  } finally {
+    a.abort.signal.removeEventListener("abort", stopTurn);
+    if (a.turn === turn) a.turn = undefined;
   }
   return { status, sessionId, cost, finalText };
 }
@@ -521,13 +623,37 @@ export async function confirmTool(ctx: Ctx, runId: string, toolUseId: string, al
   await ctx.approvals.decide(toolUseId, allow);
 }
 
-export async function replyToRun(ctx: Ctx, runId: string, text: string): Promise<void> {
+export type ReplyMode = "queue" | "interrupt" | "steer";
+
+/**
+ * A message for a run. While it works ("double texting"):
+ * - queue (default): picked up when the current turn ends
+ * - interrupt: the current turn stops now and the message becomes the next request
+ * - steer: the same, framed as a course correction that keeps the work done so far
+ * A finished run resumes its session with the message.
+ */
+export async function replyToRun(ctx: Ctx, runId: string, text: string, mode: ReplyMode = "queue"): Promise<{ mode: ReplyMode }> {
   if (!text.trim()) bad("text required");
   const run = await getRun(ctx, runId);
   const a = active.get(runId);
   if (a) {
-    a.queue.push(text.trim()); // picked up as soon as the current turn ends
-    return;
+    if (mode === "queue" || !a.turn) {
+      a.queue.push(text.trim()); // picked up as soon as the current turn ends
+      return { mode: "queue" };
+    }
+    const framed = mode === "steer" ? `The user is steering your current work. Adjust course and keep what is already done:\n${text.trim()}` : text.trim();
+    a.queue.unshift(framed);
+    a.interrupt = true;
+    await emit(ctx, runId, { id: newId("usr"), kind: "message", bot: "You", text: text.trim(), at: nowIso() });
+    a.turn.abort();
+    return { mode };
+  }
+  if (run.status === "queued") {
+    // not started yet: fold the message into its request
+    const input = (run.input ? JSON.parse(run.input) : {}) as QueuedInput;
+    input.prompt = `${input.prompt ?? ""}\n\nAlso, from the user: ${text.trim()}`.trim();
+    await ctx.db.prepare("UPDATE runs SET input = ? WHERE id = ?").bind(JSON.stringify(input), runId).run();
+    return { mode: "queue" };
   }
   if (!run.session_id) bad("this run never started a session");
   const setup = await runSetup(ctx, run.chat_id, run.solo_bot_id ?? undefined);
@@ -535,26 +661,25 @@ export async function replyToRun(ctx: Ctx, runId: string, text: string): Promise
   active.set(runId, next);
   await setStatus(ctx, runId, "running");
   await emit(ctx, runId, { id: newId("usr"), kind: "status", status: "running", at: nowIso() });
-  ctx.defer(execute(ctx, runId, setup, text.trim(), { deliverable: false, budget: budgetUsd(ctx.env), resume: run.session_id }, next));
+  ctx.defer(execute(ctx, runId, setup, text.trim(), { deliverable: false, budget: budgetUsd(ctx.env), resume: run.session_id }, next).finally(() => dispatch(ctx)));
+  return { mode: "queue" };
 }
 
 export async function stopRun(ctx: Ctx, runId: string): Promise<void> {
-  await getRun(ctx, runId);
+  const run = await getRun(ctx, runId);
+  if (run.status === "queued") return settleInterrupted(ctx, runId, "stopped", "Stopped before it started.");
   active.get(runId)?.abort.abort();
 }
 
-export function abortRun(runId: string): void {
-  active.get(runId)?.abort.abort();
+export function abortRun(runId: string, reason?: string): void {
+  const a = active.get(runId);
+  if (!a) return;
+  if (reason) a.reason = reason;
+  a.abort.abort();
 }
 
 export function isActive(runId: string): boolean {
   return active.has(runId);
-}
-
-/** Runs that were in flight when the server stopped can't continue: mark them. */
-export async function failInterruptedRuns(ctx: Ctx): Promise<number> {
-  const r = await ctx.db.prepare("UPDATE runs SET status = 'failed', finished_at = ? WHERE status IN ('running', 'waiting')").bind(nowIso()).run();
-  return r.meta.changes;
 }
 
 // ---------- after a run ----------
@@ -598,7 +723,7 @@ export async function draftRubric(ctx: Ctx, task: string): Promise<string> {
     system:
       "Write a grading rubric for the deliverable described. 5-8 bullet points, each a concrete, independently checkable criterion (file exists at a path, contains X, tests pass, no placeholders). Output only the bullets.",
     messages: [{ role: "user", content: task.slice(0, 4000) }],
-  });
+  }, { headers: tagHeaders({ source: "rubric" }) });
   const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
   return text || "- The deliverable fully satisfies the request\n- Outputs are saved under /workspace/outputs/\n- No placeholders or TODOs remain";
 }
@@ -618,7 +743,7 @@ export async function gradeAgainstRubric(ctx: Ctx, rubric: string, report: strin
       output_config: { effort: "low", format: { type: "json_schema", schema: GRADE_SCHEMA as unknown as Record<string, unknown> } },
       system: "You review a builder's final report against a rubric. Pass only if the report gives concrete evidence for every criterion. Be strict and brief.",
       messages: [{ role: "user", content: `<rubric>\n${rubric}\n</rubric>\n\n<report>\n${report.slice(0, 20000)}\n</report>` }],
-    });
+    }, { headers: tagHeaders({ source: "rubric" }) });
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     const out = JSON.parse(text) as { pass: boolean; missing: string };
     return { pass: !!out.pass, missing: out.missing || "(unspecified)" };

@@ -17,6 +17,9 @@ struct SettingsView: View {
                     if let p = health.provider {
                         LabeledContent("Models") { Text(p.summary).multilineTextAlignment(.trailing) }
                     }
+                    if health.halted == true {
+                        LabeledContent("Background work", value: "⛔️ stopped")
+                    }
                     LabeledContent("Push notifications", value: health.push ? "✅" : "⚠️ not set")
                     LabeledContent("Team machines") {
                         Text(health.machineSummary).multilineTextAlignment(.trailing)
@@ -41,6 +44,7 @@ struct SettingsView: View {
                      : "Claude by default, or any Anthropic- or OpenAI-compatible endpoint.")
             }
             SubscriptionSection(isSet: health?.subscription == true) { await check() }
+            SafetySection(halted: health?.halted == true) { await check() }
             Section {
                 Button("Enable notifications") { PushRegistration.request() }
             } footer: {

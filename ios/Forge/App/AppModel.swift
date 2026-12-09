@@ -662,8 +662,11 @@ final class AppModel {
             case "budget": append(ThreadEntry(id: "run-\(runId)-budget", kind: .note, text: "\(what) stopped at its budget"), to: chatId)
             case "limit": append(ThreadEntry(id: "run-\(runId)-limit", kind: .note, text: "🔁 Loop reached its loop cap. Open Loop mode to add loops and resume."), to: chatId)
             case "waiting": append(ThreadEntry(id: "run-\(runId)-waiting-\(UUID().uuidString.prefix(4))", kind: .note, text: "\(what) needs your approval"), to: chatId)
+            case "stopped": append(ThreadEntry(id: "run-\(runId)-stopped", kind: .note, text: "\(what) stopped"), to: chatId)
             default: break
             }
+        case .notice(_, let text):
+            if !text.isEmpty { banner = text }
         case .learning:
             break
         }

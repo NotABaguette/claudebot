@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { tagHeaders } from "./meter.ts";
 import type { Brain } from "./brain.ts";
 import {
   MAX_MEMORY_BYTES,
@@ -488,7 +489,7 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
     system: COACH_SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: COACH_SCHEMA as unknown as Record<string, unknown> } },
     messages: [{ role: "user", content: prompt }],
-  });
+  }, { headers: tagHeaders({ source: "coach" }) });
   if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return [];
   const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   let out: CoachOutput;
@@ -565,7 +566,7 @@ export async function consolidateAll(ctx: Ctx, maxStores = 10): Promise<number> 
       system: CONSOLIDATE_SYSTEM,
       output_config: { effort: "low", format: { type: "json_schema", schema: CONSOLIDATE_SCHEMA as unknown as Record<string, unknown> } },
       messages: [{ role: "user", content: `<store name="${s.name}">\n${files.map((f) => `#### ${f.path}\n${f.content}`).join("\n\n")}\n</store>` }],
-    });
+    }, { headers: tagHeaders({ source: "coach" }) });
     if (res.stop_reason !== "end_turn") continue;
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     let ops: { action: "upsert" | "delete"; path: string; content: string; reason: string }[] = [];

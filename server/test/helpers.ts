@@ -8,6 +8,7 @@ import { type Ctx, newBus } from "../src/context.ts";
 import { openDb } from "../src/db.ts";
 import type { Env } from "../src/env.ts";
 import { LocalRuntime } from "../src/machine.ts";
+import { Meter } from "../src/meter.ts";
 import { RunTokens } from "../src/runproxy.ts";
 
 export const APP_TOKEN = "test-token-0123456789abcdefghijkl";
@@ -58,6 +59,7 @@ export function makeHarness(opts: { approvalTimeoutMs?: number } = {}): Harness 
     approvals: new Approvals(db, env, bus, opts.approvalTimeoutMs),
     bus,
     runTokens: new RunTokens(),
+    meter: new Meter(db, bus, env),
     agentBin: "/opt/forge/bin/claude",
     internalUrl: "http://127.0.0.1:9",
     defer: (p) => void pending.push(p),

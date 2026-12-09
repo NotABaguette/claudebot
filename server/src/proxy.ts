@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { bad } from "./http.ts";
+import { tagHeaders } from "./meter.ts";
 import { ALLOWED_MODELS, FALLBACK_BETA, FALLBACK_MODELS } from "./models.ts";
 
 /** Fields the app may send. Everything else is dropped. */
@@ -56,7 +57,7 @@ export function sanitizeMessageRequest(body: Record<string, unknown>): {
 export async function proxyMessages(client: Anthropic, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   const { params, betas } = sanitizeMessageRequest(body);
   const upstream = await client.beta.messages
-    .create({ ...params, ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal })
+    .create({ ...params, ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal, headers: tagHeaders({ source: "chat" }) })
     .asResponse();
   return new Response(upstream.body, {
     status: upstream.status,
