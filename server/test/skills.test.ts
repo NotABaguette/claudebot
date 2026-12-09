@@ -579,10 +579,10 @@ describe("the team improves itself", () => {
   });
 
   it("follows the user's setting overnight", async () => {
-    expect((await call("GET", "/improve")).body).toEqual({ mode: "practice", budgetUsd: 1, autoTools: false });
+    expect((await call("GET", "/improve")).body).toEqual({ mode: "practice", budgetUsd: 1, autoSkills: false, autoTools: false });
     expect((await call("PUT", "/improve", { mode: "nonsense" })).status).toBe(400);
     const at = new Date().toISOString();
-    await appendThread(h.ctx, "s1", [{ id: "n1", kind: "user", text: "hello", at }, { id: "n2", kind: "bot", botId: "ada", text: "hi", at }]);
+    await appendThread(h.ctx, "c1", [{ id: "n1", kind: "user", text: "hello", at }, { id: "n2", kind: "bot", botId: "lead", text: "hi", at }]);
 
     await setImprove(h.ctx, { mode: "off" });
     expect(await nightly(h.ctx)).toBe(0);
@@ -590,11 +590,34 @@ describe("the team improves itself", () => {
     fakeAgent(async function* () {
       yield result("Nothing needed changing.");
     });
-    expect((await call("PUT", "/improve", { mode: "practice", budgetUsd: 0.5 })).body).toEqual({ mode: "practice", budgetUsd: 0.5, autoTools: false });
+    expect((await call("PUT", "/improve", { mode: "practice", budgetUsd: 0.5 })).body).toEqual({ mode: "practice", budgetUsd: 0.5, autoSkills: false, autoTools: false });
     expect(await nightly(h.ctx)).toBe(1); // only the chat where something happened
     await h.settle();
     expect(seen).toHaveLength(1);
     expect(seen[0].maxBudgetUsd).toBe(0.5);
     expect(await nightly(h.ctx)).toBe(0); // and not twice for the same day
+  });
+
+  it("lets the user say how much bots may change skills on their own", async () => {
+    const propose = (botId: string, name: string) => applyOp(h.ctx, { kind: "skill", name, description: "d", whenToUse: "w", body: "Do it this way.", action: "create", reason: "worked twice", botId, chatId: "c1" }, "bot");
+    expect((await propose("lead", "first")).status).toBe("pending"); // the default: skills wait for the user
+    await setImprove(h.ctx, { autoSkills: true });
+    expect((await propose("lead", "second")).status).toBe("applied");
+    // a bot told to ask first keeps asking, whatever the switch says
+    await call("PUT", "/bots/careful", { id: "careful", name: "Careful", role: "Reviews", mode: "build", learning: { skills: "ask" } });
+    expect((await propose("careful", "third")).status).toBe("pending");
+    // and code still waits until the second switch is on
+    await draft("c1", "with-code", { "SKILL.md": skillMd("with-code"), "scripts/run.sh": "echo hi\n" });
+    expect((await publishSkill(h.ctx, { chatId: "c1", name: "with-code", reason: "needed", botId: "lead" })).row?.status).toBe("pending");
+  });
+
+  it("doesn't spend on a practice session when nobody on the team can use the machine", async () => {
+    const at = new Date().toISOString();
+    await appendThread(h.ctx, "s1", [{ id: "m1", kind: "user", text: "hello", at }, { id: "m2", kind: "bot", botId: "ada", text: "hi", at }]);
+    fakeAgent(async function* () {
+      yield result("should not run");
+    });
+    expect((await call("POST", "/chats/s1/practice")).body.skipped).toMatch(/no bot on this team may use the machine/);
+    expect(seen).toHaveLength(0);
   });
 });

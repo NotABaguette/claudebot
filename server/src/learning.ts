@@ -117,7 +117,9 @@ const DEFAULT_POLICY = { memory: "auto" as Policy, skills: "ask" as Policy };
 async function policyFor(db: Db, botId: string | undefined, kind: "memory" | "skill"): Promise<Policy> {
   const bot: BotRecord | undefined = botId ? (await getBot(db, botId))?.bot : undefined;
   const l = bot?.learning ?? {};
-  return kind === "memory" ? l.memory ?? DEFAULT_POLICY.memory : l.skills ?? DEFAULT_POLICY.skills;
+  if (kind === "memory") return l.memory ?? DEFAULT_POLICY.memory;
+  // a bot with its own skills setting keeps it; the others follow the user's choice under Skills ("autoSkills")
+  return l.skills ?? ((await improveFlag(db, "autoSkills")) ? "auto" : DEFAULT_POLICY.skills);
 }
 
 async function resolveStore(ctx: Ctx, op: MemoryOp): Promise<{ id: string; name: string }> {
@@ -162,10 +164,11 @@ export function codeChanged(prev: SkillFiles | null, next: SkillFiles): boolean 
   return Object.entries(next).some(([path, content]) => isCode(path, content) && prev?.[path] !== content);
 }
 
-async function codeUnreviewed(db: Db): Promise<boolean> {
+/** One of the user's switches under Skills → Getting better (improve.ts keeps them). */
+async function improveFlag(db: Db, flag: "autoSkills" | "autoTools"): Promise<boolean> {
   const raw = await db.prepare("SELECT value FROM kv WHERE key = 'improve'").first<{ value: string }>();
   try {
-    return !!(raw && (JSON.parse(raw.value) as { autoTools?: boolean }).autoTools);
+    return !!(raw && (JSON.parse(raw.value) as Record<string, unknown>)[flag]);
   } catch {
     return false;
   }
@@ -269,7 +272,7 @@ export async function applyOp(ctx: Ctx, op: LearningOp, source: Source): Promise
   // Code is different from advice: a script or a tool server in the shared library later runs on every team's
   // machine. So a change to a skill's code waits for the user even when the bot may learn on its own, unless
   // they said bots may publish code unreviewed (Settings, "autoTools").
-  const review = policy === "ask" || (codeChanged(prev, files) && !(await codeUnreviewed(ctx.db)));
+  const review = policy === "ask" || (codeChanged(prev, files) && !(await improveFlag(ctx.db, "autoTools")));
   if (review && source !== "rollback") {
     await insertRow(ctx.db, row);
     await notify(ctx, row);

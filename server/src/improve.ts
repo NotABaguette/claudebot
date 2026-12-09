@@ -176,19 +176,24 @@ export interface ImproveSettings {
   /** The most one practice session may spend. */
   budgetUsd: number;
   /**
+   * Whether bots may change skill instructions without the user's review (bots with their own skills setting
+   * keep it). Off by default: changes wait in Learning.
+   */
+  autoSkills: boolean;
+  /**
    * Whether a bot that may learn on its own can also publish code (scripts, tool servers) without the user's
    * review. Off by default: published code runs on every team's machine.
    */
   autoTools: boolean;
 }
 
-export const IMPROVE_DEFAULT: ImproveSettings = { mode: "practice", budgetUsd: 1, autoTools: false };
+export const IMPROVE_DEFAULT: ImproveSettings = { mode: "practice", budgetUsd: 1, autoSkills: false, autoTools: false };
 
 export async function getImprove(ctx: { db: Ctx["db"] }): Promise<ImproveSettings> {
   const raw = await kvGet(ctx.db, "improve");
   try {
     const s = raw ? (JSON.parse(raw) as Partial<ImproveSettings>) : {};
-    return { mode: s.mode && ["off", "coach", "practice"].includes(s.mode) ? s.mode : IMPROVE_DEFAULT.mode, budgetUsd: Number.isFinite(s.budgetUsd) && s.budgetUsd! > 0 ? Math.min(s.budgetUsd!, 20) : IMPROVE_DEFAULT.budgetUsd, autoTools: !!s.autoTools };
+    return { mode: s.mode && ["off", "coach", "practice"].includes(s.mode) ? s.mode : IMPROVE_DEFAULT.mode, budgetUsd: Number.isFinite(s.budgetUsd) && s.budgetUsd! > 0 ? Math.min(s.budgetUsd!, 20) : IMPROVE_DEFAULT.budgetUsd, autoSkills: !!s.autoSkills, autoTools: !!s.autoTools };
   } catch {
     return IMPROVE_DEFAULT;
   }
@@ -198,7 +203,12 @@ export async function setImprove(ctx: Ctx, patch: Partial<ImproveSettings>): Pro
   const cur = await getImprove(ctx);
   if (patch.mode !== undefined && !["off", "coach", "practice"].includes(patch.mode)) bad("mode: off, coach or practice");
   if (patch.budgetUsd !== undefined && !(Number.isFinite(patch.budgetUsd) && patch.budgetUsd > 0 && patch.budgetUsd <= 20)) bad("budgetUsd: between 0 and 20");
-  const next: ImproveSettings = { mode: patch.mode ?? cur.mode, budgetUsd: patch.budgetUsd ?? cur.budgetUsd, autoTools: patch.autoTools === undefined ? cur.autoTools : !!patch.autoTools };
+  const next: ImproveSettings = {
+    mode: patch.mode ?? cur.mode,
+    budgetUsd: patch.budgetUsd ?? cur.budgetUsd,
+    autoSkills: patch.autoSkills === undefined ? cur.autoSkills : !!patch.autoSkills,
+    autoTools: patch.autoTools === undefined ? cur.autoTools : !!patch.autoTools,
+  };
   await kvSet(ctx.db, "improve", JSON.stringify(next));
   await audit(ctx.db, { actor: "app", action: "improve.set", target: "improve", detail: next });
   return next;
@@ -442,7 +452,19 @@ export async function startPractice(
     rmSync(join(box.hostDir, ".forge", "improve", stamp), { recursive: true, force: true });
     return { skipped: "nothing happened since the last session", evidence };
   }
-  const botId = chat.leadId ?? chat.botIds[0];
+  // the Lead, or failing that a teammate who can use the machine: a session that can't write can't improve anything
+  const order = [...(chat.leadId ? [chat.leadId] : []), ...chat.botIds.filter((id) => id !== chat.leadId)];
+  let botId: string | undefined;
+  for (const id of order) {
+    if (((await getBot(ctx.db, id))?.bot.machine ?? "askRisky") !== "off") {
+      botId = id;
+      break;
+    }
+  }
+  if (!botId) {
+    rmSync(join(box.hostDir, ".forge", "improve", stamp), { recursive: true, force: true });
+    return { skipped: "no bot on this team may use the machine, and a practice session needs one that can", evidence };
+  }
   const { runId } = await start({ chatId, botId, prompt: practicePrompt(evidence, settings.budgetUsd), budgetUsd: settings.budgetUsd });
   await kvSet(ctx.db, lastKey(chatId), now.toISOString());
   await audit(ctx.db, { actor: o.manual ? "app" : "scheduler", action: "improve.start", target: chatId, detail: { runs: evidence.runs, replies: evidence.replies, signals: evidence.signals, problems: evidence.problems }, runId });

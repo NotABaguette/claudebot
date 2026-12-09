@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { SKILL_SERVER, type SkillFiles, parseSkillServer, serverName } from "./brain.ts";
+import { SKILL_FILE, SKILL_LOG, SKILL_SERVER, type SkillFiles, parseSkillServer, serverName } from "./brain.ts";
 import { type Db, newId } from "./db.ts";
 import { nowIso } from "./http.ts";
 
@@ -29,6 +29,18 @@ export interface StdioCommand {
   skill?: string;
   /** The chat whose machine lists its tools when no chat is given. */
   home?: string;
+  /** What the skill's files (other than its instructions) were when its tools were last listed. */
+  code?: string;
+}
+
+/** Everything in a skill that its server might run or read: all but the instructions and the changelog. */
+function codeHash(files: SkillFiles): string {
+  const h = createHash("sha256");
+  for (const path of Object.keys(files).sort()) {
+    if (path === SKILL_FILE || path === SKILL_LOG) continue;
+    h.update(path).update("\0").update(files[path]).update("\0");
+  }
+  return h.digest("hex").slice(0, 16);
 }
 
 export async function syncSkillServer(db: Db, skill: string, files: SkillFiles | null, tools?: SkillTool[]): Promise<void> {
@@ -41,7 +53,9 @@ export async function syncSkillServer(db: Db, skill: string, files: SkillFiles |
     return;
   }
   if (existing && !mine) return; // the name belongs to a connection the user made: leave it alone
-  const command: StdioCommand = { command: spec.command, args: spec.args, cwd: `/mnt/memory/skills/${skill}`, skill };
+  const command: StdioCommand = { command: spec.command, args: spec.args, cwd: `/mnt/memory/skills/${skill}`, skill, code: codeHash(files!) };
+  // only the instructions changed: the server and its tools are what they were
+  if (mine && !tools && (JSON.parse(existing!.command_json ?? "{}") as StdioCommand).code === command.code) return;
   const now = nowIso();
   const listed = tools ? JSON.stringify(tools.slice(0, 200)) : null;
   const approved = tools ? JSON.stringify(Object.fromEntries(tools.map((t) => [t.name, toolHash(t)]))) : null;

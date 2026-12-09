@@ -59,6 +59,7 @@ type Mode = "off" | "coach" | "practice";
 interface Improve {
   mode: Mode;
   budgetUsd: number;
+  autoSkills: boolean;
   autoTools: boolean;
 }
 
@@ -319,10 +320,17 @@ function Practice() {
           </Field>
         )}
         <label className="row" style={{ flexWrap: "nowrap", gap: 8, alignItems: "flex-start" }}>
+          <input type="checkbox" className="switch" checked={q.data.autoSkills} onChange={(e) => void set({ autoSkills: e.target.checked })} />
+          <span className="small">
+            Let bots change what a skill says without asking me.
+            <div className="muted">Off: changes to skills wait for you in Learning. A bot with its own Skills setting keeps it. Every change can be undone, and a version that does worse is put back.</div>
+          </span>
+        </label>
+        <label className="row" style={{ flexWrap: "nowrap", gap: 8, alignItems: "flex-start" }}>
           <input type="checkbox" className="switch" checked={q.data.autoTools} onChange={(e) => void set({ autoTools: e.target.checked })} />
           <span className="small">
-            Let bots that learn on their own publish scripts and tools without asking me.
-            <div className="muted">Off: anything with code in it waits for you in Learning first. Published code runs on every team's machine.</div>
+            Also let them publish scripts and tools without asking me.
+            <div className="muted">Off: anything with code in it waits for you first. Published code runs on every team's machine.</div>
           </span>
         </label>
         {!!chats.data?.length && (

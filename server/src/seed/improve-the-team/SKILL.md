@@ -34,6 +34,7 @@ A one-off teaches nothing lasting. Leave it.
 - A script or a tool: read `references/building-tools.md`. `assets/mcp_server.py` is a working tool server to start from.
 - Build in `/workspace/.forge/skills/<name>/`, try it there, then publish it with `mcp__forge__publish_skill`. To change a skill that exists, copy its folder from the library first and publish under the same name.
 - Prefer a small change to a rewrite. The library keeps each version's record, and a version that does worse than the one before it is put back.
+- In a chat there is no publishing tool. Propose an instructions-only skill with `propose_skill`, or start a background task to build and publish one that needs scripts or a tool.
 
 ## Gotchas
 

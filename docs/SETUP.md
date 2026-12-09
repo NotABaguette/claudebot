@@ -384,7 +384,14 @@ Its own instructions are a skill too: `improve-the-team` ships with Forge and si
 
 **Problems bots report.** A bot that can't do something because of its setup (a tool that fails, a credential that is rejected, a missing permission) reports it instead of quietly working around it. Reports show up under **More → Skills** (Telegram: `/problems`) and are part of the next practice session's evidence. Some only you can fix.
 
-**What bots can't do.** They can't approve their own changes, edit your instructions for a bot, raise budgets, or write to the skills library except by publishing.
+**How much they may change on their own.** Two switches under **More → Skills → Getting better**, both off to start with:
+
+- *Let bots change what a skill says without asking me.* Off: every skill change waits for you in Learning. On: changes to instructions apply at once (you can still undo each one, and a version that does worse than the one before is put back). A bot whose own Skills setting says *Ask first* or *Auto* keeps that setting.
+- *Also let them publish scripts and tools without asking me.* Off: anything with code in it waits for you first, because published code later runs on every team's machine.
+
+Memories are saved without asking, as before.
+
+**What bots can't do.** They can't approve their own changes, edit your instructions for a bot, raise budgets, or write to the skills library except by publishing. A team where no bot may use the machine gets no practice sessions; its bots still learn in chat.
 
 ## Standing goals
 
