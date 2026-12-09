@@ -344,7 +344,7 @@ export function withoutThinking(messages: Msg[]): Msg[] {
  * valid while everything sent before it is unchanged. When the history did change (a bot's instructions or
  * team were edited, its mode switched), drop_block skips the outdated reasoning instead of failing the turn.
  */
-export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messages: Msg[]): Record<string, unknown> {
+export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messages: Msg[], o: { wordsOnly?: boolean } = {}): Record<string, unknown> {
   const m = MODE_SETTINGS[bot.mode];
   const thinking = m.thinking as { type?: string } | undefined;
   const adaptive = thinking?.type === "adaptive";
@@ -358,6 +358,8 @@ export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messa
     cache_control: { type: "ephemeral" },
   };
   if (thinking) body.thinking = adaptive ? { ...thinking, block_binding: { prefix_mismatch_behavior: "drop_block" } } : thinking;
+  // the last call of a reply that used up its tool rounds: the tools stay listed (so the cache still matches) but can't be called
+  if (o.wordsOnly) body.tool_choice = { type: "none" };
   return body;
 }
 
@@ -697,6 +699,8 @@ export const HOP_LIMIT = 6;
 export const MAX_TOOL_ROUNDS = 24;
 export const MACHINE_TOOL_ROUNDS = 60;
 export const ROUNDS_WARNING = 3;
+const LAST_ROUND_NOTE = "[Note]: That was the last round of tool use in this reply. Answer the user now from what you have, and say plainly what is still open. They can ask you to go on.";
+const NO_ANSWER_NOTE = "[Note]: You stopped without writing an answer. Reply to the user now in words, from what you have so far.";
 const HOP_LIMIT_NOTE = "[Note]: The hand-off limit for this message was reached. Summarize where things stand and the single next action for the user. Do not hand off.";
 
 async function runTurn(
@@ -729,9 +733,14 @@ async function runTurn(
   const handoffs: Handoff[] = [];
   const rounds = bot.machine === "off" ? MAX_TOOL_ROUNDS : Math.max(MAX_TOOL_ROUNDS, MACHINE_TOOL_ROUNDS);
 
-  for (let round = 0; round < rounds; round++) {
+  // A reply never ends on a tool call. After the allowed tool rounds comes one call that is asked to answer in
+  // words; if the bot still reaches for a tool, a last call that cannot use tools.
+  let wordsOnly = false;
+  let nudged = false;
+  for (let round = 0; round <= rounds + 1; round++) {
     signal?.throwIfAborted();
-    const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages]);
+    if (round > rounds) wordsOnly = true;
+    const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages], { wordsOnly });
     let reply: ModelReply;
     try {
       reply = await transport(ctx, body, (t) => emit({ type: "text", entryId: entry.id, text: t }), signal);
@@ -748,12 +757,27 @@ async function runTurn(
     turn.inputTokens += reply.inputTokens;
     turn.outputTokens += reply.outputTokens;
     if (reply.model) turn.model = reply.model;
-    if (reply.stopReason === "pause_turn") continue; // a server tool paused: send it back as-is
-    if (reply.stopReason !== "tool_use") break;
+    if (reply.stopReason === "pause_turn" && !wordsOnly) continue; // a server tool paused: send it back as-is
+    const uses = ((Array.isArray(reply.message.content) ? reply.message.content : []) as { type: string; id: string; name: string; input: Record<string, unknown> }[]).filter((b) => b.type === "tool_use");
+    if (reply.stopReason !== "tool_use" && !uses.length) {
+      // an empty message can't be sent back to the model later: it isn't kept
+      if (Array.isArray(reply.message.content) && !reply.message.content.length) turn.messages.pop();
+      // done, unless it said nothing at all: then it is asked once more, in words only
+      if (displayText(turn).trim() || reply.stopReason === "refusal" || wordsOnly || nudged) break;
+      nudged = true;
+      wordsOnly = true;
+      turn.messages.push({ role: "user", content: [{ type: "text", text: NO_ANSWER_NOTE }] });
+      continue;
+    }
+    if (reply.stopReason !== "tool_use" || round >= rounds) {
+      // a tool call that can't run: cut off by the length limit, or made after the last tool round
+      const why = round >= rounds ? "Not run: no tool rounds are left in this reply. Answer in words now." : "Not run: your reply hit its length limit before this call was complete. Make the call again, shorter.";
+      turn.messages.push({ role: "user", content: uses.map((u) => ({ type: "tool_result", tool_use_id: u.id, content: why, is_error: true })) });
+      continue;
+    }
 
     const results: unknown[] = [];
-    const uses = (Array.isArray(reply.message.content) ? reply.message.content : []) as { type: string; id: string; name: string; input: Record<string, unknown> }[];
-    for (const use of uses.filter((b) => b.type === "tool_use")) {
+    for (const use of uses) {
       emit({ type: "tool", entryId: entry.id, name: use.name });
       let out: { text: string; isError?: boolean };
       try {
@@ -765,7 +789,8 @@ async function runTurn(
       results.push({ type: "tool_result", tool_use_id: use.id, content: out.text, ...(out.isError ? { is_error: true } : {}) });
     }
     const left = rounds - round - 1;
-    if (left > 0 && left <= ROUNDS_WARNING) results.push({ type: "text", text: `[Note]: ${left} more round${left === 1 ? "" : "s"} of tool use in this reply. Wrap up what you have, or hand longer work to a background task.` });
+    if (left === 0) results.push({ type: "text", text: LAST_ROUND_NOTE });
+    else if (left <= ROUNDS_WARNING) results.push({ type: "text", text: `[Note]: ${left} more round${left === 1 ? "" : "s"} of tool use in this reply. Wrap up what you have, or hand longer work to a background task.` });
     turn.messages.push({ role: "user", content: results });
   }
 
@@ -777,7 +802,8 @@ async function runTurn(
   }
   entry.turn = turn;
   const text = displayText(turn);
-  entry.text = turn.stopReason === "refusal" && !text ? "I can't help with that request." : text;
+  // an answer is always shown, even when the bot never wrote one
+  entry.text = text.trim() ? text : turn.stopReason === "refusal" ? "I can't help with that request." : "⚠️ I didn't get to an answer this time. Ask me to go on and I'll continue from what I found.";
   return { entry, handoffs };
 }
 

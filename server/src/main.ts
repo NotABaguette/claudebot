@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import Anthropic from "@anthropic-ai/sdk";
-import { startTelegram } from "./telegram.ts";
+import { resumeInTelegram, startTelegram } from "./telegram.ts";
+import { drain, resumeInterrupted } from "./lanehub.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -111,7 +112,7 @@ export interface Started {
   close: () => Promise<void>;
 }
 
-export async function start(opts: { port?: number; host?: string; runtime?: Runtime } = {}): Promise<Started> {
+export async function start(opts: { port?: number; host?: string; runtime?: Runtime; drainMs?: number } = {}): Promise<Started> {
   loadEnvFile(process.env.FORGE_ENV_FILE ?? "/etc/forge/forge.env");
   const dataDir = process.env.FORGE_DATA_DIR ?? "/srv/forge";
   mkdirSync(dataDir, { recursive: true });
@@ -224,11 +225,18 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   void dispatch(ctx); // resume what the restart interrupted, start what was queued
   console.log(`Forge server on ${url} (runtime: ${runtime.kind}, data: ${dataDir})`);
   const stopTelegram = await startTelegram(ctx); // a no-op without TELEGRAM_BOT_TOKEN
+  // replies the restart interrupted are answered now
+  const resumed = await resumeInterrupted(ctx, { render: (chatId, user, fromSeq) => resumeInTelegram(ctx, chatId, user, fromSeq) }).catch((e) => (console.warn("interrupted replies not resumed", e), [] as string[]));
+  if (resumed.length) console.log(`${resumed.length} chat repl${resumed.length === 1 ? "y" : "ies"} interrupted by a restart: answering now`);
   return {
     ctx,
     url,
     internalUrl: ctx.internalUrl,
     close: async () => {
+      // let replies in progress finish first (a restart then costs nobody an answer); what is still running after
+      // a minute is answered again when the server is back
+      const left = await drain(ctx, opts.drainMs ?? 60_000);
+      if (left) console.log(`${left} chat repl${left === 1 ? "y" : "ies"} still in progress: resumed after the restart`);
       stopScheduler();
       stopTelegram();
       wss.clients.forEach((c) => c.terminate());

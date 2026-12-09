@@ -750,6 +750,15 @@ export const COMMANDS: [string, string][] = [
   ["stopall", "Kill switch"],
 ];
 
+/** After a restart: a message that came from Telegram and was never answered is answered there (lanehub.resumeInterrupted). */
+export async function resumeInTelegram(ctx: Ctx, chatId: string, user: LaneEntry, fromSeq: number): Promise<boolean> {
+  if (!ctx.env.TELEGRAM_BOT_TOKEN || !user.id.startsWith("tg-")) return false;
+  const link = (await linksFor(ctx, chatId)).find((l) => user.id.startsWith(`tg-${l.tg_chat_id}-`));
+  if (!link) return false;
+  ctx.defer(laneMessage(ctx, link, user, undefined, { fromSeq, appendUser: false }));
+  return true;
+}
+
 /** Start answering in Telegram (main.ts). Webhook when the server knows its public URL, long polling otherwise. */
 export async function startTelegram(ctx: Ctx, opts: { poll?: boolean } = {}): Promise<() => void> {
   const b = bridge(ctx);

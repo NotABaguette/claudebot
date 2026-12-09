@@ -328,6 +328,44 @@ async function runTurn(ctx: Ctx, chatId: string, l: ChatLane, turnId: string, us
   }
 }
 
+/**
+ * After a restart: answer the messages that were being answered (or had just arrived) when the server stopped.
+ * Nothing of an unfinished reply is kept, so a chat that ends on the user's message is one that still owes an
+ * answer. Old ones are left alone. `render` lets a surface that draws its own replies (Telegram) take a turn.
+ */
+export async function resumeInterrupted(
+  ctx: Ctx,
+  o: { maxAgeMs?: number; render?: (chatId: string, user: LaneEntry, fromSeq: number) => Promise<boolean> } = {},
+): Promise<string[]> {
+  const rows = (
+    await ctx.db
+      .prepare("SELECT e.chat_id, e.seq, e.json FROM lane_entries e JOIN (SELECT chat_id, MAX(seq) AS seq FROM lane_entries WHERE cut_at IS NULL GROUP BY chat_id) m ON e.chat_id = m.chat_id AND e.seq = m.seq")
+      .all<{ chat_id: string; seq: number; json: string }>()
+  ).results;
+  const resumed: string[] = [];
+  for (const r of rows) {
+    const user = JSON.parse(r.json) as LaneEntry;
+    if (user.kind !== "user" || !(Date.now() - Date.parse(user.at) <= (o.maxAgeMs ?? 2 * 3_600_000))) continue;
+    if (!(await laneSetup(ctx, r.chat_id))) continue;
+    try {
+      const taken = (await o.render?.(r.chat_id, user, r.seq + 1)) ?? false;
+      if (!taken && !redo(ctx, r.chat_id, { fromSeq: r.seq + 1, user, appendUser: false, origin: { surface: "web" } })) continue;
+      resumed.push(r.chat_id);
+    } catch (e) {
+      console.warn("could not resume a chat's reply", r.chat_id, e);
+    }
+  }
+  return resumed;
+}
+
+/** Wait for replies in progress to finish, up to `ms` (the server is about to stop). Returns how many were still running. */
+export async function drain(ctx: Ctx, ms: number): Promise<number> {
+  const end = Date.now() + ms;
+  const running = () => [...hub(ctx).chats.values()].filter((l) => l.current).length;
+  while (running() && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
+  return running();
+}
+
 /** Stop the turn in progress (or a given queued one). Queued turns still run unless dropQueued. */
 export function abort(ctx: Ctx, chatId: string, o: { turnId?: string; dropQueued?: boolean } = {}): boolean {
   const l = hub(ctx).chats.get(chatId);
