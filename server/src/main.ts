@@ -19,6 +19,7 @@ import { Meter, meteredFetch } from "./meter.ts";
 import { dispatch, installRuntime, requeueInterrupted } from "./queue.ts";
 import { startScheduler } from "./routines.ts";
 import { RunTokens, forwardModelCall } from "./runproxy.ts";
+import { proxyMcp } from "./mcphub.ts";
 import { teamBox } from "./team.ts";
 
 // ---------- Node http <-> fetch Request/Response ----------
@@ -170,10 +171,12 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   if (interrupted.failed) console.log(`${interrupted.failed} run(s) were interrupted too many times and failed`);
   installRuntime(ctx);
 
-  // internal listener: only the model proxy, only per-run tokens
+  // internal listener, per-run tokens only: the model proxy, and connected MCP servers (mcphub.ts)
   const internal = createServer(async (req, res) => {
     const request = toRequest(req, res, "http://internal");
-    await sendResponse(res, await forwardModelCall(env, ctx.runTokens, request, meter).catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
+    const mcp = /^\/mcp\/(conn_[0-9a-f]+)$/.exec(new URL(request.url).pathname);
+    const out = mcp ? proxyMcp(ctx, request, mcp[1]) : forwardModelCall(env, ctx.runTokens, request, meter);
+    await sendResponse(res, await out.catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
   });
   await new Promise<void>((r) => internal.listen(internalPort, internalHost, r));
   const ia = internal.address();

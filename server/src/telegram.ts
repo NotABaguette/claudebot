@@ -373,6 +373,8 @@ const TOOL_LABEL: Record<string, string> = {
   web_search: "🔎 searched the web",
   read_page: "📰 read a web page",
   crawl_site: "🕸 read pages of a site",
+  find_tools: "🔌 looked for a connected tool",
+  call_tool: "🔌 used a connected tool",
 };
 
 /** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */

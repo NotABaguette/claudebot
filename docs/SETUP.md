@@ -238,6 +238,28 @@ Bots search the web and read pages through services that run on your own server,
   If the page reader is down, `read_page` falls back to a plain download (no JavaScript). An update (`update.mjs`) pulls and restarts both services.
 - **Firecrawl later.** If you need Firecrawl, run its self-hosted stack on a machine with spare memory (it wants about 8 GB more), and point the server at it.
 
+## Connections (MCP servers)
+
+Bots can use tools from any remote MCP server: GitHub, Linear, Notion, your own. Add one in the web app under **Settings → Connections**: a short name (`github`), the server's URL, and how it signs in.
+
+- **Sign in.** Forge runs the server's OAuth flow (it registers itself, uses PKCE) and opens the sign-in page. The token lands on your server and is refreshed there.
+- **Key.** Paste an API key; it is stored encrypted.
+- **Nothing**, for open servers.
+
+How bots use it:
+
+- **In chat** each bot gets two tools, `find_tools` and `call_tool`, plus a short list of what is connected. The tool list sent to the model never changes, so prompt caching keeps working as you add servers.
+- **In background runs** each connection is a normal MCP server inside the run, reached through the server at `/mcp/<id>`. The run's token gets in; your key or sign-in never enters the team machine.
+
+What you control:
+
+- Each tool is **Allow**, **Ask** or **Off**. Tools the server marks read-only start on Allow; the rest start on Ask, which shows the call and its input for you to approve.
+- If the server adds a tool or changes one's description or inputs, that tool stays off until you press **Approve** on the card. This stops a server quietly swapping in a different tool under a familiar name.
+- A connection can be limited to one chat. Every call is in the audit log (`mcp_call`).
+- Tool output is marked as data, so instructions hidden in it are not followed as yours.
+
+Only public `https` URLs can be added; private and cloud-metadata addresses are refused.
+
 ## Running on a Mac
 
 For a Mac at home that's always on:

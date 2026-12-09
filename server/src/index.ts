@@ -14,6 +14,7 @@ import { applyTeam, planTeam } from "./builder.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
 import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
+import { type ConnectionPatch, type NewConnection, addConnection, approveTools, finishOAuth, getConnection, listConnections, refreshConnection, removeConnection, updateConnection } from "./mcphub.ts";
 import { serveWeb } from "./webapp.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
@@ -760,6 +761,43 @@ route("POST", "/chats/:id/messages", async ({ req, ctx, params }) => {
  * without, answer it again. On a bot reply or a note: answer the user message before it again. Everything after
  * that point is taken out of the thread (kept for the record); side effects are not undone.
  */
+// ---- connections: remote MCP servers (mcphub.ts) ----
+route("GET", "/connections", async ({ ctx }) => json(await listConnections(ctx)));
+route("POST", "/connections", async ({ req, ctx }) => {
+  const b = await readJson<NewConnection>(req);
+  return json(await addConnection(ctx, b), 201);
+});
+route("PATCH", "/connections/:id", async ({ req, ctx, params }) => json(await updateConnection(ctx, params.id, await readJson<ConnectionPatch>(req))));
+route("POST", "/connections/:id/refresh", async ({ ctx, params }) => json({ ...(await refreshConnection(ctx, params.id)), connection: await getConnection(ctx, params.id) }));
+route("POST", "/connections/:id/approve", async ({ ctx, params }) => json(await approveTools(ctx, params.id)));
+route("DELETE", "/connections/:id", async ({ ctx, params }) => {
+  await removeConnection(ctx, params.id);
+  return json({ ok: true });
+});
+// the authorization server sends the browser back here (a cross-site redirect carries no session cookie): the
+// one-time state proves which sign-in it is
+route(
+  "GET",
+  "/oauth/callback",
+  async ({ ctx, url }) => {
+    const page = (title: string, text: string, status = 200) =>
+      new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font:16px system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1 style="font-size:1.4rem">${title}</h1><p>${text}</p></body>`, {
+        status,
+        headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "cache-control": "no-store", "referrer-policy": "no-referrer" },
+      });
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const err = url.searchParams.get("error");
+    if (err) return page("Not connected", esc(`The service said: ${url.searchParams.get("error_description") ?? err}`), 400);
+    try {
+      const c = await finishOAuth(ctx, String(url.searchParams.get("state") ?? ""), String(url.searchParams.get("code") ?? ""));
+      return page(c.status === "connected" ? "Connected" : "Signed in", c.status === "connected" ? esc(`${c.name} is connected with ${c.tools.length} tools. You can close this tab.`) : esc(`Signed in to ${c.name}, but connecting failed: ${c.lastError ?? c.status}. Try Refresh in Settings.`));
+    } catch (e) {
+      return page("Not connected", esc((e as Error).message), 400);
+    }
+  },
+  { public: true },
+);
+
 route("POST", "/chats/:id/entries/:eid/redo", async ({ req, ctx, params }) => {
   const b = await readJson<{ clientId?: string; text?: string; attachments?: IncomingAttachment[]; keepAttachments?: boolean }>(req, 16_000_000).catch(() => ({}) as { clientId?: string; text?: string; attachments?: IncomingAttachment[]; keepAttachments?: boolean });
   const at = await entrySeq(ctx, params.id, params.eid);

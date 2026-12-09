@@ -67,6 +67,8 @@ const TOOL_LABEL: Record<string, string> = {
   web_search: "Searched the web",
   read_page: "Read a web page",
   crawl_site: "Read pages of a site",
+  find_tools: "Looked for a connected tool",
+  call_tool: "Used a connected tool",
 };
 export const toolLabel = (name: string) => TOOL_LABEL[name] ?? name;
 

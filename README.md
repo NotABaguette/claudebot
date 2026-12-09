@@ -40,6 +40,7 @@
   - In **Learning** you can approve, undo or forget anything.
   - Skill versions that do worse than the one before are rolled back automatically.
 - Web search that runs on your own server (SearXNG to search, Crawl4AI to read pages), with no per-search fees and the same tools in chat and background runs ([details](docs/SETUP.md#web-search)). Also photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.
+- Connect any MCP server (GitHub, Linear, Notion, your own) with a sign-in link or a key; bots use its tools in chat and in background runs, keys stay on the server, and every tool is Allow, Ask or Off ([details](docs/SETUP.md#connections-mcp-servers)).
 - **Works in any browser.** The server also serves a web app for Mac, Windows and Linux. On the iPhone you can add it to the home screen, with no App Store or developer account. It shares each chat with Telegram ([setup](docs/SETUP.md#use-forge-in-a-browser-any-computer-or-your-iphones-home-screen)).
 - **Build a team from a description.** Say what you need and what the goal is. Forge proposes a team that reuses your bots where they fit and drafts new ones for the gaps. You edit the proposal, then it creates the group chat.
 - **Your Claude plan first.** Background runs use your Claude plan until its usage runs out, then carry on with the API key until the plan resets.

@@ -1,3 +1,4 @@
+import { connectionsFor, toolModeFor } from "./mcphub.ts";
 import { type AgentDefinition, type CanUseTool, type Options, type Query, type SDKMessage, query } from "@anthropic-ai/claude-agent-sdk";
 import { pushAll } from "./apns.ts";
 import { audit } from "./audit.ts";
@@ -511,7 +512,15 @@ export async function oneQuery(
   const policy = lead.machine;
   const anyWeb = lead.webSearch !== false || setup.members.some((m) => m.webSearch !== false);
 
+  const runBots = [lead.id, ...setup.members.map((m) => m.id)];
+  const connections = await connectionsFor(ctx, setup.chat.id, runBots);
   const canUseTool: CanUseTool = async (toolName, input, { signal }) => {
+    // a connected service's tool (mcphub.ts): approved tools only, run as the user set each one (allow, ask, off)
+    const connMode = toolName.startsWith("mcp__") ? await toolModeFor(ctx, toolName, setup.chat.id, runBots) : null;
+    if (connMode === "off") {
+      await audit(ctx.db, { actor: `bot:${lead.name}`, action: "mcp_call", target: toolName, detail: { result: "off or not approved", chat: setup.chat.id }, runId });
+      return { behavior: "deny", message: "That tool is off or waiting for the user's approval in Settings → Connections." };
+    }
     if (toolName.startsWith("mcp__forge__")) {
       // Forge's own tools are allowed, unless one of your rules says otherwise
       const d = await withRules(ctx.db, { action: "allow" }, "tool", toolName, lead.id);
@@ -521,11 +530,12 @@ export async function oneQuery(
     let decision;
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
+    else if (connMode) decision = connMode === "allow" ? { action: "allow" as const } : { action: "ask" as const, reason: "connected service tool" };
     else decision = policy === "off" && toolName !== "Read" && toolName !== "Glob" && toolName !== "Grep" ? { action: "deny" as const, reason: "machine access is off for this bot" } : { action: "allow" as const };
     // your live rules (rules.ts) apply on top, read fresh at every call
     if (toolName === "Bash") decision = await withRules(ctx.db, decision, "command", String(input.command ?? ""), lead.id);
     decision = await withRules(ctx.db, decision, "tool", toolName, lead.id);
-    const shown = toolName === "Bash" ? String(input.command ?? "") : `${toolName} ${String(input.file_path ?? input.notebook_path ?? "")}`;
+    const shown = toolName === "Bash" ? String(input.command ?? "") : connMode ? `${toolName} ${JSON.stringify(input).slice(0, 400)}` : `${toolName} ${String(input.file_path ?? input.notebook_path ?? "")}`;
     const isMcp = toolName.startsWith("mcp__");
     const audited = isMcp || toolName === "Bash" || ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName);
     const log = (result: string) =>
@@ -565,7 +575,11 @@ export async function oneQuery(
     agents: setup.isGroup ? memberAgents(setup) : undefined,
     permissionMode: "default",
     canUseTool,
-    mcpServers: { forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id, web: anyWeb }) },
+    mcpServers: {
+      forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id, web: anyWeb }),
+      // connected services, through this server's internal listener: it adds the credential, the machine never sees it
+      ...Object.fromEntries(connections.map((c) => [c.name, { type: "http" as const, url: `${ctx.internalUrl}/mcp/${c.id}`, headers: { authorization: `Bearer ${token}` } }])),
+    },
     settingSources: [], // never load settings from the workspace: a bot could grant itself permissions there
     disallowedTools: [...HEADLESS_DISALLOWED, "WebSearch", "WebFetch", ...(lead.webSearch === false && anyWeb ? WEB_TOOL_NAMES : [])],
     maxBudgetUsd: Math.max(0.05, budget),
