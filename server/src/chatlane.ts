@@ -1,0 +1,705 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { Ctx } from "./context.ts";
+import { type BotRecord, type ChatRecord, getBot, getChat, newId } from "./db.ts";
+import { buildDigest } from "./brain.ts";
+import { nowIso } from "./http.ts";
+import { tagHeaders } from "./meter.ts";
+import { MODES, modeOf } from "./models.ts";
+import { sanitizeMessageRequest } from "./proxy.ts";
+import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, TOOL_GUIDE, goalNote, learnedKnowledge } from "./prompts.ts";
+
+/**
+ * The fast chat lane on the server: the same engine as the app's Orchestrator (ForgeCore), so a chat
+ * works the same from Telegram. A user message is routed (the Lead by default, @Name, @everyone), each
+ * bot replies with streaming and tools, hands off to teammates, and stops at the hop limit.
+ *
+ * Each bot's own past turns are replayed exactly as sent and received (thinking and tool calls
+ * included) and everything else arrives as labelled user text, so the prompt prefix only grows and
+ * the cache hits every turn. Tools call the same HTTP routes the app's tool host calls (in-process).
+ */
+
+// ---------- types ----------
+
+export type Msg = { role: "user" | "assistant" | "system"; content: unknown };
+
+export interface Turn {
+  context: Msg[];
+  messages: Msg[];
+  model: string;
+  goalSeen?: string;
+  stopReason?: string;
+  inputTokens: number;
+  outputTokens: number;
+  skillsUsed: { skill: string; versionId: string }[];
+}
+
+export interface LaneEntry {
+  id: string;
+  kind: "user" | "bot" | "handoff" | "goal" | "note";
+  botId?: string;
+  toBotId?: string;
+  text: string;
+  turn?: Turn;
+  runId?: string;
+  /** Content blocks for user attachments (images, PDFs). */
+  attachments?: unknown[];
+  at: string;
+}
+
+export interface LaneBot {
+  id: string;
+  name: string;
+  emoji: string;
+  role: string;
+  instructions: string;
+  mode: "fast" | "build" | "deep";
+  webSearch: boolean;
+  machine: "askRisky" | "free" | "askAlways" | "off";
+}
+
+export interface LaneChat {
+  id: string;
+  title: string;
+  botIds: string[];
+  leadId?: string;
+  goal?: string;
+  isGroup: boolean;
+  effectiveLeadId?: string;
+}
+
+export function laneBot(b: BotRecord): LaneBot {
+  return { id: b.id, name: b.name, emoji: b.emoji || "🤖", role: b.role, instructions: b.instructions ?? "", mode: modeOf(b.mode), webSearch: b.webSearch ?? true, machine: b.machine ?? "askRisky" };
+}
+
+export function laneChat(c: ChatRecord): LaneChat {
+  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0] };
+}
+
+/** What the caller sees while a chat turn runs. */
+export type LaneEvent =
+  | { type: "turn_started"; entry: LaneEntry; bot: LaneBot }
+  | { type: "text"; entryId: string; text: string }
+  | { type: "command"; entryId: string; command: string }
+  | { type: "command_output"; entryId: string; data: string }
+  | { type: "command_done"; entryId: string; exitCode: number | null }
+  | { type: "approval"; entryId: string; id: string; command: string; reason: string }
+  | { type: "tool"; entryId: string; name: string }
+  | { type: "turn_finished"; entry: LaneEntry; bot: LaneBot }
+  | { type: "added"; entry: LaneEntry };
+
+export class ToolError extends Error {}
+
+// ---------- mode settings (identical to Mode in Models.swift) ----------
+
+const MODE_SETTINGS = {
+  fast: { maxTokens: 8_000, effort: "low", thinking: { type: "disabled" } as Record<string, unknown> | undefined },
+  build: { maxTokens: 32_000, effort: "medium", thinking: undefined },
+  deep: { maxTokens: 64_000, effort: "high", thinking: { type: "adaptive", display: "summarized" } },
+} as const;
+
+// ---------- routing (Router in Orchestrator.swift) ----------
+
+export function route(text: string, chat: LaneChat, bots: LaneBot[]): string[] {
+  const members = bots.filter((b) => chat.botIds.includes(b.id));
+  if (!chat.isGroup) return chat.botIds.slice(0, 1);
+  const lower = text.toLowerCase();
+  if (/(^|\s)@(everyone|all)\b/.test(lower)) return [...chat.botIds];
+  const hits: [number, string][] = [];
+  for (const bot of [...members].sort((a, b) => b.name.length - a.name.length)) {
+    const needle = "@" + bot.name.toLowerCase();
+    let from = 0;
+    for (;;) {
+      const i = lower.indexOf(needle, from);
+      if (i < 0) break;
+      const after = i + needle.length;
+      const boundary = after >= lower.length || !/[\p{L}\p{N}]/u.test(lower[after]);
+      if (boundary && !hits.some(([, id]) => id === bot.id)) hits.push([i, bot.id]);
+      from = after;
+    }
+  }
+  if (hits.length) return hits.sort((a, b) => a[0] - b[0]).map(([, id]) => id);
+  return chat.effectiveLeadId ? [chat.effectiveLeadId] : [];
+}
+
+// ---------- transcript (Transcript in Transcript.swift) ----------
+
+export function displayText(turn: Turn | undefined): string {
+  if (!turn) return "";
+  return turn.messages
+    .filter((m) => m.role === "assistant")
+    .flatMap((m) => (Array.isArray(m.content) ? (m.content as { type: string; text?: string }[]) : []))
+    .filter((b) => b.type === "text")
+    .map((b) => b.text ?? "")
+    .join("");
+}
+
+export function history(botId: string, entries: LaneEntry[]): Msg[] {
+  return entries.filter((e) => e.kind === "bot" && e.botId === botId && e.turn).flatMap((e) => [...e.turn!.context, ...e.turn!.messages]);
+}
+
+export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entries: LaneEntry[], extraNote?: string): { messages: Msg[]; goalSeen?: string } {
+  let lastOwn = -1;
+  entries.forEach((e, i) => {
+    if (e.kind === "bot" && e.botId === bot.id && e.turn) lastOwn = i;
+  });
+  const fresh = lastOwn >= 0 ? entries.slice(lastOwn + 1) : entries;
+  const names = new Map(bots.map((b) => [b.id, b.name]));
+  const previousGoal = lastOwn >= 0 ? entries[lastOwn].turn?.goalSeen : undefined;
+  const blocks: unknown[] = [];
+  const addText = (s: string) => {
+    const t = s.trim();
+    if (t) blocks.push({ type: "text", text: t });
+  };
+  for (const e of fresh) {
+    switch (e.kind) {
+      case "user":
+        addText(chat.isGroup ? `[You]: ${e.text}` : e.text);
+        blocks.push(...(e.attachments ?? []));
+        break;
+      case "bot": {
+        const name = (e.botId && names.get(e.botId)) || "Bot";
+        const text = e.turn ? displayText(e.turn) : e.text;
+        if (!text.trim()) break;
+        addText(e.botId === bot.id ? `[${name} (you, earlier)]: ${text}` : `[${name}]: ${text}`);
+        break;
+      }
+      case "handoff": {
+        if (e.botId === bot.id) break; // its own handoff call is already in its history
+        const from = (e.botId && names.get(e.botId)) || "Bot";
+        const to = e.toBotId === bot.id ? "you" : (e.toBotId && names.get(e.toBotId)) || "Bot";
+        addText(`[${from} → ${to}]: ${e.text}`);
+        break;
+      }
+      case "goal":
+        addText(`[Goal locked]: ${e.text}`);
+        break;
+      case "note":
+        addText(`[Note]: ${e.text}`);
+        break;
+    }
+  }
+  if (extraNote) addText(extraNote);
+  if (!blocks.length) addText("[Note]: Continue.");
+  const messages: Msg[] = [{ role: "user", content: blocks }];
+  let goalSeen = previousGoal;
+  const goal = chat.goal?.trim();
+  if (goal && goal !== previousGoal) {
+    messages.push({ role: "system", content: goalNote(goal) });
+    goalSeen = goal;
+  }
+  return { messages, goalSeen };
+}
+
+function contentArray(m: Msg): unknown[] {
+  if (Array.isArray(m.content)) return m.content;
+  if (typeof m.content === "string") return [{ type: "text", text: m.content }];
+  return [];
+}
+
+export function normalized(messages: Msg[]): Msg[] {
+  const out: Msg[] = [];
+  for (const m of messages) {
+    const last = out.at(-1);
+    if (last && last.role === "user" && m.role === "user") out[out.length - 1] = { role: "user", content: [...contentArray(last), ...contentArray(m)] };
+    else out.push(m);
+  }
+  return out;
+}
+
+// ---------- request (RequestBuilder in Transcript.swift) ----------
+
+export function systemPrompt(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): string {
+  const parts = [BUILDER_CORE, `Your name is ${bot.name}. Your role: ${bot.role}.`];
+  const custom = bot.instructions.trim();
+  if (custom) parts.push(`Instructions from the user for this bot:\n${custom}`);
+  if (chat.isGroup) {
+    parts.push(GROUP_RULES);
+    const team = bots.filter((b) => chat.botIds.includes(b.id) && b.id !== bot.id).map((b) => `- ${b.name}: ${b.role}`).join("\n");
+    parts.push(`Your teammates:\n${team}`);
+    if (chat.effectiveLeadId === bot.id) parts.push(LEAD_GUIDE);
+  }
+  if (bot.machine !== "off") parts.push(MACHINE_RULES);
+  const guides = [TOOL_GUIDE];
+  if (bot.machine !== "off") guides.push(MACHINE_TOOL_GUIDE);
+  if (chat.isGroup) guides.push(HANDOFF_GUIDE);
+  parts.push(guides.join("\n"));
+  return parts.join("\n\n");
+}
+
+function clientTool(name: string, description: string, properties: Record<string, unknown>) {
+  return {
+    name,
+    description,
+    strict: true,
+    eager_input_streaming: true,
+    input_schema: { type: "object", additionalProperties: false, properties, required: Object.keys(properties).sort() },
+  };
+}
+
+export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] {
+  const out: unknown[] = [];
+  if (chat.isGroup) {
+    const others = bots.filter((b) => chat.botIds.includes(b.id) && b.id !== bot.id).map((b) => b.name);
+    if (others.length)
+      out.push(
+        clientTool("handoff", "Hand a well-scoped task to a teammate. They see the task text and the chat so far.", {
+          to: { type: "string", enum: others, description: "teammate name" },
+          task: { type: "string", description: "self-contained task: what to do, constraints, expected output" },
+          report_back: { type: "boolean", description: "true if you need their result to continue" },
+        }),
+      );
+  }
+  out.push(clientTool("save_page", "Create or replace a page (plan, spec, checklist, report) in this chat's Library. Pages are matched by title.", { title: { type: "string" }, markdown: { type: "string", description: "full page content in markdown" } }));
+  out.push(
+    clientTool("remember", "Save one durable fact for future work: a user preference or correction (store you), a team decision (store team), or a lesson about your own job (store bot).", {
+      store: { type: "string", enum: chat.isGroup ? ["you", "team", "bot"] : ["you", "bot"] },
+      note: { type: "string", description: "one short fact; never secrets" },
+    }),
+  );
+  const task = { type: "string", description: "self-contained task: goal, constraints, what done looks like" };
+  const deliverable = { type: "boolean", description: "true if the result is a concrete artifact to check against a rubric" };
+  out.push(
+    clientTool(
+      "start_background_task",
+      "Hand a long task (more than a few minutes of work: building a feature, a research report, a multi-step fix) to " +
+        (chat.isGroup ? "the team" : "yourself") +
+        " as a background run on the server. It returns at once: the work continues while you keep chatting, and the result arrives in this chat as ☁️ messages.",
+      chat.isGroup ? { task, deliverable, who: { type: "string", enum: ["team", "me"], description: "team: the whole team under its Lead (default); me: only you" } } : { task, deliverable },
+    ),
+  );
+  out.push(clientTool("load_skill", "Load a skill from the skills index by name and follow it.", { name: { type: "string" } }));
+  out.push(
+    clientTool("propose_skill", "Propose a reusable procedure for the team's skills library after it worked.", {
+      name: { type: "string", description: "short kebab-case name" },
+      description: { type: "string" },
+      when_to_use: { type: "string" },
+      body: { type: "string", description: "markdown: numbered steps and checks" },
+      reason: { type: "string", description: "evidence it works" },
+    }),
+  );
+  if (bot.machine !== "off") {
+    out.push(
+      clientTool("bash", "Run a shell command on the team's Linux machine (bash -lc, cwd /workspace). Returns the exit code and output. Risky commands wait for the user's approval.", {
+        command: { type: "string" },
+        timeout_s: { type: "integer", description: "seconds before the command is killed (1-3600; 120 is a good default)" },
+        background: { type: "boolean", description: "true for servers and watchers: returns at once, output goes to a log file" },
+      }),
+    );
+    out.push(
+      clientTool("read_file", "Read a text file on the team machine with line numbers.", {
+        path: { type: "string", description: "absolute (/workspace/...) or relative to /workspace" },
+        offset: { type: "integer", description: "first line, 1-based" },
+        limit: { type: "integer", description: "max lines (up to 2000)" },
+      }),
+    );
+    out.push(clientTool("write_file", "Create or replace a file on the team machine.", { path: { type: "string" }, content: { type: "string", description: "the complete file content" } }));
+    out.push(clientTool("edit_file", "Replace one exact snippet in a file. `old` must appear exactly once; include enough surrounding lines to make it unique.", { path: { type: "string" }, old: { type: "string" }, new: { type: "string" } }));
+  }
+  if (bot.webSearch) out.push({ type: "web_search_20260318", name: "web_search", max_uses: 5 });
+  return out;
+}
+
+export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], digest: Parameters<typeof learnedKnowledge>[0], messages: Msg[]): Record<string, unknown> {
+  const m = MODE_SETTINGS[bot.mode];
+  const body: Record<string, unknown> = {
+    model: MODES[bot.mode].model,
+    max_tokens: m.maxTokens,
+    system: [
+      { type: "text", text: systemPrompt(bot, chat, bots), cache_control: { type: "ephemeral" } },
+      { type: "text", text: learnedKnowledge(digest) },
+    ],
+    messages: normalized(messages),
+    tools: tools(bot, chat, bots),
+    output_config: { effort: m.effort },
+    cache_control: { type: "ephemeral" },
+  };
+  if (m.thinking) body.thinking = m.thinking;
+  return body;
+}
+
+// ---------- the model call ----------
+
+export interface ModelReply {
+  message: Msg;
+  stopReason: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export type LaneTransport = (ctx: Ctx, body: Record<string, unknown>, onText: (t: string) => void, signal?: AbortSignal) => Promise<ModelReply>;
+
+/** Streams through ctx.client, so the gateway, spend tracking and caps apply as for the app's chat. */
+const sdkTransport: LaneTransport = async (ctx, body, onText, signal) => {
+  const { params, betas } = sanitizeMessageRequest(body);
+  const { stream: _stream, ...rest } = params as unknown as Record<string, unknown>;
+  const s = ctx.client.beta.messages.stream({ ...(rest as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal, headers: tagHeaders({ source: "chat" }) });
+  s.on("text", (t) => onText(t));
+  const final = await s.finalMessage();
+  return { message: { role: "assistant", content: final.content }, stopReason: final.stop_reason ?? "end_turn", model: final.model, inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens };
+};
+
+let transport: LaneTransport = sdkTransport;
+/** Tests swap in a scripted model. */
+export function setLaneTransport(t: LaneTransport | null): void {
+  transport = t ?? sdkTransport;
+}
+
+// ---------- tools, through the app's own routes ----------
+
+export type LaneApi = (method: string, path: string, body?: unknown) => Promise<Response>;
+
+async function apiJson(api: LaneApi, method: string, path: string, body?: unknown): Promise<any> {
+  const r = await api(method, path, body);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ToolError((data as { error?: string }).error ?? `HTTP ${r.status}`);
+  return data;
+}
+
+function describeLearning(row: { status: string; reason?: string | null }, applied: string): string {
+  switch (row.status) {
+    case "applied":
+      return applied;
+    case "pending":
+      return "Proposed; it applies once the user approves it in the Learning feed.";
+    case "rejected":
+      return `Not saved: ${row.reason ?? "rejected by guardrails"}.`;
+    default:
+      return `Status: ${row.status}.`;
+  }
+}
+
+const OUTPUT_LIMIT = 16_000;
+function trimOutput(s: string, logPath?: string): string {
+  if (s.length <= OUTPUT_LIMIT) return s;
+  const head = s.slice(0, (OUTPUT_LIMIT * 3) / 8);
+  const tail = s.slice(s.length - (OUTPUT_LIMIT * 5) / 8);
+  const where = logPath ? ` Full output: ${logPath} (read parts with bash: sed -n, tail, grep).` : "";
+  return `${head}\n\n[… ${s.length - head.length - tail.length} characters omitted.${where} …]\n\n${tail}`;
+}
+
+function numbered(content: string, startLine: number, totalLines: number): string {
+  const lines = content.split("\n");
+  let out = lines.map((l, i) => String(startLine + i).padStart(6, " ") + "\t" + l).join("\n");
+  const last = startLine + lines.length - 1;
+  if (last < totalLines) out += `\n[lines ${startLine}-${last} of ${totalLines}; use offset to read more]`;
+  return trimOutput(out);
+}
+
+async function runBash(api: LaneApi, chat: LaneChat, bot: LaneBot, input: Record<string, unknown>, emit: (e: LaneEvent) => void, entryId: string): Promise<{ text: string; isError: boolean }> {
+  const command = String(input.command ?? "");
+  if (!command.trim()) throw new ToolError("bash needs command");
+  emit({ type: "command", entryId, command });
+  const timeoutS = Math.min(Math.max(Number(input.timeout_s ?? 120) || 120, 1), 3600);
+  const r = await api("POST", `/chats/${chat.id}/machine/exec`, { command, timeoutS, background: !!input.background, botId: bot.id });
+  if (!r.ok || !r.body) throw new ToolError(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "the machine failed to run the command");
+  let output = "";
+  let buf = "";
+  const decoder = new TextDecoder();
+  const reader = r.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 2);
+      if (!line.startsWith("data:")) continue;
+      const e = JSON.parse(line.slice(5)) as Record<string, any>;
+      switch (e.type) {
+        case "output":
+          if (output.length < 2_000_000) output += e.data;
+          emit({ type: "command_output", entryId, data: e.data });
+          break;
+        case "approval":
+          emit({ type: "approval", entryId, id: e.id, command, reason: e.reason });
+          break;
+        case "denied":
+          emit({ type: "command_done", entryId, exitCode: null });
+          return { text: `Not run: ${e.reason}.`, isError: true };
+        case "error":
+          throw new ToolError(e.message ?? "the machine failed to run the command");
+        case "exit": {
+          emit({ type: "command_done", entryId, exitCode: e.code ?? null });
+          if (e.background) return { text: `Started in the background. Output goes to ${e.logPath ?? "a log file"}; check it with bash (e.g. tail -n 50 ${e.logPath ?? "<log>"}) and curl for servers.`, isError: false };
+          let out = trimOutput(output, e.logPath);
+          if (e.truncated) out += `\n[streaming stopped after 1 MB; the full log is at ${e.logPath ?? "the log path"}]`;
+          const status = e.timedOut ? "Timed out (killed). Run long jobs with background=true." : `Exit code ${e.code ?? "unknown"}.`;
+          return { text: `${status}\n${out.trim() ? out : "(no output)"}`, isError: !!e.timedOut || (e.code ?? 1) !== 0 };
+        }
+      }
+    }
+  }
+  throw new ToolError("the connection to the machine closed before the command finished");
+}
+
+async function runTool(
+  ctx: Ctx,
+  api: LaneApi,
+  name: string,
+  input: Record<string, any>,
+  s: { bot: LaneBot; chat: LaneChat; bots: LaneBot[]; allowHandoff: boolean; handoffs: Handoff[]; turn: Turn; entryId: string; emit: (e: LaneEvent) => void },
+): Promise<{ text: string; isError?: boolean }> {
+  const { bot, chat } = s;
+  switch (name) {
+    case "handoff": {
+      if (!s.allowHandoff) throw new ToolError("Hand-off limit reached for this message: no one else will reply. Finish what you can yourself and state the next step.");
+      const to = String(input.to ?? "");
+      const task = String(input.task ?? "");
+      if (!to || !task) throw new ToolError("handoff needs to and task");
+      if (!s.bots.some((b) => b.name.toLowerCase() === to.toLowerCase() && b.id !== bot.id)) throw new ToolError(`no teammate named ${to}`);
+      s.handoffs.push({ from: bot.id, to, task, reportBack: !!input.report_back });
+      return { text: `Handed off to ${to}. They will reply in the chat after you.` };
+    }
+    case "save_page": {
+      const title = String(input.title ?? "").trim();
+      if (!title || typeof input.markdown !== "string") throw new ToolError("save_page needs title and markdown");
+      await savePage(ctx, chat.id, title, input.markdown);
+      return { text: `Saved page "${title}" to the Library.` };
+    }
+    case "remember": {
+      if (!input.store || !input.note) throw new ToolError("remember needs store and note");
+      const row = await apiJson(api, "POST", "/brain/ops", { op: "remember", botId: bot.id, chatId: chat.id, store: input.store, note: input.note });
+      return { text: describeLearning(row, "Saved to memory.") };
+    }
+    case "load_skill": {
+      const n = String(input.name ?? "");
+      if (!n) throw new ToolError("load_skill needs name");
+      const r = await api("GET", `/skills/${encodeURIComponent(n)}`);
+      if (r.status === 404) throw new ToolError(`No skill named ${n}. Check the skills index.`);
+      const skill = (await r.json()) as { content: string; versionId: string };
+      s.turn.skillsUsed.push({ skill: n, versionId: skill.versionId });
+      return { text: skill.content };
+    }
+    case "propose_skill": {
+      if (!input.name || !input.body) throw new ToolError("propose_skill needs name and body");
+      const row = await apiJson(api, "POST", "/brain/ops", { op: "propose_skill", botId: bot.id, chatId: chat.id, name: input.name, description: input.description ?? "", whenToUse: input.when_to_use ?? "", body: input.body, reason: input.reason ?? "" });
+      return { text: describeLearning(row, "Skill saved to the library.") };
+    }
+    case "bash":
+      return runBash(api, chat, bot, input, s.emit, s.entryId);
+    case "read_file":
+    case "write_file":
+    case "edit_file": {
+      const path = String(input.path ?? "");
+      if (!path) throw new ToolError("path is required");
+      if (name === "read_file") {
+        const r = await apiJson(api, "POST", `/chats/${chat.id}/machine/files/read`, { path, botId: bot.id, offset: input.offset, limit: input.limit });
+        return { text: numbered(r.content ?? "", r.startLine ?? 1, r.totalLines ?? 0) };
+      }
+      if (name === "write_file") {
+        const r = await apiJson(api, "POST", `/chats/${chat.id}/machine/files/write`, { path, botId: bot.id, content: String(input.content ?? "") });
+        return { text: `${r.created ? "Created" : "Overwrote"} ${path} (${r.bytes ?? 0} bytes).` };
+      }
+      const r = await apiJson(api, "POST", `/chats/${chat.id}/machine/files/edit`, { path, botId: bot.id, old: String(input.old ?? ""), new: String(input.new ?? "") });
+      const n = r.replacements ?? 0;
+      return { text: `Edited ${path} (${n} replacement${n === 1 ? "" : "s"}).` };
+    }
+    case "start_background_task": {
+      const task = String(input.task ?? "").trim();
+      if (!task) throw new ToolError("start_background_task needs task");
+      const body: Record<string, unknown> = { chatId: chat.id, prompt: task, deliverable: !!input.deliverable };
+      if (input.who === "me" || !chat.isGroup) body.botId = bot.id;
+      let r: { runId: string; status?: string };
+      try {
+        r = await apiJson(api, "POST", "/runs", body);
+      } catch (e) {
+        throw new ToolError(`Couldn't start the background run: ${(e as Error).message}`);
+      }
+      const first = task.split("\n")[0];
+      const note: LaneEntry = { id: `run-${r.runId}-start`, kind: "note", botId: bot.id, text: `☁️ Working on it in the background: ${first.slice(0, 100)}`, runId: r.runId, at: nowIso() };
+      s.emit({ type: "added", entry: note });
+      return {
+        text: `Started background run ${r.runId}${r.status === "queued" ? " (queued: it starts when a slot frees up)" : ""}. It works on the server; its result arrives in this chat as ☁️ messages, and the user can tap the note to watch. Tell the user in one line, then carry on.`,
+      };
+    }
+    default:
+      throw new ToolError(`unknown tool ${name}`);
+  }
+}
+
+// ---------- the orchestrator ----------
+
+export interface Handoff {
+  from: string;
+  to: string;
+  task: string;
+  reportBack: boolean;
+}
+
+export const HOP_LIMIT = 6;
+export const MAX_TOOL_ROUNDS = 8;
+export const MACHINE_TOOL_ROUNDS = 30;
+const HOP_LIMIT_NOTE = "[Note]: The hand-off limit for this message was reached. Summarize where things stand and the single next action for the user. Do not hand off.";
+
+async function runTurn(
+  ctx: Ctx,
+  api: LaneApi,
+  bot: LaneBot,
+  chat: LaneChat,
+  bots: LaneBot[],
+  entries: LaneEntry[],
+  note: string | undefined,
+  allowHandoff: boolean,
+  emit: (e: LaneEvent) => void,
+  signal?: AbortSignal,
+): Promise<{ entry: LaneEntry; handoffs: Handoff[] }> {
+  const past = history(bot.id, entries);
+  const c = newContext(bot, chat, bots, entries, note);
+  const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
+  const entry: LaneEntry = { id: newId("ent"), kind: "bot", botId: bot.id, text: "", at: nowIso() };
+  emit({ type: "turn_started", entry, bot });
+  const handoffs: Handoff[] = [];
+  const digest = await buildDigest(ctx.brain, bot.id, chat.id);
+  const rounds = bot.machine === "off" ? MAX_TOOL_ROUNDS : Math.max(MAX_TOOL_ROUNDS, MACHINE_TOOL_ROUNDS);
+
+  for (let round = 0; round < rounds; round++) {
+    signal?.throwIfAborted();
+    const body = requestBody(bot, chat, bots, digest, [...past, ...turn.context, ...turn.messages]);
+    let reply: ModelReply;
+    try {
+      reply = await transport(ctx, body, (t) => emit({ type: "text", entryId: entry.id, text: t }), signal);
+    } catch (e) {
+      // keep what we have as plain text; an incomplete turn can't be replayed as-is
+      const partial = displayText(turn);
+      const msg = (e as Error).message ?? String(e);
+      entry.text = partial ? `${partial}\n\n⚠️ ${msg}` : `⚠️ ${msg}`;
+      entry.turn = undefined;
+      return { entry, handoffs: [] };
+    }
+    turn.messages.push(reply.message);
+    turn.stopReason = reply.stopReason;
+    turn.inputTokens += reply.inputTokens;
+    turn.outputTokens += reply.outputTokens;
+    if (reply.model) turn.model = reply.model;
+    if (reply.stopReason === "pause_turn") continue; // a server tool paused: send it back as-is
+    if (reply.stopReason !== "tool_use") break;
+
+    const results: unknown[] = [];
+    const uses = (Array.isArray(reply.message.content) ? reply.message.content : []) as { type: string; id: string; name: string; input: Record<string, unknown> }[];
+    for (const use of uses.filter((b) => b.type === "tool_use")) {
+      emit({ type: "tool", entryId: entry.id, name: use.name });
+      let out: { text: string; isError?: boolean };
+      try {
+        out = await runTool(ctx, api, use.name, use.input ?? {}, { bot, chat, bots, allowHandoff, handoffs, turn, entryId: entry.id, emit });
+      } catch (e) {
+        out = { text: e instanceof ToolError ? e.message : `Tool failed: ${(e as Error).message}`, isError: true };
+      }
+      results.push({ type: "tool_result", tool_use_id: use.id, content: out.text, ...(out.isError ? { is_error: true } : {}) });
+    }
+    turn.messages.push({ role: "user", content: results });
+  }
+
+  // never leave an unanswered tool call in history
+  const last = turn.messages.at(-1);
+  if (last?.role === "assistant" && Array.isArray(last.content)) {
+    const unanswered = (last.content as { type: string; id: string }[]).filter((b) => b.type === "tool_use").map((b) => ({ type: "tool_result", tool_use_id: b.id, content: "Stopped: tool round limit reached.", is_error: true }));
+    if (unanswered.length) turn.messages.push({ role: "user", content: unanswered });
+  }
+  entry.turn = turn;
+  const text = displayText(turn);
+  entry.text = turn.stopReason === "refusal" && !text ? "I can't help with that request." : text;
+  return { entry, handoffs };
+}
+
+/** Answer the latest user message in a chat. `entries` must end with it. Returns the new entries, in order. */
+export async function respond(ctx: Ctx, api: LaneApi, chat: LaneChat, bots: LaneBot[], entries: LaneEntry[], emit: (e: LaneEvent) => void, signal?: AbortSignal): Promise<LaneEntry[]> {
+  const all = [...entries];
+  const added: LaneEntry[] = [];
+  const push = (e: LaneEntry) => {
+    all.push(e);
+    added.push(e);
+  };
+  const members = bots.filter((b) => chat.botIds.includes(b.id));
+  const byId = new Map(members.map((b) => [b.id, b]));
+  const byName = new Map(members.map((b) => [b.name.toLowerCase(), b]));
+  const userText = [...entries].reverse().find((e) => e.kind === "user")?.text ?? "";
+  const queue = route(userText, chat, members);
+  let turns = 0;
+  let lastSpeaker: string | undefined;
+  const emitAndKeep = (e: LaneEvent) => {
+    if (e.type === "added") push(e.entry);
+    emit(e);
+  };
+
+  while (queue.length && turns < HOP_LIMIT) {
+    signal?.throwIfAborted();
+    const bot = byId.get(queue.shift()!);
+    if (!bot) continue;
+    const { entry, handoffs } = await runTurn(ctx, api, bot, chat, members, all, undefined, turns + 1 < HOP_LIMIT, emitAndKeep, signal);
+    push(entry);
+    emit({ type: "turn_finished", entry, bot });
+    turns++;
+    lastSpeaker = bot.id;
+    let requeue = false;
+    for (const h of handoffs) {
+      const target = byName.get(h.to.toLowerCase());
+      if (!target || target.id === bot.id) continue;
+      const e: LaneEntry = { id: newId("ent"), kind: "handoff", botId: bot.id, toBotId: target.id, text: h.task, at: nowIso() };
+      push(e);
+      emit({ type: "added", entry: e });
+      if (!queue.includes(target.id)) queue.push(target.id);
+      if (h.reportBack) requeue = true;
+    }
+    if (requeue && !queue.includes(bot.id)) queue.push(bot.id);
+  }
+
+  const lead = chat.effectiveLeadId ? byId.get(chat.effectiveLeadId) : undefined;
+  if (turns >= HOP_LIMIT && chat.isGroup && lead && lastSpeaker !== lead.id) {
+    const { entry } = await runTurn(ctx, api, lead, chat, members, all, HOP_LIMIT_NOTE, false, emitAndKeep, signal);
+    push(entry);
+    emit({ type: "turn_finished", entry, bot: lead });
+  }
+  return added;
+}
+
+// ---------- storage: the server's copy of a chat thread, and its Library ----------
+
+export async function loadThread(ctx: Ctx, chatId: string, limit = 400): Promise<LaneEntry[]> {
+  const rows = (await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? ORDER BY seq DESC LIMIT ?").bind(chatId, limit).all<{ json: string }>()).results;
+  return rows.reverse().map((r) => JSON.parse(r.json) as LaneEntry);
+}
+
+export async function appendThread(ctx: Ctx, chatId: string, entries: LaneEntry[]): Promise<void> {
+  for (const e of entries) {
+    const r = await ctx.db.prepare("SELECT COALESCE(MAX(seq), 0) AS s FROM lane_entries WHERE chat_id = ?").bind(chatId).first<{ s: number }>();
+    await ctx.db.prepare("INSERT INTO lane_entries (chat_id, seq, id, json) VALUES (?, ?, ?, ?)").bind(chatId, (r?.s ?? 0) + 1, e.id, JSON.stringify(e)).run();
+  }
+}
+
+export async function getEntry(ctx: Ctx, chatId: string, id: string): Promise<LaneEntry | null> {
+  const r = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND id = ?").bind(chatId, id).first<{ json: string }>();
+  return r ? (JSON.parse(r.json) as LaneEntry) : null;
+}
+
+export async function clearThread(ctx: Ctx, chatId: string): Promise<void> {
+  await ctx.db.prepare("DELETE FROM lane_entries WHERE chat_id = ?").bind(chatId).run();
+}
+
+export async function savePage(ctx: Ctx, chatId: string, title: string, markdown: string): Promise<void> {
+  await ctx.db
+    .prepare("INSERT INTO pages (chat_id, title, markdown, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(chat_id, title) DO UPDATE SET markdown = excluded.markdown, updated_at = excluded.updated_at")
+    .bind(chatId, title, markdown.slice(0, 200_000), nowIso())
+    .run();
+}
+
+export async function listPages(ctx: Ctx, chatId: string): Promise<{ title: string; updated_at: string }[]> {
+  return (await ctx.db.prepare("SELECT title, updated_at FROM pages WHERE chat_id = ? ORDER BY updated_at DESC").bind(chatId).all<{ title: string; updated_at: string }>()).results;
+}
+
+export async function getPage(ctx: Ctx, chatId: string, title: string): Promise<{ title: string; markdown: string } | null> {
+  return ctx.db.prepare("SELECT title, markdown FROM pages WHERE chat_id = ? AND lower(title) = lower(?)").bind(chatId, title).first<{ title: string; markdown: string }>();
+}
+
+/** The chat and its bots, as the lane sees them. */
+export async function laneSetup(ctx: Ctx, chatId: string): Promise<{ chat: LaneChat; bots: LaneBot[] } | null> {
+  const c = (await getChat(ctx.db, chatId))?.chat;
+  if (!c) return null;
+  const bots: LaneBot[] = [];
+  for (const id of c.botIds) {
+    const b = (await getBot(ctx.db, id))?.bot;
+    if (b) bots.push(laneBot(b));
+  }
+  return { chat: laneChat(c), bots };
+}

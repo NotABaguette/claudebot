@@ -45,6 +45,12 @@ export interface Env {
   RUN_BUDGET_USD?: string;
   /** Public https URL of this server (used in preview links). */
   PUBLIC_URL?: string;
+  /** BotFather token: Forge answers in Telegram (telegram.ts). */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** The Telegram user who owns this Forge (otherwise paired with /start <code>). */
+  TELEGRAM_OWNER_ID?: string;
+  /** Tests point this at a fake Bot API. */
+  TELEGRAM_API_BASE?: string;
   /** Default spend caps (the app can change them: Settings → Safety). 0 = no cap. */
   DAILY_SPEND_USD?: string;
   HOURLY_SPEND_USD?: string;
@@ -93,6 +99,9 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     GITHUB_TOKEN: e.GITHUB_TOKEN,
     RUN_BUDGET_USD: e.RUN_BUDGET_USD,
     PUBLIC_URL: e.FORGE_PUBLIC_URL,
+    TELEGRAM_BOT_TOKEN: e.TELEGRAM_BOT_TOKEN || undefined,
+    TELEGRAM_OWNER_ID: e.TELEGRAM_OWNER_ID || undefined,
+    TELEGRAM_API_BASE: e.TELEGRAM_API_BASE || undefined,
     DAILY_SPEND_USD: e.FORGE_DAILY_SPEND_USD,
     HOURLY_SPEND_USD: e.FORGE_HOURLY_SPEND_USD,
     MAX_CONCURRENT_RUNS: e.FORGE_MAX_CONCURRENT_RUNS,

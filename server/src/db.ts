@@ -79,11 +79,29 @@ export async function kvSet(db: Db, key: string, value: string): Promise<void> {
     .run();
 }
 
+export type FeedListener = (chatId: string | null, kind: string, data: unknown) => void;
+const feedListeners = new Map<Db, Set<FeedListener>>();
+
+/** Other surfaces (Telegram) see every feed item as it is written. Returns an unsubscribe. */
+export function onFeed(db: Db, fn: FeedListener): () => void {
+  const set = feedListeners.get(db) ?? new Set();
+  set.add(fn);
+  feedListeners.set(db, set);
+  return () => set.delete(fn);
+}
+
 export async function addFeed(db: Db, chatId: string | null, kind: string, data: unknown): Promise<void> {
   await db
     .prepare("INSERT INTO feed (chat_id, kind, json, created_at) VALUES (?, ?, ?, ?)")
     .bind(chatId, kind, JSON.stringify(data), nowIso())
     .run();
+  for (const fn of feedListeners.get(db) ?? []) {
+    try {
+      fn(chatId, kind, data);
+    } catch (e) {
+      console.warn("feed listener failed", e);
+    }
+  }
 }
 
 export function newId(prefix: string): string {

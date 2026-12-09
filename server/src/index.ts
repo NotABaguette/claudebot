@@ -22,6 +22,7 @@ import { type TriggerInput, createTrigger, deleteTrigger, deliver, deliveryRespo
 import { teamBox } from "./team.ts";
 import { audit, auditCsv, auditRows } from "./audit.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
+import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
 type Handler = (args: { req: Request; ctx: Ctx; params: Record<string, string>; url: URL }) => Promise<Response>;
 
@@ -93,6 +94,18 @@ route("PUT", "/settings/api-key", async ({ req, ctx }) => {
 });
 
 route("GET", "/settings/provider", async ({ ctx }) => json(providerView(ctx)));
+
+// ---- Telegram: one BotFather bot speaks for every Forge bot (telegram.ts) ----
+route("GET", "/settings/telegram", async ({ ctx }) => json(await telegramStatus(ctx)));
+/** Check a BotFather token, keep it in forge.env, start answering, and hand back a one-time pairing code. */
+route("PUT", "/settings/telegram", async ({ req, ctx }) => {
+  const { token } = await readJson<{ token?: string }>(req);
+  return json(await configureTelegram(ctx, String(token ?? "")));
+});
+route("DELETE", "/settings/telegram", async ({ ctx }) => json(await disableTelegram(ctx)));
+/** Forget the paired Telegram user; returns a new pairing code. */
+route("POST", "/settings/telegram/unpair", async ({ ctx }) => json(await unpairTelegram(ctx)));
+route("POST", "/hooks/telegram/:secret", async ({ req, ctx, params }) => telegramWebhook(ctx, params.secret, req), { public: true });
 
 /**
  * Point Forge at any Anthropic- or OpenAI-compatible endpoint. The server makes one tiny test call with the

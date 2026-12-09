@@ -99,7 +99,10 @@ public enum RequestBuilder {
             if chat.effectiveLeadId == bot.id { parts.append(Prompts.leadGuide) }
         }
         if bot.machinePolicy != .off { parts.append(Prompts.machineRules) }
-        parts.append(Prompts.toolGuide + (bot.machinePolicy != .off ? Prompts.machineToolGuide : "") + (chat.isGroup ? Prompts.handoffGuide : ""))
+        var guides = [Prompts.toolGuide]
+        if bot.machinePolicy != .off { guides.append(Prompts.machineToolGuide) }
+        if chat.isGroup { guides.append(Prompts.handoffGuide) }
+        parts.append(guides.joined(separator: "\n"))
         return parts.joined(separator: "\n\n")
     }
 

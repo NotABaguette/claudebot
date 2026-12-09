@@ -325,6 +325,65 @@ API: `POST /loops {chatId, goal, maxLoops, budgetUsd}`, `GET /loops/:id`, `POST 
 - Each bot has its own mode, set in the bot editor or, in 1:1 chats, from the **+** menu.
 - Prompts are cached, so long chats stay fast and cheap.
 
+## Use Forge from Telegram
+
+You don't need the iPhone app (or an Apple developer account) to work with your bots. One Telegram bot speaks for all of them: each reply starts with the bot's emoji and name, like **🛠 Engineer**. Telegram does everything the app does, through chat, commands and buttons.
+
+**1. Create the Telegram bot.** In Telegram, message **@BotFather**, send `/newbot`, pick a name and a username, and copy the token it gives you (`123456789:AA…`).
+
+**2. Give the token to your server.** The token is kept in `/etc/forge/forge.env`; it never leaves the server. From any computer, using the app token `install.sh` printed:
+
+```bash
+curl -sS -X PUT https://<server>/settings/telegram \
+  -H "Authorization: Bearer $FORGE_APP_TOKEN" -H "content-type: application/json" \
+  -d '{"token":"123456789:AA..."}'
+```
+
+The answer has a `link` to your bot and a one-time `pairCode`, valid for an hour. Or put `TELEGRAM_BOT_TOKEN=...` in `forge.env` and restart: the pairing code is then printed in the server log (`journalctl -u forge`).
+
+**3. Pair.** Open the link and send `/start <pairCode>`. From then on the bot answers only you. Anyone else gets one "this is a private Forge" reply, and each attempt is written to the audit log. `POST /settings/telegram/unpair` forgets you and returns a new code; `DELETE /settings/telegram` turns Telegram off. Setting `TELEGRAM_OWNER_ID=<your numeric id>` in `forge.env` also works.
+
+**4. Set the model key** (if the app hasn't done it):
+
+```bash
+curl -sS -X PUT https://<server>/settings/api-key \
+  -H "Authorization: Bearer $FORGE_APP_TOKEN" -H "content-type: application/json" \
+  -d '{"key":"sk-ant-..."}'
+```
+
+For another provider, use `PUT /settings/provider` (see [Model provider](#model-provider-and-claude-subscription)). `/provider` in Telegram shows what's set, but never takes a key: don't paste keys into a chat.
+
+**5. Talk.**
+
+- **Private chat: one bot.** `/newbot` walks you through name, emoji, job, mode, personality, machine access and web search. Then just write. With several bots, `/use <name>` picks one.
+- **A group: a team.** Create a Telegram group, add your bot, and send `/team` (all your bots, up to 5) or `/team Engineer Designer`. The first one is the Lead.
+  - The Lead answers by default. `@Name` asks one bot, and `@everyone` asks all.
+  - Bots hand work to each other. You see each handoff as a ↪️ line.
+  - Make the bot an **admin** of the group, or turn off **privacy mode** in BotFather (`/setprivacy` → Disable), so it sees every message and not only commands.
+- **While a bot works,** its message updates live, with each command as a `$ cmd → exit 0` line. Risky commands wait for your **Allow / Deny** tap.
+- **Under each reply** are 👍 / 👎, which feed the learning loop. To teach a better answer, reply to the bot's message with `/teach <the better version>`.
+- **Background work.** `/run <task>` and `/loop <goal>` start background work. Results arrive as ☁️ messages with **Good result / Bad result** buttons. Reply to a ☁️ message to steer that run while it works.
+- **Notices land in the linked chat:** schedules, heartbeats, triggers, goals met, and learning proposals (approve or reject them with a tap).
+- **Photos, PDFs and text files** you send are read by the bot.
+
+**Commands** (`/help` lists them in Telegram):
+
+| Area | Commands |
+|---|---|
+| Bots and teams | `/newbot`, `/bots`, `/editbot <name> <field> <value>`, `/use`, `/team`, `/addbot`, `/removebot`, `/lead`, `/goal <text>`, `/repo <url>` |
+| Work | `/run <task>`, `/loop <goal> [loops 10] [$5]`, `/runs`, `/stop`, `/status` |
+| Always on | `/heartbeat [off\|30m\|1h\|4h] [8-22]`, `/checklist`, `/schedule <when> \| <task>`, `/schedules`, `/trigger <name> [github] \| <task>`, `/triggers`, `/goals`, `/newgoal` |
+| Learning | `/learning`, `/memory`, `/wrapup`, `/teach`, `/clear` |
+| Library and machine | `/pages`, `/page <title>`, `/sh <command>`, `/files [path]`, `/cat <path>`, `/preview <port>`, `/restart` |
+| Safety | `/spend`, `/limits`, `/stopall`, `/resume`, `/audit` (sends a CSV), `/provider` |
+
+**How it works.**
+
+- **Updates.** With `FORGE_PUBLIC_URL` set (installs set it), Telegram sends updates to `https://<server>/hooks/telegram/<secret>`, and each call is checked against Telegram's secret header. Without a public URL, the server long-polls instead.
+- **Chat runs on the server.** The fast chat runs on the server with the same prompts, tools, routing and handoff rules as the app. Every model call goes through the same gateway, so spend caps and the kill switch apply.
+- **Shared state.** Commands call the same routes the app uses, so teams, bots, runs, goals and learning are the same records the app will show once you install it.
+- **Separate threads.** A Telegram chat keeps its own conversation thread on the server; it isn't merged with the app's chat history.
+
 ## Model provider and Claude subscription
 
 **Any provider.** Every model call goes through one gateway on your server: the app's chat, the Loop Master, the Coach and reviews, and Claude Code on the team machines. In the app, open **Settings → Model provider** and choose:

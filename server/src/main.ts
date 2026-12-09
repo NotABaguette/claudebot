@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import Anthropic from "@anthropic-ai/sdk";
+import { startTelegram } from "./telegram.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -210,12 +211,14 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const stopScheduler = startScheduler(ctx);
   void dispatch(ctx); // resume what the restart interrupted, start what was queued
   console.log(`Forge server on ${url} (runtime: ${runtime.kind}, data: ${dataDir})`);
+  const stopTelegram = await startTelegram(ctx); // a no-op without TELEGRAM_BOT_TOKEN
   return {
     ctx,
     url,
     internalUrl: ctx.internalUrl,
     close: async () => {
       stopScheduler();
+      stopTelegram();
       wss.clients.forEach((c) => c.terminate());
       await new Promise((r) => server.close(r));
       server.closeAllConnections();
