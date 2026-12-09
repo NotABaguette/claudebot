@@ -1,4 +1,6 @@
-import { connectionsFor, toolModeFor } from "./mcphub.ts";
+import { connectionsFor, recordToolCall, toolModeFor } from "./mcphub.ts";
+import { currentSkillVersion, skillsInText } from "./brain.ts";
+import { practiceEnded } from "./improve.ts";
 import { type AgentDefinition, type CanUseTool, type Options, type Query, type SDKMessage, query } from "@anthropic-ai/claude-agent-sdk";
 import { pushAll } from "./apns.ts";
 import { audit } from "./audit.ts";
@@ -6,7 +8,7 @@ import { tagHeaders } from "./meter.ts";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId } from "./db.ts";
 import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
-import { ingestCloudLearning, runRetro } from "./learning.ts";
+import { ingestCloudLearning, recordSkillUses, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
@@ -194,6 +196,14 @@ export interface NameMaps {
   primary: string;
   agents: Map<string, string>; // agent key -> bot name
   byToolUse: Map<string, string>; // Agent tool_use id -> bot name (for subagent messages)
+  /** tool_use id -> what the step was, so a failed step can be named. */
+  steps?: Map<string, string>;
+}
+
+function resultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return (content as { type?: string; text?: string }[]).map((c) => (c.type === "text" ? c.text ?? "" : "")).join(" ");
 }
 
 /** Turn an SDK message into the items the app shows. */
@@ -213,9 +223,24 @@ export function normalizeSdkMessage(m: SDKMessage, names: NameMaps): FeedItem[] 
           names.byToolUse.set(String(b.id), to);
           items.push({ id, kind: "handoff", bot: speaker, to, text: String(input.prompt ?? input.description ?? "").slice(0, 2000), at });
         } else {
-          items.push({ id, kind: "activity", bot: speaker, text: summarizeTool(String(b.name), input), at });
+          const step = summarizeTool(String(b.name), input);
+          names.steps?.set(String(b.id), step);
+          items.push({ id, kind: "activity", bot: speaker, text: step, at });
         }
       }
+    });
+    return items;
+  }
+  if (m.type === "user") {
+    // a step that failed: kept in the run's record, because failures are what the team learns from
+    const speaker = m.parent_tool_use_id ? names.byToolUse.get(m.parent_tool_use_id) ?? "Teammate" : names.primary;
+    const blocks = (Array.isArray(m.message?.content) ? m.message.content : []) as unknown as Record<string, unknown>[];
+    const items: FeedItem[] = [];
+    blocks.forEach((b, i) => {
+      if (b.type !== "tool_result" || !b.is_error) return;
+      const step = names.steps?.get(String(b.tool_use_id)) ?? "a step";
+      const said = resultText(b.content).replace(/\s+/g, " ").trim().slice(0, 300);
+      items.push({ id: `${(m as { uuid?: string }).uuid ?? newId("usr")}-${i}`, kind: "activity", bot: speaker, status: "error", text: `failed: ${step}${said ? ` → ${said}` : ""}`, at });
     });
     return items;
   }
@@ -339,7 +364,7 @@ export function needAgentAuth(ctx: Ctx): void {
 export async function startRun(
   ctx: Ctx,
   input: StartRunInput,
-  kind: "run" | "routine" = "run",
+  kind: "run" | "routine" | "improve" = "run",
   title?: string,
   opts: { priority?: Priority; triggerId?: string; resume?: string; heartbeat?: boolean } = {},
 ): Promise<{ runId: string; status: string }> {
@@ -349,7 +374,7 @@ export async function startRun(
   const runId = newId("run");
   const t = (title ?? input.prompt).slice(0, 120);
   const queued: QueuedInput = { prompt: input.prompt.trim(), deliverable: !!input.deliverable, budget: budgetUsd(ctx.env, input.budgetUsd), resume: opts.resume, heartbeat: opts.heartbeat || undefined };
-  const priority = PRIORITY[opts.priority ?? (kind === "routine" ? "scheduled" : "interactive")];
+  const priority = PRIORITY[opts.priority ?? (kind === "run" ? "interactive" : "scheduled")];
   await ctx.db
     .prepare("INSERT INTO runs (id, chat_id, bot_id, solo_bot_id, kind, status, title, created_at, priority, input, trigger_id) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)")
     .bind(runId, input.chatId, setup.primaryBot.id, input.botId ?? null, kind, t, nowIso(), priority, JSON.stringify(queued), opts.triggerId ?? null)
@@ -508,7 +533,10 @@ export async function oneQuery(
   const sub = onApi ? undefined : await planToken(ctx);
   const lead = setup.primaryBot;
   const mode = MODES[modeOf(lead.mode)];
-  const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map() };
+  const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map(), steps: new Map() };
+  const kind = (await ctx.db.prepare("SELECT kind FROM runs WHERE id = ?").bind(runId).first<{ kind: string }>())?.kind;
+  const toolNames = new Map<string, string>();
+  const skillsSeen = new Set<string>();
   const policy = lead.machine;
   const anyWeb = lead.webSearch !== false || setup.members.some((m) => m.webSearch !== false);
 
@@ -571,14 +599,21 @@ export async function oneQuery(
     cwd: box.workspaceRoot,
     model: mode.model,
     effort: mode.effort,
-    systemPrompt: { type: "preset", preset: "claude_code", append: localize(leadPrompt(setup), box) },
+    // the real limit, shown: a run plans better around a budget it can see than one it hits by surprise
+    systemPrompt: { type: "preset", preset: "claude_code", append: `${localize(leadPrompt(setup), box)}${kind === "improve" ? "" : `\n\n${budgetNote(Math.max(0.05, budget))}`}` },
     agents: setup.isGroup ? memberAgents(setup) : undefined,
     permissionMode: "default",
     canUseTool,
     mcpServers: {
-      forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id, web: anyWeb }),
+      forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id, web: anyWeb, botId: lead.id, source: kind === "improve" ? "practice" : "bot" }),
       // connected services, through this server's internal listener: it adds the credential, the machine never sees it
-      ...Object.fromEntries(connections.map((c) => [c.name, { type: "http" as const, url: `${ctx.internalUrl}/mcp/${c.id}`, headers: { authorization: `Bearer ${token}` } }])),
+      // (a server that runs on the team machine starts right there, next to the agent)
+      ...Object.fromEntries(
+        connections.map((c) => [
+          c.name,
+          c.stdio ? { type: "stdio" as const, command: "bash", args: ["-lc", localize(c.stdio, box)] } : { type: "http" as const, url: `${ctx.internalUrl}/mcp/${c.id}`, headers: { authorization: `Bearer ${token}` } },
+        ]),
+      ),
     },
     settingSources: [], // never load settings from the workspace: a bot could grant itself permissions there
     disallowedTools: [...HEADLESS_DISALLOWED, "WebSearch", "WebFetch", ...(lead.webSearch === false && anyWeb ? WEB_TOOL_NAMES : [])],
@@ -619,6 +654,7 @@ export async function oneQuery(
         else await ctx.db.prepare("UPDATE runs SET session_id = ? WHERE id = ?").bind(sessionId, runId).run();
       }
       for (const item of normalizeSdkMessage(m, names)) await emit(ctx, runId, item);
+      await noteSignals(ctx, runId, m, box, toolNames, skillsSeen).catch((e) => console.warn("run signals skipped", e));
       if (m.type === "result") {
         // a "success" that is_error is a turn that ended on an API error: its result is the error text
         const ok = m.subtype === "success" && !m.is_error;
@@ -643,6 +679,35 @@ export async function oneQuery(
     }
   }
   return { status, sessionId, cost, finalText };
+}
+
+/** The line that tells a run what it can spend. */
+export function budgetNote(usd: number): string {
+  return `This run can spend about $${usd.toFixed(2)} more. Use what the task needs; if it needs more than that, stop at a sensible point and say what is left, and the user can continue it.`;
+}
+
+/**
+ * What a run's steps say about the team's skills and tools: which skills were opened (bots read them as files),
+ * and how each connected tool's calls went. This is what "is this skill used, does this tool work" is counted from.
+ */
+async function noteSignals(ctx: Ctx, runId: string, m: SDKMessage, box: TeamBox, toolNames: Map<string, string>, skillsSeen: Set<string>): Promise<void> {
+  if (m.type !== "assistant" && m.type !== "user") return;
+  const blocks = (Array.isArray(m.message?.content) ? m.message.content : []) as unknown as Record<string, unknown>[];
+  for (const b of blocks) {
+    if (m.type === "assistant" && b.type === "tool_use") {
+      toolNames.set(String(b.id), String(b.name));
+      for (const skill of skillsInText(JSON.stringify(b.input ?? {}), [box.memoryRoot, "/mnt/memory"])) {
+        if (skillsSeen.has(skill)) continue;
+        skillsSeen.add(skill);
+        const versionId = currentSkillVersion(ctx.brain, skill);
+        if (versionId) await recordSkillUses(ctx.db, runId, [{ skill, versionId }]);
+      }
+    }
+    if (m.type === "user" && b.type === "tool_result") {
+      const name = toolNames.get(String(b.tool_use_id));
+      if (name?.startsWith("mcp__") && !name.startsWith("mcp__forge__")) await recordToolCall(ctx, name, b.is_error ? resultText(b.content) || "failed" : undefined);
+    }
+  }
 }
 
 const PLAN_CONTINUE = "Your previous turn was cut off by a usage limit before you finished. Continue the task from where you left off.";
@@ -786,11 +851,15 @@ export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: s
   const botName = setup.primaryBot.name;
   const lastMessage = [...items].reverse().find((i) => i.kind === "message");
   const title = status === "budget" ? `${botName} hit the run budget` : status === "failed" ? `${botName}'s run failed` : status === "stopped" ? `${botName} stopped` : `${botName} finished`;
-  await pushAll(ctx.env, ctx.db, { title: push?.title ?? title, body: push?.body ?? lastMessage?.text ?? "Open Forge to see the result.", chatId: run.chat_id, runId }).catch((e) => console.warn("push failed", e));
+  // a practice session is the team's own homework: its report is in the chat, without a notification
+  const practice = run.kind === "improve";
+  if (!practice) await pushAll(ctx.env, ctx.db, { title: push?.title ?? title, body: push?.body ?? lastMessage?.text ?? "Open Forge to see the result.", chatId: run.chat_id, runId }).catch((e) => console.warn("push failed", e));
 
   if (status === "done" || status === "budget" || status === "limit") {
     await ingestCloudLearning(ctx, { chatId: run.chat_id, storeNames: setup.storeNames, botIds: setup.botIds });
-    const transcript = transcriptOf(items);
+    if (practice) await practiceEnded(ctx, run.chat_id, run.created_at);
+    // (a practice session already is the review: the Coach doesn't review the review)
+    const transcript = practice ? "" : transcriptOf(items);
     if (transcript) await runRetro(ctx, { chatId: run.chat_id, transcript, signals: `cloud run ended with status ${status}` });
   }
 }

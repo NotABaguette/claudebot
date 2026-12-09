@@ -3,7 +3,9 @@ import type { Ctx } from "./context.ts";
 import { addFeed, newId } from "./db.ts";
 import { bad, nowIso } from "./http.ts";
 import { type FeedItem, getRun, runItems, transcriptOf } from "./agents.ts";
-import { runRetro } from "./learning.ts";
+import { recordFeedback, runRetro } from "./learning.ts";
+import { activeChats, getImprove, startPractice } from "./improve.ts";
+import { startRun } from "./agents.ts";
 
 /**
  * Outcomes arrive later than the run: the user says a result was good or bad, or GitHub reports
@@ -40,6 +42,8 @@ export async function setOutcome(ctx: Ctx, runId: string, o: { result: OutcomeRe
   await ctx.db.prepare("UPDATE runs SET outcome = ? WHERE id = ?").bind(JSON.stringify(outcome), runId).run();
   await audit(ctx.db, { actor: source === "user" ? "app" : "github", action: "run.outcome", target: runId, detail: { result: o.result }, runId });
   await addFeed(ctx.db, run.chat_id, "outcome", { runId, id: `${runId}-outcome`, outcome });
+  // the verdict also counts for every skill the run opened (and puts back a skill version that does worse)
+  await recordFeedback(ctx, { messageId: runId, chatId: run.chat_id, rating: o.result === "good" ? 1 : -1 }).catch((e) => console.warn("outcome not counted for skills", e));
 
   const transcript = transcriptOf(await runItems(ctx, runId));
   if (transcript) {
@@ -93,6 +97,30 @@ function runDigest(run: { id: string; title: string | null; status: string; outc
   if (steps) body += `\n\nSteps (last 15):\n${steps}`;
   if (body.length > room) body = body.slice(0, room) + "\n[trimmed]";
   return `${head}\n${body}`;
+}
+
+/** Start a practice session for one chat (improve.ts): a run on its machine, led by the team's Lead. */
+export function practice(ctx: Ctx, chatId: string, o: { manual?: boolean; now?: Date } = {}) {
+  return startPractice(ctx, chatId, (i) => startRun(ctx, { chatId: i.chatId, botId: i.botId, prompt: i.prompt, budgetUsd: i.budgetUsd }, "improve", "Practice session"), o);
+}
+
+/**
+ * Overnight, by the user's setting: a practice session for every team that did something today, or the lighter
+ * Coach review of the day's runs, or nothing. Returns how many teams were reviewed.
+ */
+export async function nightly(ctx: Ctx, now = new Date()): Promise<number> {
+  const { mode } = await getImprove(ctx);
+  if (mode === "off") return 0;
+  if (mode === "coach") return dream(ctx, now);
+  let n = 0;
+  for (const chatId of await activeChats(ctx, now)) {
+    try {
+      if ((await practice(ctx, chatId, { now })).runId) n++;
+    } catch (e) {
+      console.warn("practice session not started", chatId, e);
+    }
+  }
+  return n;
 }
 
 /** Overnight: each chat's team reviews the day's runs together. Returns how many chats dreamed. */

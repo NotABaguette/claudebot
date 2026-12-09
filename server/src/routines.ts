@@ -5,7 +5,7 @@ import { cronMatches, parseCron, upcoming, validTimeZone, zonedParts } from "./c
 import { newId } from "./db.ts";
 import { bad, notFound, nowIso } from "./http.ts";
 import { consolidateAll } from "./learning.ts";
-import { dream } from "./outcomes.ts";
+import { nightly } from "./outcomes.ts";
 import { dispatch, isHalted } from "./queue.ts";
 
 /**
@@ -334,7 +334,7 @@ export function startScheduler(ctx: Ctx): () => void {
       // dream first (the day's runs become lessons), then tidy the stores those lessons landed in
       ctx.defer(
         (async () => {
-          if (!(await isHalted(ctx)) && !noModel(ctx.env)) console.log(`dreamed in ${await dream(ctx).catch(() => 0)} chats`);
+          if (!(await isHalted(ctx)) && !noModel(ctx.env)) console.log(`nightly review for ${await nightly(ctx).catch(() => 0)} chats`);
           console.log(`consolidated ${await consolidateAll(ctx)} memory changes`);
         })(),
       );

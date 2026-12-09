@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { type StartRunInput, confirmTool, needAgentAuth, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
-import { buildDigest, ensureStore, normPath, parseSkill, readFile } from "./brain.ts";
+import { buildDigest, ensureStore, findSkill, normPath, readFile, readSkillFile, readSkillFiles, skillVersion } from "./brain.ts";
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
@@ -16,7 +16,10 @@ import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusiv
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
 import { type ConnectionPatch, type NewConnection, addConnection, approveTools, finishOAuth, getConnection, listConnections, refreshConnection, removeConnection, updateConnection } from "./mcphub.ts";
 import { serveWeb } from "./webapp.ts";
-import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
+import { type ImproveSettings, type Problem, getImprove, listProblems, setImprove, setProblemStatus } from "./improve.ts";
+import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
+import { practice } from "./outcomes.ts";
+import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, removeSkill, runRetro, skillsView, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
 import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
@@ -379,11 +382,23 @@ route("POST", "/devices", async ({ req, ctx }) => {
 
 // ---- brain (shared memory & skills) ----
 route("GET", "/brain/digest", async ({ ctx, url }) => json(await buildDigest(ctx.brain, url.searchParams.get("bot") ?? undefined, url.searchParams.get("chat") ?? undefined)));
-route("GET", "/skills/:name", async ({ ctx, params }) => {
-  const skills = await ensureStore(ctx.brain, "skills");
-  const file = await readFile(ctx.brain, skills.id, normPath(`/${params.name.replace(/\.md$/, "")}.md`));
-  if (!file || !parseSkill(file.content)) notFound("skill not found");
-  return json({ name: params.name, content: file.content, versionId: file.versionId });
+route("GET", "/skills", async ({ ctx }) => json(await skillsView(ctx)));
+route("GET", "/skills/:name", async ({ ctx, params, url }) => {
+  const skill = findSkill(ctx.brain, params.name);
+  if (!skill) notFound("skill not found");
+  const file = url.searchParams.get("file") || undefined;
+  const content = readSkillFile(ctx.brain, skill, file);
+  if (content === null) notFound(file ? `no file ${file} in ${skill.name}` : "skill not found");
+  const files = readSkillFiles(ctx.brain, skill.dir);
+  return json({ name: skill.name, content, versionId: files ? skillVersion(files) : "unknown", files: skill.files, origin: skill.origin });
+});
+route("DELETE", "/skills/:name", async ({ ctx, params }) => {
+  const skill = findSkill(ctx.brain, params.name);
+  if (!skill) notFound("skill not found");
+  if (skill.origin !== "learned") bad("that skill came with a pack: remove the pack, or leave the skill out of it");
+  await removeSkill(ctx, skill.name);
+  await audit(ctx.db, { actor: "app", action: "skill.remove", target: skill.name });
+  return json({ ok: true });
 });
 route("POST", "/brain/ops", async ({ req, ctx }) => {
   const body = await readJson<{
@@ -463,6 +478,30 @@ route("POST", "/learning/:id/:action", async ({ ctx, params }) => {
     default:
       notFound("unknown action");
   }
+});
+
+// ---- skill packs: skills installed from a repository ----
+route("GET", "/packs", async ({ ctx }) => json(await listPacks(ctx)));
+route("POST", "/packs/preview", async ({ req, ctx }) => json(await previewPack(ctx, (await readJson<{ url: string }>(req)).url)));
+route("POST", "/packs", async ({ req, ctx }) => json(await installPack(ctx, await readJson<PackInput>(req)), 201));
+route("POST", "/packs/:id/update", async ({ ctx, params }) => json(await updatePack(ctx, params.id)));
+route("DELETE", "/packs/:id", async ({ ctx, params }) => {
+  await removePack(ctx, params.id);
+  return json({ ok: true });
+});
+
+// ---- how the team improves itself: problems bots reported, the nightly review, a practice session now ----
+route("GET", "/problems", async ({ ctx, url }) => json(await listProblems(ctx, url.searchParams.get("status") ?? undefined)));
+route("POST", "/problems/:id", async ({ req, ctx, params }) => {
+  await setProblemStatus(ctx, params.id, (await readJson<{ status: Problem["status"] }>(req)).status);
+  return json({ ok: true });
+});
+route("GET", "/improve", async ({ ctx }) => json(await getImprove(ctx)));
+route("PUT", "/improve", async ({ req, ctx }) => json(await setImprove(ctx, await readJson<Partial<ImproveSettings>>(req))));
+route("POST", "/chats/:id/practice", async ({ ctx, params }) => {
+  needAgentAuth(ctx);
+  await notHalted(ctx);
+  return json(await practice(ctx, params.id, { manual: true }));
 });
 
 // ---- the team machine ----

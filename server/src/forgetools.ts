@@ -8,6 +8,8 @@ import { HttpError, nowIso } from "./http.ts";
 import { type RoutineRow, createRoutine, listRoutines, parseWhen, userTimeZone } from "./routines.ts";
 import { reportMetric } from "./goals.ts";
 import { WebError, crawlSite, formatCrawl, formatHits, formatPage, readPage, search } from "./websearch.ts";
+import { publishSkill, reportProblem } from "./improve.ts";
+import type { Source } from "./learning.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -22,6 +24,10 @@ export interface ForgeToolContext {
   soloBotId?: string;
   /** The server's web search tools (websearch.ts), when a bot in the run has web search on. */
   web?: boolean;
+  /** Whose learning setting decides whether a published skill goes live at once (the run's lead). */
+  botId?: string;
+  /** Where published skills are said to come from: "practice" in a practice session. */
+  source?: Source;
 }
 
 /** Forge's web tools as run tool names, for disallowing them per bot. */
@@ -42,7 +48,7 @@ export function forgeServer(ctx: Ctx, f: ForgeToolContext) {
   return createSdkMcpServer({
     name: "forge",
     version: "1.0.0",
-    instructions: "Forge: schedule your own follow-ups, list or cancel them, and notify the user.",
+    instructions: "Forge: schedule your own follow-ups, notify the user, publish a skill you built, and report a problem with your task or environment.",
     tools: forgeTools(ctx, f),
   });
 }
@@ -124,6 +130,40 @@ export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
           return text(sent ? "Sent." : "Shown in the app (push isn't set up on this server).");
         },
       ),
+      tool(
+        "publish_skill",
+        "Publish a skill you built in /workspace/.forge/skills/<name>/ (SKILL.md, plus any scripts, reference files and an mcp.json tool server) to the team's skills library. " +
+          "The folder is checked for real first: its tool server is started and asked for its tools, and check.sh is run if there is one. A refusal says what to fix; fix it and publish again. " +
+          "To change an existing skill, copy its folder there first and publish under the same name.",
+        {
+          name: z.string().describe("the folder name under /workspace/.forge/skills/"),
+          reason: z.string().describe("what it is for and what showed it is needed (the user reads this)"),
+        },
+        async (args) => {
+          try {
+            const r = await publishSkill(ctx, { chatId: f.chatId, name: args.name, reason: args.reason, botId: f.botId, runId: f.runId, source: f.source });
+            return text(r.text, !r.ok);
+          } catch (e) {
+            return fail(e);
+          }
+        },
+      ),
+      tool(
+        "report_problem",
+        "Report something wrong with your task or environment that you can't fix yourself: a tool that fails or returns nothing, a credential that doesn't work, a missing file or permission, instructions that contradict each other. " +
+          "The user sees it and the setup gets fixed. Then carry on as best you can.",
+        {
+          what: z.string().describe("one line: what is wrong"),
+          details: z.string().optional().describe("what you tried and what happened (the exact error, the command)"),
+        },
+        async (args) => {
+          try {
+            return text(await reportProblem(ctx, { chatId: f.chatId, runId: f.runId, bot: f.botName, what: args.what, details: args.details }));
+          } catch (e) {
+            return fail(e);
+          }
+        },
+      ),
       ...(f.web ? webTools(ctx) : []),
   ];
 }
@@ -160,5 +200,5 @@ function webTools(ctx: Ctx) {
 
 /** The line in a run's instructions that tells the bot about these tools. */
 export function automationNote(): string {
-  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, notify the user's phone, and, where web search is on, search the web (web_search), read a page (read_page) or several pages of a site (crawl_site). When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
+  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, notify the user's phone, publish a skill you built (publish_skill), report a problem with your task or environment (report_problem), and, where web search is on, search the web (web_search), read a page (read_page) or several pages of a site (crawl_site). When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
 }

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { type Db, kvGet, kvSet, newId } from "./db.ts";
 import { bad, nowIso, slug } from "./http.ts";
@@ -16,7 +16,7 @@ export type StoreKind = "you" | "skills" | "team" | "bot";
 export const STORE_DESCRIPTIONS: Record<StoreKind, string> = {
   you: "What the user prefers and is working on: preferences, corrections, standards, active projects. Shared by every bot.",
   skills:
-    "The team's library of proven, reusable procedures. INDEX.md lists every skill with when to use it; each <skill>.md has frontmatter (name, description, when_to_use) then steps, checks and a changelog.",
+    "The team's library of skills. INDEX.md lists every skill with when to use it; each skill is a folder with SKILL.md (frontmatter, then what to do) and the scripts and reference files it points to.",
   team: "One team chat's shared state: decisions made, current plan, and lessons the team learned together.",
   bot: "One bot's own lessons and working notes about doing its job better. skill-drafts/ holds procedures proposed for the shared skills library.",
 };
@@ -292,6 +292,11 @@ export function validateLearnedText(text: string, maxBytes: number): string | nu
 }
 
 // ---------- skills ----------
+//
+// A skill is a folder in the skills store: SKILL.md (frontmatter, then what to do), plus whatever it points to:
+// scripts the bots run as they are, reference files read only when needed, and optionally mcp.json, a small tool
+// server every bot can call. Packs installed from a repository sit under .packs/<id>/ as read-only reference
+// copies; a learned skill with the same name takes their place.
 
 export interface SkillDoc {
   name: string;
@@ -300,33 +305,44 @@ export interface SkillDoc {
   body: string;
 }
 
+/** A skill's whole folder: relative path -> text content. Always has SKILL.md. */
+export type SkillFiles = Record<string, string>;
+
+export const SKILL_FILE = "SKILL.md";
+export const SKILL_LOG = "CHANGELOG.md";
+export const SKILL_SERVER = "mcp.json";
+export const PACKS_DIR = ".packs";
+export const MAX_SKILL_FILE_BYTES = 64_000;
+export const MAX_SKILL_TOTAL_BYTES = 256_000;
+export const MAX_SKILL_FILES = 40;
+
 export function skillSlug(name: string): string {
   return slug(name);
 }
 
 export function skillPath(name: string): string {
-  return `/${skillSlug(name)}.md`;
+  return `/${skillSlug(name)}/${SKILL_FILE}`;
 }
 
-export function renderSkill(doc: SkillDoc, changelog: string[]): string {
-  const fm = [
-    "---",
-    `name: ${skillSlug(doc.name)}`,
-    `description: ${oneLine(doc.description)}`,
-    `when_to_use: ${oneLine(doc.whenToUse)}`,
-    "---",
-  ].join("\n");
-  const log = changelog.length ? `\n\n## Changelog\n${changelog.map((l) => `- ${oneLine(l)}`).join("\n")}\n` : "\n";
-  return `${fm}\n\n${doc.body.trim()}${log}`;
+export function renderSkill(doc: SkillDoc): string {
+  const fm = ["---", `name: ${skillSlug(doc.name)}`, `description: ${oneLine(doc.description)}`];
+  if (doc.whenToUse.trim()) fm.push(`when_to_use: ${oneLine(doc.whenToUse)}`);
+  fm.push("---");
+  return `${fm.join("\n")}\n\n${doc.body.trim()}\n`;
 }
 
 export function parseSkill(content: string): (SkillDoc & { changelog: string[] }) | null {
-  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(content);
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(content);
   if (!m) return null;
   const meta: Record<string, string> = {};
-  for (const line of m[1].split("\n")) {
-    const i = line.indexOf(":");
-    if (i > 0) meta[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  let key = "";
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    if (kv) {
+      key = kv[1];
+      // a YAML block scalar (description: >-) continues on the indented lines below
+      meta[key] = /^[>|][+-]?$/.test(kv[2].trim()) ? "" : unquote(kv[2].trim());
+    } else if (key && /^\s+\S/.test(line)) meta[key] = `${meta[key]} ${line.trim()}`.trim();
   }
   if (!meta.name) return null;
   let body = m[2];
@@ -339,24 +355,321 @@ export function parseSkill(content: string): (SkillDoc & { changelog: string[] }
   return { name: meta.name, description: meta.description ?? "", whenToUse: meta.when_to_use ?? "", body: body.trim(), changelog };
 }
 
-function oneLine(s: string): string {
-  return s.replace(/\s+/g, " ").trim().slice(0, 300);
+function unquote(s: string): string {
+  return (s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")) ? s.slice(1, -1) : s;
 }
 
-/** Rebuild skills/INDEX.md from the skill files. */
-export async function rebuildSkillIndex(brain: Brain, skillsStoreId: string): Promise<string> {
-  const files = await listFiles(brain, skillsStoreId, "/");
-  const lines = ["# Skills index", "", "Open a skill file when its 'use when' matches your task, then follow it.", ""];
-  for (const f of files) {
-    if (f.path === "/INDEX.md") continue;
-    const s = parseSkill(f.content);
-    if (!s) continue;
-    lines.push(`- ${s.name} (${f.path.slice(1)}): ${s.description} | use when: ${s.whenToUse}`);
+function oneLine(s: string): string {
+  return s.replace(/\s+/g, " ").trim().slice(0, 400);
+}
+
+export interface SkillInfo {
+  name: string;
+  description: string;
+  whenToUse: string;
+  /** The folder inside the skills store, e.g. "deploy-site" or ".packs/pack_1/pdf". */
+  dir: string;
+  origin: "learned" | "pack";
+  packId?: string;
+  /** Every other file in the folder. */
+  files: string[];
+  hasScripts: boolean;
+  hasServer: boolean;
+}
+
+const SKILLS = "skills";
+
+function skillFilesOnDisk(base: string): string[] {
+  return walk(base)
+    .map((p) => p.slice(1))
+    .filter((p) => !p.split("/").some((seg) => seg.startsWith(".")));
+}
+
+function infoAt(brain: Brain, dir: string, origin: SkillInfo["origin"], packId?: string): SkillInfo | null {
+  const base = join(brain.dir(SKILLS), dir);
+  let text: string;
+  try {
+    if (!lstatSync(join(base, SKILL_FILE)).isFile()) return null;
+    text = readFileSync(join(base, SKILL_FILE), "utf8");
+  } catch {
+    return null;
   }
-  if (lines.length === 4) lines.push("(no skills yet)");
+  const doc = parseSkill(text);
+  if (!doc) return null;
+  const files = skillFilesOnDisk(base).filter((f) => f !== SKILL_FILE && f !== SKILL_LOG).slice(0, 200);
+  return {
+    name: dir.split("/").at(-1)!,
+    description: oneLine(doc.description),
+    whenToUse: oneLine(doc.whenToUse),
+    dir,
+    origin,
+    packId,
+    files,
+    hasScripts: files.some((f) => /\.(py|sh|js|mjs|ts|rb|pl)$/.test(f)),
+    hasServer: files.includes(SKILL_SERVER),
+  };
+}
+
+function subdirs(path: string): string[] {
+  try {
+    return readdirSync(path).filter((n) => {
+      const st = lstatSync(join(path, n));
+      return st.isDirectory() && !st.isSymbolicLink();
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Every skill bots can use: learned ones first, then pack skills a learned one doesn't replace. */
+export function listSkills(brain: Brain): SkillInfo[] {
+  const root = brain.dir(SKILLS);
+  mkdirSync(root, { recursive: true });
+  const out: SkillInfo[] = [];
+  const seen = new Set<string>();
+  for (const d of subdirs(root).sort()) {
+    if (d.startsWith(".")) continue;
+    const s = infoAt(brain, d, "learned");
+    if (s) (out.push(s), seen.add(s.name));
+  }
+  for (const pack of subdirs(join(root, PACKS_DIR)).sort()) {
+    for (const d of subdirs(join(root, PACKS_DIR, pack)).sort()) {
+      if (seen.has(d)) continue;
+      const s = infoAt(brain, `${PACKS_DIR}/${pack}/${d}`, "pack", pack);
+      if (s) (out.push(s), seen.add(s.name));
+    }
+  }
+  return out;
+}
+
+export function findSkill(brain: Brain, name: string): SkillInfo | null {
+  const n = skillSlug(name.replace(/\.md$/, ""));
+  return listSkills(brain).find((s) => s.name === n) ?? null;
+}
+
+/** One file of a skill as text (null when missing, binary or outside the folder). */
+export function readSkillFile(brain: Brain, skill: SkillInfo, file = SKILL_FILE, maxBytes = 200_000): string | null {
+  if (!/^[A-Za-z0-9._\-]+(\/[A-Za-z0-9._\-]+)*$/.test(file) || file.split("/").some((seg) => seg.startsWith("."))) return null;
+  const base = join(brain.dir(SKILLS), skill.dir);
+  const full = join(base, file);
+  try {
+    const rel = relative(realpathSync(base), realpathSync(full));
+    if (rel.startsWith("..") || rel.startsWith(sep)) return null;
+    if (!lstatSync(full).isFile()) return null;
+    const buf = readFileSync(full);
+    if (buf.includes(0)) return null;
+    const text = buf.toString("utf8");
+    return text.length > maxBytes ? `${text.slice(0, maxBytes)}\n[… ${text.length - maxBytes} more characters; read the file on the machine for the rest]` : text;
+  } catch {
+    return null;
+  }
+}
+
+/** A skill's folder as text files (binary and oversized files are left out). */
+export function readSkillFiles(brain: Brain, dir: string): SkillFiles | null {
+  const base = join(brain.dir(SKILLS), dir);
+  const files: SkillFiles = {};
+  for (const rel of skillFilesOnDisk(base)) {
+    try {
+      const buf = readFileSync(join(base, rel));
+      if (buf.length > MAX_SKILL_FILE_BYTES || buf.includes(0)) continue;
+      files[rel] = buf.toString("utf8");
+    } catch {
+      // unreadable: left out
+    }
+  }
+  return files[SKILL_FILE] ? files : null;
+}
+
+/** The identity of a skill's content: changes whenever a file other than the changelog does. */
+export function skillVersion(files: SkillFiles): string {
+  const h = createHash("sha256");
+  for (const path of Object.keys(files).sort()) {
+    if (path === SKILL_LOG) continue;
+    h.update(path).update("\0").update(createHash("sha256").update(files[path]).digest("hex")).update("\0");
+  }
+  return `sv_${h.digest("hex").slice(0, 20)}`;
+}
+
+/** Keep a copy of this folder so it can be restored later. Returns its version. */
+export async function saveSnapshot(brain: Brain, name: string, files: SkillFiles): Promise<string> {
+  const version = skillVersion(files);
+  await brain.db.prepare("INSERT OR IGNORE INTO skill_snapshots (version_id, skill, files_json, created_at) VALUES (?, ?, ?, ?)").bind(version, skillSlug(name), JSON.stringify(files), nowIso()).run();
+  return version;
+}
+
+export async function getSnapshot(brain: Brain, versionId: string): Promise<SkillFiles | null> {
+  const r = await brain.db.prepare("SELECT files_json FROM skill_snapshots WHERE version_id = ?").bind(versionId).first<{ files_json: string }>();
+  if (r) return JSON.parse(r.files_json) as SkillFiles;
+  // a version from before skills were folders: the one file it had
+  const old = versionId.startsWith("memver_") ? await getVersion(brain, versionId) : null;
+  const doc = old?.content ? parseSkill(old.content) : null;
+  return doc ? { [SKILL_FILE]: renderSkill(doc), ...(doc.changelog.length ? { [SKILL_LOG]: renderLog(doc.changelog) } : {}) } : null;
+}
+
+export function renderLog(lines: string[]): string {
+  return `# Changelog\n\n${lines.map((l) => `- ${l.replace(/\s+/g, " ").trim().slice(0, 300)}`).join("\n")}\n`;
+}
+
+export function parseLog(text: string | undefined): string[] {
+  return (text ?? "").split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+}
+
+/** Replace a learned skill's folder with exactly these files. */
+export function writeSkillFolder(brain: Brain, name: string, files: SkillFiles): void {
+  const base = join(brain.dir(SKILLS), skillSlug(name));
+  rmSync(base, { recursive: true, force: true });
+  for (const [rel, content] of Object.entries(files)) {
+    const full = join(base, rel);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content, "utf8");
+    // scripts stay runnable from the read-only mount
+    if (/\.(py|sh|js|mjs|rb|pl)$/.test(rel) || content.startsWith("#!")) chmodSync(full, 0o755);
+  }
+}
+
+export function removeSkillFolder(brain: Brain, name: string): void {
+  rmSync(join(brain.dir(SKILLS), skillSlug(name)), { recursive: true, force: true });
+}
+
+/** What a skill's tool server runs: mcp.json in its folder. */
+export function parseSkillServer(text: string | undefined): { command: string; args: string[] } | string | null {
+  if (text === undefined) return null;
+  let j: unknown;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    return `${SKILL_SERVER} is not valid JSON`;
+  }
+  const o = j as { command?: unknown; args?: unknown };
+  if (!o || typeof o.command !== "string" || !o.command.trim()) return `${SKILL_SERVER} needs "command" (and optional "args"), like {"command": "python3", "args": ["server.py"]}`;
+  if (o.args !== undefined && !(Array.isArray(o.args) && o.args.every((a) => typeof a === "string"))) return `${SKILL_SERVER}: "args" must be a list of strings`;
+  if (Object.keys(o).some((k) => k !== "command" && k !== "args")) return `${SKILL_SERVER} takes only "command" and "args" (no env: secrets never go in a skill)`;
+  return { command: o.command.trim(), args: (o.args as string[] | undefined) ?? [] };
+}
+
+/** Why this folder can't be a skill, or null when it can. Every reason names what to fix. */
+export function validateSkillFiles(name: string, files: SkillFiles): string | null {
+  const paths = Object.keys(files);
+  const md = files[SKILL_FILE];
+  if (!md) return `${SKILL_FILE} is missing`;
+  const doc = parseSkill(md);
+  if (!doc) return `${SKILL_FILE} must start with frontmatter: ---, name, description, ---`;
+  if (skillSlug(doc.name) !== skillSlug(name)) return `the frontmatter name (${doc.name}) must match the folder name (${skillSlug(name)})`;
+  if (!doc.description.trim()) return "the description is empty: say what the skill does and when to use it";
+  if (!doc.body.trim()) return `${SKILL_FILE} has no body`;
+  if (paths.length > MAX_SKILL_FILES) return `too many files (${paths.length}; at most ${MAX_SKILL_FILES})`;
+  let total = 0;
+  for (const p of paths) {
+    if (!/^[A-Za-z0-9._\-]+(\/[A-Za-z0-9._\-]+){0,3}$/.test(p) || p.split("/").some((seg) => seg.startsWith(".") || seg === "")) return `bad file path ${p}: letters, digits, . _ - and up to three folders deep`;
+    const bytes = Buffer.byteLength(files[p]);
+    total += bytes;
+    if (bytes > MAX_SKILL_FILE_BYTES) return `${p} is ${bytes} bytes; at most ${MAX_SKILL_FILE_BYTES} per file`;
+    if (files[p].includes("\0")) return `${p} is not a text file`;
+    if (findSecret(files[p])) return `${p} looks like it contains a secret`;
+  }
+  if (total > MAX_SKILL_TOTAL_BYTES) return `the skill is ${total} bytes in all; at most ${MAX_SKILL_TOTAL_BYTES}`;
+  const problem = validateLearnedText(md, MAX_SKILL_BYTES);
+  if (problem) return `${SKILL_FILE}: ${problem}${problem.startsWith("content larger") ? " (move detail into reference files next to it)" : ""}`;
+  for (const p of paths) if (p.endsWith(".md") && p !== SKILL_FILE) for (const re of OVERRIDE_PATTERNS) if (re.test(files[p])) return `${p} tries to change the bots' core rules`;
+  const server = parseSkillServer(files[SKILL_SERVER]);
+  if (typeof server === "string") return server;
+  return null;
+}
+
+/** Skills written before they were folders (skills/<name>.md) move into their own folder, keeping their record. */
+export async function migrateLegacySkills(brain: Brain): Promise<number> {
+  const root = brain.dir(SKILLS);
+  let names: string[];
+  try {
+    names = readdirSync(root).filter((n) => n.endsWith(".md") && n !== "INDEX.md" && n !== "README.md");
+  } catch {
+    return 0;
+  }
+  let moved = 0;
+  for (const file of names) {
+    let text: string;
+    try {
+      if (!lstatSync(join(root, file)).isFile()) continue;
+      text = readFileSync(join(root, file), "utf8");
+    } catch {
+      continue;
+    }
+    const doc = parseSkill(text);
+    if (!doc) continue;
+    const name = file.slice(0, -3);
+    const files: SkillFiles = { [SKILL_FILE]: renderSkill({ ...doc, name }) };
+    if (doc.changelog.length) files[SKILL_LOG] = renderLog(doc.changelog);
+    const old = await latestVersion(brain, SKILLS, `/${file}`);
+    writeSkillFolder(brain, name, files);
+    rmSync(join(root, file), { force: true });
+    const version = await saveSnapshot(brain, name, files);
+    if (old && old.content === text) {
+      await brain.db.prepare("UPDATE OR IGNORE skill_stats SET version_id = ? WHERE skill = ? AND version_id = ?").bind(version, name, old.id).run();
+      await brain.db.prepare("UPDATE OR IGNORE skill_uses SET version_id = ? WHERE skill = ? AND version_id = ?").bind(version, name, old.id).run();
+    }
+    moved++;
+  }
+  return moved;
+}
+
+const INDEX_LINE = 360;
+
+/** Rebuild skills/INDEX.md: one line per skill, so a bot can tell which one fits before opening any. */
+export async function rebuildSkillIndex(brain: Brain): Promise<string> {
+  await migrateLegacySkills(brain);
+  const lines = [
+    "# Skills index",
+    "",
+    "Each skill is a folder next to this file. Open its SKILL.md when the description fits your task; it may point to scripts you can run as they are and to reference files to read when needed.",
+    "",
+  ];
+  const skills = listSkills(brain);
+  for (const s of skills) {
+    const extras = [s.whenToUse ? `use when: ${s.whenToUse}` : "", s.hasScripts ? "has scripts" : "", s.hasServer ? `tools: mcp__${serverName(s.name)}__*` : "", s.origin === "pack" ? "installed (read-only)" : ""].filter(Boolean);
+    lines.push(`- ${s.name} (${s.dir}/${SKILL_FILE}): ${[s.description, ...extras].join(" | ")}`.slice(0, INDEX_LINE));
+  }
+  if (!skills.length) lines.push("(no skills yet)");
   const text = lines.join("\n") + "\n";
-  await writeFile(brain, skillsStoreId, "/INDEX.md", text);
+  const path = join(brain.dir(SKILLS), "INDEX.md");
+  let current = "";
+  try {
+    current = readFileSync(path, "utf8");
+  } catch {
+    // first index
+  }
+  if (current !== text) writeFileSync(path, text, "utf8");
   return text;
+}
+
+/** The skills a command or path refers to (bots open them as files on the machine), by folder name. */
+export function skillsInText(text: string, memoryRoots: string[] = ["/mnt/memory"]): string[] {
+  const out = new Set<string>();
+  for (const root of new Set(memoryRoots)) {
+    let from = 0;
+    const needle = `${root}/skills/`;
+    for (;;) {
+      const i = text.indexOf(needle, from);
+      if (i < 0) break;
+      from = i + needle.length;
+      const m = /^(?:\.packs\/[A-Za-z0-9_-]+\/)?([a-z0-9][a-z0-9-]*)\//.exec(text.slice(from, from + 200));
+      if (m) out.add(m[1]);
+    }
+  }
+  return [...out];
+}
+
+/** What a skill's content is right now, for its usage record (null when there is no such skill). */
+export function currentSkillVersion(brain: Brain, name: string): string | null {
+  const s = findSkill(brain, name);
+  const files = s ? readSkillFiles(brain, s.dir) : null;
+  return files ? skillVersion(files) : null;
+}
+
+/** The connection name of a skill's tool server: its tools are mcp__<this>__<tool>. */
+export function serverName(skill: string): string {
+  const n = skillSlug(skill).replace(/-/g, "_").replace(/^[^a-z]+/, "").slice(0, 31);
+  return n || "skill";
 }
 
 // ---------- digest for the fast lane ----------
@@ -370,7 +683,7 @@ const DIGEST_BUDGET = 12_000; // characters, keeps the cached prefix small
 
 export async function buildDigest(brain: Brain, botId?: string, chatId?: string): Promise<Digest> {
   const skills = await ensureStore(brain, "skills");
-  const index = (await readFile(brain, skills.id, "/INDEX.md"))?.content ?? "# Skills index\n\n(no skills yet)\n";
+  const index = (await readFile(brain, skills.id, "/INDEX.md"))?.content ?? (await rebuildSkillIndex(brain));
   const stores: { id: string; name: string }[] = [await ensureStore(brain, "you")];
   if (chatId) stores.push(await ensureStore(brain, "team", chatId));
   if (botId) stores.push(await ensureStore(brain, "bot", botId));

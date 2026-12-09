@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { Approvals } from "./approvals.ts";
-import { Brain } from "./brain.ts";
+import { Brain, rebuildSkillIndex } from "./brain.ts";
+import { seedSkills } from "./improve.ts";
 import { type Ctx, newBus } from "./context.ts";
 import { openDb } from "./db.ts";
 import { envFromProcess, loadEnvFile } from "./env.ts";
@@ -166,6 +167,9 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     },
   };
   await ctx.approvals.expireStale();
+  await rebuildSkillIndex(ctx.brain); // also moves skills from before they were folders
+  const seeded = await seedSkills(ctx.brain).catch((e) => (console.warn("starter skills not installed", e), [] as string[]));
+  if (seeded.length) console.log(`starter skills installed: ${seeded.join(", ")}`);
   const interrupted = await requeueInterrupted(ctx);
   if (interrupted.requeued) console.log(`${interrupted.requeued} run(s) interrupted by a restart will resume`);
   if (interrupted.failed) console.log(`${interrupted.failed} run(s) were interrupted too many times and failed`);

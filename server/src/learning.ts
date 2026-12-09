@@ -3,26 +3,40 @@ import { tagHeaders } from "./meter.ts";
 import type { Brain } from "./brain.ts";
 import {
   MAX_MEMORY_BYTES,
-  MAX_SKILL_BYTES,
+  SKILL_FILE,
+  SKILL_LOG,
+  SKILL_SERVER,
+  type SkillFiles,
   buildDigest,
   deleteFile,
   ensureStore,
-  getVersion,
   findSecret,
+  findSkill,
   forgetMemory,
+  getSnapshot,
   listFiles,
+  listSkills,
+  memoryId as memIdOf,
   normPath,
+  parseLog,
   parseSkill,
-  readFile,
+  readSkillFiles,
   rebuildSkillIndex,
+  removeSkillFolder,
+  renderLog,
   renderSkill,
+  saveSnapshot,
   skillPath,
   skillSlug,
+  skillVersion,
   storeIdByName,
   syncStore,
   validateLearnedText,
+  validateSkillFiles,
   writeFile,
+  writeSkillFolder,
 } from "./brain.ts";
+import { type SkillTool, syncSkillServer } from "./skillserver.ts";
 import { type BotRecord, type Db, addFeed, getBot, getChat, newId } from "./db.ts";
 import { bad, notFound, nowIso, slug } from "./http.ts";
 import { COACH_MODEL } from "./models.ts";
@@ -34,7 +48,7 @@ export interface Ctx {
   brain: Brain;
 }
 
-export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback" | "edit" | "outcome" | "dream";
+export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback" | "edit" | "outcome" | "dream" | "practice";
 export type Policy = "auto" | "ask" | "off";
 
 export interface MemoryOp {
@@ -59,6 +73,18 @@ export interface SkillOp {
   reason: string;
   botId?: string;
   chatId?: string;
+  /** A whole folder a bot built and published (SKILL.md included); description and body are then read from it. */
+  folder?: SkillFiles;
+  /** What the publish check found. */
+  meta?: SkillMeta;
+}
+
+export interface SkillMeta {
+  /** The tools the skill's server offers (it was started and asked). */
+  tools?: SkillTool[];
+  /** What the skill's own check printed. */
+  check?: string;
+  runId?: string;
 }
 
 export type LearningOp = MemoryOp | SkillOp;
@@ -79,6 +105,11 @@ export interface LearningRow {
   reason: string | null;
   status: "pending" | "applied" | "undone" | "rejected" | "forgotten";
   created_at: string;
+  /** A skill change: the whole folder (JSON, path -> content). */
+  files_json?: string | null;
+  /** A skill change: the folder version it replaced. */
+  prev_version_id?: string | null;
+  meta_json?: string | null;
 }
 
 const DEFAULT_POLICY = { memory: "auto" as Policy, skills: "ask" as Policy };
@@ -102,10 +133,10 @@ async function resolveStore(ctx: Ctx, op: MemoryOp): Promise<{ id: string; name:
 async function insertRow(db: Db, r: LearningRow): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO learning (id, bot_id, chat_id, source, kind, action, store, path, content, prev_content, memory_id, version_id, reason, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO learning (id, bot_id, chat_id, source, kind, action, store, path, content, prev_content, memory_id, version_id, reason, status, created_at, files_json, prev_version_id, meta_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(r.id, r.bot_id, r.chat_id, r.source, r.kind, r.action, r.store, r.path, r.content, r.prev_content, r.memory_id, r.version_id, r.reason, r.status, r.created_at)
+    .bind(r.id, r.bot_id, r.chat_id, r.source, r.kind, r.action, r.store, r.path, r.content, r.prev_content, r.memory_id, r.version_id, r.reason, r.status, r.created_at, r.files_json ?? null, r.prev_version_id ?? null, r.meta_json ?? null)
     .run();
 }
 
@@ -124,20 +155,61 @@ export async function getRow(db: Db, id: string): Promise<LearningRow> {
   return r;
 }
 
-/** Build the final skill file text for a skill op, carrying the changelog forward. */
-async function renderSkillOp(ctx: Ctx, op: SkillOp): Promise<{ path: string; content: string; existing: string | null }> {
-  const skills = await ensureStore(ctx.brain, "skills");
-  const path = skillPath(op.name);
-  const existing = await readFile(ctx.brain, skills.id, path);
-  const prev = existing ? parseSkill(existing.content) : null;
-  const changelog = prev?.changelog ?? [];
-  const v = changelog.length + 1;
-  changelog.push(`v${v}: ${op.changelog?.trim() || (prev ? "updated" : "created")} (${op.reason.slice(0, 160)})`);
-  const content = renderSkill(
-    { name: skillSlug(op.name), description: op.description, whenToUse: op.whenToUse, body: op.body },
-    changelog,
-  );
-  return { path, content, existing: existing?.content ?? null };
+const isCode = (path: string, content: string) => path === SKILL_SERVER || /\.(py|sh|js|mjs|cjs|ts|rb|pl|php)$/.test(path) || content.startsWith("#!");
+
+/** Whether a change touches anything that runs: a script or the tool server added, edited or swapped. */
+export function codeChanged(prev: SkillFiles | null, next: SkillFiles): boolean {
+  return Object.entries(next).some(([path, content]) => isCode(path, content) && prev?.[path] !== content);
+}
+
+async function codeUnreviewed(db: Db): Promise<boolean> {
+  const raw = await db.prepare("SELECT value FROM kv WHERE key = 'improve'").first<{ value: string }>();
+  try {
+    return !!(raw && (JSON.parse(raw.value) as { autoTools?: boolean }).autoTools);
+  } catch {
+    return false;
+  }
+}
+
+/** The skill a learning row is about (rows from before skills were folders say /<name>.md). */
+export function skillOfPath(path: string): string {
+  return path.replace(/^\//, "").replace(/\/SKILL\.md$/, "").replace(/\.md$/, "");
+}
+
+function rowFiles(row: LearningRow): SkillFiles {
+  if (row.files_json) return JSON.parse(row.files_json) as SkillFiles;
+  const doc = row.content ? parseSkill(row.content) : null;
+  if (!doc) return { [SKILL_FILE]: row.content ?? "" };
+  return { [SKILL_FILE]: renderSkill(doc), ...(doc.changelog.length ? { [SKILL_LOG]: renderLog(doc.changelog) } : {}) };
+}
+
+/** The folder a learned skill has now. */
+function learnedFiles(ctx: Ctx, name: string): SkillFiles | null {
+  const s = findSkill(ctx.brain, name);
+  return s?.origin === "learned" ? readSkillFiles(ctx.brain, s.dir) : null;
+}
+
+/** The folder a skill op would leave behind, with the changelog carried forward. */
+async function skillChange(ctx: Ctx, op: SkillOp): Promise<{ name: string; files: SkillFiles; prev: SkillFiles | null; prevVersion: string | null; problem: string | null }> {
+  const name = skillSlug(op.name);
+  const prev = learnedFiles(ctx, name);
+  const installed = !prev && findSkill(ctx.brain, name)?.origin === "pack";
+  const log = parseLog(prev?.[SKILL_LOG]);
+  log.push(`v${log.length + 1}: ${op.changelog?.trim() || (prev ? "updated" : "created")} (${op.reason.slice(0, 160)})`.replace(/\s+/g, " "));
+  let files: SkillFiles;
+  if (op.folder) {
+    files = { ...op.folder };
+    delete files[SKILL_LOG];
+  } else {
+    // a change to the instructions keeps the scripts and files the skill already has
+    files = { ...(prev ?? {}), [SKILL_FILE]: renderSkill({ name, description: op.description, whenToUse: op.whenToUse, body: op.body }) };
+  }
+  files[SKILL_LOG] = renderLog(log);
+  const problem =
+    installed && !op.folder
+      ? `${name} is an installed skill and can't be edited. Record the lesson as a memory, or publish your own skill under another name`
+      : validateSkillFiles(name, files);
+  return { name, files, prev, prevVersion: prev ? await saveSnapshot(ctx.brain, name, prev) : null, problem };
 }
 
 /**
@@ -179,12 +251,26 @@ export async function applyOp(ctx: Ctx, op: LearningOp, source: Source): Promise
 
   // skill
   const skills = await ensureStore(ctx.brain, "skills");
-  const { path, content, existing } = await renderSkillOp(ctx, op);
-  const row: LearningRow = { ...base, action: "upsert", store: skills.name, path, content, prev_content: existing, status: "pending" };
-  const problem = validateLearnedText(content, MAX_SKILL_BYTES);
+  const { name, files, prev, prevVersion, problem } = await skillChange(ctx, op);
+  const row: LearningRow = {
+    ...base,
+    action: "upsert",
+    store: skills.name,
+    path: skillPath(name),
+    content: files[SKILL_FILE] ?? null,
+    prev_content: prev?.[SKILL_FILE] ?? null,
+    files_json: JSON.stringify(files),
+    prev_version_id: prevVersion,
+    meta_json: op.meta ? JSON.stringify(op.meta) : null,
+    status: "pending",
+  };
   if (problem) return reject(ctx, row, problem);
   if (policy === "off" && source !== "rollback") return reject(ctx, row, "learning is off for this bot");
-  if (policy === "ask" && source !== "rollback") {
+  // Code is different from advice: a script or a tool server in the shared library later runs on every team's
+  // machine. So a change to a skill's code waits for the user even when the bot may learn on its own, unless
+  // they said bots may publish code unreviewed (Settings, "autoTools").
+  const review = policy === "ask" || (codeChanged(prev, files) && !(await codeUnreviewed(ctx.db)));
+  if (review && source !== "rollback") {
     await insertRow(ctx.db, row);
     await notify(ctx, row);
     return row;
@@ -193,13 +279,15 @@ export async function applyOp(ctx: Ctx, op: LearningOp, source: Source): Promise
 }
 
 async function reject(ctx: Ctx, row: LearningRow, why: string): Promise<LearningRow> {
-  const r = { ...row, status: "rejected" as const, reason: `${row.reason ?? ""} [rejected: ${why}]`.trim(), content: findSecret(row.content ?? "") ? null : row.content };
+  const leaks = !!findSecret(`${row.content ?? ""}${row.files_json ?? ""}`);
+  const r = { ...row, status: "rejected" as const, reason: `${row.reason ?? ""} [rejected: ${why}]`.trim(), content: leaks ? null : row.content, files_json: leaks ? null : row.files_json };
   await insertRow(ctx.db, r);
   return r;
 }
 
 async function notify(ctx: Ctx, row: LearningRow): Promise<void> {
-  await addFeed(ctx.db, row.chat_id, "learning", { id: row.id, status: row.status, kind: row.kind, store: row.store, path: row.path, source: row.source, botId: row.bot_id, reason: row.reason });
+  const extras = row.kind === "skill" && row.files_json ? Object.keys(JSON.parse(row.files_json) as SkillFiles).filter((f) => f !== SKILL_FILE && f !== SKILL_LOG) : [];
+  await addFeed(ctx.db, row.chat_id, "learning", { id: row.id, status: row.status, kind: row.kind, store: row.store, path: row.path, source: row.source, botId: row.bot_id, reason: row.reason, ...(extras.length ? { files: extras } : {}) });
 }
 
 /** Write the change to the store and record it as applied. */
@@ -207,31 +295,36 @@ async function commit(ctx: Ctx, row: LearningRow, existingRow = false): Promise<
   const storeId = await storeIdByName(ctx.db, row.store);
   if (!storeId) bad(`unknown store ${row.store}`);
   let applied: LearningRow;
-  if (row.action === "delete") {
+  if (row.kind === "skill") {
+    const name = skillOfPath(row.path);
+    const files = rowFiles(row);
+    writeSkillFolder(ctx.brain, name, files);
+    const version = await saveSnapshot(ctx.brain, name, files);
+    applied = { ...row, version_id: version, status: "applied" };
+    await afterSkillWrite(ctx, name, version, row.prev_version_id ?? null, files, row.meta_json ? (JSON.parse(row.meta_json) as SkillMeta) : undefined);
+  } else if (row.action === "delete") {
     const { prevContent, memoryId } = await deleteFile(ctx.brain, storeId, row.path);
     applied = { ...row, prev_content: prevContent, memory_id: memoryId, status: "applied" };
   } else {
     const { file, prevContent } = await writeFile(ctx.brain, storeId, row.path, row.content ?? "");
-    applied = { ...row, prev_content: row.kind === "skill" ? row.prev_content ?? prevContent : prevContent, memory_id: file.id, version_id: file.versionId, status: "applied" };
-    if (row.kind === "skill") await afterSkillWrite(ctx, storeId, row.path, file.versionId);
+    applied = { ...row, prev_content: prevContent, memory_id: file.id, version_id: file.versionId, status: "applied" };
   }
-  if (existingRow) await updateRow(ctx.db, row.id, { status: applied.status, prev_content: applied.prev_content, memory_id: applied.memory_id, version_id: applied.version_id });
+  if (existingRow) await updateRow(ctx.db, row.id, { status: applied.status, prev_content: applied.prev_content, memory_id: applied.memory_id, version_id: applied.version_id, prev_version_id: applied.prev_version_id ?? null });
   else await insertRow(ctx.db, applied);
   await notify(ctx, applied);
   return applied;
 }
 
-async function afterSkillWrite(ctx: Ctx, skillsStoreId: string, path: string, versionId: string): Promise<void> {
-  await rebuildSkillIndex(ctx.brain, skillsStoreId);
-  const name = path.replace(/^\//, "").replace(/\.md$/, "");
-  const prev = await ctx.db
-    .prepare("SELECT version_id FROM skill_stats WHERE skill = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
-    .bind(name)
-    .first<{ version_id: string }>();
-  await ctx.db
-    .prepare("INSERT OR IGNORE INTO skill_stats (skill, version_id, prev_version_id, created_at) VALUES (?, ?, ?, ?)")
-    .bind(name, versionId, prev?.version_id ?? null, nowIso())
-    .run();
+/** A skill's folder changed: refresh the index, start this version's record, and line its tool server up with it. */
+async function afterSkillWrite(ctx: Ctx, name: string, version: string | null, prevVersion: string | null, files: SkillFiles | null, meta?: SkillMeta): Promise<void> {
+  await rebuildSkillIndex(ctx.brain);
+  if (version) {
+    await ctx.db
+      .prepare("INSERT OR IGNORE INTO skill_stats (skill, version_id, prev_version_id, created_at) VALUES (?, ?, ?, ?)")
+      .bind(name, version, prevVersion && prevVersion !== version ? prevVersion : null, nowIso())
+      .run();
+  }
+  await syncSkillServer(ctx.db, name, files, meta?.tools);
 }
 
 // ---------- learning feed actions ----------
@@ -240,10 +333,11 @@ export async function approve(ctx: Ctx, id: string): Promise<LearningRow> {
   const row = await getRow(ctx.db, id);
   if (row.status !== "pending") bad(`entry is ${row.status}, not pending`);
   if (row.kind === "skill") {
-    // re-render against the current file so a concurrent change isn't lost
-    const storeId = await storeIdByName(ctx.db, row.store);
-    const current = storeId ? await readFile(ctx.brain, storeId, row.path) : null;
-    row.prev_content = current?.content ?? null;
+    // what undo goes back to is the skill as it is now, not as it was when this was proposed
+    const name = skillOfPath(row.path);
+    const current = learnedFiles(ctx, name);
+    row.prev_content = current?.[SKILL_FILE] ?? null;
+    row.prev_version_id = current ? await saveSnapshot(ctx.brain, name, current) : null;
   }
   return commit(ctx, row, true);
 }
@@ -261,9 +355,14 @@ export async function undo(ctx: Ctx, id: string): Promise<LearningRow> {
   if (row.status !== "applied") bad(`entry is ${row.status}, not applied`);
   const storeId = await storeIdByName(ctx.db, row.store);
   if (!storeId) bad(`unknown store ${row.store}`);
-  if (row.prev_content === null) await deleteFile(ctx.brain, storeId, row.path);
+  if (row.kind === "skill") {
+    const name = skillOfPath(row.path);
+    const before = row.prev_version_id ? await getSnapshot(ctx.brain, row.prev_version_id) : row.prev_content ? rowFiles({ ...row, files_json: null, content: row.prev_content }) : null;
+    if (before) writeSkillFolder(ctx.brain, name, before);
+    else removeSkillFolder(ctx.brain, name);
+    await afterSkillWrite(ctx, name, before ? await saveSnapshot(ctx.brain, name, before) : null, null, before);
+  } else if (row.prev_content === null) await deleteFile(ctx.brain, storeId, row.path);
   else await writeFile(ctx.brain, storeId, row.path, row.prev_content);
-  if (row.kind === "skill") await rebuildSkillIndex(ctx.brain, storeId);
   await updateRow(ctx.db, id, { status: "undone" });
   return { ...row, status: "undone" };
 }
@@ -273,18 +372,63 @@ export async function forget(ctx: Ctx, id: string): Promise<LearningRow> {
   const row = await getRow(ctx.db, id);
   const storeId = await storeIdByName(ctx.db, row.store);
   if (!storeId) bad(`unknown store ${row.store}`);
-  const memoryId = row.memory_id ?? (await readFile(ctx.brain, storeId, row.path))?.id;
+  if (row.kind === "skill") {
+    const name = skillOfPath(row.path);
+    await removeSkill(ctx, name);
+    await updateRow(ctx.db, id, { status: "forgotten", content: null, prev_content: null, files_json: null });
+    return { ...row, status: "forgotten", content: null, prev_content: null, files_json: null };
+  }
+  const memoryId = row.memory_id ?? memIdOf(storeId, row.path);
   if (memoryId) await forgetMemory(ctx.brain, storeId, memoryId);
-  if (row.kind === "skill") await rebuildSkillIndex(ctx.brain, storeId);
   await updateRow(ctx.db, id, { status: "forgotten", content: null, prev_content: null });
   return { ...row, status: "forgotten", content: null, prev_content: null };
 }
 
-export async function listLearning(db: Db, limit = 100, status?: string): Promise<LearningRow[]> {
+/** Delete a learned skill for good: its folder, its kept versions and its tool server. */
+export async function removeSkill(ctx: Ctx, name: string): Promise<void> {
+  const n = skillSlug(name);
+  removeSkillFolder(ctx.brain, n);
+  await ctx.db.prepare("DELETE FROM skill_snapshots WHERE skill = ?").bind(n).run();
+  await afterSkillWrite(ctx, n, null, null, null);
+}
+
+export async function listLearning(db: Db, limit = 100, status?: string): Promise<(LearningRow & { files?: string[] })[]> {
   const q = status
     ? db.prepare("SELECT * FROM learning WHERE status = ? ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(status, limit)
     : db.prepare("SELECT * FROM learning ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(limit);
-  return (await q.all<LearningRow>()).results;
+  // a skill's whole folder rides along only while it is waiting for a decision; afterwards the file names do
+  return (await q.all<LearningRow>()).results.map((r) => {
+    if (!r.files_json) return r;
+    const files = Object.keys(JSON.parse(r.files_json) as SkillFiles).filter((f) => f !== SKILL_FILE && f !== SKILL_LOG);
+    return { ...r, files, files_json: r.status === "pending" ? r.files_json : null };
+  });
+}
+
+// ---------- the library, as the user sees it ----------
+
+export interface SkillView {
+  name: string;
+  description: string;
+  whenToUse: string;
+  origin: "learned" | "pack";
+  packId?: string;
+  files: string[];
+  hasScripts: boolean;
+  hasServer: boolean;
+  versions: number;
+  /** Across every version. */
+  uses: number;
+  ups: number;
+  downs: number;
+}
+
+export async function skillsView(ctx: Ctx): Promise<SkillView[]> {
+  const stats = (await ctx.db.prepare("SELECT skill, COUNT(*) AS versions, SUM(uses) AS uses, SUM(ups) AS ups, SUM(downs) AS downs FROM skill_stats GROUP BY skill").all<{ skill: string; versions: number; uses: number; ups: number; downs: number }>()).results;
+  const by = new Map(stats.map((r) => [r.skill, r]));
+  return listSkills(ctx.brain).map((s) => {
+    const r = by.get(s.name);
+    return { name: s.name, description: s.description, whenToUse: s.whenToUse, origin: s.origin, packId: s.packId, files: s.files, hasScripts: s.hasScripts, hasServer: s.hasServer, versions: r?.versions ?? 0, uses: r?.uses ?? 0, ups: r?.ups ?? 0, downs: r?.downs ?? 0 };
+  });
 }
 
 // ---------- skill usage, feedback and keep-only-what-helps ----------
@@ -361,22 +505,18 @@ export async function maybeRollback(ctx: Ctx, skill: string, versionId: string):
   if (!prev || prev.uses < 3) return false;
   if (successRate(cur) + ROLLBACK_MARGIN >= successRate(prev)) return false;
 
-  const skills = await ensureStore(ctx.brain, "skills");
-  const path = `/${skill}.md`;
-  const current = await readFile(ctx.brain, skills.id, path);
-  if (!current || current.versionId !== versionId) return false; // already changed since
-  const old = await getVersion(ctx.brain, cur.prev_version_id);
-  if (!old?.content) return false;
-  const parsed = parseSkill(old.content);
-  const reason = `v${(parseSkill(current.content)?.changelog.length ?? 0)} success ${(successRate(cur) * 100).toFixed(0)}% over ${cur.uses} uses vs ${(successRate(prev) * 100).toFixed(0)}% before; restored previous version`;
-  const content = parsed ? renderSkill(parsed, [...parsed.changelog, `rollback: ${reason}`]) : old.content;
-  const { file } = await writeFile(ctx.brain, skills.id, path, content);
-  await rebuildSkillIndex(ctx.brain, skills.id);
-  // the restored text starts a fresh stats row, linked to the version it replaced
-  await ctx.db
-    .prepare("INSERT OR IGNORE INTO skill_stats (skill, version_id, prev_version_id, created_at) VALUES (?, ?, ?, ?)")
-    .bind(skill, file.versionId, null, nowIso())
-    .run();
+  const files = learnedFiles(ctx, skill);
+  if (!files || skillVersion(files) !== versionId) return false; // already changed since
+  const old = await getSnapshot(ctx.brain, cur.prev_version_id);
+  if (!old) return false;
+  const log = parseLog(files[SKILL_LOG]);
+  const reason = `v${log.length} success ${(successRate(cur) * 100).toFixed(0)}% over ${cur.uses} uses vs ${(successRate(prev) * 100).toFixed(0)}% before; restored previous version`;
+  log.push(`rollback: ${reason}`);
+  const restored: SkillFiles = { ...old, [SKILL_LOG]: renderLog(log) };
+  writeSkillFolder(ctx.brain, skill, restored);
+  // the restored content picks its own record back up
+  const version = await saveSnapshot(ctx.brain, skill, restored);
+  await afterSkillWrite(ctx, skill, version, null, restored);
   const row: LearningRow = {
     id: newId("lrn"),
     bot_id: null,
@@ -384,15 +524,17 @@ export async function maybeRollback(ctx: Ctx, skill: string, versionId: string):
     source: "rollback",
     kind: "skill",
     action: "upsert",
-    store: skills.name,
-    path,
-    content,
-    prev_content: current.content,
-    memory_id: file.id,
-    version_id: file.versionId,
+    store: "skills",
+    path: skillPath(skill),
+    content: restored[SKILL_FILE],
+    prev_content: files[SKILL_FILE],
+    memory_id: null,
+    version_id: version,
     reason,
     status: "applied",
     created_at: nowIso(),
+    files_json: JSON.stringify(restored),
+    prev_version_id: versionId,
   };
   await insertRow(ctx.db, row);
   await notify(ctx, row);
