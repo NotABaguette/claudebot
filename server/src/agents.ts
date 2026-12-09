@@ -4,7 +4,7 @@ import { audit } from "./audit.ts";
 import { tagHeaders } from "./meter.ts";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId } from "./db.ts";
-import { bad, notFound, nowIso, slug } from "./http.ts";
+import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
 import { ingestCloudLearning, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
@@ -313,6 +313,17 @@ export async function getRun(ctx: Ctx, runId: string): Promise<RunRow> {
   return r;
 }
 
+export const NO_MODEL = "No model API key or Claude subscription on your server yet. Add one in the app: Settings → Model provider.";
+
+/** Runs need a model: an API key for the gateway, or a Claude subscription for Claude Code. */
+export function noModel(env: Ctx["env"]): string | null {
+  return !env.ANTHROPIC_API_KEY && !env.CLAUDE_CODE_OAUTH_TOKEN ? NO_MODEL : null;
+}
+export function needAgentAuth(ctx: Ctx): void {
+  const why = noModel(ctx.env);
+  if (why) throw new HttpError(409, why);
+}
+
 /**
  * Queue a cloud run on the team machine. Returns at once: the run starts as soon as there is room
  * (see queue.ts), by priority: what you start beats events, which beat schedules.
@@ -325,6 +336,7 @@ export async function startRun(
   opts: { priority?: Priority; triggerId?: string; resume?: string; heartbeat?: boolean } = {},
 ): Promise<{ runId: string; status: string }> {
   if (!input.prompt?.trim()) bad("prompt required");
+  needAgentAuth(ctx);
   const setup = await runSetup(ctx, input.chatId, input.botId);
   const runId = newId("run");
   const t = (title ?? input.prompt).slice(0, 120);

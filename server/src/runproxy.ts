@@ -46,7 +46,7 @@ export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request
   const url = new URL(req.url);
   const token = req.headers.get("x-api-key") ?? /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
   const grant = tokens.check(token);
-  if (!grant) return Response.json({ type: "error", error: { type: "authentication_error", message: "invalid or expired run token" } }, { status: 401 });
+  if (!grant) return Response.json({ type: "error", error: { type: "authentication_error", message: "invalid or expired run token" } }, { status: 401, headers: { "x-should-retry": "false" } });
   if (!ALLOWED.some((re) => re.test(url.pathname))) return Response.json({ type: "error", error: { type: "permission_error", message: "endpoint not available to team machines" } }, { status: 403 });
   const headers = new Headers();
   for (const h of PASS_HEADERS) {

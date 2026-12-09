@@ -241,6 +241,16 @@ describe("event triggers", () => {
     await call(req("POST", "/control/resume"));
     expect((await hook(trigger.id, {}, { "x-forge-key": secret, "x-forge-delivery": "z" })).status).toBe(202); // the retry goes through
 
+    // no model key yet: deliveries wait (503, so senders retry) and schedules don't fire
+    const key = h.ctx.env.ANTHROPIC_API_KEY;
+    h.ctx.env.ANTHROPIC_API_KEY = undefined;
+    const noKey = await hook(trigger.id, {}, { "x-forge-key": secret });
+    expect(noKey.status).toBe(503);
+    expect((await body(noKey)).error).toContain("Model provider");
+    await call(req("POST", "/routines", { chatId: "c1", name: "Every minute", cron: "* * * * *", timezone: "UTC", prompt: "p" }));
+    expect(await tick(h.ctx)).toEqual([]);
+    h.ctx.env.ANTHROPIC_API_KEY = key;
+
     const { secret: fresh } = await body(await call(req("POST", `/triggers/${trigger.id}/rotate`)));
     expect((await hook(trigger.id, {}, { "x-forge-key": secret })).status).toBe(401);
     expect(fresh).not.toBe(secret);

@@ -69,6 +69,7 @@ function openaiUrl(p: Provider, path: string): string {
 }
 
 const jsonResponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const noRetry = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "x-should-retry": "false" } });
 
 /**
  * One Anthropic-format request (path like /v1/messages) -> the provider. Returns an Anthropic-format response.
@@ -76,7 +77,8 @@ const jsonResponse = (status: number, body: unknown) => new Response(JSON.string
  */
 export async function callProvider(env: Env, path: string, init: { method: string; headers?: Headers; body?: string; signal?: AbortSignal }): Promise<Response> {
   const p = providerOf(env);
-  if (!p.apiKey) return jsonResponse(401, { type: "error", error: { type: "authentication_error", message: "No model API key on the server yet. Add it in the app: Settings → Model provider." } });
+  // no-retry: Claude Code would otherwise retry an auth error for minutes before failing the run
+  if (!p.apiKey) return noRetry(401, { type: "error", error: { type: "authentication_error", message: "No model API key on the server yet. Add it in the app: Settings → Model provider." } });
   const route = path.split("?")[0];
   const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
   const requested = typeof body?.model === "string" ? body.model : "";

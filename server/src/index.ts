@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { type StartRunInput, confirmTool, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
+import { type StartRunInput, confirmTool, needAgentAuth, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
 import { buildDigest, ensureStore, normPath, parseSkill, readFile } from "./brain.ts";
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
@@ -165,11 +165,6 @@ function needKey(ctx: Ctx): void {
   if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No model API key on your server yet. Add it in the app: Settings → Model provider.");
 }
 /** Claude Code on the team machines can also run on your Claude subscription. */
-function needAgentAuth(ctx: Ctx): void {
-  if (!ctx.env.ANTHROPIC_API_KEY && !ctx.env.CLAUDE_CODE_OAUTH_TOKEN) {
-    throw new HttpError(409, "No model API key or Claude subscription on your server yet. Add one in the app: Settings → Model provider.");
-  }
-}
 
 route("POST", "/v1/messages", async ({ req, ctx }) => {
   needKey(ctx);

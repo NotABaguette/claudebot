@@ -154,6 +154,7 @@ describe("model gateway", () => {
   it("says clearly when there's no key", async () => {
     const r = await callProvider(env({ ANTHROPIC_API_KEY: "" }), "/v1/messages", { method: "POST", body: "{}" });
     expect(r.status).toBe(401);
+    expect(r.headers.get("x-should-retry")).toBe("false"); // Claude Code fails the run at once instead of retrying
     expect(JSON.stringify(await r.json())).toContain("Settings → Model provider");
   });
 

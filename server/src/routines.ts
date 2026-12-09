@@ -1,4 +1,4 @@
-import { TERMINAL, getRun, startRun } from "./agents.ts";
+import { TERMINAL, getRun, noModel, startRun } from "./agents.ts";
 import { audit } from "./audit.ts";
 import type { Ctx } from "./context.ts";
 import { cronMatches, parseCron, upcoming, validTimeZone, zonedParts } from "./cron.ts";
@@ -201,6 +201,7 @@ export async function listRoutines(ctx: Ctx, chatId?: string): Promise<RoutineVi
 export async function tick(ctx: Ctx, now = new Date()): Promise<string[]> {
   const fired: string[] = [];
   if (await isHalted(ctx)) return fired; // the kill switch pauses schedules
+  if (noModel(ctx.env)) return fired; // nothing can run yet; one-offs wait
   const capped = await ctx.meter.blocked();
   if (capped) return fired; // over a spend cap: skip (recurring ones run again at their next time; one-offs wait)
   const rows = (await ctx.db.prepare("SELECT * FROM routines WHERE paused = 0").all<RoutineRow>()).results;
