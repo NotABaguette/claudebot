@@ -209,7 +209,7 @@ describe("telegram transport", () => {
     await handleUpdate(h.ctx, msg("@forge_test_bot build a login page", { group: true }));
     expect(m.bodies.map(nameOf)).toEqual(["Engineer", "Engineer", "Designer"]);
     // the mention of the Telegram bot itself is not part of the message
-    const firstUser = m.bodies[0].messages.at(-1).content;
+    const firstUser = m.bodies[0].messages.findLast((x: { role: string }) => x.role === "user").content;
     expect(JSON.stringify(firstUser)).toContain("build a login page");
     expect(JSON.stringify(firstUser)).not.toContain("forge_test_bot");
     expect(sent(-100).some((c) => /↪️ 🛠 <b>Engineer<\/b> → 🎨 <b>Designer<\/b>: <i>Sketch the login screen<\/i>/.test(c.p.text))).toBe(true);

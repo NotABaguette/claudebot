@@ -25,7 +25,7 @@ function scripted(replies: ((body: Record<string, any>, signal?: AbortSignal) =>
   };
   return { bodies, transport };
 }
-const lastUser = (b: Record<string, any>) => JSON.stringify(b.messages.at(-1).content);
+const lastUser = (b: Record<string, any>) => JSON.stringify(b.messages.findLast((m: { role: string }) => m.role === "user").content);
 
 /** Read data events from a live SSE response until `n` arrived (or time runs out), then hang up. */
 async function sseTake(res: Response, n: number, ms = 3000): Promise<{ id?: string; data: any }[]> {

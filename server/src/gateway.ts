@@ -97,7 +97,12 @@ export async function callProvider(env: Env, path: string, init: { method: strin
     let out = init.body;
     if (body) {
       if (requested) body.model = mapModel(p, requested);
-      if (!official) delete body.fallbacks; // Anthropic-only extension
+      if (!official) {
+        // Anthropic-only extensions (their beta headers aren't forwarded to other gateways)
+        delete body.fallbacks;
+        const t = body.thinking as { block_binding?: unknown } | undefined;
+        if (t && typeof t === "object") delete t.block_binding;
+      }
       out = JSON.stringify(body);
     }
     const res = await fetch(p.baseUrl + path, { method: init.method, headers, body: out, signal: init.signal, redirect: "error" });

@@ -10,6 +10,7 @@ import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
+import { withRules } from "./rules.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES } from "./prompts.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
@@ -514,10 +515,16 @@ export async function oneQuery(
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
     else decision = policy === "off" && toolName !== "Read" && toolName !== "Glob" && toolName !== "Grep" ? { action: "deny" as const, reason: "machine access is off for this bot" } : { action: "allow" as const };
+    // your live rules (rules.ts) apply on top, read fresh at every call
+    if (toolName === "Bash") decision = await withRules(ctx.db, decision, "command", String(input.command ?? ""), lead.id);
+    decision = await withRules(ctx.db, decision, "tool", toolName, lead.id);
     const shown = toolName === "Bash" ? String(input.command ?? "") : `${toolName} ${String(input.file_path ?? input.notebook_path ?? "")}`;
-    const audited = toolName === "Bash" || ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName);
+    const isMcp = toolName.startsWith("mcp__");
+    const audited = isMcp || toolName === "Bash" || ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName);
     const log = (result: string) =>
-      audited ? audit(ctx.db, { actor: `bot:${lead.name}`, action: toolName === "Bash" ? "exec" : "file_write", target: shown, detail: { result, chat: setup.chat.id }, runId }) : Promise.resolve();
+      audited
+        ? audit(ctx.db, { actor: `bot:${lead.name}`, action: isMcp ? "mcp_call" : toolName === "Bash" ? "exec" : "file_write", target: isMcp ? toolName : shown, detail: { result, chat: setup.chat.id }, runId })
+        : Promise.resolve();
     if (decision.action === "allow") {
       await log("allowed");
       return { behavior: "allow", updatedInput: input };

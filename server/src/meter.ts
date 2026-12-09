@@ -4,6 +4,7 @@ import type { Env } from "./env.ts";
 import { callProvider } from "./gateway.ts";
 import { nowIso } from "./http.ts";
 import { MODES } from "./models.ts";
+import { redactModelBody } from "./redact.ts";
 
 /**
  * The spend ledger and its caps (the "LLM gateway" part of governance): every model call the server makes or
@@ -190,6 +191,8 @@ const capError = (message: string) =>
 /** callProvider with the caps in front and the ledger behind. */
 export async function meteredCall(env: Env, meter: Meter | undefined, tag: SpendTag, path: string, init: Parameters<typeof callProvider>[2]): Promise<Response> {
   const isMessages = path.split("?")[0] === "/v1/messages" && init.method === "POST";
+  // credentials never reach the provider, whoever made the call (redact.ts)
+  if (isMessages && init.body) init = { ...init, body: await redactModelBody(env, init.body, tag) };
   if (!meter || !isMessages) return callProvider(env, path, init);
   const why = await meter.blocked();
   if (why) return capError(why);

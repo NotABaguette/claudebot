@@ -19,6 +19,7 @@ import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } 
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
 import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
+import { withRules } from "./rules.ts";
 import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
 import { proxyMessages } from "./proxy.ts";
 import { ANTHROPIC_URL, callProvider, checkProviderUrl, providerOf } from "./gateway.ts";
@@ -477,7 +478,7 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
   if (!command.trim()) bad("command required");
   if (command.length > 100_000) bad("command too long");
   const { policy, name } = await botPolicy(ctx, body.botId);
-  const decision = decideCommand(policy, command);
+  const decision = await withRules(ctx.db, decideCommand(policy, command), "command", command, body.botId);
   const { box } = await teamBox(ctx, params.id);
   const enc = new TextEncoder();
   const abort = new AbortController();

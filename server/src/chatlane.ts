@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { withRules } from "./rules.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, getBot, getChat, newId } from "./db.ts";
@@ -27,6 +29,8 @@ export interface Turn {
   messages: Msg[];
   model: string;
   goalSeen?: string;
+  /** Hash of the learned-knowledge note this bot has seen (it is appended as a system message when it changes). */
+  knowledgeSeen?: string;
   stopReason?: string;
   inputTokens: number;
   outputTokens: number;
@@ -93,7 +97,8 @@ export class ToolError extends Error {}
 
 const MODE_SETTINGS = {
   fast: { maxTokens: 8_000, effort: "low", thinking: { type: "disabled" } as Record<string, unknown> | undefined },
-  build: { maxTokens: 32_000, effort: "medium", thinking: undefined },
+  // adaptive is also what Sonnet runs with no thinking field; written out so block_binding can be set
+  build: { maxTokens: 32_000, effort: "medium", thinking: { type: "adaptive" } as Record<string, unknown> | undefined },
   deep: { maxTokens: 64_000, effort: "high", thinking: { type: "adaptive", display: "summarized" } },
 } as const;
 
@@ -299,22 +304,45 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
   return out;
 }
 
-export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], digest: Parameters<typeof learnedKnowledge>[0], messages: Msg[]): Record<string, unknown> {
+/** Beta that lets a request drop thinking blocks whose conversation changed, instead of failing. */
+export const THINKING_BINDING_BETA = "thinking-binding-controls-2026-08-01";
+
+const THINKING_BLOCKS = new Set(["thinking", "redacted_thinking"]);
+
+/** Every thinking block removed (allowed: removing all of them never invalidates anything). */
+export function withoutThinking(messages: Msg[]): Msg[] {
+  return messages.map((m) =>
+    m.role === "assistant" && Array.isArray(m.content) && (m.content as { type: string }[]).some((b) => THINKING_BLOCKS.has(b.type))
+      ? { ...m, content: (m.content as { type: string }[]).filter((b) => !THINKING_BLOCKS.has(b.type)) }
+      : m,
+  );
+}
+
+/**
+ * The model request for one round. The top-level system prompt stays the same for the whole conversation
+ * (learned knowledge and goal changes are appended as system messages instead): a thinking block is only
+ * valid while everything sent before it is unchanged. When the history did change (a bot's instructions or
+ * team were edited, its mode switched), drop_block skips the outdated reasoning instead of failing the turn.
+ */
+export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messages: Msg[]): Record<string, unknown> {
   const m = MODE_SETTINGS[bot.mode];
+  const thinking = m.thinking as { type?: string } | undefined;
+  const adaptive = thinking?.type === "adaptive";
   const body: Record<string, unknown> = {
     model: MODES[bot.mode].model,
     max_tokens: m.maxTokens,
-    system: [
-      { type: "text", text: systemPrompt(bot, chat, bots), cache_control: { type: "ephemeral" } },
-      { type: "text", text: learnedKnowledge(digest) },
-    ],
-    messages: normalized(messages),
+    system: [{ type: "text", text: systemPrompt(bot, chat, bots), cache_control: { type: "ephemeral" } }],
+    messages: normalized(adaptive ? messages : withoutThinking(messages)),
     tools: tools(bot, chat, bots),
     output_config: { effort: m.effort },
     cache_control: { type: "ephemeral" },
   };
-  if (m.thinking) body.thinking = m.thinking;
+  if (thinking) body.thinking = adaptive ? { ...thinking, block_binding: { prefix_mismatch_behavior: "drop_block" } } : thinking;
   return body;
+}
+
+export function knowledgeHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 
 // ---------- the model call ----------
@@ -519,6 +547,15 @@ async function runTool(
   }
 }
 
+/** Your tool rules (rules.ts): block refuses the call, ask waits for your OK like a risky command. */
+async function checkToolRule(ctx: Ctx, chat: LaneChat, bot: LaneBot, tool: string, signal?: AbortSignal): Promise<void> {
+  const d = await withRules(ctx.db, { action: "allow" }, "tool", tool, bot.id);
+  if (d.action === "allow") return;
+  if (d.action === "deny") throw new ToolError(`Not allowed: ${d.reason}.`);
+  const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool, command: tool, reason: d.reason }, undefined, signal);
+  if (!ok) throw new ToolError("The user did not approve this tool call.");
+}
+
 // ---------- the orchestrator ----------
 
 export interface Handoff {
@@ -547,16 +584,24 @@ async function runTurn(
 ): Promise<{ entry: LaneEntry; handoffs: Handoff[] }> {
   const past = history(bot.id, entries);
   const c = newContext(bot, chat, bots, entries, note);
-  const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
+  // learned knowledge rides in the conversation, appended only when it changed since this bot's last turn
+  const knowledge = learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id));
+  const kh = knowledgeHash(knowledge);
+  const seen = [...entries].reverse().find((e) => e.kind === "bot" && e.botId === bot.id && e.turn)?.turn?.knowledgeSeen;
+  if (kh !== seen) {
+    const last = c.messages.at(-1);
+    if (last?.role === "system" && typeof last.content === "string") last.content = `${last.content}\n\n${knowledge}`;
+    else c.messages.push({ role: "system", content: knowledge });
+  }
+  const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, knowledgeSeen: kh, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
   const entry: LaneEntry = { id: newId("ent"), kind: "bot", botId: bot.id, text: "", at: nowIso() };
   emit({ type: "turn_started", entry, bot });
   const handoffs: Handoff[] = [];
-  const digest = await buildDigest(ctx.brain, bot.id, chat.id);
   const rounds = bot.machine === "off" ? MAX_TOOL_ROUNDS : Math.max(MAX_TOOL_ROUNDS, MACHINE_TOOL_ROUNDS);
 
   for (let round = 0; round < rounds; round++) {
     signal?.throwIfAborted();
-    const body = requestBody(bot, chat, bots, digest, [...past, ...turn.context, ...turn.messages]);
+    const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages]);
     let reply: ModelReply;
     try {
       reply = await transport(ctx, body, (t) => emit({ type: "text", entryId: entry.id, text: t }), signal);
@@ -582,6 +627,7 @@ async function runTurn(
       emit({ type: "tool", entryId: entry.id, name: use.name });
       let out: { text: string; isError?: boolean };
       try {
+        await checkToolRule(ctx, chat, bot, use.name, signal);
         out = await runTool(ctx, api, use.name, use.input ?? {}, { bot, chat, bots, allowHandoff, handoffs, turn, entryId: entry.id, emit });
       } catch (e) {
         out = { text: e instanceof ToolError ? e.message : `Tool failed: ${(e as Error).message}`, isError: true };

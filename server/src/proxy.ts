@@ -42,6 +42,8 @@ export function sanitizeMessageRequest(body: Record<string, unknown>): {
   out.stream = true;
 
   const betas: string[] = [];
+  const thinking = out.thinking as { block_binding?: unknown } | undefined;
+  if (thinking && typeof thinking === "object" && thinking.block_binding !== undefined) betas.push("thinking-binding-controls-2026-08-01");
   if (FALLBACK_MODELS.has(model)) {
     out.fallbacks = "default";
     betas.push(FALLBACK_BETA);
