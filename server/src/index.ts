@@ -8,7 +8,9 @@ import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
 import { getBot } from "./db.ts";
 import { HttpError, bad, isAuthorized, json, notFound, nowIso, readJson, safeEqual } from "./http.ts";
-import { type FeedbackInput, approve, applyOp, forget, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
+import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
+import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
+import { type OutcomeResult, setOutcome } from "./outcomes.ts";
 import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
 import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
@@ -202,6 +204,11 @@ route("POST", "/runs/:id/confirm", async ({ req, ctx, params }) => {
   await confirmTool(ctx, params.id, toolUseId, !!allow);
   return json({ ok: true });
 });
+/** The user's verdict on a finished run, for the Coach (and, later, evals). */
+route("POST", "/runs/:id/outcome", async ({ req, ctx, params }) => {
+  const { result, note } = await readJson<{ result: OutcomeResult; note?: string }>(req);
+  return json({ ok: true, outcome: await setOutcome(ctx, params.id, { result, note, source: "user" }) });
+});
 route("POST", "/runs/:id/stop", async ({ ctx, params }) => {
   if (params.id.startsWith("loop_")) await stopLoop(ctx, params.id);
   else await stopRun(ctx, params.id);
@@ -261,6 +268,24 @@ route("DELETE", "/routines/:id", async ({ ctx, params }) => {
   await deleteRoutine(ctx, params.id);
   await audit(ctx.db, { actor: "app", action: "schedule.delete", target: params.id });
   return json({ ok: true });
+});
+
+// ---- goals: outcomes a chat's team keeps working toward, measured on a cadence ----
+route("GET", "/goals", async ({ ctx, url }) => json(await listGoals(ctx, url.searchParams.get("chatId") ?? undefined)));
+route("GET", "/goals/:id", async ({ ctx, params }) => json(await goalView(ctx, await getGoal(ctx, params.id))));
+route("POST", "/goals", async ({ req, ctx }) => {
+  const input = await readJson<GoalInput>(req);
+  if (input.timezone) await rememberTimeZone(ctx, input.timezone);
+  return json(await createGoal(ctx, input));
+});
+route("PATCH", "/goals/:id", async ({ req, ctx, params }) => json(await updateGoal(ctx, params.id, await readJson(req))));
+/** Run the goal's review now instead of waiting for its cadence. */
+route("POST", "/goals/:id/review", async ({ ctx, params }) => {
+  const g = await getGoal(ctx, params.id);
+  if (!g.routine_id) bad("this goal is archived");
+  needAgentAuth(ctx);
+  await notHalted(ctx);
+  return json(await runRoutineNow(ctx, g.routine_id));
 });
 
 // ---- heartbeat: a chat's bots check in on a schedule, quietly when nothing needs doing ----
@@ -372,6 +397,15 @@ route("POST", "/feedback", async ({ req, ctx }) => {
   const f = await readJson<FeedbackInput>(req);
   if (!f.messageId || ![1, -1, 0].includes(f.rating)) bad("messageId and rating (1, -1, 0) required");
   return json(await recordFeedback(ctx, f));
+});
+/** The user rewrote a bot's reply: the Coach turns the difference into a preference (answers now, learns in the background). */
+route("POST", "/feedback/edit", async ({ req, ctx }) => {
+  const e = await readJson<EditInput>(req);
+  if (!e.chatId || !e.botId || !e.before?.trim() || !e.after?.trim()) bad("chatId, botId, before and after required");
+  if (e.before.trim() === e.after.trim()) bad("nothing changed");
+  if (!(await getBot(ctx.db, e.botId))) notFound("bot not synced");
+  ctx.defer(learnFromEdit(ctx, e));
+  return json({ ok: true, queued: true }, 202);
 });
 route("POST", "/retro", async ({ req, ctx }) => {
   const body = await readJson<{ chatId: string; transcript: string; signals?: string }>(req);

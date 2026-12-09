@@ -92,6 +92,7 @@ struct CloudRunView: View {
     @State private var reply = ""
     @State private var answered: Set<String> = []
     @State private var mode: ReplyMode = .queue
+    @State private var rated: RunOutcome?
 
     var body: some View {
         List {
@@ -100,6 +101,21 @@ struct CloudRunView: View {
                 HStack { ProgressView(); Text("Working…").foregroundStyle(.secondary) }
             } else if status == "queued" {
                 HStack { Image(systemName: "hourglass"); Text("Queued: starts when a slot is free").foregroundStyle(.secondary) }
+            }
+            if ["done", "budget", "failed", "limit"].contains(status) {
+                // the result often only proves itself later (a merged PR does this on its own)
+                HStack {
+                    Text(rated == nil ? "How did it turn out?" : "Thanks, noted.").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { rated = .good; model.setOutcome(runId: runId, .good) } label: {
+                        Label("Good", systemImage: rated == .good ? "checkmark.seal.fill" : "checkmark.seal")
+                    }
+                    Button { rated = .bad; model.setOutcome(runId: runId, .bad) } label: {
+                        Label("Bad", systemImage: rated == .bad ? "xmark.seal.fill" : "xmark.seal")
+                    }
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)

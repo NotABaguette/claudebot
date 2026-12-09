@@ -26,6 +26,7 @@
     - Schedules you set, and follow-ups bots schedule for themselves ("check the deploy in an hour").
     - A **heartbeat** per chat: the bots check in, work through a checklist, and stay quiet when nothing needs doing.
     - **Triggers**: webhook URLs (GitHub or anything else) that start a run when an event arrives.
+    - **Standing goals**: an outcome with a metric ("weekly signups above 100"). Every run knows it, a review run measures it with evidence on a schedule and works on what moves it, and you're notified when it's met.
   - Work survives server restarts, queues by priority, and stops at the spend caps you set. One tap stops everything.
 - **Loop mode.** Give a goal to a **Master** that drives your bots until it's achieved:
   - The Master writes a checklist that defines "done", then pushes the bots in loops.
@@ -35,7 +36,7 @@
   - It stops when every check passes, or at the loop cap or dollar cap you set (for example 10 loops / $5). You can pause it, or add loops or budget and resume.
 - **Gets better on its own.** Memories and skills are folders on your server, and every change is versioned.
   - Bots save memories and propose skills as they work.
-  - A Coach reviews finished tasks and cleans up every night.
+  - A Coach reviews finished tasks, learns from your edits to replies and from results marked good or bad (a merged pull request counts), and every night "dreams" over the day's runs before cleaning up.
   - In **Learning** you can approve, undo or forget anything.
   - Skill versions that do worse than the one before are rolled back automatically.
 - Web search with sources, photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.

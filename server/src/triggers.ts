@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { noModel, startRun } from "./agents.ts";
+import { outcomeFromPullRequest } from "./outcomes.ts";
 import { audit } from "./audit.ts";
 import type { Ctx } from "./context.ts";
 import { newId } from "./db.ts";
@@ -238,6 +239,8 @@ export async function deliver(ctx: Ctx, id: string, req: Request, url: URL, opts
     payload = textBody;
   }
   const action = payload && typeof payload === "object" ? ((payload as { action?: string }).action ?? undefined) : undefined;
+  // a pull request from a Forge branch closed: that run gets its outcome (merged = good), whatever the filter says
+  if (event === "pull_request") await outcomeFromPullRequest(ctx, t.chat_id, payload).catch((e) => console.warn("pr outcome", e));
   const eventId = newId("evt");
   const summary = summarize(t.kind, event, payload);
   if (!accepts(t, event, action)) {

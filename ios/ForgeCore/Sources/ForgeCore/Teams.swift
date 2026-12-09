@@ -172,6 +172,10 @@ public enum FeedMapper {
                 let body = d["body"]?.string ?? ""
                 return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .bot, botId: bot, text: "🔔 " + title + (body.isEmpty ? "" : "\n" + body), createdAt: date))
             }
+            if row.kind == "notice", let chatId = row.chatId {
+                // a chat-wide note from the server, e.g. what the team learned overnight
+                return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .note, text: d["text"]?.string ?? "", createdAt: date))
+            }
             if row.kind == "notice" {
                 return .notice(id: d["id"]?.string ?? "notice-\(row.seq)", text: d["text"]?.string ?? "")
             }
@@ -180,7 +184,7 @@ public enum FeedMapper {
             case "message":
                 guard let text = d["text"]?.string, !text.isEmpty else { return nil }
                 let bot = d["bot"]?.string.flatMap { byName[$0.lowercased()] }
-                return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .bot, botId: bot, text: "☁️ " + text, createdAt: date))
+                return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .bot, botId: bot, text: "☁️ " + text, createdAt: date, runId: runId.isEmpty ? nil : runId))
             case "handoff":
                 let from = d["bot"]?.string.flatMap { byName[$0.lowercased()] }
                 let to = d["to"]?.string.flatMap { byName[$0.lowercased()] }

@@ -100,6 +100,38 @@ final class IntegrationTests: XCTestCase {
         XCTAssertFalse(after.contains { $0.id == created.trigger.id })
     }
 
+    func testGoalsAndFeedback() async throws {
+        let bot = Bot(name: "Grower", role: "Grows signups", mode: .fast)
+        let chat = ChatInfo(title: "goals", botIds: [bot.id])
+        try await client.syncBot(bot)
+        try await client.syncChat(chat)
+
+        let g = try await client.createGoal(NewGoal(chatId: chat.id, title: "More signups", metric: "weekly signups", unit: "signups", target: 100, timezone: "UTC"))
+        XCTAssertEqual(g.status, .active)
+        XCTAssertEqual(g.cadenceLabel, "Mondays at 9:00")
+        XCTAssertEqual(g.progressLine, "weekly signups: not measured yet (target 100 signups, higher is better)")
+        let routines = try await client.routines(chatId: chat.id)
+        XCTAssertEqual(routines.first?.createdBy, "goal")
+        let edited = try await client.updateGoal(id: g.id, GoalPatch(target: 150, cadence: CadencePreset.daily.cron))
+        XCTAssertEqual(edited.target, 150)
+        XCTAssertEqual(edited.cadenceLabel, "Every day at 9:00")
+        let list = try await client.goals(chatId: chat.id)
+        XCTAssertEqual(list.map(\.id), [g.id])
+        try await client.updateGoal(id: g.id, GoalPatch(status: .archived))
+        let gone = try await client.goals(chatId: chat.id)
+        XCTAssertTrue(gone.isEmpty)
+
+        do {
+            try await client.editFeedback(chatId: chat.id, botId: bot.id, before: "same", after: "same")
+            XCTFail("expected 400")
+        } catch let e as BackendError { XCTAssertEqual(e.status, 400) }
+        try await client.editFeedback(chatId: chat.id, botId: bot.id, before: "A long answer.", after: "Short.")
+        do {
+            try await client.setOutcome(runId: "run_missing", .good)
+            XCTFail("expected 404")
+        } catch let e as BackendError { XCTAssertEqual(e.status, 404) }
+    }
+
     func testApiKeyIsCheckedBeforeSaving() async throws {
         do {
             try await client.setApiKey("not-a-key")

@@ -14,6 +14,7 @@ import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
 import { automationNote, forgeServer } from "./forgetools.ts";
 import { HEARTBEAT_OK } from "./routines.ts";
+import { goalsNote } from "./goals.ts";
 
 /**
  * Cloud lane, self-hosted: a run is a Claude Code agent session (Claude Agent SDK) whose process
@@ -62,6 +63,8 @@ export interface RunSetup {
   members: BotRecord[]; // the Lead's teammates (group runs only)
   botIds: string[]; // bots whose memory the run touches
   storeNames: string[];
+  /** The chat's standing goals, for the run's instructions. */
+  goals?: string;
 }
 
 export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promise<RunSetup> {
@@ -84,7 +87,7 @@ export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promis
   }
   const botIds = isGroup ? chat.botIds : [primaryId];
   const storeNames = ["you", "skills", ...(chat.botIds.length > 1 ? [`team-${slug(chat.id)}`] : []), ...botIds.map((id) => `bot-${slug(id)}`)];
-  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames };
+  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames, goals: (await goalsNote(ctx, chat.id)) || undefined };
 }
 
 function memoryNote(bot: BotRecord, chat: ChatRecord): string {
@@ -103,6 +106,7 @@ export function leadPrompt(s: RunSetup): string {
     s.isGroup ? LEAD_RULES : "",
     s.isGroup ? `Your team (delegate with the Agent tool, using the name as subagent_type):\n${s.members.map((m) => `- ${agentKey(m)}: ${m.name}, ${m.role}`).join("\n")}` : "",
     s.chat.goal ? `The team's locked goal: ${s.chat.goal}\nEvery step must advance it; flag and park anything off-goal.` : "",
+    s.goals ?? "",
     s.chat.repo?.url ? REPO_NOTE : "",
     RUN_OUTPUTS_NOTE,
     automationNote(),
@@ -732,12 +736,21 @@ export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: s
 
   if (status === "done" || status === "budget" || status === "limit") {
     await ingestCloudLearning(ctx, { chatId: run.chat_id, storeNames: setup.storeNames, botIds: setup.botIds });
-    const transcript = items
-      .filter((i) => i.kind === "message" || i.kind === "handoff")
-      .map((i) => (i.kind === "handoff" ? `[${i.bot} -> ${i.to}]: ${i.text}` : `[${i.bot}]: ${i.text}`))
-      .join("\n\n");
+    const transcript = transcriptOf(items);
     if (transcript) await runRetro(ctx, { chatId: run.chat_id, transcript, signals: `cloud run ended with status ${status}` });
   }
+}
+
+/** What the team said during a run, for the Coach. */
+export function transcriptOf(items: FeedItem[]): string {
+  return items
+    .filter((i) => i.kind === "message" || i.kind === "handoff")
+    .map((i) => (i.kind === "handoff" ? `[${i.bot} -> ${i.to}]: ${i.text}` : `[${i.bot}]: ${i.text}`))
+    .join("\n\n");
+}
+
+export async function runItems(ctx: Ctx, runId: string): Promise<FeedItem[]> {
+  return (await ctx.db.prepare("SELECT json FROM run_events WHERE run_id = ? ORDER BY seq").bind(runId).all<{ json: string }>()).results.map((r) => JSON.parse(r.json) as FeedItem);
 }
 
 /** A heartbeat whose answer was just HEARTBEAT_OK. */

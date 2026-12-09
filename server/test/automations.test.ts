@@ -243,7 +243,7 @@ describe("event triggers", () => {
 
     // no model key yet: deliveries wait (503, so senders retry) and schedules don't fire
     const key = h.ctx.env.ANTHROPIC_API_KEY;
-    h.ctx.env.ANTHROPIC_API_KEY = undefined;
+    h.ctx.env.ANTHROPIC_API_KEY = "";
     const noKey = await hook(trigger.id, {}, { "x-forge-key": secret });
     expect(noKey.status).toBe(503);
     expect((await body(noKey)).error).toContain("Model provider");

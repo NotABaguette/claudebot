@@ -6,6 +6,7 @@ import type { Ctx } from "./context.ts";
 import { addFeed, newId } from "./db.ts";
 import { HttpError, nowIso } from "./http.ts";
 import { type RoutineRow, createRoutine, listRoutines, parseWhen, userTimeZone } from "./routines.ts";
+import { reportMetric } from "./goals.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -88,6 +89,22 @@ export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
         },
       ),
       tool(
+        "report_metric",
+        "Record a measurement of one of this chat's standing goals (ids are in your instructions). Measure it from a real source first; the evidence (how you measured it and what it showed) is required and shown to the user.",
+        {
+          goal_id: z.string(),
+          value: z.number(),
+          evidence: z.string().describe("the command, query or source, and what it showed"),
+        },
+        async (args) => {
+          try {
+            return text(await reportMetric(ctx, { goalId: args.goal_id, chatId: f.chatId, value: args.value, evidence: args.evidence, runId: f.runId, bot: f.botName }));
+          } catch (e) {
+            return fail(e);
+          }
+        },
+      ),
+      tool(
         "notify",
         "Send the user a push notification now. Only for things they'd want to know right away (something broke, a decision is needed, a long task finished early). At most 6 an hour per chat.",
         { title: z.string(), body: z.string() },
@@ -106,5 +123,5 @@ export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
 
 /** The line in a run's instructions that tells the bot about these tools. */
 export function automationNote(): string {
-  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, and notify the user's phone. When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
+  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, and notify the user's phone. When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
 }

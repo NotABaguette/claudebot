@@ -104,6 +104,31 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(entry.text, "🔔 Deploy failed\nRolled back.")
     }
 
+    func testDecodesGoals() throws {
+        let json = #"[{"id":"goal_1","chat_id":"c1","title":"Faster homepage","outcome":null,"metric":"p95 load","unit":"ms","target":800,"direction":"down","cadence":"0 9 * * 1","timezone":"UTC","budget_usd":null,"value":900,"status":"active","routine_id":"rtn_1","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-09T00:00:00Z","history":[{"at":"2026-12-09T00:00:00Z","value":900,"evidence":"lighthouse","run_id":"run_2","bot":"Builder"},{"at":"2026-12-01T00:00:00Z","value":1200,"evidence":"lighthouse","run_id":null,"bot":null}]}]"#
+        let goals = try BackendClient.decoder.decode([Goal].self, from: Data(json.utf8))
+        let g = try XCTUnwrap(goals.first)
+        XCTAssertEqual(g.chatId, "c1")
+        XCTAssertEqual(g.direction, .down)
+        XCTAssertEqual(g.history.first?.runId, "run_2")
+        XCTAssertEqual(g.progressLine, "p95 load: 900 ms (target 800 ms, lower is better)")
+        XCTAssertEqual(g.progress ?? 0, 0.75, accuracy: 0.001)
+        XCTAssertEqual(g.cadenceLabel, "Mondays at 9:00")
+        let patch = try JSONValue.parse(BackendClient.encoder.encode(GoalPatch(status: .paused)))
+        XCTAssertEqual(patch, .object(["status": .string("paused")]), "unset fields are left out")
+    }
+
+    func testChatNoticesAndCloudMessagesCarryWhatTheAppNeeds() throws {
+        let bots = [Bot(id: "b1", name: "Builder", role: "r", mode: .fast)]
+        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":5,"chatId":"c1","kind":"notice","data":{"id":"dream_1","text":"🌙 Overnight the team reviewed 2 runs"},"at":"2026-12-09T04:17:00Z"},{"seq":6,"chatId":"c1","kind":"message","data":{"runId":"run_9","bot":"Builder","text":"Done."},"at":"2026-12-09T04:18:00Z"},{"seq":7,"chatId":"c1","kind":"outcome","data":{"runId":"run_9"},"at":"2026-12-09T04:19:00Z"}]"#.utf8))
+        let effects = FeedMapper.map(rows, bots: bots)
+        XCTAssertEqual(effects.count, 2)
+        guard case .entry(_, let note) = effects[0], case .entry(_, let msg) = effects[1] else { return XCTFail("expected entries") }
+        XCTAssertEqual(note.kind, .note)
+        XCTAssertTrue(note.text.hasPrefix("🌙"))
+        XCTAssertEqual(msg.runId, "run_9")
+    }
+
     func testBotEncodesLikeBackendRecord() throws {
         let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
         let json = try JSONValue.parse(BackendClient.encoder.encode(bot))

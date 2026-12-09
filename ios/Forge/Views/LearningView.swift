@@ -111,7 +111,7 @@ struct LearningRowView: View {
     }
 
     private var title: String {
-        let who = botName ?? (row.source == "coach" ? "🧑‍🏫 Coach" : "Team")
+        let who = botName ?? (["coach", "edit", "outcome", "dream"].contains(row.source) ? "🧑‍🏫 Coach" : "Team")
         let what = row.kind == "skill" ? "skill \(row.path.replacingOccurrences(of: "/", with: "").replacingOccurrences(of: ".md", with: ""))" : "\(row.store)\(row.path)"
         return row.action == "delete" ? "\(who) removed \(what)" : "\(who) learned \(what)"
     }
@@ -122,6 +122,9 @@ struct LearningRowView: View {
         case "cloud": return "from a cloud run"
         case "consolidate": return "nightly cleanup"
         case "rollback": return "auto-rollback"
+        case "edit": return "from your edit"
+        case "outcome": return "from a run's outcome"
+        case "dream": return "overnight review"
         default: return "during chat"
         }
     }

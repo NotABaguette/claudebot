@@ -5,6 +5,7 @@ import { cronMatches, parseCron, upcoming, validTimeZone, zonedParts } from "./c
 import { newId } from "./db.ts";
 import { bad, notFound, nowIso } from "./http.ts";
 import { consolidateAll } from "./learning.ts";
+import { dream } from "./outcomes.ts";
 import { dispatch, isHalted } from "./queue.ts";
 
 /**
@@ -319,7 +320,7 @@ export async function setHeartbeat(ctx: Ctx, chatId: string, s: HeartbeatSetting
   return getHeartbeat(ctx, chatId);
 }
 
-/** Start the clock: routines every minute, the Coach's memory tidy-up nightly at 04:17 server time. */
+/** Start the clock: routines every minute, the nightly dream and memory tidy-up at 04:17 server time. */
 export function startScheduler(ctx: Ctx): () => void {
   let lastNightly = "";
   let timer: NodeJS.Timeout | undefined;
@@ -330,7 +331,13 @@ export function startScheduler(ctx: Ctx): () => void {
     const day = now.toISOString().slice(0, 10);
     if (now.getHours() === 4 && now.getMinutes() === 17 && lastNightly !== day) {
       lastNightly = day;
-      ctx.defer(consolidateAll(ctx).then((n) => console.log(`consolidated ${n} memory changes`)));
+      // dream first (the day's runs become lessons), then tidy the stores those lessons landed in
+      ctx.defer(
+        (async () => {
+          if (!(await isHalted(ctx)) && !noModel(ctx.env)) console.log(`dreamed in ${await dream(ctx).catch(() => 0)} chats`);
+          console.log(`consolidated ${await consolidateAll(ctx)} memory changes`);
+        })(),
+      );
     }
   };
   // line up with the start of each minute so "9:00" fires at 9:00

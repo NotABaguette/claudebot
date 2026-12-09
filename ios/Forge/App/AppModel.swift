@@ -521,6 +521,34 @@ final class AppModel {
         }
     }
 
+    /// The user rewrote a bot's reply: the Coach learns the preference behind the edit.
+    func teach(_ entry: ThreadEntry, chatId: String, better: String) {
+        guard let client, let botId = entry.botId else { return }
+        var before = entry.turn?.displayText ?? entry.text
+        if before.hasPrefix("☁️ ") { before = String(before.dropFirst(3)) }
+        let after = better.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !after.isEmpty, after != before.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        Haptics.tap()
+        Task {
+            do {
+                try await client.editFeedback(chatId: chatId, botId: botId, before: before, after: after)
+                banner = "Thanks. The Coach will learn how you like it."
+            } catch { show(error) }
+        }
+    }
+
+    /// The user's verdict on a background run's result.
+    func setOutcome(runId: String, _ result: RunOutcome, note: String? = nil) {
+        guard let client else { return }
+        Haptics.tap()
+        Task {
+            do {
+                try await client.setOutcome(runId: runId, result, note: note)
+                banner = result == .good ? "Marked as a good result." : "Marked as a bad result. The Coach will look at what went wrong."
+            } catch { show(error) }
+        }
+    }
+
     /// End of a task: the Coach reviews the chat and proposes memories and skills.
     func wrapUp(chatId: String) {
         guard let client else { return }

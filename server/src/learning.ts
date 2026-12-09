@@ -34,7 +34,7 @@ export interface Ctx {
   brain: Brain;
 }
 
-export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback";
+export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback" | "edit" | "outcome" | "dream";
 export type Policy = "auto" | "ask" | "off";
 
 export interface MemoryOp {
@@ -446,6 +446,8 @@ export interface RetroInput {
   chatId: string;
   transcript: string;
   signals?: string;
+  /** Who is asking, for the learning log: the Coach after a task, a user's edit, an outcome, or the nightly dream. */
+  source?: Source;
 }
 
 interface CoachOutput {
@@ -482,6 +484,7 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
     `<transcript>\n${transcript}\n</transcript>`,
     "Propose the memory_ops and skill_ops that will make the next task better. Use existing paths and skill names when updating.",
   ].join("\n\n");
+  const source = input.source ?? "coach";
 
   const res = await ctx.client.messages.create({
     model: COACH_MODEL,
@@ -505,7 +508,7 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
     const botId = m.store === "bot" ? byName.get(m.bot.toLowerCase()) : undefined;
     if (m.store === "bot" && !botId) continue;
     try {
-      rows.push(await applyOp(ctx, { kind: "memory", store: m.store, botId, chatId: input.chatId, path: m.path, content: m.content, action: m.action, reason: m.reason }, "coach"));
+      rows.push(await applyOp(ctx, { kind: "memory", store: m.store, botId, chatId: input.chatId, path: m.path, content: m.content, action: m.action, reason: m.reason }, source));
     } catch (e) {
       console.warn("coach memory op skipped", e);
     }
@@ -516,7 +519,7 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
         await applyOp(
           ctx,
           { kind: "skill", name: s.name, description: s.description, whenToUse: s.when_to_use, body: s.body, changelog: s.changelog, action: s.action, reason: s.reason, chatId: input.chatId, botId: chat?.leadId },
-          "coach",
+          source,
         ),
       );
     } catch (e) {
@@ -524,6 +527,28 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
     }
   }
   return rows;
+}
+
+// ---------- learning from the user's edits ----------
+
+export interface EditInput {
+  chatId: string;
+  botId: string;
+  before: string;
+  after: string;
+}
+
+export const EDIT_SIGNALS = (bot: string) =>
+  `The user rewrote ${bot}'s reply (before and after are in the transcript). Work out what the edit says about how they want ${bot} to answer: tone, length, format, wording, facts. ` +
+  `If it shows a lasting preference, record it in ${bot}'s memory (store "bot", bot "${bot}") at /style.md, merging with what is already there; a fact correction goes in the file it belongs to. ` +
+  "If the edit was a one-off fix with no lasting lesson, propose nothing. Never copy the whole reply into memory.";
+
+/** The user corrected a bot's reply: let the Coach turn the difference into a lasting preference. */
+export async function learnFromEdit(ctx: Ctx, e: EditInput): Promise<LearningRow[]> {
+  const bot = (await getBot(ctx.db, e.botId))?.bot;
+  if (!bot) return [];
+  const transcript = `[${bot.name}] (original reply):\n${e.before.slice(0, 20_000)}\n\n[user] (what it should have said):\n${e.after.slice(0, 20_000)}`;
+  return runRetro(ctx, { chatId: e.chatId, transcript, signals: EDIT_SIGNALS(bot.name), source: "edit" });
 }
 
 // ---------- nightly consolidation ----------

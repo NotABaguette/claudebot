@@ -22,6 +22,8 @@ struct ChatView: View {
     @State private var preview: PreviewLink?
     @State private var confirmReset = false
     @State private var openRun: RunLink?
+    @State private var teaching: ThreadEntry?
+    @State private var showGoals = false
 
     var body: some View {
         let meta = model.chat(chatId)
@@ -31,7 +33,7 @@ struct ChatView: View {
             LazyVStack(alignment: .leading, spacing: 14) {
                 if entries.isEmpty && live.isEmpty, let meta { Intro(chat: meta.info) }
                 ForEach(entries) { e in
-                    EntryRow(entry: e, chatId: chatId, onCorrect: { correcting = e }, onOpenRun: { openRun = RunLink(id: $0) })
+                    EntryRow(entry: e, chatId: chatId, onCorrect: { correcting = e }, onTeach: { teaching = e }, onOpenRun: { openRun = RunLink(id: $0) })
                 }
                 ForEach(live) { r in LiveRow(reply: r) }
             }
@@ -68,6 +70,7 @@ struct ChatView: View {
                     Button { showCloud = true } label: { Label("Background run", systemImage: "cloud") }
                     Button { showLoops = true } label: { Label("Loop mode", systemImage: "repeat") }
                     Button { goalDraft = meta?.info.goal ?? ""; editingGoal = true } label: { Label("Lock goal", systemImage: "scope") }
+                    Button { showGoals = true } label: { Label("Standing goals", systemImage: "target") }
                     Button { showVoice = true } label: { Label("Voice mode", systemImage: "waveform") }
                     Button { repoDraft = meta?.info.repo?.url ?? ""; editingRepo = true } label: { Label("Project repo", systemImage: "arrow.triangle.branch") }
                     Section("Team machine") {
@@ -92,6 +95,8 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $showLoops) { NavigationStack { LoopHubView(chatId: chatId) } }
+        .sheet(isPresented: $showGoals) { NavigationStack { GoalsView(chatId: chatId) } }
+        .sheet(item: $teaching) { e in NavigationStack { TeachView(entry: e, chatId: chatId) } }
         .fullScreenCover(isPresented: $showVoice) { VoiceView(chatId: chatId) }
         .fullScreenCover(isPresented: $showTerminal) { TerminalScreen(chatId: chatId) }
         .sheet(item: $preview) { p in SafariView(url: p.url).ignoresSafeArea() }
@@ -193,6 +198,7 @@ struct EntryRow: View {
     let entry: ThreadEntry
     let chatId: String
     var onCorrect: () -> Void = {}
+    var onTeach: () -> Void = {}
     var onOpenRun: (String) -> Void = { _ in }
 
     var body: some View {
@@ -255,6 +261,13 @@ struct EntryRow: View {
             Button { UIPasteboard.general.string = entry.text } label: { Label("Copy", systemImage: "doc.on.doc") }
             Button { model.rate(entry, chatId: chatId, rating: 1) } label: { Label("Good", systemImage: "hand.thumbsup") }
             Button { onCorrect() } label: { Label("Needs work", systemImage: "hand.thumbsdown") }
+            Button { onTeach() } label: { Label("Edit to teach", systemImage: "pencil.line") }
+            if let runId = entry.runId {
+                Section("Background result") {
+                    Button { model.setOutcome(runId: runId, .good) } label: { Label("Good result", systemImage: "checkmark.seal") }
+                    Button { model.setOutcome(runId: runId, .bad) } label: { Label("Bad result", systemImage: "xmark.seal") }
+                }
+            }
             ShareLink(item: entry.text)
         }
     }

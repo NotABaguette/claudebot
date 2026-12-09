@@ -261,7 +261,27 @@ Stores are folders under `/srv/forge/brain/`.
 
 **Feedback and rollback.** 👍 and 👎 on replies count toward the skills a reply used. If a new skill version does worse than the version before it, it's rolled back automatically.
 
-**Nightly cleanup.** Every night at 04:17 server time, the Coach merges duplicates and prunes stale memories.
+**Learning from you.** Besides 👍 and 👎:
+
+- **Edit to teach.** Long-press a bot's reply → *Edit to teach*, and rewrite it the way it should have been. The Coach works out what the edit says about your preferences (tone, length, format, facts) and saves it to that bot's memory, usually `/style.md`. One-off fixes aren't saved.
+- **Outcomes.** A result often proves itself later. Mark a background run *Good result* or *Bad result* (on its ☁️ message, or at the bottom of the run). A bad outcome makes the Coach look for what went wrong and how to avoid it next time.
+  - If a chat has a GitHub trigger, a pull request from a `forge/…` branch that gets merged marks the run that made it *good*, and one closed without merging marks it *bad*. Your own verdict always wins.
+
+**Dreaming and nightly cleanup.** Every night at 04:17 server time:
+
+1. The Coach reviews each chat's runs from the last day together, with their outcomes, looking for mistakes that repeat and approaches that worked. Lessons land in Learning, and the chat gets a 🌙 note saying what it learned.
+2. It then merges duplicates and prunes stale memories in each store.
+
+## Standing goals
+
+A standing goal is an outcome a chat's team keeps moving, measured over time: "weekly signups above 100", "p95 load time under 800 ms", "zero open P1 bugs". Open a chat → ⋯ → **Standing goals**.
+
+- Every run in that chat sees the goal, its metric, the latest value and the recent history.
+- A **review run** happens on the goal's schedule (Mondays at 9:00 by default). It measures the metric from a real source, reports it with evidence, picks the next one to three actions, does them, and reports back. **Review now** runs one immediately. Reviews continue the same conversation, so each one remembers the last.
+- Bots report measurements with the `report_metric` tool. Evidence is required (the command, query or source and what it showed), and you see it in the goal's history.
+- When the target is reached the goal becomes **Met** and you get a notification; reviews keep it there.
+- Bots are told to improve the real outcome, never to game or redefine the metric, and that destructive shortcuts need your approval.
+- Pause stops the reviews; Archive removes the goal from the bots' instructions (the history stays on the server).
 
 ## Loop mode
 
