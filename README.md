@@ -21,7 +21,11 @@
 - **Always on.** A **Background run** hands the goal to the team as Claude Code sessions (the Claude Agent SDK) inside the team's machine:
   - The Lead coordinates teammates as subagents.
   - You get a push when it's done or needs approval.
-  - **Routines** run teams on a schedule.
+  - **Automations** keep teams working without you:
+    - Schedules you set, and follow-ups bots schedule for themselves ("check the deploy in an hour").
+    - A **heartbeat** per chat: the bots check in, work through a checklist, and stay quiet when nothing needs doing.
+    - **Triggers**: webhook URLs (GitHub or anything else) that start a run when an event arrives.
+  - Work survives server restarts, queues by priority, and stops at the spend caps you set. One tap stops everything.
 - **Loop mode.** Give a goal to a **Master** that drives your bots until it's achieved:
   - The Master writes a checklist that defines "done", then pushes the bots in loops.
   - Each loop it either hands work to the whole team under its Lead or assigns specific bots tasks in parallel.

@@ -64,6 +64,42 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(csv.contains("kill_switch.on"))
     }
 
+    func testAutomations() async throws {
+        let bot = Bot(name: "Watcher", role: "Keeps an eye on things", mode: .fast)
+        let chat = ChatInfo(title: "automations", botIds: [bot.id])
+        try await client.syncBot(bot)
+        try await client.syncChat(chat)
+
+        let hb = try await client.setHeartbeat(chatId: chat.id, Heartbeat(every: .hour, activeStart: 8, activeEnd: 20, timezone: "UTC"))
+        XCTAssertEqual(hb.every, .hour)
+        XCTAssertEqual(hb.activeStart, 8)
+        XCTAssertFalse(hb.upcoming?.isEmpty ?? true)
+        let starter = try await client.heartbeatChecklist(chatId: chat.id)
+        XCTAssertTrue(starter.contains("Heartbeat checklist"))
+        try await client.setHeartbeatChecklist(chatId: chat.id, content: "- check backups")
+        let saved = try await client.heartbeatChecklist(chatId: chat.id)
+        XCTAssertEqual(saved, "- check backups")
+        let routines = try await client.routines(chatId: chat.id)
+        XCTAssertEqual(routines.first?.createdBy, "heartbeat")
+        let off = try await client.setHeartbeat(chatId: chat.id, Heartbeat(every: .off))
+        XCTAssertEqual(off.every, .off)
+
+        let created = try await client.createTrigger(NewTrigger(chatId: chat.id, name: "Alerts", prompt: "Look into it", events: NewTrigger.parseEvents("push")))
+        XCTAssertTrue(created.trigger.url.hasSuffix("/hooks/\(created.trigger.id)"))
+        XCTAssertFalse(created.secret.isEmpty)
+        let paused = try await client.setTrigger(id: created.trigger.id, enabled: false)
+        XCTAssertFalse(paused.isEnabled)
+        let rotated = try await client.rotateTrigger(id: created.trigger.id)
+        XCTAssertNotEqual(rotated, created.secret)
+        let list = try await client.triggers()
+        XCTAssertTrue(list.contains { $0.id == created.trigger.id && $0.events == ["push"] })
+        let events = try await client.triggerEvents(id: created.trigger.id)
+        XCTAssertTrue(events.isEmpty)
+        try await client.deleteTrigger(id: created.trigger.id)
+        let after = try await client.triggers()
+        XCTAssertFalse(after.contains { $0.id == created.trigger.id })
+    }
+
     func testApiKeyIsCheckedBeforeSaving() async throws {
         do {
             try await client.setApiKey("not-a-key")

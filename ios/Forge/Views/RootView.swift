@@ -66,7 +66,7 @@ struct ChatListView: View {
                         Button { sheet = .learning } label: {
                             Label(model.pendingLearning > 0 ? "Learning (\(model.pendingLearning))" : "Learning", systemImage: "brain")
                         }
-                        Button { sheet = .routines } label: { Label("Routines", systemImage: "clock.arrow.circlepath") }
+                        Button { sheet = .routines } label: { Label("Automations", systemImage: "clock.arrow.circlepath") }
                         Button { sheet = .settings } label: { Label("Settings", systemImage: "gear") }
                     } label: {
                         Image(systemName: model.pendingLearning > 0 ? "brain.filled.head.profile" : "line.3.horizontal")

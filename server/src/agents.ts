@@ -12,6 +12,8 @@ import { decideCommand, decideWrite } from "./policy.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES } from "./prompts.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
+import { automationNote, forgeServer } from "./forgetools.ts";
+import { HEARTBEAT_OK } from "./routines.ts";
 
 /**
  * Cloud lane, self-hosted: a run is a Claude Code agent session (Claude Agent SDK) whose process
@@ -103,6 +105,7 @@ export function leadPrompt(s: RunSetup): string {
     s.chat.goal ? `The team's locked goal: ${s.chat.goal}\nEvery step must advance it; flag and park anything off-goal.` : "",
     s.chat.repo?.url ? REPO_NOTE : "",
     RUN_OUTPUTS_NOTE,
+    automationNote(),
     memoryNote(b, s.chat),
   ]
     .filter(Boolean)
@@ -278,6 +281,10 @@ interface QueuedInput {
   deliverable?: boolean;
   budget?: number;
   restarted?: boolean;
+  /** Continue this session (a routine that continues its thread, a bot's own follow-up). */
+  resume?: string;
+  /** A heartbeat: a HEARTBEAT_OK answer settles quietly. */
+  heartbeat?: boolean;
 }
 
 export interface RunRow {
@@ -315,13 +322,13 @@ export async function startRun(
   input: StartRunInput,
   kind: "run" | "routine" = "run",
   title?: string,
-  opts: { priority?: Priority; triggerId?: string } = {},
+  opts: { priority?: Priority; triggerId?: string; resume?: string; heartbeat?: boolean } = {},
 ): Promise<{ runId: string; status: string }> {
   if (!input.prompt?.trim()) bad("prompt required");
   const setup = await runSetup(ctx, input.chatId, input.botId);
   const runId = newId("run");
   const t = (title ?? input.prompt).slice(0, 120);
-  const queued: QueuedInput = { prompt: input.prompt.trim(), deliverable: !!input.deliverable, budget: budgetUsd(ctx.env, input.budgetUsd) };
+  const queued: QueuedInput = { prompt: input.prompt.trim(), deliverable: !!input.deliverable, budget: budgetUsd(ctx.env, input.budgetUsd), resume: opts.resume, heartbeat: opts.heartbeat || undefined };
   const priority = PRIORITY[opts.priority ?? (kind === "routine" ? "scheduled" : "interactive")];
   await ctx.db
     .prepare("INSERT INTO runs (id, chat_id, bot_id, solo_bot_id, kind, status, title, created_at, priority, input, trigger_id) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)")
@@ -337,15 +344,16 @@ export async function launchQueuedRun(ctx: Ctx, runId: string): Promise<void> {
   const run = await getRun(ctx, runId);
   const input = (run.input ? JSON.parse(run.input) : {}) as QueuedInput;
   const setup = await runSetup(ctx, run.chat_id, run.solo_bot_id ?? undefined);
-  const resumeSession = input.restarted && run.session_id ? run.session_id : undefined;
-  const prompt = resumeSession ? RESTART_PROMPT : input.prompt;
+  const restartedMidway = !!(input.restarted && run.session_id);
+  const resumeSession = restartedMidway ? run.session_id! : input.resume;
+  const prompt = restartedMidway ? RESTART_PROMPT : input.prompt;
   if (!prompt) throw new Error("this run has nothing to resume from");
   const a: Active = { abort: new AbortController(), queue: [] };
   active.set(runId, a);
   await addFeed(ctx.db, run.chat_id, "status", { runId, status: "running" });
   if (input.restarted) await emit(ctx, runId, { id: newId("go"), kind: "status", status: "running", at: nowIso() });
   ctx.defer(
-    execute(ctx, runId, setup, prompt, { deliverable: !!input.deliverable && !resumeSession, budget: input.budget ?? budgetUsd(ctx.env), resume: resumeSession }, a).finally(() => dispatch(ctx)),
+    execute(ctx, runId, setup, prompt, { deliverable: !!input.deliverable && !restartedMidway, budget: input.budget ?? budgetUsd(ctx.env), resume: resumeSession }, a).finally(() => dispatch(ctx)),
   );
 }
 
@@ -481,6 +489,7 @@ export async function oneQuery(
   const policy = lead.machine;
 
   const canUseTool: CanUseTool = async (toolName, input, { signal }) => {
+    if (toolName.startsWith("mcp__forge__")) return { behavior: "allow", updatedInput: input };
     let decision;
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
@@ -522,6 +531,7 @@ export async function oneQuery(
     agents: setup.isGroup ? memberAgents(setup) : undefined,
     permissionMode: "default",
     canUseTool,
+    mcpServers: { forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id }) },
     settingSources: [], // never load settings from the workspace: a bot could grant itself permissions there
     disallowedTools: [...HEADLESS_DISALLOWED, ...(lead.webSearch === false ? ["WebSearch", "WebFetch"] : [])],
     maxBudgetUsd: Math.max(0.05, budget),
@@ -687,6 +697,11 @@ export function isActive(runId: string): boolean {
 export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: string, push?: { title: string; body: string }): Promise<void> {
   const run = await getRun(ctx, runId);
   const items = (await ctx.db.prepare("SELECT json FROM run_events WHERE run_id = ? ORDER BY seq").bind(runId).all<{ json: string }>()).results.map((r) => JSON.parse(r.json) as FeedItem);
+  if (status === "done" && isQuietHeartbeat(run, items)) {
+    // nothing needed doing: no messages, no push, no retro; the app shows a dimmed status
+    await addFeed(ctx.db, run.chat_id, "status", { runId, id: `${runId}-quiet`, kind: "status", status, quiet: true });
+    return;
+  }
   const already = await ctx.db.prepare("SELECT value FROM kv WHERE key = ?").bind(`fed:${runId}`).first<{ value: string }>();
   const skip = Number(already?.value ?? 0);
   let n = 0;
@@ -711,6 +726,14 @@ export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: s
       .join("\n\n");
     if (transcript) await runRetro(ctx, { chatId: run.chat_id, transcript, signals: `cloud run ended with status ${status}` });
   }
+}
+
+/** A heartbeat whose answer was just HEARTBEAT_OK. */
+export function isQuietHeartbeat(run: RunRow, items: FeedItem[]): boolean {
+  const input = (run.input ? JSON.parse(run.input) : {}) as QueuedInput;
+  if (!input.heartbeat) return false;
+  const last = [...items].reverse().find((i) => i.kind === "message");
+  return !!last && last.text?.trim().replace(/[.!]$/, "") === HEARTBEAT_OK;
 }
 
 // ---------- deliverables: rubric and review ----------

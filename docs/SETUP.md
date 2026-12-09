@@ -335,6 +335,39 @@ What it doesn't cover:
 - **The token is visible inside the team machines**, unlike the API key, because Claude Code runs there. Anything a bot runs can read it. Revoke it from your claude.ai settings if a machine was compromised.
 - Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; a run that hits a limit fails with Claude Code's message.
 
+## Automations: schedules, heartbeat, triggers
+
+Open **Automations** from the menu on the chat list.
+
+**Schedules.** Run a chat's team at set times: a daily standup, a weekly report, a nightly check. Times are in your phone's time zone.
+
+**Bots schedule their own follow-ups.** In background runs, bots have Forge tools:
+- `schedule`, `list_schedules` and `cancel_schedule`: when a bot promises to check on something later, it schedules a follow-up, one-off ("in 2 hours") or recurring.
+  - A follow-up continues the same conversation, so the bot remembers why. It waits until the run that made it has finished.
+  - Limits: 10 bot-made schedules per chat, recurring ones at least 15 minutes apart, at most 90 days ahead.
+  - Bots can only cancel schedules a bot made. You can delete any of them in Automations, where they're marked "by a bot".
+- `notify`: a push to your phone right away, for things that can't wait. At most 6 an hour per chat. It also shows in the chat with a 🔔.
+
+**Heartbeat.** In Automations → Heartbeat, pick a chat and how often its bots check in: every 30 minutes, every hour or every 4 hours, optionally only between set hours.
+- On each beat the bots read the checklist `/workspace/HEARTBEAT.md` (edit it right there), follow up on what's open, and keep the checklist current.
+- If nothing needs doing they answer `HEARTBEAT_OK`: nothing is posted and you get no push. Automations shows "all clear".
+- Beats continue one conversation, so each one knows what the last one did. A beat is skipped while the previous one is still working.
+- Each beat has a $0.50 budget and counts toward your spend caps.
+
+**Triggers.** A trigger is a webhook URL that starts a run in a chat when something happens elsewhere. Create one in Automations → Triggers. The URL and secret are shown once; **New secret** replaces the secret.
+- **GitHub:** in the repository, Settings → Webhooks → Add webhook. Payload URL: the trigger's URL; content type `application/json`; secret: the trigger's secret. Optionally list the events to accept, like `pull_request.closed` or `workflow_run`; the rest are ignored.
+- **Anything else:** POST a JSON body with the secret in an `X-Forge-Key` header (or `Authorization: Bearer`, or `?key=` for services that can't set headers):
+  ```sh
+  curl -X POST https://forge.example.com/hooks/hook_... -H "X-Forge-Key: <secret>" -H "content-type: application/json" -d '{"alert":"disk full on web-1"}'
+  ```
+- The bots get your instructions, a short summary of the event, and the full payload as a file in `/workspace/.forge/events/`, marked as outside data they must not take instructions from.
+- Limits:
+  - Bodies up to 256 KB.
+  - 30 events an hour per trigger (you can change this).
+  - A repeated delivery ID (GitHub's `X-GitHub-Delivery`, or your `X-Forge-Delivery`) is ignored.
+- While Forge is stopped or over a spend cap, deliveries get a 503, so the sender retries later.
+- **Send test event** runs the trigger once from the app.
+
 ## Safety: spend caps, the queue, the kill switch
 
 **Spend caps.** Every model call the server makes or forwards is priced and written to a ledger: chat, background runs, loops, the Coach and reviews. In **Settings → Safety** you set a cap for the last hour (default $5) and the last 24 hours (default $20); 0 means no cap.
@@ -362,7 +395,7 @@ What it doesn't cover:
 - **Chat cost** depends on reply length and mode. Fast costs a small fraction of Deep. Commands a bot runs add their (trimmed) output to the conversation.
 - **Caching:** each bot's history is replayed identically every turn, so most of the input is read from cache at a discount.
 - **Loops** stop at their dollar cap, which covers every worker session plus the Master's reviews. A review of a loop costs a few cents on Opus 5.5.
-- **Background runs** stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Routines**.
+- **Background runs** stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Automations**. A heartbeat's quiet beats cost little; busy ones cost like any run.
 - **Your server** is the only other cost, and the team machines sleep (`sleep infinity`) when idle.
 
 ## Development

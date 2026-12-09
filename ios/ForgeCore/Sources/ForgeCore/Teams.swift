@@ -166,6 +166,12 @@ public enum FeedMapper {
             if row.kind == "learning" {
                 return .learning(id: d["id"]?.string ?? "", status: d["status"]?.string ?? "")
             }
+            if row.kind == "notice", let chatId = row.chatId, let title = d["title"]?.string {
+                // a bot's notify: shown in its chat (the push already went out)
+                let bot = d["bot"]?.string.flatMap { byName[$0.lowercased()] }
+                let body = d["body"]?.string ?? ""
+                return .entry(chatId: chatId, ThreadEntry(id: "feed-\(row.seq)", kind: .bot, botId: bot, text: "🔔 " + title + (body.isEmpty ? "" : "\n" + body), createdAt: date))
+            }
             if row.kind == "notice" {
                 return .notice(id: d["id"]?.string ?? "notice-\(row.seq)", text: d["text"]?.string ?? "")
             }

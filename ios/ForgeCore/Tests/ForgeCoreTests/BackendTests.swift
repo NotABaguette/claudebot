@@ -73,6 +73,37 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(ReplyMode.allCases.map(\.rawValue), ["queue", "interrupt", "steer"])
     }
 
+    func testDecodesAutomations() throws {
+        let routines = try BackendClient.decoder.decode([RoutineRow].self, from: Data(#"[{"id":"rtn_1","chat_id":"c1","bot_id":"b1","solo_bot_id":null,"name":"Check deploy","cron":"","timezone":"UTC","prompt":"p","budget_usd":null,"paused":0,"last_fired":null,"created_at":"2026-12-09T00:00:00Z","run_at":"2026-12-09T01:00:00.000Z","created_by":"agent","continue_thread":1,"last_run_id":null,"source_run_id":"run_1","upcoming":["2026-12-09T01:00:00.000Z"]}]"#.utf8))
+        XCTAssertTrue(routines[0].madeByBot)
+        XCTAssertEqual(routines[0].runAt, "2026-12-09T01:00:00.000Z")
+        XCTAssertEqual(routines[0].upcoming?.count, 1)
+
+        let hb = try BackendClient.decoder.decode(Heartbeat.self, from: Data(##"{"every":"1h","activeStart":8,"activeEnd":22,"timezone":"UTC","budgetUsd":0.5,"botId":null,"routineId":"rtn_2","upcoming":["2026-12-09T08:07:00.000Z"],"lastRun":{"id":"run_9","status":"done","at":"2026-12-09T07:07:30.000Z","quiet":true},"file":"/workspace/HEARTBEAT.md","template":"# Heartbeat"}"##.utf8))
+        XCTAssertEqual(hb.every, .hour)
+        XCTAssertEqual(hb.summary, "Every hour, 08:00–22:00")
+        XCTAssertTrue(hb.lastLine?.hasSuffix("all clear") == true)
+        let sent = try JSONValue.parse(BackendClient.encoder.encode(Heartbeat(every: .halfHour, timezone: "Europe/Berlin")))
+        XCTAssertEqual(sent["every"]?.string, "30m")
+        XCTAssertEqual(sent["timezone"]?.string, "Europe/Berlin")
+
+        let created = try BackendClient.decoder.decode(TriggerCreated.self, from: Data(#"{"trigger":{"id":"hook_1","chat_id":"c1","solo_bot_id":null,"name":"PRs","kind":"github","prompt":"Review","events":["pull_request.closed"],"enabled":1,"budget_usd":null,"rate_per_hour":30,"fired":0,"last_fired":null,"created_at":"x","url":"https://f.example/hooks/hook_1","recent":0},"secret":"s3cret"}"#.utf8))
+        XCTAssertTrue(created.trigger.isGitHub && created.trigger.isEnabled)
+        XCTAssertEqual(created.trigger.ratePerHour, 30)
+        XCTAssertEqual(created.secret, "s3cret")
+        XCTAssertEqual(NewTrigger.parseEvents("push, pull_request.closed\n"), ["push", "pull_request.closed"])
+        XCTAssertNil(NewTrigger.parseEvents("  "))
+    }
+
+    func testBotNotifyLandsInItsChat() throws {
+        let bots = [Bot(id: "b1", name: "Builder", role: "r", mode: .fast)]
+        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":4,"chatId":"c1","kind":"notice","data":{"id":"ntf_1","bot":"Builder","title":"Deploy failed","body":"Rolled back.","text":"Builder: Deploy failed"},"at":"2026-12-09T00:00:00Z"}]"#.utf8))
+        guard case .entry(let chatId, let entry)? = FeedMapper.map(rows, bots: bots).first else { return XCTFail("expected a chat entry") }
+        XCTAssertEqual(chatId, "c1")
+        XCTAssertEqual(entry.botId, "b1")
+        XCTAssertEqual(entry.text, "🔔 Deploy failed\nRolled back.")
+    }
+
     func testBotEncodesLikeBackendRecord() throws {
         let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
         let json = try JSONValue.parse(BackendClient.encoder.encode(bot))

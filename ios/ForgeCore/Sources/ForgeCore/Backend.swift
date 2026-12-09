@@ -82,6 +82,14 @@ public struct RoutineRow: Decodable, Sendable, Identifiable, Hashable {
     public var prompt: String
     public var paused: Int
     public var isPaused: Bool { paused != 0 }
+    /// A one-off time (ISO); the routine is removed after it fires.
+    public var runAt: String?
+    /// "user", "agent" (a bot scheduled it for itself), "heartbeat" or "goal".
+    public var createdBy: String?
+    public var continueThread: Int?
+    public var upcoming: [String]?
+    public var lastRunId: String?
+    public var madeByBot: Bool { createdBy == "agent" }
 }
 
 public struct LearningRow: Decodable, Sendable, Identifiable, Hashable {

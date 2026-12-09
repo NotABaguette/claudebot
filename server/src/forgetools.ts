@@ -1,0 +1,110 @@
+import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+import { pushAll } from "./apns.ts";
+import { audit } from "./audit.ts";
+import type { Ctx } from "./context.ts";
+import { addFeed, newId } from "./db.ts";
+import { HttpError, nowIso } from "./http.ts";
+import { type RoutineRow, createRoutine, listRoutines, parseWhen, userTimeZone } from "./routines.ts";
+
+/**
+ * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
+ * a bot can schedule its own follow-ups, see and cancel them, and notify the user's phone.
+ */
+
+export interface ForgeToolContext {
+  runId: string;
+  chatId: string;
+  botName: string;
+  /** Set for a one-bot run: follow-ups go to the same bot. */
+  soloBotId?: string;
+}
+
+const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) });
+const fail = (e: unknown) => text(e instanceof HttpError ? e.message : `Failed: ${String((e as Error)?.message ?? e)}`, true);
+
+export const NOTIFY_PER_HOUR = 6;
+
+function describe(r: RoutineRow & { upcoming: string[] }): string {
+  const when = r.run_at ? `once at ${r.run_at}` : `cron "${r.cron}" (${r.timezone})`;
+  const next = r.upcoming[0] ? `, next ${r.upcoming[0]}` : r.paused ? ", paused" : "";
+  return `- ${r.id}: "${r.name}" ${when}${next}, made by ${r.created_by === "agent" ? "a bot" : r.created_by === "user" ? "the user" : r.created_by}`;
+}
+
+export function forgeServer(ctx: Ctx, f: ForgeToolContext) {
+  return createSdkMcpServer({
+    name: "forge",
+    version: "1.0.0",
+    instructions: "Forge: schedule your own follow-ups, list or cancel them, and notify the user.",
+    tools: forgeTools(ctx, f),
+  });
+}
+
+export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
+  return [
+      tool(
+        "schedule",
+        "Schedule a follow-up run for yourself in this chat: a one-off (\"in 45 minutes\", \"in 2 hours\", or an ISO time) or recurring (a 5-field cron line in the user's time zone). " +
+          "The follow-up starts with `prompt` as its task and, unless fresh is true, continues this conversation so you remember the context. " +
+          "Use it to keep promises over time (\"check the deploy in an hour\"), not for busywork. Limits: 10 bot-made schedules per chat, recurring ones at least 15 minutes apart.",
+        {
+          when: z.string().describe('"in 30 minutes", "in 3 hours", "in 2 days", an ISO 8601 time, or a cron line like "0 9 * * 1-5"'),
+          prompt: z.string().describe("What to do then, written so you'll understand it later"),
+          title: z.string().describe("A short name the user sees"),
+          fresh: z.boolean().optional().describe("Start a new conversation instead of continuing this one"),
+          timezone: z.string().optional().describe("IANA time zone for a cron line; defaults to the user's"),
+        },
+        async (args) => {
+          try {
+            const tz = args.timezone || (await userTimeZone(ctx));
+            const when = parseWhen(args.when);
+            const { id, upcoming } = await createRoutine(
+              ctx,
+              { chatId: f.chatId, botId: f.soloBotId, name: args.title, prompt: args.prompt, timezone: tz, cron: when.cron, runAt: when.runAt, continueThread: !args.fresh },
+              { createdBy: "agent", sourceRunId: f.runId },
+            );
+            await audit(ctx.db, { actor: `bot:${f.botName}`, action: "schedule.create", target: id, detail: { chat: f.chatId, when: args.when, title: args.title }, runId: f.runId });
+            return text(`Scheduled ${id} "${args.title}". Next: ${upcoming.join(", ") || "none"}. (Now: ${nowIso()})`);
+          } catch (e) {
+            return fail(e);
+          }
+        },
+      ),
+      tool("list_schedules", "List this chat's schedules: yours, the user's and the heartbeat.", {}, async () => {
+        const rows = await listRoutines(ctx, f.chatId);
+        return text(rows.length ? `Now: ${nowIso()}\n${rows.map(describe).join("\n")}` : `No schedules in this chat. (Now: ${nowIso()})`);
+      }),
+      tool(
+        "cancel_schedule",
+        "Cancel a schedule a bot made in this chat (by id from list_schedules). You can't cancel the user's own schedules or the heartbeat.",
+        { id: z.string() },
+        async ({ id }) => {
+          const row = await ctx.db.prepare("SELECT * FROM routines WHERE id = ?").bind(id).first<RoutineRow>();
+          if (!row || row.chat_id !== f.chatId) return text(`No schedule ${id} in this chat.`, true);
+          if (row.created_by !== "agent") return text("That schedule belongs to the user: ask them to change it.", true);
+          await ctx.db.prepare("DELETE FROM routines WHERE id = ?").bind(id).run();
+          await audit(ctx.db, { actor: `bot:${f.botName}`, action: "schedule.cancel", target: id, detail: { chat: f.chatId }, runId: f.runId });
+          return text(`Cancelled ${id}.`);
+        },
+      ),
+      tool(
+        "notify",
+        "Send the user a push notification now. Only for things they'd want to know right away (something broke, a decision is needed, a long task finished early). At most 6 an hour per chat.",
+        { title: z.string(), body: z.string() },
+        async ({ title, body }) => {
+          const since = new Date(Date.now() - 3_600_000).toISOString();
+          const n = await ctx.db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'notify' AND target = ? AND at > ?").bind(f.chatId, since).first<{ n: number }>();
+          if ((n?.n ?? 0) >= NOTIFY_PER_HOUR) return text(`Not sent: already ${NOTIFY_PER_HOUR} notifications this hour. Put it in your report instead.`, true);
+          await audit(ctx.db, { actor: `bot:${f.botName}`, action: "notify", target: f.chatId, detail: { title }, runId: f.runId });
+          await addFeed(ctx.db, f.chatId, "notice", { id: newId("ntf"), runId: f.runId, bot: f.botName, title, body, text: `${f.botName}: ${title}${body ? `\n${body}` : ""}`.slice(0, 1000), at: nowIso() });
+          const sent = await pushAll(ctx.env, ctx.db, { title: `${f.botName}: ${title}`.slice(0, 100), body: body.slice(0, 240) || title, chatId: f.chatId, runId: f.runId }).catch(() => 0);
+          return text(sent ? "Sent." : "Shown in the app (push isn't set up on this server).");
+        },
+      ),
+  ];
+}
+
+/** The line in a run's instructions that tells the bot about these tools. */
+export function automationNote(): string {
+  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, and notify the user's phone. When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
+}

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { type StartRunInput, confirmTool, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
 import { buildDigest, ensureStore, normPath, parseSkill, readFile } from "./brain.ts";
 import type { Ctx } from "./context.ts";
@@ -14,7 +15,8 @@ import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerL
 import { proxyMessages } from "./proxy.ts";
 import { ANTHROPIC_URL, callProvider, checkProviderUrl, providerOf } from "./gateway.ts";
 import { MODES } from "./models.ts";
-import { type RoutineInput, createRoutine, deleteRoutine, listRoutines, runRoutineNow, setRoutinePaused } from "./routines.ts";
+import { HEARTBEAT_FILE, HEARTBEAT_TEMPLATE, type HeartbeatSettings, type RoutineInput, createRoutine, deleteRoutine, getHeartbeat, listRoutines, rememberTimeZone, runRoutineNow, setHeartbeat, setRoutinePaused } from "./routines.ts";
+import { type TriggerInput, createTrigger, deleteTrigger, deliver, deliveryResponse, getTrigger, listTriggers, rotateTrigger, triggerEvents, updateTrigger } from "./triggers.ts";
 import { teamBox } from "./team.ts";
 import { audit, auditCsv, auditRows } from "./audit.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
@@ -242,8 +244,14 @@ route("GET", "/runs", async ({ ctx, url }) => {
 });
 
 // ---- routines ----
-route("GET", "/routines", async ({ ctx }) => json(await listRoutines(ctx)));
-route("POST", "/routines", async ({ req, ctx }) => json(await createRoutine(ctx, await readJson<RoutineInput>(req))));
+route("GET", "/routines", async ({ ctx, url }) => json(await listRoutines(ctx, url.searchParams.get("chatId") ?? undefined)));
+route("POST", "/routines", async ({ req, ctx }) => {
+  const input = await readJson<RoutineInput>(req);
+  await rememberTimeZone(ctx, input.timezone);
+  const r = await createRoutine(ctx, input);
+  await audit(ctx.db, { actor: "app", action: "schedule.create", target: r.id, detail: { chat: input.chatId, name: input.name } });
+  return json(r);
+});
 route("PATCH", "/routines/:id", async ({ req, ctx, params }) => {
   const { paused } = await readJson<{ paused: boolean }>(req);
   await setRoutinePaused(ctx, params.id, !!paused);
@@ -256,8 +264,48 @@ route("POST", "/routines/:id/run", async ({ ctx, params }) => {
 });
 route("DELETE", "/routines/:id", async ({ ctx, params }) => {
   await deleteRoutine(ctx, params.id);
+  await audit(ctx.db, { actor: "app", action: "schedule.delete", target: params.id });
   return json({ ok: true });
 });
+
+// ---- heartbeat: a chat's bots check in on a schedule, quietly when nothing needs doing ----
+route("GET", "/chats/:id/heartbeat", async ({ ctx, params }) => json(await getHeartbeat(ctx, params.id)));
+route("PUT", "/chats/:id/heartbeat", async ({ req, ctx, params }) => json(await setHeartbeat(ctx, params.id, await readJson<HeartbeatSettings>(req))));
+/** The checklist every heartbeat reads (/workspace/HEARTBEAT.md); the starter text until one exists. */
+route("GET", "/chats/:id/heartbeat/checklist", async ({ ctx, params }) => {
+  const { box } = await teamBox(ctx, params.id);
+  const full = hostPath(box, HEARTBEAT_FILE, []).full;
+  return json(existsSync(full) ? { content: readFileSync(full, "utf8"), exists: true } : { content: HEARTBEAT_TEMPLATE, exists: false });
+});
+route("PUT", "/chats/:id/heartbeat/checklist", async ({ req, ctx, params }) => {
+  const { content } = await readJson<{ content: string }>(req);
+  if (typeof content !== "string" || content.length > 100_000) bad("content must be text under 100 KB");
+  const { box } = await teamBox(ctx, params.id);
+  writeText(hostPath(box, HEARTBEAT_FILE, []).full, content);
+  await audit(ctx.db, { actor: "app", action: "file_write", target: HEARTBEAT_FILE, detail: { chat: params.id } });
+  return json({ ok: true });
+});
+
+// ---- event triggers: webhooks that start runs ----
+function publicBase(ctx: Ctx, req: Request, url: URL): string {
+  return (ctx.env.PUBLIC_URL ?? `${req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")}://${req.headers.get("x-forwarded-host") ?? url.host}`).replace(/\/+$/, "");
+}
+route("GET", "/triggers", async ({ req, ctx, url }) => json(await listTriggers(ctx, publicBase(ctx, req, url))));
+route("POST", "/triggers", async ({ req, ctx, url }) => json(await createTrigger(ctx, await readJson<TriggerInput>(req), publicBase(ctx, req, url))));
+route("PATCH", "/triggers/:id", async ({ req, ctx, params, url }) => json(await updateTrigger(ctx, params.id, await readJson<Partial<TriggerInput> & { enabled?: boolean }>(req), publicBase(ctx, req, url))));
+route("POST", "/triggers/:id/rotate", async ({ ctx, params }) => json({ secret: await rotateTrigger(ctx, params.id) }));
+route("GET", "/triggers/:id/events", async ({ ctx, params }) => json(await triggerEvents(ctx, params.id)));
+route("DELETE", "/triggers/:id", async ({ ctx, params }) => {
+  await deleteTrigger(ctx, params.id);
+  return json({ ok: true });
+});
+route("POST", "/triggers/:id/test", async ({ req, ctx, params, url }) => {
+  needAgentAuth(ctx);
+  await getTrigger(ctx, params.id);
+  return deliveryResponse(await deliver(ctx, params.id, req, url, { test: true }));
+});
+// public: authenticated by the trigger's own key or signature, not the app token
+route("POST", "/hooks/:id", async ({ req, ctx, params, url }) => deliveryResponse(await deliver(ctx, params.id, req, url)), { public: true });
 
 // ---- feed & devices ----
 route("GET", "/feed", async ({ ctx, url }) => {
@@ -445,8 +493,7 @@ route("POST", "/chats/:id/machine/preview", async ({ req, ctx, params, url }) =>
   if (!Number.isInteger(port) || port < 1 || port > 65535) bad("port must be 1-65535");
   await teamBox(ctx, params.id);
   const token = signPreview(ctx, params.id, port, Date.now() + 12 * 60 * 60 * 1000);
-  const base = (ctx.env.PUBLIC_URL ?? `${req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")}://${req.headers.get("x-forwarded-host") ?? url.host}`).replace(/\/+$/, "");
-  return json({ url: `${base}/preview/${token}/` });
+  return json({ url: `${publicBase(ctx, req, url)}/preview/${token}/` });
 });
 
 // ---- safety: spend caps, kill switch, audit ----
