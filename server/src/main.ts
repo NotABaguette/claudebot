@@ -12,8 +12,8 @@ import { Brain } from "./brain.ts";
 import { type Ctx, newBus } from "./context.ts";
 import { openDb } from "./db.ts";
 import { envFromProcess, loadEnvFile } from "./env.ts";
-import { isAuthorized } from "./http.ts";
 import { handle } from "./index.ts";
+import { authorizeUpgrade } from "./websession.ts";
 import { DockerRuntime, LocalRuntime, type Runtime } from "./machine.ts";
 import { Meter, meteredFetch } from "./meter.ts";
 import { dispatch, installRuntime, requeueInterrupted } from "./queue.ts";
@@ -28,6 +28,7 @@ export function toRequest(req: IncomingMessage, res: ServerResponse, base: strin
   res.on("close", () => ac.abort());
   const headers = new Headers();
   for (let i = 0; i < req.rawHeaders.length; i += 2) headers.append(req.rawHeaders[i], req.rawHeaders[i + 1]);
+  headers.set("x-forge-remote", req.socket.remoteAddress ?? ""); // never taken from the client
   const method = req.method ?? "GET";
   const body = method === "GET" || method === "HEAD" ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>);
   return new Request(new URL(req.url ?? "/", base), { method, headers, body, signal: ac.signal, duplex: "half" } as RequestInit);
@@ -188,11 +189,14 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   server.requestTimeout = 0; // SSE and long commands
   server.headersTimeout = 60_000;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
-  server.on("upgrade", (req, socket, head) => {
+  server.on("upgrade", async (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://x");
     const m = /^\/chats\/([^/]+)\/machine\/terminal$/.exec(url.pathname);
-    const fake = new Request("http://x", { headers: { authorization: String(req.headers.authorization ?? "") } });
-    if (!m || !isAuthorized(fake, env.APP_TOKEN)) {
+    const fake = new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
+      headers: { authorization: String(req.headers.authorization ?? ""), cookie: String(req.headers.cookie ?? ""), origin: String(req.headers.origin ?? ""), "x-forwarded-proto": String(req.headers["x-forwarded-proto"] ?? "") },
+    });
+    const onPreviewHost = !!env.PREVIEW_HOST && (req.headers.host ?? "").split(":")[0].toLowerCase() === env.PREVIEW_HOST.toLowerCase();
+    if (!m || onPreviewHost || !(await authorizeUpgrade(ctx, fake))) {
       socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
       return socket.destroy();
     }

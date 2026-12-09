@@ -45,7 +45,8 @@ apt-get install -y --no-install-recommends build-essential python3 tmux >/dev/nu
 
 say "Forge server -> $APP"
 mkdir -p "$APP" "$DATA" /etc/forge
-cp -r "$SRC/src" "$SRC/migrations" "$SRC/scripts" "$SRC/deploy" "$SRC/package.json" "$SRC/package-lock.json" "$SRC/tsconfig.json" "$SRC/tsconfig.build.json" "$APP/"
+rm -rf "$APP/web" # the web app is rebuilt from source; no stale files
+cp -r "$SRC/src" "$SRC/migrations" "$SRC/scripts" "$SRC/deploy" "$SRC/web" "$SRC/package.json" "$SRC/package-lock.json" "$SRC/tsconfig.json" "$SRC/tsconfig.build.json" "$APP/"
 cd "$APP"
 npm ci --no-audit --no-fund
 npm run build
@@ -131,8 +132,30 @@ if [ -n "${FORGE_DOMAIN:-}" ]; then
     apt-get update -q >/dev/null
     apt-get install -y -q caddy >/dev/null
   fi
+  # Previews of the bots' dev servers get their own address, so their code never runs on the app's origin.
+  # sslip.io names resolve for every prefix; with your own domain, add a DNS record for preview.<domain>
+  # and set FORGE_PREVIEW_HOST yourself.
+  if [[ "$FORGE_DOMAIN" == *.sslip.io ]] && ! grep -q '^FORGE_PREVIEW_HOST=' "$ENV_FILE"; then
+    printf 'FORGE_PREVIEW_HOST=preview.%s\n' "$FORGE_DOMAIN" >> "$ENV_FILE"
+    systemctl restart forge
+  fi
+  PREVIEW_HOST=$(sed -n 's/^FORGE_PREVIEW_HOST=//p' "$ENV_FILE" | tail -1)
   mkdir -p /etc/caddy
   sed "s/forge.example.com/$FORGE_DOMAIN/" "$APP/deploy/Caddyfile.example" > /etc/caddy/Caddyfile
+  if [ -n "$PREVIEW_HOST" ]; then
+    cat >> /etc/caddy/Caddyfile <<CADDY
+
+# bot previews: only /preview/* is served here (the Forge server refuses everything else on this address)
+$PREVIEW_HOST {
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+CADDY
+  fi
   systemctl enable caddy >/dev/null 2>&1 || true
   systemctl reload caddy || systemctl restart caddy
   URL="https://$FORGE_DOMAIN"

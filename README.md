@@ -40,6 +40,7 @@
   - In **Learning** you can approve, undo or forget anything.
   - Skill versions that do worse than the one before are rolled back automatically.
 - Web search with sources, photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.
+- **Works in any browser.** The server also serves a web app for Mac, Windows and Linux. On the iPhone you can add it to the home screen, with no App Store or developer account. It shares each chat with Telegram ([setup](docs/SETUP.md#use-forge-in-a-browser-any-computer-or-your-iphones-home-screen)).
 - **Works from Telegram too.** One Telegram bot speaks for your whole team: chat with one bot privately, or turn a Telegram group into a team chat where each bot answers under its own name. Commands and buttons cover everything the app does: bots, background runs, approvals, schedules, goals and learning. No app needed ([setup](docs/SETUP.md#use-forge-from-telegram)).
 
 **Any model provider.** Claude by default, or any Anthropic- or OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, a local Ollama…), with your own model for each tier. Claude Code on the team machines can run on your Claude Pro/Max subscription instead of the API ([details and limits](docs/SETUP.md#model-provider-and-claude-subscription)).

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { audit } from "./audit.ts";
-import { type LaneEntry, type LaneEvent, type LaneApi, appendThread, getEntry, laneSetup, loadThread, respond } from "./chatlane.ts";
+import { type LaneApi, type LaneEntry, type LaneEvent, laneSetup } from "./chatlane.ts";
+import { apiFor, abort as abortTurn, newTurnId, submit, subscribe } from "./lanehub.ts";
 import type { Ctx } from "./context.ts";
 import { getBot, getChat, onFeed } from "./db.ts";
 import { saveEnvValue } from "./env.ts";
@@ -58,14 +59,12 @@ interface Bridge {
   mode: "webhook" | "polling" | "off";
   stopPolling?: AbortController;
   unsubscribe?: () => void;
-  /** One chat turn at a time per Forge chat; later messages wait their turn. */
-  lanes: Map<string, { tail: Promise<void>; abort?: AbortController }>;
 }
 
 const bridges = new WeakMap<Ctx, Bridge>();
 function bridge(ctx: Ctx): Bridge {
   let b = bridges.get(ctx);
-  if (!b) bridges.set(ctx, (b = { mode: "off", lanes: new Map() }));
+  if (!b) bridges.set(ctx, (b = { mode: "off" }));
   return b;
 }
 
@@ -121,16 +120,7 @@ async function linksFor(ctx: Ctx, chatId: string): Promise<Link[]> {
   return (await ctx.db.prepare("SELECT * FROM tg_links WHERE chat_id = ?").bind(chatId).all<Link>()).results;
 }
 
-// ---------- in-process access to the app's API ----------
-
-export function apiFor(ctx: Ctx): LaneApi {
-  return async (method, path, body) => {
-    const { handle } = await import("./index.ts");
-    const headers: Record<string, string> = { authorization: `Bearer ${ctx.env.APP_TOKEN}` };
-    if (body !== undefined) headers["content-type"] = "application/json";
-    return handle(new Request(`http://forge.internal${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), ctx);
-  };
-}
+export { apiFor };
 
 // ---------- sending ----------
 
@@ -227,30 +217,21 @@ function liveHtml(v: View): string {
   return `${v.head}\n${stepsHtml(v.steps)}${tail ? mdToHtml(tail) : `<i>${esc(v.status ?? "thinking…")}</i>`}${v.status && tail ? `\n<i>${esc(v.status)}</i>` : ""}`;
 }
 
-/** Answer a user message in a linked chat with the fast lane, streaming each bot's reply. */
+/**
+ * Answer a user message in a linked chat. The turn goes through the shared lane (lanehub.ts), so it waits
+ * for any turn already running on this chat (from the web app or another Telegram chat); this function
+ * renders only its own turn, streaming each bot's reply into Telegram.
+ */
 export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo?: number): Promise<void> {
-  const b = bridge(ctx);
-  const slot = b.lanes.get(link.chat_id) ?? { tail: Promise.resolve() };
-  b.lanes.set(link.chat_id, slot);
-  const run = slot.tail.then(() => laneTurn(ctx, link, user, replyTo, slot)).catch((e) => console.warn("telegram lane failed", e));
-  slot.tail = run;
-  await run;
-}
-
-async function laneTurn(ctx: Ctx, link: Link, user: LaneEntry, replyTo: number | undefined, slot: { abort?: AbortController }): Promise<void> {
   const tgChat = link.tg_chat_id;
   const setup = await laneSetup(ctx, link.chat_id);
   if (!setup) {
     await send(ctx, tgChat, "This chat's team no longer exists on the server. Run /team to set it up again.");
     return;
   }
-  const entries = await loadThread(ctx, link.chat_id);
-  await appendThread(ctx, link.chat_id, [user]);
-  const abort = new AbortController();
-  slot.abort = abort;
+  const turnId = newTurnId();
   const views = new Map<string, View>();
-  const typing = setInterval(() => void tg(ctx.env, "sendChatAction", { chat_id: tgChat, action: "typing" }).catch(() => undefined), 4500);
-  void tg(ctx.env, "sendChatAction", { chat_id: tgChat, action: "typing" }).catch(() => undefined);
+  let typing: NodeJS.Timeout | undefined;
   const pending: Promise<unknown>[] = [];
   const later = (p: Promise<unknown>) => pending.push(p.catch((e) => console.warn("telegram send failed", e)));
 
@@ -332,7 +313,6 @@ async function laneTurn(ctx: Ctx, link: Link, user: LaneEntry, replyTo: number |
             const rate = [[{ text: "👍", data: await cb(ctx, { a: "rate", chat: link.chat_id, entry: entry.id, bot: e.bot.id, r: 1 }) }, { text: "👎", data: await cb(ctx, { a: "rate", chat: link.chat_id, entry: entry.id, bot: e.bot.id, r: -1 }) }]];
             const md = (v.steps.length ? v.steps.map((s) => `\`${s.slice(0, 160).replace(/`/g, "'")}\``).join("\n") + "\n\n" : "") + (entry.text || "(no reply)");
             await sendReply(ctx, tgChat, v.head, md, { buttons: entry.turn ? rate : undefined, map: { chatId: link.chat_id, entryId: entry.id, botId: e.bot.id } }, v.msgId);
-            if (entry.turn?.skillsUsed.length) await apiFor(ctx)("POST", "/skill-uses", { messageId: entry.id, uses: entry.turn.skillsUsed });
           })(),
         );
         break;
@@ -352,14 +332,25 @@ async function laneTurn(ctx: Ctx, link: Link, user: LaneEntry, replyTo: number |
     }
   };
 
+  const sub = subscribe(ctx, link.chat_id, undefined, (env, raw) => {
+    const ev = env.ev;
+    if (!("turnId" in ev) || ev.turnId !== turnId) return;
+    if (ev.type === "started") {
+      void tg(ctx.env, "sendChatAction", { chat_id: tgChat, action: "typing" }).catch(() => undefined);
+      typing = setInterval(() => void tg(ctx.env, "sendChatAction", { chat_id: tgChat, action: "typing" }).catch(() => undefined), 4500);
+    } else if (ev.type === "lane" && raw) onEvent(raw);
+    else if (ev.type === "done") {
+      if (typing) clearInterval(typing);
+      if (ev.error) later(send(ctx, tgChat, `⚠️ ${esc(ev.error)}`));
+    }
+  });
   try {
-    const added = await respond(ctx, apiFor(ctx), setup.chat, setup.bots, [...entries, user], onEvent, abort.signal);
-    await appendThread(ctx, link.chat_id, added);
+    await submit(ctx, link.chat_id, user, { surface: "telegram", tgChatId: tgChat, replyTo }, turnId).done;
   } catch (e) {
-    if (!abort.signal.aborted) later(send(ctx, tgChat, `⚠️ ${esc((e as Error).message ?? String(e))}`));
+    console.warn("telegram lane failed", e);
   } finally {
-    clearInterval(typing);
-    slot.abort = undefined;
+    sub.off();
+    if (typing) clearInterval(typing);
     for (let i = 0; i < pending.length; i++) await pending[i]; // pending can grow while we wait
   }
 }
@@ -377,12 +368,9 @@ const TOOL_LABEL: Record<string, string> = {
   web_search: "🔎 searched the web",
 };
 
-/** Stop the chat turn in progress for a Forge chat, if any. */
+/** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */
 export function abortLane(ctx: Ctx, chatId: string): boolean {
-  const slot = bridge(ctx).lanes.get(chatId);
-  if (!slot?.abort) return false;
-  slot.abort.abort();
-  return true;
+  return abortTurn(ctx, chatId);
 }
 
 // ---------- background results, approvals and notices ----------

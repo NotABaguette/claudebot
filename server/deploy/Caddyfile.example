@@ -1,9 +1,19 @@
 # HTTPS for the app: point a DNS name at this server, then:
 #   sudo cp Caddyfile.example /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# (install.sh does this, and adds a site for FORGE_PREVIEW_HOST when one is set.)
 forge.example.com {
+	# messages with attachments are at most ~16 MB
+	request_body {
+		max_size 20MB
+	}
 	# forge-updater (its own token; see docs/SETUP.md, "Updating the server")
 	handle /_update/* {
 		reverse_proxy 127.0.0.1:8796
+	}
+	# the web app's files compress well; the API and live streams are left alone
+	handle /app/* {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:8787
 	}
 	handle {
 		reverse_proxy 127.0.0.1:8787 {

@@ -7,7 +7,11 @@ import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
 import { getBot } from "./db.ts";
-import { HttpError, bad, isAuthorized, json, notFound, nowIso, readJson, safeEqual } from "./http.ts";
+import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
+import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
+import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, status as laneStatus, submit, subscribe } from "./lanehub.ts";
+import { type LaneEntry, clearThread, getPage, listPages } from "./chatlane.ts";
+import { serveWeb } from "./webapp.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
@@ -24,7 +28,7 @@ import { audit, auditCsv, auditRows } from "./audit.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
-type Handler = (args: { req: Request; ctx: Ctx; params: Record<string, string>; url: URL }) => Promise<Response>;
+type Handler = (args: { req: Request; ctx: Ctx; params: Record<string, string>; url: URL; auth: Auth | null }) => Promise<Response>;
 
 interface Route {
   method: string;
@@ -190,11 +194,13 @@ route("POST", "/v1/messages", async ({ req, ctx }) => {
 route("PUT", "/bots/:id", async ({ req, ctx, params }) => {
   const bot = await readJson<BotRecord>(req);
   if (bot.id !== params.id) bad("id mismatch");
+  if (await isDeleted(ctx, "bot", bot.id)) throw new HttpError(410, "this bot was deleted");
   return json(await upsertBot(ctx, bot));
 });
 route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
   const chat = await readJson<ChatRecord>(req);
   if (chat.id !== params.id) bad("id mismatch");
+  if (await isDeleted(ctx, "chat", chat.id)) throw new HttpError(410, "this chat was deleted");
   return json(await upsertChat(ctx, chat));
 });
 
@@ -535,7 +541,7 @@ route("POST", "/chats/:id/machine/preview", async ({ req, ctx, params, url }) =>
   if (!Number.isInteger(port) || port < 1 || port > 65535) bad("port must be 1-65535");
   await teamBox(ctx, params.id);
   const token = signPreview(ctx, params.id, port, Date.now() + 12 * 60 * 60 * 1000);
-  return json({ url: `${publicBase(ctx, req, url)}/preview/${token}/` });
+  return json({ url: `${ctx.env.PREVIEW_HOST ? `https://${ctx.env.PREVIEW_HOST}` : publicBase(ctx, req, url)}/preview/${token}/` });
 });
 
 // ---- safety: spend caps, kill switch, audit ----
@@ -588,32 +594,187 @@ route("POST", "/approvals/:id", async ({ req, ctx, params }) => {
   return json(row);
 });
 /** New and decided approvals as they happen (the app keeps this open while in the foreground). */
-route("GET", "/approvals/stream", async ({ req, ctx }) => {
-  const enc = new TextEncoder();
-  let cleanup = () => {};
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const on = (row: unknown) => controller.enqueue(enc.encode(`data: ${JSON.stringify(row)}\n\n`));
-      ctx.bus.on("approval", on);
-      const ping = setInterval(() => controller.enqueue(enc.encode(": ping\n\n")), 15_000);
-      cleanup = () => {
-        clearInterval(ping);
-        ctx.bus.off("approval", on);
-      };
-      req.signal.addEventListener("abort", () => {
-        cleanup();
-        try {
-          controller.close();
-        } catch {
-          // closed
-        }
-      });
-    },
-    cancel() {
-      cleanup();
-    },
+route("GET", "/approvals/stream", async ({ req, ctx }) =>
+  sseResponse(req.signal, (send) => {
+    const on = (row: unknown) => send(row);
+    ctx.bus.on("approval", on);
+    return () => ctx.bus.off("approval", on);
+  }),
+);
+
+// ---- the web app: sign-in, static files ----
+route("POST", "/auth/session", async ({ req, ctx }) => login(ctx, req), { public: true });
+route("POST", "/auth/logout", async ({ ctx, auth }) => logout(ctx, auth!));
+route("GET", "/auth/me", async ({ auth }) => json({ kind: auth!.kind }));
+route("GET", "/auth/sessions", async ({ ctx, auth }) => json(await listSessions(ctx, auth!)));
+route("DELETE", "/auth/sessions/:id", async ({ ctx, params }) => {
+  await revokeSession(ctx, params.id);
+  return json({ ok: true });
+});
+for (const method of ["GET", "HEAD"]) {
+  route(method, "/", async () => new Response(null, { status: 302, headers: { location: "/app/" } }), { public: true });
+  route(method, "/app", async ({ req, ctx, url }) => serveWeb(ctx, req, url.pathname), { public: true });
+  route(method, "/app/:rest*", async ({ req, ctx, url }) => serveWeb(ctx, req, url.pathname), { public: true });
+}
+
+// ---- bots and chats as the server knows them (the web app and Telegram) ----
+async function isDeleted(ctx: Ctx, kind: "bot" | "chat", id: string): Promise<boolean> {
+  return !!(await ctx.db.prepare("SELECT 1 FROM deleted WHERE kind = ? AND id = ?").bind(kind, id).first());
+}
+async function tombstone(ctx: Ctx, kind: "bot" | "chat", id: string): Promise<void> {
+  await ctx.db.prepare("INSERT OR REPLACE INTO deleted (kind, id, at) VALUES (?, ?, ?)").bind(kind, id, nowIso()).run();
+}
+
+route("GET", "/bots", async ({ ctx }) => {
+  const rows = (await ctx.db.prepare("SELECT json, updated_at FROM bots ORDER BY updated_at").all<{ json: string; updated_at: string }>()).results;
+  return json(rows.map((r) => ({ ...(JSON.parse(r.json) as BotRecord), updatedAt: r.updated_at })));
+});
+route("DELETE", "/bots/:id", async ({ ctx, params }) => {
+  if (!(await getBot(ctx.db, params.id))) notFound("no such bot");
+  const chats = (await ctx.db.prepare("SELECT json FROM chats").all<{ json: string }>()).results.map((r) => JSON.parse(r.json) as ChatRecord);
+  const using = chats.filter((c) => c.botIds.includes(params.id));
+  if (using.length) throw new HttpError(409, `remove it from ${using.map((c) => `"${c.title}"`).join(", ")} first`);
+  await ctx.db.prepare("DELETE FROM bots WHERE id = ?").bind(params.id).run();
+  await tombstone(ctx, "bot", params.id);
+  await audit(ctx.db, { actor: "app", action: "bot.delete", target: params.id });
+  return json({ ok: true });
+});
+
+route("GET", "/chats", async ({ ctx }) => {
+  const rows = (await ctx.db.prepare("SELECT json, updated_at FROM chats ORDER BY updated_at DESC").all<{ json: string; updated_at: string }>()).results;
+  const linked = new Set((await ctx.db.prepare("SELECT DISTINCT chat_id FROM tg_links").all<{ chat_id: string }>()).results.map((r) => r.chat_id));
+  const out = [];
+  for (const r of rows) {
+    const chat = JSON.parse(r.json) as ChatRecord;
+    const last = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND json NOT LIKE '%\"kind\":\"handoff\"%' ORDER BY seq DESC LIMIT 1").bind(chat.id).first<{ json: string }>();
+    const lastEntry = last ? (JSON.parse(last.json) as LaneEntry) : null;
+    const st = laneStatus(ctx, chat.id);
+    out.push({ ...chat, updatedAt: r.updated_at, last: lastEntry ? { text: lastEntry.text.slice(0, 200), at: lastEntry.at, botId: lastEntry.botId ?? null } : null, telegram: linked.has(chat.id), busy: !!st.running || st.queued.length > 0 });
+  }
+  return json(out);
+});
+route("GET", "/chats/:id", async ({ ctx, params }) => {
+  const row = await ctx.db.prepare("SELECT json, updated_at FROM chats WHERE id = ?").bind(params.id).first<{ json: string; updated_at: string }>();
+  if (!row) notFound("no such chat");
+  return json({ ...(JSON.parse(row.json) as ChatRecord), updatedAt: row.updated_at, status: laneStatus(ctx, params.id) });
+});
+route("DELETE", "/chats/:id", async ({ ctx, params }) => {
+  if (!(await ctx.db.prepare("SELECT 1 FROM chats WHERE id = ?").bind(params.id).first())) notFound("no such chat");
+  abortTurn(ctx, params.id, { dropQueued: true });
+  await exclusive(ctx, params.id, async () => {
+    for (const sql of ["DELETE FROM chats WHERE id = ?", "DELETE FROM lane_entries WHERE chat_id = ?", "DELETE FROM pages WHERE chat_id = ?", "DELETE FROM tg_links WHERE chat_id = ?", "DELETE FROM routines WHERE chat_id = ?", "DELETE FROM triggers WHERE chat_id = ?", "UPDATE goals SET status = 'archived' WHERE chat_id = ?"]) {
+      await ctx.db.prepare(sql).bind(params.id).run().catch((e) => console.warn("delete chat:", sql, e));
+    }
   });
-  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } });
+  await tombstone(ctx, "chat", params.id);
+  publish(ctx, params.id, { type: "deleted" });
+  dropChat(ctx, params.id);
+  await audit(ctx.db, { actor: "app", action: "chat.delete", target: params.id });
+  return json({ ok: true });
+});
+
+// ---- a chat's conversation (the same thread Telegram uses), live ----
+route("GET", "/chats/:id/thread", async ({ ctx, params, url }) => {
+  const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit")) || 50, 200));
+  const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+  const rows = (await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?").bind(params.id, before, limit + 1).all<{ seq: number; json: string }>()).results;
+  const hasMore = rows.length > limit;
+  const entries: PublicEntry[] = rows.slice(0, limit).reverse().map((r) => publicEntry(JSON.parse(r.json) as LaneEntry, r.seq));
+  return json({ entries, hasMore, status: laneStatus(ctx, params.id) });
+});
+
+interface IncomingAttachment {
+  kind: "image" | "pdf" | "text";
+  mediaType?: string;
+  name?: string;
+  data: string;
+}
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+function attachmentBlocks(list: IncomingAttachment[] | undefined): unknown[] {
+  if (!list) return [];
+  if (!Array.isArray(list) || list.length > 5) bad("at most 5 attachments");
+  return list.map((a) => {
+    const data = String(a?.data ?? "");
+    const name = String(a?.name ?? "file").replace(/[<>"\n\r]/g, "_").slice(0, 120);
+    if (a?.kind === "image") {
+      if (!IMAGE_TYPES.has(String(a.mediaType))) bad("images must be PNG, JPEG, WebP or GIF");
+      if (!B64.test(data)) bad("attachment data must be base64");
+      if (data.length > 7_000_000) throw new HttpError(413, "an image is too big (max 5 MB)");
+      return { type: "image", source: { type: "base64", media_type: a.mediaType, data } };
+    }
+    if (a?.kind === "pdf") {
+      if (!B64.test(data)) bad("attachment data must be base64");
+      if (data.length > 14_000_000) throw new HttpError(413, "a PDF is too big (max 10 MB)");
+      return { type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: name };
+    }
+    if (a?.kind === "text") {
+      if (!B64.test(data)) bad("attachment data must be base64");
+      if (data.length > 400_000) throw new HttpError(413, "a text file is too big (max 300 KB)");
+      const text = Buffer.from(data, "base64").toString("utf8");
+      if (text.includes("\u0000")) bad(`${name} isn't a text file`);
+      return { type: "text", text: `<file name="${name}">\n${text}\n</file>` };
+    }
+    bad("attachment kind must be image, pdf or text");
+  });
+}
+
+route("POST", "/chats/:id/messages", async ({ req, ctx, params }) => {
+  const b = await readJson<{ clientId?: string; text?: string; attachments?: IncomingAttachment[] }>(req, 16_000_000);
+  const clientId = String(b.clientId ?? "");
+  if (!/^[\w-]{6,64}$/.test(clientId)) bad("clientId: 6-64 letters, digits, - or _");
+  const text = String(b.text ?? "").slice(0, 100_000);
+  const attachments = attachmentBlocks(b.attachments);
+  if (!text.trim() && !attachments.length) bad("write something");
+  if (!(await ctx.db.prepare("SELECT 1 FROM chats WHERE id = ?").bind(params.id).first())) notFound("no such chat");
+  const entryId = `web-${clientId}`;
+  if (await ctx.db.prepare("SELECT 1 FROM lane_entries WHERE chat_id = ? AND id = ?").bind(params.id, entryId).first()) return json({ entryId, duplicate: true }, 202);
+  const user: LaneEntry = { id: entryId, kind: "user", text, attachments: attachments.length ? attachments : undefined, at: nowIso() };
+  const r = submit(ctx, params.id, user, { surface: "web" });
+  return json({ turnId: r.turnId, entryId, position: r.position, duplicate: r.duplicate }, 202);
+});
+route("POST", "/chats/:id/stop", async ({ req, ctx, params }) => {
+  const b = await readJson<{ turnId?: string; dropQueued?: boolean }>(req).catch(() => ({}) as { turnId?: string; dropQueued?: boolean });
+  return json({ stopped: abortTurn(ctx, params.id, { turnId: b.turnId, dropQueued: !!b.dropQueued }) });
+});
+route("POST", "/chats/:id/clear", async ({ ctx, params }) => {
+  await exclusive(ctx, params.id, () => clearThread(ctx, params.id));
+  publish(ctx, params.id, { type: "cleared" });
+  await audit(ctx.db, { actor: "app", action: "chat.clear", target: params.id });
+  return json({ ok: true });
+});
+
+function eventStream(ctx: Ctx, req: Request, url: URL, key: string): Response {
+  const after = req.headers.get("last-event-id") ?? url.searchParams.get("after") ?? undefined;
+  return sseResponse(req.signal, (send) => {
+    // the all-chats stream says which chat each event is about
+    const out = (env: Envelope) => send(key === "*" ? { ...env.ev, chatId: env.chatId } : env.ev, { id: env.id });
+    const sub = subscribe(ctx, key, after || undefined, out);
+    send({ type: "hello", epoch: sub.epoch, status: key === "*" ? undefined : laneStatus(ctx, key) });
+    if (sub.replay === "gap") send({ type: "resync" });
+    else for (const env of sub.replay) out(env);
+    return sub.off;
+  });
+}
+route("GET", "/chats/:id/events", async ({ req, ctx, params, url }) => eventStream(ctx, req, url, params.id));
+route("GET", "/events", async ({ req, ctx, url }) => eventStream(ctx, req, url, "*"));
+
+route("GET", "/chats/:id/entries/:eid/attachments/:n", async ({ ctx, params }) => {
+  const row = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND id = ?").bind(params.id, params.eid).first<{ json: string }>();
+  const block = row ? ((JSON.parse(row.json) as LaneEntry).attachments?.[Number(params.n)] as any) : undefined;
+  if (!block) notFound("no such attachment");
+  const safe = { "content-security-policy": "sandbox; default-src 'none'", "x-content-type-options": "nosniff", "cache-control": "private, max-age=86400" };
+  if (block.type === "image") return new Response(Buffer.from(String(block.source?.data ?? ""), "base64"), { headers: { ...safe, "content-type": IMAGE_TYPES.has(block.source?.media_type) ? block.source.media_type : "application/octet-stream", "content-disposition": "inline" } });
+  if (block.type === "document") return new Response(Buffer.from(String(block.source?.data ?? ""), "base64"), { headers: { ...safe, "content-type": "application/pdf", "content-disposition": `attachment; filename="${String(block.title ?? "document.pdf").replace(/[^\w. -]/g, "_")}"` } });
+  const text = String(block.text ?? "").replace(/^<file name="[^"]*">\n/, "").replace(/\n<\/file>$/, "");
+  return new Response(text, { headers: { ...safe, "content-type": "text/plain; charset=utf-8", "content-disposition": "attachment" } });
+});
+
+route("GET", "/chats/:id/pages", async ({ ctx, params }) => json(await listPages(ctx, params.id)));
+route("GET", "/chats/:id/pages/:title", async ({ ctx, params }) => {
+  const page = await getPage(ctx, params.id, params.title);
+  if (!page) notFound("no such page");
+  return json(page);
 });
 
 // ---- previews: a bot's dev server, opened in Safari (signed link, no app token) ----
@@ -660,7 +821,10 @@ async function proxyPreview(ctx: Ctx, req: Request, token: string, rest: string,
     return new Response(`Nothing is answering on port ${grant.port} in the team machine yet.`, { status: 502 });
   }
   const out = new Headers();
-  for (const [k, v] of upstream.headers) if (!["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"].includes(k)) out.set(k, v);
+  for (const [k, v] of upstream.headers) if (!["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie", "service-worker-allowed", "clear-site-data"].includes(k)) out.set(k, v);
+  // A preview runs code from the team machine. On the app's own address it gets an opaque origin, so it
+  // can't use the signed-in session (a separate preview address, FORGE_PREVIEW_HOST, avoids this).
+  if (!ctx.env.PREVIEW_HOST) out.set("content-security-policy", "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads");
   const loc = upstream.headers.get("location");
   if (loc?.startsWith("/")) out.set("location", `/preview/${token}${loc}`);
   return new Response(upstream.body, { status: upstream.status, headers: out });
@@ -668,15 +832,27 @@ async function proxyPreview(ctx: Ctx, req: Request, token: string, rest: string,
 
 export async function handle(req: Request, ctx: Ctx): Promise<Response> {
   const url = new URL(req.url);
+  // Previews run code from the team machine: they get their own address, which serves nothing else.
+  const previewHost = ctx.env.PREVIEW_HOST?.toLowerCase();
+  if (previewHost) {
+    const onPreview = url.hostname.toLowerCase() === previewHost || url.host.toLowerCase() === previewHost;
+    const previewPath = url.pathname.startsWith("/preview/");
+    if (onPreview !== previewPath) return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
+  }
   try {
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = r.pattern.exec(url.pathname);
       if (!m) continue;
-      if (!r.public && !isAuthorized(req, ctx.env.APP_TOKEN)) return json({ error: "unauthorized" }, 401);
+      let auth: Auth | null = null;
+      if (!r.public) {
+        auth = await authOf(ctx, req);
+        if (!auth) return json({ error: "unauthorized" }, 401);
+        if (!csrfOk(ctx, req, auth)) return json({ error: "forbidden: requests from the web app need its header and origin" }, 403);
+      }
       const params: Record<string, string> = {};
       r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1] ?? "")));
-      return await r.handler({ req, ctx, params, url });
+      return await r.handler({ req, ctx, params, url, auth });
     }
     return json({ error: "not found" }, 404);
   } catch (e) {

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { type LaneEntry, appendThread, clearThread, displayText, getEntry, getPage, listPages, loadThread } from "./chatlane.ts";
 import type { Ctx } from "./context.ts";
+import { exclusive, publish } from "./lanehub.ts";
 import { type BotRecord, type ChatRecord, getBot, getChat } from "./db.ts";
 import { parseWhen, userTimeZone } from "./routines.ts";
 import { type Button, esc, mdToHtml, tg, tgUpload } from "./tgapi.ts";
@@ -350,7 +351,7 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
       if (!args) return void (await io.reply(chat.goal ? `🎯 ${esc(chat.goal)}\n\n/goal clear removes it.` : "No locked goal. /goal <i>outcome</i> sets one: every bot works toward it."));
       const goal = /^clear$/i.test(args) ? undefined : args.slice(0, 500);
       await call("PUT", `/chats/${chat.id}`, { ...chat, goal });
-      if (goal) await appendThread(ctx, chat.id, [{ id: `goal-${Date.now()}`, kind: "goal", text: goal, at: new Date().toISOString() }]);
+      if (goal) await exclusive(ctx, chat.id, () => appendThread(ctx, chat.id, [{ id: `goal-${Date.now()}`, kind: "goal", text: goal, at: new Date().toISOString() }]));
       await io.reply(goal ? `🎯 Goal locked: ${esc(goal)}` : "Goal cleared.");
       return;
     }
@@ -804,7 +805,8 @@ export async function onCommandButton(
       await done(a.op === "review" ? "Review started" : a.op === "archived" ? "Archived" : a.op === "paused" ? "Paused" : "Resumed");
       return true;
     case "clear":
-      await clearThread(ctx, a.chat);
+      await exclusive(ctx, a.chat, () => clearThread(ctx, a.chat));
+      publish(ctx, a.chat, { type: "cleared" });
       await done("Cleared");
       if (h.tgChat) await send(ctx, h.tgChat, "🧹 Fresh start. Memories, skills and files are still here.");
       return true;

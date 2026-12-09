@@ -45,6 +45,10 @@ export interface Env {
   RUN_BUDGET_USD?: string;
   /** Public https URL of this server (used in preview links). */
   PUBLIC_URL?: string;
+  /** Host name that serves bot previews (e.g. preview.forge.example.com), kept apart from the app's origin. */
+  PREVIEW_HOST?: string;
+  /** The built web app (default: dist/web next to the server code). */
+  WEB_DIR?: string;
   /** BotFather token: Forge answers in Telegram (telegram.ts). */
   TELEGRAM_BOT_TOKEN?: string;
   /** The Telegram user who owns this Forge (otherwise paired with /start <code>). */
@@ -99,6 +103,8 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     GITHUB_TOKEN: e.GITHUB_TOKEN,
     RUN_BUDGET_USD: e.RUN_BUDGET_USD,
     PUBLIC_URL: e.FORGE_PUBLIC_URL,
+    PREVIEW_HOST: e.FORGE_PREVIEW_HOST || undefined,
+    WEB_DIR: e.FORGE_WEB_DIR || undefined,
     TELEGRAM_BOT_TOKEN: e.TELEGRAM_BOT_TOKEN || undefined,
     TELEGRAM_OWNER_ID: e.TELEGRAM_OWNER_ID || undefined,
     TELEGRAM_API_BASE: e.TELEGRAM_API_BASE || undefined,

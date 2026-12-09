@@ -197,6 +197,12 @@ Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by al
 ## Security model
 
 - **The app ↔ the server.** Every request needs the app token, over HTTPS. Preview links are signed and expire after 12 hours.
+- **The web app.**
+  - Its sign-in cookie can't be read by page scripts (`HttpOnly`). It is sent only to your server's own address (`__Host-`, `SameSite=Strict`), and the server stores only a hash of it.
+  - Requests that change something must also come from the app's own page.
+  - Sign-in is limited to 10 wrong tokens per 15 minutes per address.
+  - Bot replies are shown as text: raw HTML never runs, images aren't loaded, and links open in a new tab.
+  - The page's Content-Security-Policy allows only the app's own scripts.
 - **The API key** lives only in `/etc/forge/forge.env` (`MODEL_API_KEY`).
   - A provider URL set from the app must be public https. The server resolves it and refuses private, loopback and link-local addresses, so the app can't point it at the updater or cloud metadata. A key is never sent to a new host: changing the address needs the key again.
   - Chat replies are proxied by the server.
@@ -324,6 +330,40 @@ API: `POST /loops {chatId, goal, maxLoops, budgetUsd}`, `GET /loops/:id`, `POST 
 
 - Each bot has its own mode, set in the bot editor or, in 1:1 chats, from the **+** menu.
 - Prompts are cached, so long chats stay fast and cheap.
+
+## Use Forge in a browser (any computer, or your iPhone's home screen)
+
+Your server also serves a web app at `https://<your server>/app/`. It works on Mac, Windows and Linux, and on the iPhone as a home-screen app, with no App Store or developer account.
+
+**Sign in**
+1. Open `https://<your server>/` in a browser.
+2. Paste your app token: `APP_TOKEN` in `/etc/forge/forge.env`.
+
+The browser then keeps a sign-in cookie for up to 90 days, or 30 days after you last used it. The token itself isn't stored in the browser. Settings → **Signed-in browsers** lists each sign-in and can end it. Changing `APP_TOKEN` signs out every browser.
+
+**On the iPhone**
+1. Open the address in Safari.
+2. Sign in.
+3. Tap Share → **Add to Home Screen**.
+
+It then opens full screen like an app. A home-screen app has its own storage, so you sign in once more inside it.
+
+**What it does**
+- **Chats and teams.** Replies stream in as they're written, with each command shown as a step (tap it to see the output). You can approve or deny commands, rate replies, edit a reply to teach the bot, and attach photos, PDFs and text files.
+- **The rest of the app:** background runs and loops (including steering them and marking results good or bad), the approvals inbox, goals, schedules, heartbeat, triggers, learning, the library, and the team machine (terminal, files, previews).
+- **Settings:** model provider and key, Claude subscription token, spend caps, the kill switch, Telegram, and audit log export.
+
+**Shared with Telegram.** A chat's conversation lives on the server, so the web app and Telegram show the same thread. Messages from both wait their turn in one queue. The iPhone app keeps its own chat history, as before.
+
+**Previews.** A preview of a bot's dev server runs code from the team machine, so it gets its own address, `FORGE_PREVIEW_HOST`.
+- With `FORGE_DOMAIN=auto` (sslip.io), `install.sh` sets this up as `preview.<your address>`.
+- With your own domain, add a DNS record for `preview.<domain>`, set `FORGE_PREVIEW_HOST=preview.<domain>` in `forge.env`, and re-run `install.sh`.
+- Without a preview address, previews still open, but sandboxed: they can't use your sign-in, and some dev servers won't work.
+
+**Developing the web app:**
+1. Run a local server (see Development).
+2. Run `cd server && FORGE_DEV_API=http://127.0.0.1:8787 npm run dev:web`.
+3. Open the address Vite prints. The source is in `server/web/`, and `npm run build` builds it into `dist/web`.
 
 ## Use Forge from Telegram
 
