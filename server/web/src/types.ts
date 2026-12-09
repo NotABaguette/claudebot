@@ -79,6 +79,7 @@ export type HubEvent =
   | { type: "done"; turnId: string; added: Entry[]; aborted: boolean; error?: string }
   | { type: "feed"; kind: string; data: any }
   | { type: "cleared" }
+  | { type: "rewound"; fromSeq: number }
   | { type: "deleted" };
 
 export interface Run {

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, Network, Newspaper, Paperclip, Pencil, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, RotateCcw, FileText, Globe, Info, Network, Newspaper, Paperclip, Pencil, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { enc, post } from "../api.ts";
@@ -126,7 +126,76 @@ export function TeachEdit({ chatId, entry, onClose }: { chatId: string; entry: E
   );
 }
 
-function Rate({ chatId, entry }: { chatId: string; entry: Entry }) {
+/** What a message offers for retry and edit; Chat.tsx works it out for the whole thread. */
+export interface RedoCtl {
+  /** A reply is being written or waits: nothing can be redone until it finishes. */
+  busy: boolean;
+  /** This is the latest reply, so it can be asked again. */
+  latest: boolean;
+  /** Your last message, which "Retry" after a failed reply answers again. */
+  lastUserId?: string;
+  /** How many messages come after this one (an edit takes them out). */
+  after: number;
+}
+
+const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast("Copied"), toastError);
+
+function regenerate(chatId: string, entryId: string) {
+  chatStore(chatId).redo(entryId).catch(toastError);
+}
+
+export function EditMessage({ chatId, entry, after, onClose }: { chatId: string; entry: Entry; after: number; onClose: () => void }) {
+  const [text, setText] = useState(entry.text);
+  return (
+    <Modal title="Edit your message" onClose={onClose}>
+      <div className="stack">
+        <p className="muted small" style={{ margin: 0 }}>
+          {after > 0
+            ? `The ${after === 1 ? "reply" : `${after} messages`} after it will be taken out of the conversation and the bots will answer again. Changes they already made (files, memory, pages) stay.`
+            : "The bots will answer the new version."}
+          {entry.attachments?.length ? " Attachments are kept." : ""}
+        </p>
+        <textarea className="input" rows={8} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+        <div className="row end">
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <Act
+            className="btn primary"
+            disabled={!text.trim() || text === entry.text}
+            onClick={async () => {
+              await chatStore(chatId).redo(entry.id, text);
+              onClose();
+            }}
+          >
+            Send
+          </Act>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function UserActions({ chatId, entry, ctl }: { chatId: string; entry: Entry; ctl?: RedoCtl }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="actions">
+      {entry.text && (
+        <button className="icon sm" onClick={() => copy(entry.text)} title="Copy" aria-label="Copy">
+          <Copy />
+        </button>
+      )}
+      {ctl && !ctl.busy && (
+        <button className="icon sm" onClick={() => setEditing(true)} title="Edit and send again" aria-label="Edit and send again">
+          <Pencil />
+        </button>
+      )}
+      {editing && <EditMessage chatId={chatId} entry={entry} after={ctl?.after ?? 0} onClose={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+function Rate({ chatId, entry, ctl }: { chatId: string; entry: Entry; ctl?: RedoCtl }) {
   const [rating, setRating] = useState(0);
   const [teach, setTeach] = useState(false);
   const rate = async (r: number) => {
@@ -149,9 +218,14 @@ function Rate({ chatId, entry }: { chatId: string; entry: Entry }) {
       <button className="icon sm" onClick={() => setTeach(true)} title="Edit to teach" aria-label="Edit to teach">
         <Pencil />
       </button>
-      <button className="icon sm" onClick={() => navigator.clipboard?.writeText(entry.text).then(() => toast("Copied"))} title="Copy" aria-label="Copy">
+      <button className="icon sm" onClick={() => copy(entry.text)} title="Copy" aria-label="Copy">
         <Copy />
       </button>
+      {ctl?.latest && !ctl.busy && (
+        <button className="icon sm" onClick={() => regenerate(chatId, entry.id)} title="Answer again" aria-label="Answer again">
+          <RotateCcw />
+        </button>
+      )}
       {teach && <TeachEdit chatId={chatId} entry={entry} onClose={() => setTeach(false)} />}
     </div>
   );
@@ -161,7 +235,7 @@ function RunLink({ runId, children = "Open run" }: { runId?: string; children?: 
   return runId ? <Link href={`/runs/${runId}`}>{children}</Link> : null;
 }
 
-export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; bots: Map<string, Bot> }) {
+export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: Item; bots: Map<string, Bot>; ctl?: RedoCtl }) {
   const e = item.entry;
   if (item.system) {
     if (item.system.tone === "cloud") {
@@ -199,6 +273,11 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
                 <RunLink runId={e.runId}>Open</RunLink>
               </>
             )}
+            {item.system.tone === "error" && item.key.startsWith("err-") && ctl?.lastUserId && !ctl.busy && (
+              <button className="btn sm" onClick={() => regenerate(chatId, ctl.lastUserId!)}>
+                <RotateCcw /> Retry
+              </button>
+            )}
           </span>
         </div>
         {item.system.approval && <ApprovalCard chatId={chatId} a={item.system.approval} />}
@@ -225,6 +304,7 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
               )}
             </div>
           )}
+          {!item.pending && !item.failed && <UserActions chatId={chatId} entry={e} ctl={ctl} />}
           {item.failed && (
             <div className="failed">
               <TriangleAlert style={{ width: 15, height: 15 }} /> Not sent: {item.failed}
@@ -307,7 +387,19 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
             <i />
           </span>
         )}
-        {!item.live && e.canRate && e.text && <Rate chatId={chatId} entry={e} />}
+        {!item.live && e.canRate && e.text && <Rate chatId={chatId} entry={e} ctl={ctl} />}
+        {!item.live && !(e.canRate && e.text) && ctl?.latest && !ctl.busy && (
+          <div className="actions on">
+            {e.text && (
+              <button className="icon sm" onClick={() => copy(e.text)} title="Copy" aria-label="Copy">
+                <Copy />
+              </button>
+            )}
+            <button className="icon sm" onClick={() => regenerate(chatId, e.id)} title="Answer again" aria-label="Answer again">
+              <RotateCcw />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

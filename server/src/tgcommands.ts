@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { type LaneEntry, appendThread, clearThread, displayText, getEntry, getPage, listPages, loadThread } from "./chatlane.ts";
+import { type LaneEntry, appendThread, clearThread, displayText, entrySeq, getEntry, getPage, listPages, loadThread } from "./chatlane.ts";
 import type { Ctx } from "./context.ts";
 import { exclusive, publish } from "./lanehub.ts";
 import { type BotRecord, type ChatRecord, getBot, getChat } from "./db.ts";
 import { parseWhen, userTimeZone } from "./routines.ts";
 import { type Button, esc, mdToHtml, tg, tgUpload } from "./tgapi.ts";
-import { type Incoming, type Link, abortLane, cb, kvDel, kvGet, kvSet, ownerId, send, setLink } from "./telegram.ts";
+import { type Incoming, type Link, abortLane, cb, kvDel, kvGet, kvSet, laneMessage, ownerId, send, setLink } from "./telegram.ts";
 
 /**
  * Telegram commands: everything the app does, as /commands, buttons and short wizards.
@@ -212,6 +212,7 @@ Reply to a bot's message with /teach <i>better answer</i>.
 
 <b>Safety</b>
 /spend · /limits [daily 20] [hourly 5] [concurrent 2] · /stopall · /resume · /audit · /provider
+/retry: answer your last message again · /edit <i>new text</i>: replace your last message and ask again
 /clear: start this chat's conversation fresh (memory stays)`;
 
 export async function runCommand(io: Incoming, name: string, args: string): Promise<void> {
@@ -593,6 +594,22 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
       if (!before) throw new Error("I can't find that reply any more");
       await call("POST", "/feedback/edit", { chatId: link.chat_id, botId: target.bot_id, before, after: args });
       await io.reply("🧑‍🏫 Thanks. The Coach will learn how you like it.", { replyTo: io.msg.message_id });
+      return;
+    }
+    case "retry":
+    case "edit": {
+      const link = await need(io);
+      if (!link) return;
+      if (name === "edit" && !args.trim()) return void (await io.reply("/edit <i>new text</i> replaces your last message and asks again."));
+      const thread = await loadThread(ctx, link.chat_id, 200);
+      const last = thread.findLast((e) => e.kind === "user");
+      const at = last ? await entrySeq(ctx, link.chat_id, last.id) : null;
+      if (!at) return void (await io.reply("There's no message of yours to answer again."));
+      if (name === "retry") await laneMessage(ctx, link, at.entry, undefined, { fromSeq: at.seq + 1, appendUser: false });
+      else {
+        const user: LaneEntry = { id: `tg-edit-${randomBytes(6).toString("hex")}`, kind: "user", text: args.slice(0, 100_000), attachments: at.entry.attachments, at: new Date().toISOString() };
+        await laneMessage(ctx, link, user, undefined, { fromSeq: at.seq, appendUser: true });
+      }
       return;
     }
     case "clear": {

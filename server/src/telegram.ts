@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { audit } from "./audit.ts";
 import { type LaneApi, type LaneEntry, type LaneEvent, laneSetup } from "./chatlane.ts";
-import { apiFor, abort as abortTurn, newTurnId, submit, subscribe } from "./lanehub.ts";
+import { apiFor, abort as abortTurn, newTurnId, redo, submit, subscribe } from "./lanehub.ts";
 import type { Ctx } from "./context.ts";
 import { getBot, getChat, onFeed } from "./db.ts";
 import { saveEnvValue } from "./env.ts";
@@ -222,7 +222,7 @@ function liveHtml(v: View): string {
  * for any turn already running on this chat (from the web app or another Telegram chat); this function
  * renders only its own turn, streaming each bot's reply into Telegram.
  */
-export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo?: number): Promise<void> {
+export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo?: number, redoFrom?: { fromSeq: number; appendUser: boolean }): Promise<void> {
   const tgChat = link.tg_chat_id;
   const setup = await laneSetup(ctx, link.chat_id);
   if (!setup) {
@@ -345,7 +345,12 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
     }
   });
   try {
-    await submit(ctx, link.chat_id, user, { surface: "telegram", tgChatId: tgChat, replyTo }, turnId).done;
+    const origin = { surface: "telegram" as const, tgChatId: tgChat, replyTo };
+    if (redoFrom) {
+      const r = redo(ctx, link.chat_id, { ...redoFrom, user, origin }, turnId);
+      if (!r) await send(ctx, tgChat, "Wait for the current reply to finish (or /stop it) first.");
+      else await r.done;
+    } else await submit(ctx, link.chat_id, user, origin, turnId).done;
   } catch (e) {
     console.warn("telegram lane failed", e);
   } finally {
@@ -712,6 +717,8 @@ export const COMMANDS: [string, string][] = [
   ["loop", "Loop mode: work until a goal is met"],
   ["runs", "Recent runs"],
   ["stop", "Stop work in this chat"],
+  ["retry", "Answer your last message again"],
+  ["edit", "Replace your last message and ask again"],
   ["status", "Server, runs and spend"],
   ["goals", "Standing goals"],
   ["heartbeat", "Check-ins on a schedule"],

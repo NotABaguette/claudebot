@@ -759,9 +759,41 @@ export async function respond(ctx: Ctx, api: LaneApi, chat: LaneChat, bots: Lane
 
 // ---------- storage: the server's copy of a chat thread, and its Library ----------
 
-export async function loadThread(ctx: Ctx, chatId: string, limit = 400): Promise<LaneEntry[]> {
-  const rows = (await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? ORDER BY seq DESC LIMIT ?").bind(chatId, limit).all<{ json: string }>()).results;
-  return rows.reverse().map((r) => JSON.parse(r.json) as LaneEntry);
+/**
+ * The thread as it stands (entries cut by a retry or an edit left out). With no limit it is the whole thread:
+ * each bot replays all of its own turns, so a window that slid forward would change the replayed prefix every
+ * turn (no cache, and earlier reasoning dropped).
+ */
+export async function loadThread(ctx: Ctx, chatId: string, limit?: number): Promise<LaneEntry[]> {
+  const rows = limit
+    ? (await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND cut_at IS NULL ORDER BY seq DESC LIMIT ?").bind(chatId, limit).all<{ json: string }>()).results.reverse()
+    : (await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND cut_at IS NULL ORDER BY seq").bind(chatId).all<{ json: string }>()).results;
+  return rows.map((r) => JSON.parse(r.json) as LaneEntry);
+}
+
+/** An entry's place in the thread, if it is still part of it. */
+export async function entrySeq(ctx: Ctx, chatId: string, id: string): Promise<{ seq: number; entry: LaneEntry } | null> {
+  const r = await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND id = ? AND cut_at IS NULL").bind(chatId, id).first<{ seq: number; json: string }>();
+  return r ? { seq: r.seq, entry: JSON.parse(r.json) as LaneEntry } : null;
+}
+
+/**
+ * Rewind: hide every entry from `fromSeq` on. What stays is exactly what was replayed before, byte for byte,
+ * so earlier reasoning stays valid and the prompt cache still matches. Returns the hidden entries.
+ */
+export async function cutThread(ctx: Ctx, chatId: string, fromSeq: number): Promise<LaneEntry[]> {
+  const rows = (await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND seq >= ? AND cut_at IS NULL ORDER BY seq").bind(chatId, fromSeq).all<{ json: string }>()).results;
+  await ctx.db.prepare("UPDATE lane_entries SET cut_at = ? WHERE chat_id = ? AND seq >= ? AND cut_at IS NULL").bind(nowIso(), chatId, fromSeq).run();
+  await ctx.db.prepare("DELETE FROM lane_summaries WHERE chat_id = ?").bind(chatId).run();
+  return rows.map((r) => JSON.parse(r.json) as LaneEntry);
+}
+
+/** Tools whose effects outlive a discarded reply (files, memory, pages, runs). */
+const LASTING_TOOLS = new Set(["bash", "write_file", "edit_file", "remember", "save_page", "start_background_task", "propose_skill"]);
+export function hadLastingEffects(entries: LaneEntry[]): boolean {
+  return entries.some((e) =>
+    e.turn?.messages.some((m) => m.role === "assistant" && Array.isArray(m.content) && (m.content as { type: string; name?: string }[]).some((b) => b.type === "tool_use" && LASTING_TOOLS.has(b.name ?? ""))),
+  );
 }
 
 export async function appendThread(ctx: Ctx, chatId: string, entries: LaneEntry[]): Promise<void> {

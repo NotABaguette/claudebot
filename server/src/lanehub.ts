@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { type LaneApi, type LaneEntry, type LaneEvent, appendThread, laneSetup, loadThread, respond } from "./chatlane.ts";
+import { type LaneApi, type LaneEntry, type LaneEvent, appendThread, cutThread, hadLastingEffects, laneSetup, loadThread, respond } from "./chatlane.ts";
 import type { Ctx } from "./context.ts";
+import { nowIso } from "./http.ts";
 import { onFeed } from "./db.ts";
 
 /**
@@ -116,6 +117,7 @@ export type HubEvent =
   | { type: "done"; turnId: string; added: PublicEntry[]; aborted: boolean; error?: string }
   | { type: "feed"; kind: string; data: unknown }
   | { type: "cleared" }
+  | { type: "rewound"; fromSeq: number }
   | { type: "deleted" };
 
 export interface Envelope {
@@ -266,7 +268,23 @@ export function submit(ctx: Ctx, chatId: string, user: LaneEntry, origin: Origin
   return { turnId, position, done: run, duplicate: false };
 }
 
-async function runTurn(ctx: Ctx, chatId: string, l: ChatLane, turnId: string, user: LaneEntry): Promise<void> {
+/**
+ * Retry or edit: rewind the thread to `fromSeq` and answer `user` again. `appendUser` is false when the user's
+ * message is kept (retry) and true for an edited message. Refused while the chat is busy, so the cut never lands
+ * under a turn that is running or waiting.
+ */
+export function redo(ctx: Ctx, chatId: string, o: { fromSeq: number; user: LaneEntry; appendUser: boolean; origin: Origin }, turnId = newTurnId()): { turnId: string; done: Promise<void> } | null {
+  const h = hub(ctx);
+  const l = lane(h, chatId);
+  if (l.current || l.queue.length) return null;
+  if (o.appendUser) l.submitted.set(o.user.id, turnId);
+  l.queue.push(turnId);
+  const run = l.tail.then(() => runTurn(ctx, chatId, l, turnId, o.user, { cutFrom: o.fromSeq, appendUser: o.appendUser, origin: o.origin })).catch((e) => console.warn("chat turn failed", e));
+  l.tail = run;
+  return { turnId, done: run };
+}
+
+async function runTurn(ctx: Ctx, chatId: string, l: ChatLane, turnId: string, user: LaneEntry, redoOf?: { cutFrom: number; appendUser: boolean; origin: Origin }): Promise<void> {
   l.queue = l.queue.filter((t) => t !== turnId);
   if (l.cancelled.delete(turnId)) {
     publish(ctx, chatId, { type: "done", turnId, added: [], aborted: true });
@@ -277,21 +295,31 @@ async function runTurn(ctx: Ctx, chatId: string, l: ChatLane, turnId: string, us
     publish(ctx, chatId, { type: "done", turnId, added: [], aborted: false, error: "This chat no longer exists on the server." });
     return;
   }
+  const added0: LaneEntry[] = [];
+  if (redoOf) {
+    const cut = await cutThread(ctx, chatId, redoOf.cutFrom);
+    publish(ctx, chatId, { type: "rewound", fromSeq: redoOf.cutFrom });
+    if (redoOf.appendUser) publish(ctx, chatId, { type: "queued", turnId, user: publicEntry(user), origin: redoOf.origin.surface, position: 0 });
+    // the bots learn that a reply was thrown away when it had already changed something
+    if (hadLastingEffects(cut)) added0.push({ id: `note-${turnId}`, kind: "note", text: "An earlier answer was discarded and asked again. Changes it made (files, memory, pages, background runs) are still in place.", at: nowIso() });
+  }
   const entries = await loadThread(ctx, chatId);
-  await appendThread(ctx, chatId, [user]);
+  if (!redoOf || redoOf.appendUser) await appendThread(ctx, chatId, [user]);
+  if (added0.length) await appendThread(ctx, chatId, added0);
   const abort = new AbortController();
   l.current = { turnId, abort };
   publish(ctx, chatId, { type: "started", turnId });
   const api = apiFor(ctx);
   const skillPosts: Promise<unknown>[] = [];
   try {
-    const added = await respond(ctx, api, setup.chat, setup.bots, [...entries, user], (e) => {
+    const withUser = !redoOf || redoOf.appendUser ? [...entries, user] : entries;
+    const added = await respond(ctx, api, setup.chat, setup.bots, [...withUser, ...added0], (e) => {
       publish(ctx, chatId, { type: "lane", turnId, event: publicLane(e) }, e);
       if (e.type === "turn_finished" && e.entry.turn?.skillsUsed.length) skillPosts.push(api("POST", "/skill-uses", { messageId: e.entry.id, uses: e.entry.turn.skillsUsed }).catch(() => undefined));
     }, abort.signal);
     await appendThread(ctx, chatId, added);
     await Promise.all(skillPosts);
-    publish(ctx, chatId, { type: "done", turnId, added: added.map((e) => publicEntry(e)), aborted: false });
+    publish(ctx, chatId, { type: "done", turnId, added: [...added0, ...added].map((e) => publicEntry(e)), aborted: false });
   } catch (e) {
     const aborted = abort.signal.aborted;
     publish(ctx, chatId, { type: "done", turnId, added: [], aborted, error: aborted ? undefined : ((e as Error).message ?? String(e)) });

@@ -229,6 +229,10 @@ class ChatStore {
       case "cleared":
         this.set({ items: [] });
         return;
+      case "rewound":
+        // a retry or an edit took the end of the thread out: show the thread as the server has it now
+        void this.resync();
+        return;
       case "deleted":
         this.set({ items: [], error: "This chat was deleted." });
         return;
@@ -323,6 +327,12 @@ class ChatStore {
       return { failed: true, payload: { text, attachments } };
     }
     return { failed: false };
+  }
+
+  /** Answer a message again (no text), or replace one of yours with `text` and ask again. */
+  async redo(entryId: string, text?: string) {
+    const body = text === undefined ? {} : { clientId: newId("m").replace("_", "-"), text };
+    await post(`/chats/${encodeURIComponent(this.chatId)}/entries/${encodeURIComponent(entryId)}/redo`, body);
   }
 
   dismiss(key: string) {

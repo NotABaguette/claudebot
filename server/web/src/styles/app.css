@@ -269,6 +269,8 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
 .msg:hover .actions, .msg .actions.on, .msg:focus-within .actions { opacity: 1; }
 @media (hover: none) { .msg .actions { opacity: .8; } }
 .msg .actions .icon.on { color: var(--ember); }
+.msg.you .actions { margin: 0 -6px 0 0; }
+.notice .btn.sm { margin-left: 6px; }
 .status { color: var(--muted); font-size: 13.5px; display: flex; gap: 8px; align-items: center; }
 .typing { display: inline-flex; gap: 4px; padding: 6px 0; }
 .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite both; }

@@ -12,8 +12,8 @@ import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseRespons
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
-import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, status as laneStatus, submit, subscribe } from "./lanehub.ts";
-import { type LaneEntry, clearThread, getPage, listPages } from "./chatlane.ts";
+import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
+import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
 import { serveWeb } from "./webapp.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, runRetro, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
@@ -661,7 +661,7 @@ route("GET", "/chats", async ({ ctx }) => {
   const out = [];
   for (const r of rows) {
     const chat = JSON.parse(r.json) as ChatRecord;
-    const last = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND json NOT LIKE '%\"kind\":\"handoff\"%' ORDER BY seq DESC LIMIT 1").bind(chat.id).first<{ json: string }>();
+    const last = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND cut_at IS NULL AND json NOT LIKE '%\"kind\":\"handoff\"%' ORDER BY seq DESC LIMIT 1").bind(chat.id).first<{ json: string }>();
     const lastEntry = last ? (JSON.parse(last.json) as LaneEntry) : null;
     const st = laneStatus(ctx, chat.id);
     out.push({ ...chat, updatedAt: r.updated_at, last: lastEntry ? { text: lastEntry.text.slice(0, 200), at: lastEntry.at, botId: lastEntry.botId ?? null } : null, telegram: linked.has(chat.id), busy: !!st.running || st.queued.length > 0 });
@@ -699,7 +699,7 @@ route("POST", "/builder/apply", async ({ req, ctx }) => json(await applyTeam(ctx
 route("GET", "/chats/:id/thread", async ({ ctx, params, url }) => {
   const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit")) || 50, 200));
   const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
-  const rows = (await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?").bind(params.id, before, limit + 1).all<{ seq: number; json: string }>()).results;
+  const rows = (await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND seq < ? AND cut_at IS NULL ORDER BY seq DESC LIMIT ?").bind(params.id, before, limit + 1).all<{ seq: number; json: string }>()).results;
   const hasMore = rows.length > limit;
   const entries: PublicEntry[] = rows.slice(0, limit).reverse().map((r) => publicEntry(JSON.parse(r.json) as LaneEntry, r.seq));
   return json({ entries, hasMore, status: laneStatus(ctx, params.id) });
@@ -754,6 +754,49 @@ route("POST", "/chats/:id/messages", async ({ req, ctx, params }) => {
   const user: LaneEntry = { id: entryId, kind: "user", text, attachments: attachments.length ? attachments : undefined, at: nowIso() };
   const r = submit(ctx, params.id, user, { surface: "web" });
   return json({ turnId: r.turnId, entryId, position: r.position, duplicate: r.duplicate }, 202);
+});
+/**
+ * Retry or edit from a point in the thread. On a user message: with `text`, replace it (edit and resend);
+ * without, answer it again. On a bot reply or a note: answer the user message before it again. Everything after
+ * that point is taken out of the thread (kept for the record); side effects are not undone.
+ */
+route("POST", "/chats/:id/entries/:eid/redo", async ({ req, ctx, params }) => {
+  const b = await readJson<{ clientId?: string; text?: string; attachments?: IncomingAttachment[]; keepAttachments?: boolean }>(req, 16_000_000).catch(() => ({}) as { clientId?: string; text?: string; attachments?: IncomingAttachment[]; keepAttachments?: boolean });
+  const at = await entrySeq(ctx, params.id, params.eid);
+  if (!at) notFound("that message is no longer in this chat");
+  const edit = typeof b.text === "string";
+  let fromSeq: number;
+  let user: LaneEntry;
+  if (at.entry.kind === "user" && edit) {
+    const clientId = String(b.clientId ?? "");
+    if (!/^[\w-]{6,64}$/.test(clientId)) bad("clientId: 6-64 letters, digits, - or _");
+    const text = String(b.text).slice(0, 100_000);
+    const fresh = attachmentBlocks(b.attachments);
+    const attachments = [...(b.keepAttachments === false ? [] : (at.entry.attachments ?? [])), ...fresh].slice(0, 5);
+    if (!text.trim() && !attachments.length) bad("write something");
+    fromSeq = at.seq;
+    user = { id: `web-${clientId}`, kind: "user", text, attachments: attachments.length ? attachments : undefined, at: nowIso() };
+  } else {
+    if (edit) bad("only your own messages can be edited");
+    let userAt = at.entry.kind === "user" ? at : null;
+    if (!userAt) {
+      const rows = (await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND seq < ? AND cut_at IS NULL ORDER BY seq DESC LIMIT 200").bind(params.id, at.seq).all<{ seq: number; json: string }>()).results;
+      for (const r of rows) {
+        const e = JSON.parse(r.json) as LaneEntry;
+        if (e.kind === "user") {
+          userAt = { seq: r.seq, entry: e };
+          break;
+        }
+      }
+    }
+    if (!userAt) bad("there is no message of yours before this one to answer again");
+    fromSeq = userAt.seq + 1;
+    user = userAt.entry;
+  }
+  const r = redo(ctx, params.id, { fromSeq, user, appendUser: edit, origin: { surface: "web" } });
+  if (!r) throw new HttpError(409, "Wait for the current reply to finish (or stop it) first.");
+  await audit(ctx.db, { actor: "app", action: edit ? "chat.edit" : "chat.retry", target: params.id, detail: { from: params.eid } });
+  return json({ turnId: r.turnId, entryId: user.id }, 202);
 });
 route("POST", "/chats/:id/stop", async ({ req, ctx, params }) => {
   const b = await readJson<{ turnId?: string; dropQueued?: boolean }>(req).catch(() => ({}) as { turnId?: string; dropQueued?: boolean });

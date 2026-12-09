@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Brush, Cloud, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
-import { ItemView } from "../chat/parts.tsx";
+import { ItemView, type RedoCtl } from "../chat/parts.tsx";
 import { useChat } from "../lane/store.ts";
 import { botMap, qc, setOpenChat, useBots } from "../queries.ts";
 import type { Bot, Chat as ChatT } from "../types.ts";
@@ -45,6 +45,26 @@ export function ChatScreen({ id }: { id: string }) {
   }, [menu]);
 
   const running = !!state.running || state.items.some((i) => i.live);
+  const redo = useMemo(() => {
+    const busy = running || state.queued > 0;
+    const real = (it: (typeof state.items)[number]) => !it.system && !it.pending && !it.failed;
+    let lastUser = -1;
+    let lastBot = -1;
+    state.items.forEach((it, i) => {
+      if (!real(it)) return;
+      if (it.entry.kind === "user") lastUser = i;
+      if (it.entry.kind === "bot") lastBot = i;
+    });
+    // messages after each position, for "this takes N messages out"
+    const after: number[] = new Array(state.items.length).fill(0);
+    for (let i = state.items.length - 2, n = 0; i >= 0; i--) {
+      if (real(state.items[i + 1])) n++;
+      after[i] = n;
+    }
+    return {
+      ctl: (i: number): RedoCtl => ({ busy, latest: i === lastBot && lastBot > lastUser, lastUserId: lastUser >= 0 ? state.items[lastUser].entry.id : undefined, after: after[i] }),
+    };
+  }, [state.items, state.queued, running]);
   const members = (chat.data?.botIds ?? []).map((b) => map.get(b)).filter(Boolean) as Bot[];
   const team = members.length > 1;
   const lead = team ? members.find((m) => m.id === chat.data?.leadId) ?? members[0] : undefined;
@@ -178,8 +198,8 @@ export function ChatScreen({ id }: { id: string }) {
               </Empty>
             )
           )}
-          {state.items.map((it) => (
-            <ItemView key={it.key} chatId={id} item={it} bots={map} />
+          {state.items.map((it, i) => (
+            <ItemView key={it.key} chatId={id} item={it} bots={map} ctl={redo.ctl(i)} />
           ))}
           {state.queued > 0 && <div className="notice">{state.queued} message{state.queued > 1 ? "s" : ""} waiting their turn</div>}
         </div>

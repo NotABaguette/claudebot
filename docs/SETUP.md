@@ -378,6 +378,7 @@ It then opens full screen like an app. A home-screen app has its own storage, so
 
 **What it does**
 - **Chats and teams.** Replies stream in as they're written, with each command shown as a step (tap it to see the output). You can approve or deny commands, rate replies, edit a reply to teach the bot, and attach photos, PDFs and text files.
+- **Copy, retry and edit.** Every message has **Copy**. **Answer again** (↺) on the latest reply asks the bots again. **Edit** on one of your messages replaces it and asks again. Either way, the messages after that point leave the conversation; they are kept in the database, not deleted. What the bots had already done (files, memory, pages, background runs) is not undone, and they are told so. The earlier part of the conversation is replayed exactly as before, so the bots keep their reasoning and the prompt cache still applies.
 - **The rest of the app:** background runs and loops (including steering them and marking results good or bad), the approvals inbox, goals, schedules, heartbeat, triggers, learning, the library, and the team machine (terminal, files, previews).
 - **Settings:** model provider and key, Claude subscription token (and whether background work is on the plan or the API key right now), spend caps, the kill switch, Telegram, and audit log export.
 
@@ -446,7 +447,7 @@ For another provider, use `PUT /settings/provider` (see [Model provider](#model-
 | Area | Commands |
 |---|---|
 | Bots and teams | `/newbot`, `/bots`, `/editbot <name> <field> <value>`, `/use`, `/team`, `/addbot`, `/removebot`, `/lead`, `/goal <text>`, `/repo <url>` |
-| Work | `/run <task>`, `/loop <goal> [loops 10] [$5]`, `/runs`, `/stop`, `/status` |
+| Work | `/run <task>`, `/loop <goal> [loops 10] [$5]`, `/runs`, `/stop`, `/status`, `/retry` (answer your last message again), `/edit <text>` (replace your last message) |
 | Always on | `/heartbeat [off\|30m\|1h\|4h] [8-22]`, `/checklist`, `/schedule <when> \| <task>`, `/schedules`, `/trigger <name> [github] \| <task>`, `/triggers`, `/goals`, `/newgoal` |
 | Learning | `/learning`, `/memory`, `/wrapup`, `/teach`, `/clear` |
 | Library and machine | `/pages`, `/page <title>`, `/sh <command>`, `/files [path]`, `/cat <path>`, `/preview <port>`, `/restart` |
