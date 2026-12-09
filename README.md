@@ -20,6 +20,7 @@
 - **Fast.** Replies stream token by token through your server. Each bot's history is replayed byte-for-byte, so prompt caching hits every turn. Three modes: Fast (Haiku 5.5), Build (Sonnet 5.5), Deep (Opus 5.5).
 - **Always on.** A **Background run** hands the goal to the team as Claude Code sessions (the Claude Agent SDK) inside the team's machine:
   - The Lead coordinates teammates as subagents.
+  - Bots start one themselves when you ask for long work in chat, and keep talking with you meanwhile.
   - You get a push when it's done or needs approval.
   - **Automations** keep teams working without you:
     - Schedules you set, and follow-ups bots schedule for themselves ("check the deploy in an hour").

@@ -55,6 +55,20 @@ final class AppModel {
     var busyChats: Set<String> = []
     var approvals: [PendingApproval] = []
     var runStatus: [String: String] = [:]
+    /// Background work in flight (the open chat polls the feed while this is true).
+    var hasActiveRuns: Bool { runStatus.values.contains { ["queued", "running", "waiting"].contains($0) } }
+    func runStatusLabel(_ runId: String) -> String {
+        switch runStatus[runId] {
+        case "queued": return "· queued"
+        case "running": return "· working"
+        case "waiting": return "· needs you"
+        case "done": return "· done"
+        case "failed": return "· failed"
+        case "stopped": return "· stopped"
+        case "budget": return "· hit budget"
+        default: return ""
+        }
+    }
     var pendingLearning = 0
     var banner: String?
     var openChatId: String?
@@ -397,6 +411,7 @@ final class AppModel {
             }
         case .added(let e):
             append(e, to: chatId)
+            if let r = e.runId, runStatus[r] == nil { runStatus[r] = "running" } // a bot started a background task
             if e.kind == .handoff { Haptics.handoff() }
         }
     }
@@ -410,6 +425,7 @@ final class AppModel {
 
     static func activityLabel(_ tool: String) -> String {
         switch tool {
+        case "start_background_task": return "Starting a background run…"
         case "bash": return "Running a command…"
         case "read_file": return "Reading a file…"
         case "write_file", "edit_file": return "Editing a file…"
@@ -531,7 +547,7 @@ final class AppModel {
         guard let client else { throw BackendError(status: 0, message: "Not paired") }
         let runId = try await client.startRun(chatId: chatId, botId: botId, prompt: prompt, deliverable: deliverable, budgetUsd: budgetUsd)
         runStatus[runId] = "running"
-        append(ThreadEntry(id: "run-\(runId)-start", kind: .note, text: "☁️ Cloud run started: \(prompt.prefix(80))"), to: chatId)
+        append(ThreadEntry(id: "run-\(runId)-start", kind: .note, text: "☁️ Cloud run started: \(prompt.prefix(80))", runId: runId), to: chatId)
         return runId
     }
 

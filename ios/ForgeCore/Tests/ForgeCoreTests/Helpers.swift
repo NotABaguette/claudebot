@@ -104,6 +104,12 @@ final class FakeHost: ToolHost, @unchecked Sendable {
         }
     }
 
+    private(set) var backgroundTasks: [(task: String, deliverable: Bool, onlyMe: Bool)] = []
+    func startBackgroundTask(chat: ChatInfo, bot: Bot, task: String, deliverable: Bool, onlyMe: Bool) async throws -> BackgroundTask {
+        let n = lock.withLock { backgroundTasks.append((task, deliverable, onlyMe)); return backgroundTasks.count }
+        return BackgroundTask(runId: "run_\(n)", status: n > 1 ? "queued" : "running")
+    }
+
     func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String {
         lock.withLock { fileCalls.append((name, input)) }
         if input["path"]?.string == "/missing" { throw ToolError("file not found") }

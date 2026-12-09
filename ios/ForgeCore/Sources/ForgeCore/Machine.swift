@@ -76,7 +76,7 @@ public struct MachineStep: Equatable, Sendable, Identifiable {
     public var result: String
     public var isError: Bool
 
-    public static let tools: Set<String> = ["bash", "read_file", "write_file", "edit_file"]
+    public static let tools: Set<String> = ["bash", "read_file", "write_file", "edit_file", "start_background_task"]
 
     public static func steps(in messages: [JSONValue]) -> [MachineStep] {
         var results: [String: (String, Bool)] = [:]
@@ -98,6 +98,7 @@ public struct MachineStep: Equatable, Sendable, Identifiable {
                 case "bash": title = "$ " + (input["command"]?.string ?? "") + (input["background"]?.bool == true ? "  &" : "")
                 case "read_file": title = "read \(path)"
                 case "write_file": title = "write \(path)"
+                case "start_background_task": title = "☁️ background: " + String((input["task"]?.string ?? "").prefix(80))
                 default: title = "edit \(path)"
                 }
                 let r = results[id]

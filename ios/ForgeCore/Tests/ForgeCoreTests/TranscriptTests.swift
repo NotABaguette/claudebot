@@ -90,7 +90,7 @@ final class TranscriptTests: XCTestCase {
         XCTAssertTrue(sys.contains(Prompts.leadGuide))
         XCTAssertTrue(body["system"]?.array?[1]["text"]?.string?.contains("<learned_knowledge>") == true)
         let tools = body["tools"]?.array ?? []
-        XCTAssertEqual(tools.map { $0["name"]?.string }, ["handoff", "save_page", "remember", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
+        XCTAssertEqual(tools.map { $0["name"]?.string }, ["handoff", "save_page", "remember", "start_background_task", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
         XCTAssertEqual(tools[0]["input_schema"]?["properties"]?["to"]?["enum"], ["Engineer", "Critic"])
         XCTAssertEqual(tools[0]["strict"], true)
 
@@ -99,7 +99,7 @@ final class TranscriptTests: XCTestCase {
         let b2 = RequestBuilder.body(bot: deep, chat: solo, bots: [deep], digest: Digest(), messages: [])
         XCTAssertEqual(b2["thinking"], ["type": "adaptive", "display": "summarized"])
         let names = b2["tools"]?.array?.map { $0["name"]?.string }
-        XCTAssertEqual(names, ["save_page", "remember", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
+        XCTAssertEqual(names, ["save_page", "remember", "start_background_task", "load_skill", "propose_skill", "bash", "read_file", "write_file", "edit_file", "web_search"])
         XCTAssertEqual(b2["tools"]?.array?.last?["type"]?.string, "web_search_20260318")
         XCTAssertFalse((b2["system"]?.array?[0]["text"]?.string ?? "").contains(Prompts.groupRules))
     }

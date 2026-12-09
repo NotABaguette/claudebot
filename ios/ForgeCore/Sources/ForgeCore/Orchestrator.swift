@@ -41,6 +41,16 @@ public protocol ToolHost: AnyObject, Sendable {
     func runCommand(chat: ChatInfo, bot: Bot, command: String, timeoutS: Int, background: Bool) -> AsyncThrowingStream<CommandEvent, Error>
     /// read_file / write_file / edit_file: returns the tool_result text.
     func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String
+    /// start_background_task: queue a background run on the server; returns at once.
+    func startBackgroundTask(chat: ChatInfo, bot: Bot, task: String, deliverable: Bool, onlyMe: Bool) async throws -> BackgroundTask
+}
+
+/// A background run a bot started from chat.
+public struct BackgroundTask: Equatable, Sendable {
+    public var runId: String
+    /// "running", or "queued" when other work holds every slot.
+    public var status: String
+    public init(runId: String, status: String) { self.runId = runId; self.status = status }
 }
 
 public extension ToolHost {
@@ -49,6 +59,9 @@ public extension ToolHost {
     }
     func fileTool(chat: ChatInfo, bot: Bot, name: String, input: JSONValue) async throws -> String {
         throw ToolError("the team machine is not available")
+    }
+    func startBackgroundTask(chat: ChatInfo, bot: Bot, task: String, deliverable: Bool, onlyMe: Bool) async throws -> BackgroundTask {
+        throw ToolError("background runs are not available")
     }
 }
 
@@ -241,6 +254,12 @@ public final class Orchestrator: @unchecked Sendable {
                         isError = formatted.isError
                     case "read_file", "write_file", "edit_file":
                         output = try await requireHost().fileTool(chat: chat, bot: bot, name: name, input: input)
+                    case "start_background_task":
+                        guard let task = input["task"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !task.isEmpty else { throw ToolError("start_background_task needs task") }
+                        let started = try await requireHost().startBackgroundTask(chat: chat, bot: bot, task: task, deliverable: input["deliverable"]?.bool ?? false, onlyMe: input["who"]?.string == "me")
+                        let first = task.split(separator: "\n").first.map(String.init) ?? task
+                        emit(.added(ThreadEntry(id: "run-\(started.runId)-start", kind: .note, botId: bot.id, text: "☁️ Working on it in the background: \(first.prefix(100))", runId: started.runId)))
+                        output = "Started background run \(started.runId)" + (started.status == "queued" ? " (queued: it starts when a slot frees up)" : "") + ". It works on the server; its result arrives in this chat as ☁️ messages, and the user can tap the note to watch. Tell the user in one line, then carry on."
                     default:
                         throw ToolError("unknown tool \(name)")
                     }

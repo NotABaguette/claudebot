@@ -237,9 +237,11 @@ public struct ThreadEntry: Codable, Hashable, Identifiable, Sendable {
     public var attachments: [Attachment]
     public var turn: BotTurn?
     public var createdAt: Date
+    /// A background run this entry is about (tap to open it).
+    public var runId: String?
 
     public init(id: String = UUID().uuidString.lowercased(), kind: Kind, botId: String? = nil, toBotId: String? = nil, text: String,
-                attachments: [Attachment] = [], turn: BotTurn? = nil, createdAt: Date = Date()) {
+                attachments: [Attachment] = [], turn: BotTurn? = nil, createdAt: Date = Date(), runId: String? = nil) {
         self.id = id
         self.kind = kind
         self.botId = botId
@@ -248,6 +250,7 @@ public struct ThreadEntry: Codable, Hashable, Identifiable, Sendable {
         self.attachments = attachments
         self.turn = turn
         self.createdAt = createdAt
+        self.runId = runId
     }
 }
 

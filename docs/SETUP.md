@@ -335,6 +335,14 @@ What it doesn't cover:
 - **The token is visible inside the team machines**, unlike the API key, because Claude Code runs there. Anything a bot runs can read it. Revoke it from your claude.ai settings if a machine was compromised.
 - Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; a run that hits a limit fails with Claude Code's message.
 
+## Background tasks from chat
+
+You don't have to open **Background run** yourself. When you ask for something that takes more than a few minutes (build a feature, write a research report, fix something across many files), the bot can hand it to a background run with its `start_background_task` tool, and keep chatting with you.
+- A note appears in the chat: "☁️ Working on it in the background: …". It shows the run's status; tap it to watch the run live, reply to it, or stop it.
+- In a group chat the bot hands the task to the whole team under its Lead, or takes it on alone.
+- While a background run is working, the open chat checks for results every 10 seconds; they arrive as ☁️ messages. Otherwise a push tells you when it's done.
+- These runs use the same queue, budget and spend caps as runs you start yourself.
+
 ## Automations: schedules, heartbeat, triggers
 
 Open **Automations** from the menu on the chat list.

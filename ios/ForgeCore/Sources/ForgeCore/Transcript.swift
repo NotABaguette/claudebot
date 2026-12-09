@@ -133,6 +133,17 @@ public enum RequestBuilder {
                 "note": ["type": "string", "description": "one short fact; never secrets"],
             ]))
         tools.append(clientTool(
+            "start_background_task",
+            "Hand a long task (more than a few minutes of work: building a feature, a research report, a multi-step fix) to " + (chat.isGroup ? "the team" : "yourself") + " as a background run on the server. It returns at once: the work continues while you keep chatting, and the result arrives in this chat as ☁️ messages.",
+            properties: chat.isGroup ? [
+                "task": ["type": "string", "description": "self-contained task: goal, constraints, what done looks like"],
+                "deliverable": ["type": "boolean", "description": "true if the result is a concrete artifact to check against a rubric"],
+                "who": ["type": "string", "enum": ["team", "me"], "description": "team: the whole team under its Lead (default); me: only you"],
+            ] : [
+                "task": ["type": "string", "description": "self-contained task: goal, constraints, what done looks like"],
+                "deliverable": ["type": "boolean", "description": "true if the result is a concrete artifact to check against a rubric"],
+            ]))
+        tools.append(clientTool(
             "load_skill",
             "Load a skill from the skills index by name and follow it.",
             properties: ["name": ["type": "string"]]))

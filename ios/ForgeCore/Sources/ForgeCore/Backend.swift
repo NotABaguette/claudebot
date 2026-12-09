@@ -458,6 +458,19 @@ public final class BackendToolHost: ToolHost, @unchecked Sendable {
         }
     }
 
+    public func startBackgroundTask(chat: ChatInfo, bot: Bot, task: String, deliverable: Bool, onlyMe: Bool) async throws -> BackgroundTask {
+        let r: JSONValue
+        var body: [String: JSONValue] = ["chatId": .string(chat.id), "prompt": .string(task), "deliverable": .bool(deliverable)]
+        if onlyMe || !chat.isGroup { body["botId"] = .string(bot.id) }
+        do {
+            r = try await client.send("POST", "runs", json: JSONValue.object(body))
+        } catch let e as BackendError {
+            throw ToolError("Couldn't start the background run: \(e.message)")
+        }
+        guard let id = r["runId"]?.string else { throw ToolError("the server didn't return a run id") }
+        return BackgroundTask(runId: id, status: r["status"]?.string ?? "running")
+    }
+
     public func proposeSkill(chat: ChatInfo, bot: Bot, name: String, description: String, whenToUse: String, body: String, reason: String) async throws -> String {
         let row = try await client.proposeSkill(botId: bot.id, chatId: chat.id, name: name, description: description, whenToUse: whenToUse, body: body, reason: reason)
         return Self.describe(row, applied: "Skill saved to the library.")

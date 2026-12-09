@@ -92,6 +92,38 @@ final class MachineToolTests: XCTestCase {
         XCTAssertEqual(r["is_error"]?.bool, true)
     }
 
+    func testBackgroundTaskReturnsAtOnceAndLeavesANote() async throws {
+        let host = FakeHost()
+        let transport = FakeTransport([
+            SSE.reply(tools: [("start_background_task", ["task": "Build the signup page\nwith tests", "deliverable": true])]),
+            SSE.reply(text: "Started it in the background. Anything else meanwhile?"),
+        ])
+        let (thread, _) = try await run(host, transport)
+        let tools = transport.requests[0]["tools"]?.array ?? []
+        let bg = try XCTUnwrap(tools.first { $0["name"]?.string == "start_background_task" })
+        XCTAssertNil(bg["input_schema"]?["properties"]?["who"]) // a one-bot chat: always this bot
+        XCTAssertTrue(transport.requests[0]["system"]?.jsonString.contains("start_background_task") == true)
+
+        XCTAssertEqual(host.backgroundTasks.first?.task, "Build the signup page\nwith tests")
+        XCTAssertEqual(host.backgroundTasks.first?.deliverable, true)
+        let note = try XCTUnwrap(thread.first { $0.kind == .note })
+        XCTAssertEqual(note.runId, "run_1")
+        XCTAssertEqual(note.id, "run-run_1-start")
+        XCTAssertEqual(note.text, "☁️ Working on it in the background: Build the signup page")
+        let r = try XCTUnwrap(results(thread).first)
+        XCTAssertTrue(r["content"]?.string?.hasPrefix("Started background run run_1.") == true)
+        XCTAssertEqual(thread.last?.text, "Started it in the background. Anything else meanwhile?")
+        XCTAssertEqual(MachineStep.steps(in: thread.last?.turn?.messages ?? []).first?.title, "☁️ background: Build the signup page\nwith tests")
+
+        // in a group, the bot picks the team (default) or only itself
+        let groupTransport = FakeTransport([SSE.reply(tools: [("start_background_task", ["task": "Research pricing", "who": "me"])]), SSE.reply(text: "ok")])
+        let orch = Orchestrator(transport: groupTransport, host: host)
+        for try await _ in orch.respond(chat: team.chat, bots: team.bots, entries: [userEntry("@Engineer go")], digests: [:], spoken: false) {}
+        let groupTools = groupTransport.requests[0]["tools"]?.array ?? []
+        XCTAssertNotNil(groupTools.first { $0["name"]?.string == "start_background_task" }?["input_schema"]?["properties"]?["who"])
+        XCTAssertEqual(host.backgroundTasks.last?.onlyMe, true)
+    }
+
     func testFileToolsAndErrors() async throws {
         let host = FakeHost()
         let transport = FakeTransport([

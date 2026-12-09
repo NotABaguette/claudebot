@@ -21,6 +21,7 @@ struct ChatView: View {
     @State private var portDraft = "3000"
     @State private var preview: PreviewLink?
     @State private var confirmReset = false
+    @State private var openRun: RunLink?
 
     var body: some View {
         let meta = model.chat(chatId)
@@ -30,7 +31,7 @@ struct ChatView: View {
             LazyVStack(alignment: .leading, spacing: 14) {
                 if entries.isEmpty && live.isEmpty, let meta { Intro(chat: meta.info) }
                 ForEach(entries) { e in
-                    EntryRow(entry: e, chatId: chatId, onCorrect: { correcting = e })
+                    EntryRow(entry: e, chatId: chatId, onCorrect: { correcting = e }, onOpenRun: { openRun = RunLink(id: $0) })
                 }
                 ForEach(live) { r in LiveRow(reply: r) }
             }
@@ -81,6 +82,15 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showLibrary) { NavigationStack { LibraryView(chatId: chatId) } }
         .sheet(isPresented: $showCloud) { NavigationStack { CloudRunStartView(chatId: chatId) } }
+        .sheet(item: $openRun) { r in NavigationStack { CloudRunView(chatId: chatId, runId: r.id) } }
+        // while background work is going, pull its results every 10 s (pushes and foregrounding also sync)
+        .task(id: model.hasActiveRuns) {
+            while model.hasActiveRuns && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                if Task.isCancelled { break }
+                await model.syncFeed()
+            }
+        }
         .sheet(isPresented: $showLoops) { NavigationStack { LoopHubView(chatId: chatId) } }
         .fullScreenCover(isPresented: $showVoice) { VoiceView(chatId: chatId) }
         .fullScreenCover(isPresented: $showTerminal) { TerminalScreen(chatId: chatId) }
@@ -183,6 +193,7 @@ struct EntryRow: View {
     let entry: ThreadEntry
     let chatId: String
     var onCorrect: () -> Void = {}
+    var onOpenRun: (String) -> Void = { _ in }
 
     var body: some View {
         switch entry.kind {
@@ -192,7 +203,19 @@ struct EntryRow: View {
         case .goal:
             Label(entry.text, systemImage: "scope").font(.caption.bold()).foregroundStyle(.tint).frame(maxWidth: .infinity)
         case .note:
-            Text(entry.text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            if let runId = entry.runId {
+                Button { onOpenRun(runId) } label: {
+                    HStack(spacing: 4) {
+                        Text(entry.text)
+                        Text(model.runStatusLabel(runId)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.caption2)
+                    }
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(entry.text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -446,4 +469,9 @@ struct CodeBlock: View {
         }
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
+}
+
+/// A background run to open from a chat note.
+struct RunLink: Identifiable, Hashable {
+    let id: String
 }
