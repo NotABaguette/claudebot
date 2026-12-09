@@ -187,6 +187,12 @@ export interface Learning {
   reason: string | null;
   status: "pending" | "applied" | "undone" | "rejected" | "forgotten";
   created_at: string;
+  /** A skill change: the names of its other files (scripts, reference notes, a tool server). */
+  files?: string[];
+  /** A skill change waiting for a decision: the whole folder, as JSON (path -> content). */
+  files_json?: string | null;
+  /** A skill change: what the check before publishing found, as JSON ({tools, check}). */
+  meta_json?: string | null;
 }
 
 export interface SpendView {

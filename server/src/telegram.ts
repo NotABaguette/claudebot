@@ -422,7 +422,7 @@ async function postFeedItem(ctx: Ctx, t: string, chatId: string | null, kind: st
     case "message": {
       if (!chatId || !d.text) return;
       const bot = await botByName(ctx, chatId, d.bot);
-      await sendReply(ctx, t, `☁️ ${header(bot)}`, d.text, { map: { chatId, runId, botId: bot.id } });
+      await sendReply(ctx, t, `${d.quiet ? "🏋️" : "☁️"} ${header(bot)}`, d.text, { map: { chatId, runId, botId: bot.id }, silent: !!d.quiet });
       return;
     }
     case "handoff": {
@@ -472,10 +472,17 @@ async function postFeedItem(ctx: Ctx, t: string, chatId: string | null, kind: st
       await send(ctx, t, `${what}${d.text ? `\n${mdToHtml(String(d.text).slice(0, 1500))}` : ""}${checks ? `\n${checks}` : ""}`, { silent: true, map: { chatId, runId } });
       return;
     }
+    case "problem": {
+      await send(ctx, t, `⚠️ <b>${esc(d.bot ?? "A bot")}</b> ran into a problem: ${esc(String(d.what ?? ""))}\n<i>/problems shows the details.</i>`, { silent: true, map: chatId ? { chatId, runId } : undefined });
+      return;
+    }
     case "learning": {
       if (d.status !== "pending") return;
-      const who = d.source === "coach" || d.source === "dream" || d.source === "edit" || d.source === "outcome" ? "🧑‍🏫 Coach" : "A bot";
-      await send(ctx, t, `🧠 ${who} proposes ${d.kind === "skill" ? "a skill" : "a memory"}: <code>${esc(`${d.store ?? ""}${d.path ?? ""}`)}</code>${d.reason ? `\n<i>${esc(d.reason)}</i>` : ""}`, {
+      const who = d.source === "coach" || d.source === "dream" || d.source === "edit" || d.source === "outcome" ? "🧑‍🏫 Coach" : d.source === "practice" ? "🏋️ A practice session" : "A bot";
+      // a skill with code in it: say so, since approving it lets that code run on every team's machine
+      const files: string[] = Array.isArray(d.files) ? d.files : [];
+      const code = files.length ? `\nComes with: <code>${esc(files.slice(0, 12).join(", "))}</code>. Read the files in the web app (More → Learning) before approving.` : "";
+      await send(ctx, t, `🧠 ${who} proposes ${d.kind === "skill" ? "a skill" : "a memory"}: <code>${esc(`${d.store ?? ""}${d.path ?? ""}`)}</code>${d.reason ? `\n<i>${esc(d.reason)}</i>` : ""}${code}`, {
         buttons: [[{ text: "✅ Approve", data: await cb(ctx, { a: "learn", id: d.id, op: "approve" }) }, { text: "✖️ Reject", data: await cb(ctx, { a: "learn", id: d.id, op: "reject" }) }]],
         silent: true,
       });
@@ -699,6 +706,12 @@ async function onButton(ctx: Ctx, q: NonNullable<TgUpdate["callback_query"]>): P
       if (tgChat && msgId && q.message?.text) await edit(ctx, tgChat, msgId, `${esc(q.message.text)}\n\n${row.status === "applied" ? "✅ Approved" : "✖️ Rejected"}`, []);
       return;
     }
+    case "problem": {
+      await call("POST", `/problems/${a.id}`, { status: "dismissed" });
+      await ack("Marked done");
+      if (tgChat && msgId && q.message?.text) await edit(ctx, tgChat, msgId, `${esc(q.message.text)}\n\n✔️ Done`, []);
+      return;
+    }
     default: {
       const { onCommandButton } = await import("./tgcommands.ts");
       const handled = await onCommandButton(ctx, a, { tgChat, msgId, ack, call });
@@ -727,6 +740,10 @@ export const COMMANDS: [string, string][] = [
   ["schedules", "Scheduled work"],
   ["triggers", "Webhook triggers"],
   ["learning", "What the team learned"],
+  ["skills", "Skills your bots have"],
+  ["install", "Install skills from a GitHub repository"],
+  ["practice", "Practice session: learn from recent work"],
+  ["problems", "Problems bots ran into"],
   ["pages", "This chat's Library"],
   ["sh", "Run a command on the team machine"],
   ["spend", "Spend and caps"],

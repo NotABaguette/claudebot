@@ -415,6 +415,8 @@ export interface SkillView {
   files: string[];
   hasScripts: boolean;
   hasServer: boolean;
+  /** Still exactly as Forge ships it. */
+  builtIn: boolean;
   versions: number;
   /** Across every version. */
   uses: number;
@@ -425,9 +427,12 @@ export interface SkillView {
 export async function skillsView(ctx: Ctx): Promise<SkillView[]> {
   const stats = (await ctx.db.prepare("SELECT skill, COUNT(*) AS versions, SUM(uses) AS uses, SUM(ups) AS ups, SUM(downs) AS downs FROM skill_stats GROUP BY skill").all<{ skill: string; versions: number; uses: number; ups: number; downs: number }>()).results;
   const by = new Map(stats.map((r) => [r.skill, r]));
+  const shipped = new Map((await ctx.db.prepare("SELECT key, value FROM kv WHERE key LIKE 'seed:%'").all<{ key: string; value: string }>()).results.map((r) => [r.key.slice(5), r.value]));
   return listSkills(ctx.brain).map((s) => {
     const r = by.get(s.name);
-    return { name: s.name, description: s.description, whenToUse: s.whenToUse, origin: s.origin, packId: s.packId, files: s.files, hasScripts: s.hasScripts, hasServer: s.hasServer, versions: r?.versions ?? 0, uses: r?.uses ?? 0, ups: r?.ups ?? 0, downs: r?.downs ?? 0 };
+    const files = s.origin === "learned" && shipped.has(s.name) ? readSkillFiles(ctx.brain, s.dir) : null;
+    const builtIn = !!files && skillVersion(files) === shipped.get(s.name);
+    return { name: s.name, description: s.description, whenToUse: s.whenToUse, origin: s.origin, packId: s.packId, files: s.files, hasScripts: s.hasScripts, hasServer: s.hasServer, builtIn, versions: r?.versions ?? 0, uses: r?.uses ?? 0, ups: r?.ups ?? 0, downs: r?.downs ?? 0 };
   });
 }
 

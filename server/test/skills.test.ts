@@ -572,6 +572,7 @@ describe("the team improves itself", () => {
     expect((await call("GET", "/problems?status=reviewed")).body).toHaveLength(1);
     const feed = (await call("GET", "/feed")).body.filter((f: any) => f.data?.runId === started.runId);
     expect(feed.some((f: any) => f.kind === "message" && String(f.data.text).startsWith("I added a gotcha"))).toBe(true);
+    expect(feed.every((f: any) => f.data.quiet)).toBe(true); // nothing about it makes a phone buzz at night
 
     // nothing new since: the next one is skipped, and practice runs are not evidence themselves
     expect((await call("POST", "/chats/c1/practice")).body.skipped).toBe("nothing happened since the last session");

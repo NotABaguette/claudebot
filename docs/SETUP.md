@@ -260,6 +260,8 @@ What you control:
 
 Only public `https` URLs can be added; private and cloud-metadata addresses are refused.
 
+**Servers that run on a team's machine.** Many MCP servers are a command, not a URL (`npx -y @modelcontextprotocol/server-memory`). Choose **On a team's machine** when adding a connection, enter the command and pick the team. The server starts inside that team's container, the same sandbox its bots work in, and talks over stdin/stdout. It gets no keys or tokens: a service that needs a key should be connected by its URL, where the key stays on your server. A skill's own tool server is added here automatically when the skill goes live, and its tools run without asking because you approved the skill.
+
 ## Running on a Mac
 
 For a Mac at home that's always on:
@@ -300,7 +302,7 @@ For HTTPS, install Tailscale on the Mac and the phone, run `tailscale serve --bg
 | `you` | your preferences and standards | any bot, the Coach |
 | `team-<chat>` | the group's decisions and lessons | bots in that chat, the Coach |
 | `bot-<id>` | one bot's own lessons | that bot, the Coach |
-| `skills` | reusable procedures plus `INDEX.md` | proposed by bots, written by the Coach |
+| `skills` | the skills library plus `INDEX.md` (see [Skills](#skills-what-bots-know-how-to-do)) | published by bots, improved by the Coach and by practice sessions |
 
 Stores are folders under `/srv/forge/brain/`.
 
@@ -309,13 +311,14 @@ Stores are folders under `/srv/forge/brain/`.
 - Checks: secrets are rejected, files have size caps, and text that tries to change a bot's rules is rejected.
 - **Undo** restores the previous version. **Forget** deletes the memory and redacts every version.
 - Each bot has a Learning setting: memories are *Auto* by default, and skills are *Ask first* (they wait for your approval in Learning).
+- A skill change that adds or edits code (a script, a tool server) waits for your approval even when the bot's skills are on *Auto*. You can turn that off under **More → Skills**.
 
 **How memories and skills reach the bots:**
 
 - **Chat bots** get a short digest of the skills index and memories in their prompt, and load a full skill when they need it.
-- **Background runs** see the stores at `/mnt/memory/` and read and write them directly. After each run, the server records the changes as versions, forgets anything that looks like a secret, and turns skill drafts into proposals for you to approve.
+- **Background runs** see the stores at `/mnt/memory/` and read and write the memory folders directly (the skills library is read-only there). After each run, the server records the changes as versions and forgets anything that looks like a secret. A run publishes a skill it built with its `publish_skill` tool.
 
-**Feedback and rollback.** 👍 and 👎 on replies count toward the skills a reply used. If a new skill version does worse than the version before it, it's rolled back automatically.
+**Feedback and rollback.** 👍 and 👎 on replies count toward the skills a reply used, and a run's *Good result* or *Bad result* counts toward the skills that run opened. If a new skill version does worse than the version before it, it's rolled back automatically, scripts and all.
 
 **Learning from you.** Besides 👍 and 👎:
 
@@ -323,10 +326,65 @@ Stores are folders under `/srv/forge/brain/`.
 - **Outcomes.** A result often proves itself later. Mark a background run *Good result* or *Bad result* (on its ☁️ message, or at the bottom of the run). A bad outcome makes the Coach look for what went wrong and how to avoid it next time.
   - If a chat has a GitHub trigger, a pull request from a `forge/…` branch that gets merged marks the run that made it *good*, and one closed without merging marks it *bad*. Your own verdict always wins.
 
-**Dreaming and nightly cleanup.** Every night at 04:17 server time:
+**Overnight.** Every night at 04:17 server time, each team that did something that day looks back over it (see [Practice sessions](#practice-sessions-how-the-team-improves-itself)), and then the Coach merges duplicates and prunes stale memories in each store.
 
-1. The Coach reviews each chat's runs from the last day together, with their outcomes, looking for mistakes that repeat and approaches that worked. Lessons land in Learning, and the chat gets a 🌙 note saying what it learned.
-2. It then merges duplicates and prunes stale memories in each store.
+## Skills: what bots know how to do
+
+A skill is a folder in the skills library (`/srv/forge/brain/skills/<name>/`):
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | Frontmatter (`name`, `description`: what it does and when to use it), then the instructions. Bots see only the description until they open the skill. |
+| scripts, e.g. `scripts/fetch.py` | Code the bots run as it is, instead of rewriting it every time. |
+| reference files, e.g. `references/api.md` | Detail a bot reads only when it needs it. |
+| `mcp.json` and a server | Optional. A small tool server: its tools become available to every bot, including bots with no machine, as `mcp__<skill>__<tool>`. |
+| `check.sh` | Optional. Runs when the skill is published and must pass. |
+| `CHANGELOG.md` | Kept by the server: what changed in each version and why. |
+
+**More → Skills** in the web app shows the library: where each skill came from, how often it was used, and how it was rated. Open one to read every file in it.
+
+**How bots make skills.** A bot builds the folder in `/workspace/.forge/skills/<name>/` on the team machine, tries it there, and publishes it. Publishing is a real check, not a formality:
+
+- the folder must be a valid skill (text files, size limits, no secrets, nothing that tries to rewrite the bots' rules);
+- a tool server is started and asked for its tools;
+- `check.sh` is run.
+
+A refusal tells the bot what to fix. A skill that passes goes to Learning, where your settings decide: instructions-only skills follow the bot's skills setting (*Ask first* by default), and anything with code waits for you unless you allowed otherwise. In Learning you can read every file before you keep it, and **Undo** puts the whole previous folder back.
+
+**Installing skills.** **More → Skills → Install** takes a GitHub link (Telegram: `/install <link>`). Any repository with `SKILL.md` folders works: [anthropics/skills](https://github.com/anthropics/skills), a Claude Code plugin or marketplace, or your own. The server downloads the repository, shows the skills it found, and installs the ones you tick as read-only copies. A link to one folder (`…/tree/main/skills/pdf`) installs only that skill.
+
+- Bots read what you install, so install what you trust.
+- **Update** fetches the repository again. **Remove** takes the copies away.
+- Installed skills can't be edited. If the team publishes its own skill with the same name, it takes the installed one's place (the pack shows it as *replaced*), and removing the team's version brings the installed one back.
+- MCP servers a repository mentions (`.mcp.json`) are listed but not added. Add the ones you want under Connections.
+
+## Practice sessions: how the team improves itself
+
+Bots learn while they work: they save memories, add what surprised them to a skill, and publish a new skill or tool when they needed one. A practice session is the team doing that on purpose.
+
+**What it is.** A background run on the team's machine, led by the team's Lead, whose task is the team itself. It gets the evidence since the last session as files:
+
+- every run: what was said, each step, and the steps that failed;
+- the conversation, with what you rated 👎, corrected, edited, or threw away and asked again;
+- problems bots reported;
+- how each skill and tool is doing (uses, ratings, the version before, tool errors);
+- what was changed lately, and what you turned down.
+
+It then changes skills, scripts, tools and memory through the same checks and the same Learning list as any other bot, and ends with a short report in the chat saying what it changed and why. Changing nothing is a normal result.
+
+Its own instructions are a skill too: `improve-the-team` ships with Forge and sits in the library like any other skill. The team can improve it, so the way the team improves is itself open to improvement. If nobody changed it, updates to Forge update it.
+
+**When it runs.** Under **More → Skills → Getting better**:
+
+- **Practice session** (the default): every night, for each team that did something that day. Nights with nothing to learn from are skipped. Each session can spend up to the amount you set ($1 by default) and counts toward your spending limits.
+- **Quick review**: one Coach call per team instead, over the day's runs. Cheaper, and it can't build or test anything.
+- **Off**: nothing overnight.
+
+**Practice now** starts one for a team whenever you like (Telegram: `/practice`). The nightly report arrives without a notification.
+
+**Problems bots report.** A bot that can't do something because of its setup (a tool that fails, a credential that is rejected, a missing permission) reports it instead of quietly working around it. Reports show up under **More → Skills** (Telegram: `/problems`) and are part of the next practice session's evidence. Some only you can fix.
+
+**What bots can't do.** They can't approve their own changes, edit your instructions for a bot, raise budgets, or write to the skills library except by publishing.
 
 ## Standing goals
 

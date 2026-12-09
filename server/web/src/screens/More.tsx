@@ -31,6 +31,14 @@ export function More() {
           </span>
           <ChevronRight />
         </Link>
+        <Link href="/skills" className="item">
+          <Sparkles />
+          <span className="main-col">
+            <span className="t">Skills</span>
+            <span className="s">What your bots know how to do, and how they get better at it</span>
+          </span>
+          <ChevronRight />
+        </Link>
         <Link href="/settings" className="item">
           <SettingsIcon />
           <span className="main-col">
@@ -107,7 +115,23 @@ export function LearningScreen() {
     await post(`/learning/${enc(id)}/${action}`);
     await qc.invalidateQueries({ queryKey: ["learning"] });
   };
-  const source: Record<string, string> = { coach: "from a conversation", edit: "from your edit", outcome: "from a run's result", dream: "overnight review", feedback: "from your rating", bot: "the bot proposed it" };
+  const source: Record<string, string> = { coach: "from a conversation", edit: "from your edit", outcome: "from a run's result", dream: "overnight review", practice: "from a practice session", cloud: "written during a run", rollback: "put back: the newer version did worse", feedback: "from your rating", bot: "the bot proposed it" };
+  // a skill can carry code: before you keep it, every file is there to read
+  const folder = (l: Learning): [string, string][] => {
+    if (!l.files_json) return [];
+    try {
+      return Object.entries(JSON.parse(l.files_json) as Record<string, string>).filter(([f]) => f !== "SKILL.md" && f !== "CHANGELOG.md");
+    } catch {
+      return [];
+    }
+  };
+  const tools = (l: Learning): string[] => {
+    try {
+      return ((JSON.parse(l.meta_json ?? "{}") as { tools?: { name: string }[] }).tools ?? []).map((t) => t.name);
+    } catch {
+      return [];
+    }
+  };
   return (
     <Page
       title="Learning"
@@ -141,7 +165,20 @@ export function LearningScreen() {
                 {l.action === "delete" && " · removes this"}
               </div>
               {l.reason && <div className="small">{l.reason}</div>}
+              {!!l.files?.length && (
+                <div className="muted small">
+                  Comes with: <span className="mono">{l.files.join(", ")}</span>
+                  {tools(l).length ? ` · adds the tool${tools(l).length === 1 ? "" : "s"} ${tools(l).join(", ")}` : ""}
+                </div>
+              )}
               {open === l.id && l.content && <pre className="code-block">{l.content}</pre>}
+              {open === l.id &&
+                folder(l).map(([name, text]) => (
+                  <div key={name} className="stack" style={{ gap: 4 }}>
+                    <b className="mono small">{name}</b>
+                    <pre className="code-block">{text}</pre>
+                  </div>
+                ))}
               <div className="row">
                 {l.content && (
                   <button className="btn sm ghost" onClick={() => setOpen(open === l.id ? null : l.id)}>

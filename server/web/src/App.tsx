@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity as ActivityIcon, Bot as BotIcon, Brain, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon } from "lucide-react";
+import { Activity as ActivityIcon, Bot as BotIcon, Brain, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { UNAUTHORIZED, get, post } from "./api.ts";
@@ -9,6 +9,7 @@ import { Automations, Goals } from "./screens/Automations.tsx";
 import { Builder } from "./screens/Builder.tsx";
 import { ChatScreen } from "./screens/Chat.tsx";
 import { Library, LearningScreen, Machine, More, Settings } from "./screens/More.tsx";
+import { SkillsScreen } from "./screens/Skills.tsx";
 import { BotEditor, BotList, ChatList, ChatRows, TeamEditor } from "./screens/Teams.tsx";
 import { HUES, Mark } from "./ui/Avatar.tsx";
 import { Empty, Loading, Toaster, useWide } from "./ui/kit.tsx";
@@ -149,7 +150,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
     { href: "/", icon: <MessagesSquare />, label: "Chats", on: loc === "/" || loc.startsWith("/chats") || loc === "/new" },
     { href: "/build", icon: <Hammer />, label: "Build", on: loc.startsWith("/build") },
     { href: "/activity", icon: <ActivityIcon />, label: "Activity", on: loc.startsWith("/activity") || loc.startsWith("/runs"), badge: pending },
-    { href: "/more", icon: <LayoutGrid />, label: "More", on: ["/more", "/bots", "/learning", "/settings"].some((p) => loc.startsWith(p)) },
+    { href: "/more", icon: <LayoutGrid />, label: "More", on: ["/more", "/bots", "/learning", "/skills", "/settings"].some((p) => loc.startsWith(p)) },
   ];
   return (
     <div className={`app${inChat ? "" : " with-tabs"}`}>
@@ -174,6 +175,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/bots/new">{() => <BotEditor />}</Route>
           <Route path="/bots/:id">{(p) => <BotEditor id={p.id} />}</Route>
           <Route path="/learning" component={LearningScreen} />
+          <Route path="/skills" component={SkillsScreen} />
           <Route path="/settings">{() => <Settings onLogout={onLogout} />}</Route>
           <Route>
             <Empty icon={<Search />} title="Nothing here" action={<Link href="/" className="btn">Back to Forge</Link>}>
@@ -246,6 +248,9 @@ function Rail({ pending }: { pending: number }) {
         </Link>
         <Link href="/learning" className={cls("/learning")}>
           <Brain /> Learning
+        </Link>
+        <Link href="/skills" className={cls("/skills")}>
+          <Sparkles /> Skills
         </Link>
         <Link href="/settings" className={cls("/settings")}>
           <SettingsIcon /> Settings

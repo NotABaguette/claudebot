@@ -9,6 +9,8 @@ type Mode = "allow" | "ask" | "off";
 interface Connection {
   id: string;
   name: string;
+  kind: "remote" | "stdio";
+  command?: string;
   url: string;
   auth: "none" | "bearer" | "oauth";
   chatId: string | null;
@@ -43,7 +45,7 @@ export function Connections() {
         </button>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        MCP servers your bots can use, in chat and in background runs. Keys and sign-ins stay on your server; each call is logged. Tools that only read run on their own; the rest ask you first until you say otherwise.
+        MCP servers your bots can use, in chat and in background runs: a service at a URL, or a server that runs on a team's machine. Keys and sign-ins stay on your server; each call is logged. Tools that only read run on their own; the rest ask you first until you say otherwise.
       </p>
       {signIn && (
         <div className="card tint row">
@@ -78,7 +80,8 @@ function statusPill(c: Connection) {
   if (!c.enabled) return <span className="pill">Off</span>;
   if (c.status === "connected") return <span className="pill ok">Connected</span>;
   if (c.status === "needs_auth") return <span className="pill warn">Needs sign-in</span>;
-  if (c.status === "error") return <span className="pill bad">Can't connect</span>;
+  if (c.status === "error") return <span className="pill bad">{c.kind === "stdio" ? "Didn't start" : "Can't connect"}</span>;
+  if (c.status === "pending") return <span className="pill">Starts when first used</span>;
   return <span className="pill">{c.status}</span>;
 }
 
@@ -100,12 +103,12 @@ function ConnectionCard({ c, refresh, onSignIn }: { c: Connection; refresh: () =
         </button>
         <div className="grow">
           <div>
-            <b>{c.name}</b> {statusPill(c)} {c.origin === "bot" && <span className="pill">made by a bot</span>}
+            <b>{c.name}</b> {statusPill(c)} {c.origin === "skill" && <span className="pill">from a skill</span>}
           </div>
-          <div className="muted small mono">{c.url}</div>
+          <div className="muted small mono">{c.kind === "stdio" ? c.command : c.url}</div>
           <div className="muted small">
             {c.tools.length} tool{c.tools.length === 1 ? "" : "s"} · {scope}
-            {c.auth === "oauth" ? " · signed in" : c.auth === "bearer" ? " · key" : ""}
+            {c.kind === "stdio" ? " · runs on the team machine" : c.auth === "oauth" ? " · signed in" : c.auth === "bearer" ? " · key" : ""}
           </div>
         </div>
       </div>
@@ -151,7 +154,7 @@ function ConnectionCard({ c, refresh, onSignIn }: { c: Connection; refresh: () =
       )}
       <div className="row">
         <Act className="btn sm" onClick={reconnect}>
-          <RotateCw /> {c.status === "needs_auth" ? "Sign in" : "Refresh"}
+          <RotateCw /> {c.status === "needs_auth" ? "Sign in" : c.kind === "stdio" ? "Restart" : "Refresh"}
         </Act>
         <Act className="btn sm" onClick={() => patch(`/connections/${enc(c.id)}`, { enabled: !c.enabled }).then(refresh)}>
           {c.enabled ? "Turn off" : "Turn on"}
@@ -165,6 +168,10 @@ function ConnectionCard({ c, refresh, onSignIn }: { c: Connection; refresh: () =
 }
 
 function AddConnection({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string, authorizeUrl?: string) => void }) {
+  const chats = useChats();
+  const [where, setWhere] = useState<"remote" | "stdio">("remote");
+  const [command, setCommand] = useState("");
+  const [team, setTeam] = useState("");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [auth, setAuth] = useState<"none" | "bearer" | "oauth">("oauth");
@@ -175,21 +182,51 @@ function AddConnection({ onClose, onAdded }: { onClose: () => void; onAdded: (na
         <Field label="Name" hint="Short, like github or linear. Its tools show up as mcp__name__tool.">
           <input className="input mono" value={name} onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_"))} placeholder="github" />
         </Field>
-        <Field label="Server URL">
-          <input className="input mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" />
-        </Field>
-        <Field label="How it signs in">
+        <Field label="Where it runs">
           <Seg
-            value={auth}
+            value={where}
             options={[
-              { value: "oauth", label: "Sign in" },
-              { value: "bearer", label: "Key" },
-              { value: "none", label: "Nothing" },
+              { value: "remote", label: "At a URL" },
+              { value: "stdio", label: "On a team's machine" },
             ]}
-            onChange={setAuth}
+            onChange={setWhere}
           />
         </Field>
-        {auth === "bearer" && (
+        {where === "stdio" && (
+          <>
+            <Field label="Command" hint="Starts inside the team's machine and talks over stdin/stdout. It gets no keys: connect a service that needs one by its URL.">
+              <input className="input mono" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx -y @modelcontextprotocol/server-memory" />
+            </Field>
+            <Field label="Team" hint="Its machine starts the server. You can open it to every chat afterwards.">
+              <select className="input" value={team || chats.data?.[0]?.id || ""} onChange={(e) => setTeam(e.target.value)}>
+                {chats.data?.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.title}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </>
+        )}
+        {where === "remote" && (
+          <>
+            <Field label="Server URL">
+              <input className="input mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mcp.example.com/mcp" />
+            </Field>
+            <Field label="How it signs in">
+              <Seg
+                value={auth}
+                options={[
+                  { value: "oauth", label: "Sign in" },
+                  { value: "bearer", label: "Key" },
+                  { value: "none", label: "Nothing" },
+                ]}
+                onChange={setAuth}
+              />
+            </Field>
+          </>
+        )}
+        {where === "remote" && auth === "bearer" && (
           <Field label="Key" hint="Stored encrypted on your server. Bots never see it.">
             <input className="input mono" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
           </Field>
@@ -200,11 +237,14 @@ function AddConnection({ onClose, onAdded }: { onClose: () => void; onAdded: (na
           </button>
           <Act
             className="btn primary"
-            disabled={!name || !url.trim() || (auth === "bearer" && !token.trim())}
+            disabled={!name || (where === "remote" ? !url.trim() || (auth === "bearer" && !token.trim()) : !command.trim() || !(team || chats.data?.[0]?.id))}
             onClick={async () => {
-              const r = await post<{ connection: Connection; authorizeUrl?: string }>("/connections", { name, url: url.trim(), auth, token: auth === "bearer" ? token.trim() : undefined });
+              const r = await post<{ connection: Connection; authorizeUrl?: string }>(
+                "/connections",
+                where === "stdio" ? { name, command: command.trim(), chatId: team || chats.data?.[0]?.id } : { name, url: url.trim(), auth, token: auth === "bearer" ? token.trim() : undefined },
+              );
               if (r.connection.status === "connected") toast(`${r.connection.name}: ${r.connection.tools.length} tools`);
-              else if (r.connection.status === "error") toast(`Added, but can't connect: ${r.connection.lastError ?? "unknown error"}`);
+              else if (r.connection.status === "error") toast(`Added, but ${where === "stdio" ? "it didn't start" : "can't connect"}: ${r.connection.lastError ?? "unknown error"}`);
               onAdded(r.connection.name, r.authorizeUrl);
             }}
           >

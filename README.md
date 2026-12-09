@@ -35,8 +35,10 @@
   - You can steer it at any time, and you get a push after every loop.
   - It stops when every check passes, or at the loop cap or dollar cap you set (for example 10 loops / $5). You can pause it, or add loops or budget and resume.
 - **Gets better on its own.** Memories and skills are folders on your server, and every change is versioned.
-  - Bots save memories and propose skills as they work.
-  - A Coach reviews finished tasks, learns from your edits to replies and from results marked good or bad (a merged pull request counts), and every night "dreams" over the day's runs before cleaning up.
+  - Bots save memories as they work, and build skills: folders with instructions, scripts and even small tools of their own, checked before they are published ([details](docs/SETUP.md#skills-what-bots-know-how-to-do)).
+  - Every night each team holds a practice session over the day's evidence (what you corrected, what failed, which skills helped) and improves its skills, tools and notes, including its own guide to improving ([details](docs/SETUP.md#practice-sessions-how-the-team-improves-itself)).
+  - Ready-made skills install from any GitHub repository with `SKILL.md` folders.
+  - A Coach reviews finished tasks, learns from your edits to replies and from results marked good or bad (a merged pull request counts), and tidies the memory stores every night.
   - In **Learning** you can approve, undo or forget anything.
   - Skill versions that do worse than the one before are rolled back automatically.
 - Web search that runs on your own server (SearXNG to search, Crawl4AI to read pages), with no per-search fees and the same tools in chat and background runs ([details](docs/SETUP.md#web-search)). Also photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.

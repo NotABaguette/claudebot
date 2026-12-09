@@ -167,7 +167,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     },
   };
   await ctx.approvals.expireStale();
-  await rebuildSkillIndex(ctx.brain); // also moves skills from before they were folders
+  // also moves skills from before they were folders; a failure here must not keep the server from starting
+  await rebuildSkillIndex(ctx.brain).catch((e) => console.warn("skills index not rebuilt", e));
   const seeded = await seedSkills(ctx.brain).catch((e) => (console.warn("starter skills not installed", e), [] as string[]));
   if (seeded.length) console.log(`starter skills installed: ${seeded.join(", ")}`);
   const interrupted = await requeueInterrupted(ctx);

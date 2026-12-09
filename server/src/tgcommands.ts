@@ -205,6 +205,7 @@ Reply to a ☁️ message to steer that run.
 <b>Learning</b>
 /learning · /memory · /wrapup
 Reply to a bot's message with /teach <i>better answer</i>.
+/skills · /install <i>GitHub link</i> [skill names] · /practice · /problems
 
 <b>Library and machine</b>
 /pages · /page <i>title</i>
@@ -554,6 +555,47 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
         const buttons: Button[][] = [];
         for (const r of recent.slice(0, 5)) buttons.push([{ text: `↩️ Undo ${r.store}${r.path}`.slice(0, 60), data: await cb(ctx, { a: "learn", id: r.id, op: "undo" }) }]);
         await io.reply(`<b>Recently learned</b>\n${recent.map((r) => `• ${esc(`${r.store}${r.path}`)} <i>(${esc(r.source)})</i>`).join("\n")}`, { buttons });
+      }
+      return;
+    }
+    case "skills": {
+      const skills = (await call("GET", "/skills")) as { name: string; description: string; origin: string; uses: number; ups: number; downs: number; hasScripts: boolean; hasServer: boolean }[];
+      if (!skills.length) return void (await io.reply("No skills yet. Bots write them as they work, and /install <i>GitHub link</i> adds ready-made ones."));
+      const lines = skills.slice(0, 40).map((s) => {
+        const marks = [s.origin === "pack" ? "installed" : "learned", s.hasServer ? "tools" : s.hasScripts ? "scripts" : "", s.uses ? `used ${s.uses}×` : "", s.ups + s.downs ? `${s.ups}👍 ${s.downs}👎` : ""].filter(Boolean).join(", ");
+        return `• <b>${esc(s.name)}</b> <i>(${esc(marks)})</i>\n  ${esc(s.description.slice(0, 160))}`;
+      });
+      await io.reply(`<b>Skills</b>\n${lines.join("\n")}${skills.length > 40 ? `\n…and ${skills.length - 40} more.` : ""}`);
+      return;
+    }
+    case "install": {
+      const [url, ...names] = args.split(/\s+/).filter(Boolean);
+      if (!url) return void (await io.reply("Send a GitHub link: /install https://github.com/anthropics/skills\nA link to one folder installs just that skill; names after the link pick some: /install <i>link</i> pdf docx"));
+      const found = (await call("POST", "/packs/preview", { url })) as { name: string; skills: { name: string; description: string }[] };
+      if (!names.length && found.skills.length > 12) {
+        return void (await io.reply(`<b>${esc(found.name)}</b> has ${found.skills.length} skills. Name the ones you want after the link:\n${found.skills.slice(0, 60).map((s) => `• <code>${esc(s.name)}</code> ${esc(s.description.slice(0, 90))}`).join("\n")}`));
+      }
+      const r = (await call("POST", "/packs", { url, skills: names.length ? names : undefined })) as { pack: { name: string; skills: { name: string }[] }; skipped: string[] };
+      await io.reply(`📦 Installed from <b>${esc(r.pack.name)}</b>: ${esc(r.pack.skills.map((s) => s.name).join(", "))}.${r.skipped.length ? `\nAlready installed: ${esc(r.skipped.join(", "))}.` : ""}\nYour bots see them from their next message.`);
+      return;
+    }
+    case "practice": {
+      const link = await need(io);
+      if (!link) return;
+      const r = (await call("POST", `/chats/${encodeURIComponent(link.chat_id)}/practice`)) as { runId?: string; skipped?: string; evidence?: { runs: number; replies: number; signals: number; problems: number } };
+      if (!r.runId) return void (await io.reply(`Not started: ${esc(r.skipped ?? "nothing to learn from yet")}.`));
+      const e = r.evidence;
+      await io.reply(`🏋️ Practice session started${e ? `: looking back over ${e.runs} run${e.runs === 1 ? "" : "s"}, ${e.replies} repl${e.replies === 1 ? "y" : "ies"}${e.signals ? ` (${e.signals} you corrected or rated down)` : ""}${e.problems ? ` and ${e.problems} reported problem${e.problems === 1 ? "" : "s"}` : ""}` : ""}. Its report will arrive here.`);
+      return;
+    }
+    case "problems": {
+      const open = (await call("GET", "/problems?status=open")) as { id: string; bot: string | null; what: string; details: string | null; created_at: string }[];
+      if (!open.length) return void (await io.reply("No open problems. When a bot can't do something because of its setup (a failing tool, a missing key), it reports it here."));
+      for (const p of open.slice(0, 8)) {
+        await io.reply(`⚠️ <b>${esc(p.what)}</b>\n<i>${esc(p.bot ?? "A bot")}, ${esc(p.created_at.slice(0, 16).replace("T", " "))}</i>${p.details ? `\n<pre>${esc(p.details.slice(0, 1200))}</pre>` : ""}`, {
+          buttons: [[{ text: "✔️ Done", data: await cb(ctx, { a: "problem", id: p.id }) }]],
+          silent: true,
+        });
       }
       return;
     }

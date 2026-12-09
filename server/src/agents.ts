@@ -379,7 +379,7 @@ export async function startRun(
     .prepare("INSERT INTO runs (id, chat_id, bot_id, solo_bot_id, kind, status, title, created_at, priority, input, trigger_id) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)")
     .bind(runId, input.chatId, setup.primaryBot.id, input.botId ?? null, kind, t, nowIso(), priority, JSON.stringify(queued), opts.triggerId ?? null)
     .run();
-  await addFeed(ctx.db, input.chatId, "status", { runId, status: "queued", title: kind === "routine" ? `Routine: ${t}` : t });
+  await addFeed(ctx.db, input.chatId, "status", { runId, status: "queued", title: kind === "routine" ? `Routine: ${t}` : t, ...(kind === "improve" ? { quiet: true } : {}) });
   await dispatch(ctx);
   return { runId, status: (await getRun(ctx, runId)).status };
 }
@@ -395,7 +395,7 @@ export async function launchQueuedRun(ctx: Ctx, runId: string): Promise<void> {
   if (!prompt) throw new Error("this run has nothing to resume from");
   const a: Active = { abort: new AbortController(), queue: [] };
   active.set(runId, a);
-  await addFeed(ctx.db, run.chat_id, "status", { runId, status: "running" });
+  await addFeed(ctx.db, run.chat_id, "status", { runId, status: "running", ...(run.kind === "improve" ? { quiet: true } : {}) });
   if (input.restarted) await emit(ctx, runId, { id: newId("go"), kind: "status", status: "running", at: nowIso() });
   ctx.defer(
     execute(ctx, runId, setup, prompt, { deliverable: !!input.deliverable && !restartedMidway, budget: input.budget ?? budgetUsd(ctx.env), resume: resumeSession }, a).finally(() => dispatch(ctx)),
@@ -840,19 +840,20 @@ export async function settle(ctx: Ctx, runId: string, setup: RunSetup, status: s
   const already = await ctx.db.prepare("SELECT value FROM kv WHERE key = ?").bind(`fed:${runId}`).first<{ value: string }>();
   const skip = Number(already?.value ?? 0);
   let n = 0;
+  // a practice session is the team's own homework: its report lands in the chat without a notification
+  const practice = run.kind === "improve";
+  const hush = practice ? { quiet: true } : {};
   for (const item of items) {
     n++;
     if (n <= skip || item.kind === "activity" || item.kind === "approval" || (item.kind === "loop" && item.loop?.phase === "start")) continue;
-    await addFeed(ctx.db, run.chat_id, item.kind, { runId, ...item });
+    await addFeed(ctx.db, run.chat_id, item.kind, { runId, ...item, ...hush });
   }
   await ctx.db.prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(`fed:${runId}`, String(n)).run();
-  await addFeed(ctx.db, run.chat_id, "status", { runId, id: `${runId}-${status}-${n}`, kind: "status", status });
+  await addFeed(ctx.db, run.chat_id, "status", { runId, id: `${runId}-${status}-${n}`, kind: "status", status, ...hush });
 
   const botName = setup.primaryBot.name;
   const lastMessage = [...items].reverse().find((i) => i.kind === "message");
   const title = status === "budget" ? `${botName} hit the run budget` : status === "failed" ? `${botName}'s run failed` : status === "stopped" ? `${botName} stopped` : `${botName} finished`;
-  // a practice session is the team's own homework: its report is in the chat, without a notification
-  const practice = run.kind === "improve";
   if (!practice) await pushAll(ctx.env, ctx.db, { title: push?.title ?? title, body: push?.body ?? lastMessage?.text ?? "Open Forge to see the result.", chatId: run.chat_id, runId }).catch((e) => console.warn("push failed", e));
 
   if (status === "done" || status === "budget" || status === "limit") {
