@@ -1,13 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Brush, Cloud, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
 import { ItemView } from "../chat/parts.tsx";
 import { useChat } from "../lane/store.ts";
 import { botMap, qc, setOpenChat, useBots } from "../queries.ts";
-import type { Chat as ChatT } from "../types.ts";
+import type { Bot, Chat as ChatT } from "../types.ts";
+import { Avatar, AvatarStack } from "../ui/Avatar.tsx";
 import { Composer } from "../ui/Composer.tsx";
-import { Loading, TopBar, toastError } from "../ui/kit.tsx";
+import { Bar, Empty, Loading, Spinner, toastError } from "../ui/kit.tsx";
+
+const STARTERS_TEAM = ["What's the plan? Break it into steps and assign them.", "Introduce yourselves and tell me what you need from me.", "What should we do first today?"];
+const STARTERS_SOLO = ["What can you help me with?", "Here's what I'm working on:", "Ask me three questions to get started."];
 
 export function ChatScreen({ id }: { id: string }) {
   const chat = useQuery({ queryKey: ["chat", id], queryFn: () => get<ChatT>(`/chats/${enc(id)}`) });
@@ -32,44 +37,80 @@ export function ChatScreen({ id }: { id: string }) {
   useEffect(() => {
     stick.current = true;
   }, [id]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(false);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [menu]);
 
   const running = !!state.running || state.items.some((i) => i.live);
-  const members = (chat.data?.botIds ?? []).map((b) => map.get(b)).filter(Boolean);
-  const title = chat.data ? (
-    <span>
-      {chat.data.botIds.length === 1 ? `${members[0]?.emoji ?? "🤖"} ` : "👥 "}
-      {chat.data.title}
-      {chat.data.botIds.length > 1 && <span className="muted small"> · {members.map((m) => m!.name).join(", ")}</span>}
-    </span>
-  ) : (
-    "…"
-  );
+  const members = (chat.data?.botIds ?? []).map((b) => map.get(b)).filter(Boolean) as Bot[];
+  const team = members.length > 1;
+  const lead = team ? members.find((m) => m.id === chat.data?.leadId) ?? members[0] : undefined;
+  const send = (text: string) => {
+    stick.current = true;
+    void store.send(text, []);
+  };
+
+  if (chat.error) return <Loading error={chat.error} />;
+
+  const tools = [
+    { href: `/chats/${id}/runs`, icon: <Cloud />, label: "Background runs" },
+    { href: `/chats/${id}/goals`, icon: <Target />, label: "Goals" },
+    { href: `/chats/${id}/automations`, icon: <Timer />, label: "Automations" },
+    { href: `/chats/${id}/library`, icon: <BookOpen />, label: "Library" },
+    { href: `/chats/${id}/machine`, icon: <TerminalSquare />, label: "Machine" },
+  ];
 
   return (
     <div className="chat">
-      <TopBar title={title} back="/">
+      <Bar
+        title={chat.data?.title ?? " "}
+        sub={team ? members.map((m) => m.name).join(", ") : members[0]?.role}
+        back="/"
+        lead={team ? <AvatarStack bots={members} size="sm" max={3} /> : members[0] && <Avatar bot={members[0]} size="sm" />}
+      >
+        {tools.map((t) => (
+          <Link key={t.href} href={t.href} className="icon wide-only" title={t.label} aria-label={t.label}>
+            {t.icon}
+          </Link>
+        ))}
         <div style={{ position: "relative" }}>
-          <button className="icon-btn" onClick={() => setMenu(!menu)} aria-label="Chat menu" aria-expanded={menu}>
-            ⋯
+          <button
+            className="icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenu(!menu);
+            }}
+            aria-label="Chat menu"
+            aria-expanded={menu}
+          >
+            <MoreHorizontal />
           </button>
           {menu && (
-            <div className="menu" onClick={() => setMenu(false)}>
-              <Link href={`/chats/${id}/settings`}>⚙️ Team & bots</Link>
-              <Link href={`/chats/${id}/runs`}>☁️ Background runs</Link>
-              <Link href={`/chats/${id}/goals`}>🎯 Goals</Link>
-              <Link href={`/chats/${id}/automations`}>⏰ Automations</Link>
-              <Link href={`/chats/${id}/library`}>📚 Library</Link>
-              <Link href={`/chats/${id}/machine`}>🖥 Machine</Link>
+            <div className="menu" style={{ right: 0 }}>
+              <Link href={`/chats/${id}/settings`}>
+                <Settings2 /> Team settings
+              </Link>
+              <div className="narrow-only">
+                {tools.map((t) => (
+                  <Link key={t.href} href={t.href}>
+                    {t.icon} {t.label}
+                  </Link>
+                ))}
+              </div>
+              <div className="sep" />
               <button
                 onClick={async () => {
-                  if (!confirm("Clear this conversation? The bots forget it; memory and skills stay.")) return;
+                  if (!confirm("Clear this conversation? The bots forget it; their memory and skills stay.")) return;
                   await post(`/chats/${enc(id)}/clear`).catch(toastError);
                 }}
               >
-                🧹 Clear conversation
+                <Brush /> Clear conversation
               </button>
               <button
-                style={{ color: "var(--bad)" }}
+                className="danger"
                 onClick={async () => {
                   if (!confirm(`Delete "${chat.data?.title}"? Its conversation, pages, schedules and triggers are removed.`)) return;
                   try {
@@ -81,12 +122,12 @@ export function ChatScreen({ id }: { id: string }) {
                   }
                 }}
               >
-                🗑 Delete chat
+                <Trash2 /> Delete chat
               </button>
             </div>
           )}
         </div>
-      </TopBar>
+      </Bar>
       <div
         className="thread"
         ref={scroller}
@@ -95,38 +136,59 @@ export function ChatScreen({ id }: { id: string }) {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className="thread-inner">
-          {state.connection !== "live" && state.loaded && <div className="conn">reconnecting…</div>}
+        <div className="thread-in">
+          {state.connection !== "live" && state.loaded && (
+            <div className="conn">
+              <Spinner /> Reconnecting
+            </div>
+          )}
           {state.hasMore && (
-            <button className="btn small" style={{ alignSelf: "center" }} onClick={() => store.loadOlder().catch(toastError)}>
-              Load earlier messages
+            <button className="btn sm" style={{ alignSelf: "center" }} onClick={() => store.loadOlder().catch(toastError)}>
+              Show earlier messages
             </button>
           )}
           {!state.loaded && <Loading />}
-          {state.error && <div className="note error">{state.error}</div>}
-          {state.loaded && !state.items.length && !state.error && (
-            <div className="empty">
-              {members.length ? (
-                <>
-                  <div style={{ fontSize: 40 }}>{members.map((m) => m!.emoji ?? "🤖").join(" ")}</div>
-                  <p>Say hello. {members.length > 1 ? "The Lead answers first; mention @Name to ask someone, or @everyone." : ""}</p>
-                </>
-              ) : (
-                <p>Add a bot to this chat in Team & bots.</p>
-              )}
-            </div>
+          {state.error && <div className="notice error">{state.error}</div>}
+          {state.loaded && !state.items.length && !state.error && chat.data && (
+            members.length ? (
+              <div className="welcome">
+                <div className="ava-row">
+                  {members.map((m) => (
+                    <Avatar key={m.id} bot={m} size="xl" title={m.name} />
+                  ))}
+                </div>
+                <h2>{chat.data.title}</h2>
+                <p>{team ? `${lead?.name} leads and answers first. Mention @Name to ask someone directly, or @everyone.` : members[0].role}</p>
+                {chat.data.goal && (
+                  <span className="pill ember" style={{ height: "auto", padding: "5px 12px", whiteSpace: "normal" }}>
+                    <Target /> {chat.data.goal}
+                  </span>
+                )}
+                <div className="chips">
+                  {(team ? STARTERS_TEAM : STARTERS_SOLO).map((s) => (
+                    <button key={s} className="chip" onClick={() => send(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <Empty icon={<Users />} title="No bots in this chat" action={<Link href={`/chats/${id}/settings`} className="btn primary">Add bots</Link>}>
+                Add at least one bot to start talking.
+              </Empty>
+            )
           )}
           {state.items.map((it) => (
             <ItemView key={it.key} chatId={id} item={it} bots={map} />
           ))}
-          {state.queued > 0 && <div className="note">{state.queued} message{state.queued > 1 ? "s" : ""} waiting</div>}
+          {state.queued > 0 && <div className="notice">{state.queued} message{state.queued > 1 ? "s" : ""} waiting their turn</div>}
         </div>
       </div>
       <Composer
         draftKey={`draft:${id}`}
         running={running}
         disabled={!members.length}
-        placeholder={members.length > 1 ? "Message the team (@Name to pick a bot)" : `Message ${members[0]?.name ?? ""}`}
+        placeholder={team ? "Message the team" : `Message ${members[0]?.name ?? ""}`}
         onSend={(text, files) => {
           stick.current = true;
           void store.send(text, files);

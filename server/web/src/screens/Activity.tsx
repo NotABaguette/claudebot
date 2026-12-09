@@ -1,17 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Circle, Cloud, Inbox, Play, Repeat, ShieldAlert, ThumbsDown, ThumbsUp, Target } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { enc, get, post } from "../api.ts";
 import { botMap, qc, useBots, useChats, usePendingApprovals } from "../queries.ts";
 import type { Approval, Run, RunItem } from "../types.ts";
-import { Act, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, usd } from "../ui/kit.tsx";
+import { Avatar, nameStyle } from "../ui/Avatar.tsx";
+import { Act, Empty, Field, Loading, Modal, Page, Seg, Spinner, StatusPill, ago, toast, usd } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 
 export function Activity() {
   const [tab, setTab] = useState<"approvals" | "runs">("approvals");
   const approvals = usePendingApprovals();
   return (
-    <Page title="Activity" actions={<Seg value={tab} onChange={setTab} options={[{ value: "approvals", label: `Approvals${approvals.data?.length ? ` (${approvals.data.length})` : ""}` }, { value: "runs", label: "Runs" }]} />}>
+    <Page
+      title="Activity"
+      heading={
+        <div className="page-head">
+          <h1>Activity</h1>
+          <Seg value={tab} onChange={setTab} options={[{ value: "approvals", label: `Waiting for you${approvals.data?.length ? ` · ${approvals.data.length}` : ""}` }, { value: "runs", label: "Background runs" }]} />
+        </div>
+      }
+    >
       {tab === "approvals" ? <Approvals /> : <RunRows />}
     </Page>
   );
@@ -26,28 +36,29 @@ function Approvals() {
     await qc.invalidateQueries({ queryKey: ["approvals"] });
   };
   if (q.isLoading || q.error) return <Loading error={q.error} />;
-  if (!q.data?.length) return <div className="empty">Nothing waiting for you. ✨</div>;
+  if (!q.data?.length) return <Empty icon={<Inbox />} title="All clear">When a bot needs your OK to run something, it shows up here.</Empty>;
   return (
     <div className="stack">
       {q.data.map((a) => (
         <div key={a.id} className="approval">
-          <div className="row small">
-            <b className="grow">{title(a.chat_id)}</b>
-            <span className="muted">{ago(a.created_at)}</span>
+          <div className="q">
+            <ShieldAlert /> <span className="grow">{title(a.chat_id)}</span>
+            <span className="muted small" style={{ fontWeight: 450 }}>{ago(a.created_at)}</span>
           </div>
           <div className="small muted">
-            {a.tool === "bash" ? "Run a command" : a.tool}
-            {a.reason ? ` — ${a.reason}` : ""}
+            {a.tool === "bash" ? "Wants to run a command" : `Wants to use ${a.tool}`}
+            {a.reason ? `: ${a.reason}` : ""}
           </div>
           <pre>{a.command}</pre>
           <div className="row">
-            <Act className="btn small primary" onClick={() => decide(a, true)}>
+            <Act className="btn sm dark" onClick={() => decide(a, true)}>
               Allow
             </Act>
-            <Act className="btn small danger" onClick={() => decide(a, false)}>
+            <Act className="btn sm" onClick={() => decide(a, false)}>
               Deny
             </Act>
-            {a.run_id && <Link href={`/runs/${a.run_id}`}>open run</Link>}
+            <span className="grow" />
+            {a.run_id && <Link href={`/runs/${a.run_id}`} className="small">Open run</Link>}
           </div>
         </div>
       ))}
@@ -59,18 +70,18 @@ export function RunRows({ chatId }: { chatId?: string }) {
   const q = useQuery({ queryKey: ["runs", chatId ?? "all"], queryFn: () => get<Run[]>(`/runs${chatId ? `?chat=${enc(chatId)}` : ""}`), refetchInterval: 10_000 });
   const chats = useChats();
   if (q.isLoading || q.error) return <Loading error={q.error} />;
-  if (!q.data?.length) return <div className="empty">No background runs yet.</div>;
+  if (!q.data?.length) return <Empty icon={<Cloud />} title="No background runs yet">Ask a bot to work on something in the background, or start a run from a chat.</Empty>;
   return (
     <div className="list">
       {q.data.map((r) => (
         <Link key={r.id} href={`/runs/${r.id}`} className="item">
-          <span className="emoji">{r.kind === "loop" ? "🔁" : "☁️"}</span>
-          <span className="grow">
-            <b>{r.title || r.id}</b>
-            <div className="sub">
+          <span className="ava sm" style={{ background: "var(--hover)", boxShadow: "none" }}>{r.kind === "loop" ? <Repeat style={{ width: 15, height: 15 }} /> : <Cloud style={{ width: 15, height: 15 }} />}</span>
+          <span className="main-col">
+            <span className="t">{r.title || r.id}</span>
+            <span className="s">
               {!chatId && `${chats.data?.find((c) => c.id === r.chat_id)?.title ?? ""} · `}
               {ago(r.created_at)} · {usd(r.cost_usd)}
-            </div>
+            </span>
           </span>
           <StatusPill status={r.status} />
         </Link>
@@ -86,14 +97,14 @@ export function ChatRuns({ id }: { id: string }) {
       title="Background runs"
       back={`/chats/${id}`}
       actions={
-        <div className="row">
-          <button className="btn small" onClick={() => setStart("loop")}>
-            🔁 Loop
+        <>
+          <button className="btn sm" onClick={() => setStart("loop")}>
+            <Repeat /> Loop until done
           </button>
-          <button className="btn small primary" onClick={() => setStart("run")}>
-            + Run
+          <button className="btn sm primary" onClick={() => setStart("run")}>
+            <Play /> Start a run
           </button>
-        </div>
+        </>
       }
     >
       <RunRows chatId={id} />
@@ -180,47 +191,47 @@ export function RunView({ id }: { id: string }) {
       title={r?.title || "Run"}
       back={r ? `/chats/${r.chat_id}/runs` : "/activity"}
       actions={
-        <div className="row">
+        <>
           {r && <StatusPill status={r.status} />}
           {active && (
-            <Act className="btn small danger" confirm="Stop this run?" onClick={() => post(`/runs/${enc(id)}/stop`).then(() => run.refetch())}>
+            <Act className="btn sm danger" confirm="Stop this run?" onClick={() => post(`/runs/${enc(id)}/stop`).then(() => run.refetch())}>
               Stop
             </Act>
           )}
-        </div>
+        </>
       }
     >
       <div className="stack">
         {r && (
           <div className="muted small">
             {ago(r.created_at)} · {usd(r.cost_usd)}
-            {!conn && " · reconnecting…"}
+            {!conn && " · reconnecting"}
           </div>
         )}
         {loop.data && (
           <div className="card">
-            <b>🎯 {loop.data.goal}</b>
+            <b className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}><Target style={{ width: 18, height: 18, color: "var(--ember)", marginTop: 3 }} /> {loop.data.goal}</b>
             <div className="muted small">
               Loop {loop.data.loop}/{loop.data.maxLoops} · {usd(loop.data.spentUsd)} of {usd(loop.data.budgetUsd)}
               {loop.data.paused && " · paused"}
             </div>
             {!!loop.data.checklist.length && (
-              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+              <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
                 {loop.data.checklist.map((c, i) => (
-                  <li key={i}>
-                    {c.done ? "✅" : "⬜️"} {c.item}
-                  </li>
+                  <div key={i} className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }} title={c.evidence}>
+                    {c.done ? <CheckCircle2 style={{ width: 17, height: 17, color: "var(--ok)", marginTop: 2 }} /> : <Circle style={{ width: 17, height: 17, color: "var(--muted)", marginTop: 2 }} />} <span>{c.item}</span>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
             <div className="row" style={{ marginTop: 8 }}>
               {active && !loop.data.paused && (
-                <Act className="btn small" onClick={() => post(`/loops/${enc(id)}/pause`).then(() => loop.refetch())}>
+                <Act className="btn sm" onClick={() => post(`/loops/${enc(id)}/pause`).then(() => loop.refetch())}>
                   Pause
                 </Act>
               )}
               {(loop.data.paused || r?.status === "limit") && (
-                <Act className="btn small" onClick={() => post(`/loops/${enc(id)}/resume`, { extraLoops: 3 }).then(() => loop.refetch())}>
+                <Act className="btn sm" onClick={() => post(`/loops/${enc(id)}/resume`, { extraLoops: 3 }).then(() => loop.refetch())}>
                   Resume (+3 loops)
                 </Act>
               )}
@@ -228,18 +239,18 @@ export function RunView({ id }: { id: string }) {
           </div>
         )}
         {items.map((it) => (
-          <RunItemView key={`${it.seq}-${it.id}`} it={it} name={nameOf} runId={id} />
+          <RunItemView key={`${it.seq}-${it.id}`} it={it} name={nameOf} runId={id} botEmoji={(b) => map.get(b)?.emoji} />
         ))}
-        {!items.length && <div className="empty">Waiting for the first step…</div>}
+        {!items.length && <div className="empty"><Spinner /> Waiting for the first step</div>}
         <div ref={end} />
         {r && !active && (
           <div className="card row">
             <span className="grow">How did it go?</span>
-            <Act className={`btn small${r.outcome?.includes('"good"') ? " primary" : ""}`} onClick={() => post(`/runs/${enc(id)}/outcome`, { result: "good" }).then(() => (toast("Thanks"), run.refetch()))}>
-              👍 Good result
+            <Act className={`btn sm${r.outcome?.includes('"good"') ? " primary" : ""}`} onClick={() => post(`/runs/${enc(id)}/outcome`, { result: "good" }).then(() => (toast("Thanks"), run.refetch()))}>
+              <ThumbsUp /> Good result
             </Act>
-            <Act className={`btn small${r.outcome?.includes('"bad"') ? " primary" : ""}`} onClick={() => post(`/runs/${enc(id)}/outcome`, { result: "bad" }).then(() => (toast("Thanks — the Coach will look at it"), run.refetch()))}>
-              👎 Bad result
+            <Act className={`btn sm${r.outcome?.includes('"bad"') ? " primary" : ""}`} onClick={() => post(`/runs/${enc(id)}/outcome`, { result: "bad" }).then(() => (toast("Thanks. The Coach will look at what went wrong."), run.refetch()))}>
+              <ThumbsDown /> Bad result
             </Act>
           </div>
         )}
@@ -250,7 +261,7 @@ export function RunView({ id }: { id: string }) {
               {!id.startsWith("loop_") && <Seg value={mode} onChange={setMode} options={[{ value: "steer", label: "Steer now" }, { value: "queue", label: "After this step" }, { value: "interrupt", label: "Interrupt" }]} />}
               <span className="grow" />
               <Act
-                className="btn primary small"
+                className="btn primary sm"
                 disabled={!reply.trim()}
                 onClick={async () => {
                   await post(`/runs/${enc(id)}/reply`, { text: reply.trim(), mode });
@@ -268,37 +279,53 @@ export function RunView({ id }: { id: string }) {
   );
 }
 
-function RunItemView({ it, name, runId }: { it: RunItem; name: (b?: string) => string; runId: string }) {
+function RunItemView({ it, name, runId, botEmoji }: { it: RunItem; name: (b?: string) => string; runId: string; botEmoji: (b: string) => string | undefined }) {
   switch (it.kind) {
     case "message":
       return (
         <div className="msg">
-          <div className="avatar">☁️</div>
+          {it.bot ? <Avatar bot={{ id: it.bot, emoji: botEmoji(it.bot) }} /> : <span className="ava"><Cloud style={{ width: 18, height: 18 }} /></span>}
           <div className="body">
-            <div className="who">{name(it.bot) || "Team"}</div>
-            <Markdown text={it.text ?? ""} />
+            <div className="who" style={nameStyle(it.bot)}>
+              <span className="who-name">{name(it.bot) || "Team"}</span>
+            </div>
+            <div className="text">
+              <Markdown text={it.text ?? ""} />
+            </div>
           </div>
         </div>
       );
     case "handoff":
       return (
         <div className="handoff">
-          {name(it.bot)} → {name(it.to)}
-          {it.text ? `: ${it.text.slice(0, 80)}` : ""}
+          <span>
+            {name(it.bot)} → {name(it.to)}
+            {it.text ? `: ${it.text.slice(0, 80)}` : ""}
+          </span>
         </div>
       );
     case "activity":
-      return <div className="step" style={{ padding: "6px 10px" }}><span className="lbl">{it.text}</span></div>;
+      return (
+        <div className="worklog">
+          <div className="step">
+            <div className="head">
+              <span className="lbl">{it.text}</span>
+            </div>
+          </div>
+        </div>
+      );
     case "approval":
       return (
         <div className="approval">
-          <div className="small">⚠️ {it.text}</div>
+          <div className="q">
+            <ShieldAlert /> {it.text}
+          </div>
           {it.toolUseId && (
             <div className="row" style={{ marginTop: 6 }}>
-              <Act className="btn small primary" onClick={() => post(`/runs/${enc(runId)}/confirm`, { toolUseId: it.toolUseId, allow: true })}>
+              <Act className="btn sm dark" onClick={() => post(`/runs/${enc(runId)}/confirm`, { toolUseId: it.toolUseId, allow: true })}>
                 Allow
               </Act>
-              <Act className="btn small danger" onClick={() => post(`/runs/${enc(runId)}/confirm`, { toolUseId: it.toolUseId, allow: false })}>
+              <Act className="btn sm" onClick={() => post(`/runs/${enc(runId)}/confirm`, { toolUseId: it.toolUseId, allow: false })}>
                 Deny
               </Act>
             </div>
@@ -306,9 +333,9 @@ function RunItemView({ it, name, runId }: { it: RunItem; name: (b?: string) => s
         </div>
       );
     case "status":
-      return <div className="note">{it.status}{it.text ? ` — ${it.text}` : ""}</div>;
+      return <div className="notice">{it.status}{it.text ? `: ${it.text}` : ""}</div>;
     case "loop":
-      return <div className="note">🔁 {it.loop?.phase === "plan" ? "Plan ready" : it.loop?.achieved ? `Goal achieved after loop ${it.loop.n}` : `Loop ${it.loop?.n}/${it.loop?.maxLoops} ${it.loop?.phase ?? ""}`}{it.text ? ` — ${it.text}` : ""}</div>;
+      return <div className="notice"><Repeat /> {it.loop?.phase === "plan" ? "Plan ready" : it.loop?.achieved ? `Goal achieved after loop ${it.loop.n}` : `Loop ${it.loop?.n}/${it.loop?.maxLoops} ${it.loop?.phase ?? ""}`}{it.text ? `: ${it.text}` : ""}</div>;
     default:
       return null;
   }

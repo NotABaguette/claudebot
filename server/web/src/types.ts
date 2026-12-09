@@ -205,3 +205,23 @@ export interface Health {
   spend: SpendView;
   machine: unknown;
 }
+
+export interface ProposedMember {
+  existingId: string | null;
+  name: string;
+  emoji: string;
+  role: string;
+  instructions: string;
+  mode: Mode;
+  webSearch: boolean;
+  machine: MachinePolicy;
+  why: string;
+  lead: boolean;
+}
+export interface Proposal {
+  title: string;
+  goal: string;
+  summary: string;
+  kickoff: string;
+  members: ProposedMember[];
+}

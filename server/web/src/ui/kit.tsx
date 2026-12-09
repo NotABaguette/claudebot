@@ -1,3 +1,4 @@
+import { ChevronLeft, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "wouter";
 
@@ -15,37 +16,53 @@ export function toast(text: string) {
     }
   }, 3500);
 }
-export const toastError = (e: unknown) => toast(`⚠️ ${(e as Error)?.message ?? String(e)}`);
+export const toastError = (e: unknown) => toast((e as Error)?.message ?? String(e));
 export function Toaster() {
   const m = useSyncExternalStore(
     (f) => (toastSubs.add(f), () => toastSubs.delete(f)),
     () => toastMsg,
   );
-  return m ? <div className="toast" role="status">{m.text}</div> : null;
+  return m ? (
+    <div className="toast" role="status">
+      {m.text}
+    </div>
+  ) : null;
 }
 
 // ---------- layout ----------
-export function TopBar({ title, back, children }: { title: ReactNode; back?: string; children?: ReactNode }) {
+export function Bar({ title, sub, back, lead, children }: { title: ReactNode; sub?: ReactNode; back?: string; lead?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="topbar">
+    <header className="bar">
       {back && (
-        <Link href={back} className="icon-btn" aria-label="Back">
-          ‹
+        <Link href={back} className="icon narrow-only" aria-label="Back">
+          <ChevronLeft />
         </Link>
       )}
-      <div className="title">{title}</div>
-      {children}
-    </div>
+      <div className="title">
+        {lead}
+        <div style={{ display: "grid", minWidth: 0 }}>
+          <h1>{title}</h1>
+          {sub && <div className="sub">{sub}</div>}
+        </div>
+      </div>
+      <div className="tools">{children}</div>
+    </header>
   );
 }
 
-export function Page({ title, back, actions, children, narrow = true }: { title: ReactNode; back?: string; actions?: ReactNode; children: ReactNode; narrow?: boolean }) {
+/** A screen: slim bar on top, then a centred column. */
+export function Page({ title, sub, back, actions, children, wide, heading }: { title: string; sub?: ReactNode; back?: string; actions?: ReactNode; children: ReactNode; wide?: boolean; heading?: ReactNode }) {
   return (
     <>
-      <TopBar title={title} back={back}>
+      <Bar title={title} sub={sub} back={back}>
         {actions}
-      </TopBar>
-      <div className={`page${narrow ? " narrow" : ""}`}>{children}</div>
+      </Bar>
+      <div className="page">
+        <div className={`page-in${wide ? " wide" : ""}`}>
+          {heading}
+          {children}
+        </div>
+      </div>
     </>
   );
 }
@@ -57,12 +74,12 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true">
-        <div className="row" style={{ marginBottom: 12 }}>
-          <h1 className="grow">{title}</h1>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
+    <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true">
+        <div className="sheet-head">
+          <h1>{title}</h1>
+          <button className="icon sm" onClick={onClose} aria-label="Close">
+            <X />
           </button>
         </div>
         {children}
@@ -76,7 +93,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="field">
       <span>{label}</span>
       {children}
-      {hint && <small className="muted">{hint}</small>}
+      {hint && <small>{hint}</small>}
     </label>
   );
 }
@@ -106,6 +123,17 @@ export function Loading({ error }: { error?: unknown }) {
   );
 }
 
+export function Empty({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <div className="glyph">{icon}</div>
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+      {action}
+    </div>
+  );
+}
+
 /** A button that runs an async action, shows a spinner meanwhile and toasts the error. */
 export function Act({ onClick, children, className = "btn", confirm, disabled, title }: { onClick: () => Promise<unknown> | unknown; children: ReactNode; className?: string; confirm?: string; disabled?: boolean; title?: string }) {
   const [busy, setBusy] = useState(false);
@@ -114,6 +142,7 @@ export function Act({ onClick, children, className = "btn", confirm, disabled, t
       type="button"
       className={className}
       title={title}
+      aria-label={title}
       disabled={busy || disabled}
       onClick={async () => {
         if (confirm && !window.confirm(confirm)) return;
@@ -147,13 +176,13 @@ export function ago(iso?: string | null): string {
   if (s < 3600) return `${Math.round(s / 60)}m`;
   if (s < 86400) return `${Math.round(s / 3600)}h`;
   if (s < 86400 * 7) return `${Math.round(s / 86400)}d`;
-  return new Date(t).toLocaleDateString();
+  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 export const usd = (n?: number | null) => (n == null ? "—" : n < 0.01 && n > 0 ? "<$0.01" : `$${n.toFixed(2)}`);
 
+const STATUS_TONE: Record<string, string> = { done: "ok", met: "ok", applied: "ok", allowed: "ok", active: "ok", failed: "bad", denied: "bad", budget: "bad", rejected: "bad", running: "ember", waiting: "warn", queued: "warn", pending: "warn", limit: "warn" };
 export function StatusPill({ status }: { status: string }) {
-  const tone = ["done", "met", "applied", "allowed", "active"].includes(status) ? "ok" : ["failed", "denied", "budget", "rejected"].includes(status) ? "bad" : ["running", "waiting", "queued", "pending"].includes(status) ? "warn" : "";
-  return <span className={`pill ${tone}`}>{status}</span>;
+  return <span className={`pill ${STATUS_TONE[status] ?? ""}`}>{status}</span>;
 }
 
 /** Read a file as base64 (without the data: prefix). */
@@ -178,4 +207,17 @@ export async function shrinkImage(file: File, max = 1568): Promise<{ data: strin
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), "image/jpeg", 0.85));
   return { data: await fileToBase64(blob), mediaType: "image/jpeg" };
+}
+
+/** True on a laptop-sized screen (the sidebar is showing). */
+export function useWide(): boolean {
+  const q = "(min-width: 821px)";
+  return useSyncExternalStore(
+    (f) => {
+      const m = matchMedia(q);
+      m.addEventListener("change", f);
+      return () => m.removeEventListener("change", f);
+    },
+    () => matchMedia(q).matches,
+  );
 }

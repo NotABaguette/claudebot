@@ -10,6 +10,8 @@ import type { BotTag, Entry, HubEvent, LaneEvent } from "../types.ts";
 
 export interface LiveStep {
   label: string;
+  /** The tool's name, for its icon. */
+  tool?: string;
   command?: boolean;
   output?: string;
   exit?: number | null;
@@ -53,16 +55,16 @@ export interface ChatState {
 const MAX_OUTPUT = 64_000;
 
 const TOOL_LABEL: Record<string, string> = {
-  save_page: "📄 Saved a page",
-  remember: "🧠 Remembered something",
-  load_skill: "📘 Loaded a skill",
-  propose_skill: "📘 Proposed a skill",
-  read_file: "📂 Read a file",
-  write_file: "✏️ Wrote a file",
-  edit_file: "✏️ Edited a file",
-  start_background_task: "☁️ Started a background run",
-  handoff: "↪️ Handed off",
-  web_search: "🔎 Searched the web",
+  save_page: "Saved a page to the library",
+  remember: "Remembered something",
+  load_skill: "Loaded a skill",
+  propose_skill: "Proposed a new skill",
+  read_file: "Read a file",
+  write_file: "Wrote a file",
+  edit_file: "Edited a file",
+  start_background_task: "Started a background run",
+  handoff: "Handed off",
+  web_search: "Searched the web",
 };
 export const toolLabel = (name: string) => TOOL_LABEL[name] ?? name;
 
@@ -263,7 +265,7 @@ class ChatStore {
         return;
       case "tool":
         if (e.name === "bash") return;
-        this.update(e.entryId, (it) => ({ ...it, steps: [...(it.steps ?? []), { label: toolLabel(e.name) }] }));
+        this.update(e.entryId, (it) => ({ ...it, steps: [...(it.steps ?? []), { label: toolLabel(e.name), tool: e.name }] }));
         return;
       case "turn_finished":
         this.update(e.entry.id, (it) => ({ ...it, entry: { ...e.entry, steps: e.entry.steps }, bot: e.bot, live: false, status: undefined, steps: it.steps?.map((s) => ({ ...s, running: false })) }));
@@ -285,7 +287,7 @@ class ChatStore {
         return;
       case "status": {
         if (d?.quiet) return;
-        const label: Record<string, string> = { done: "✅ Background run finished", failed: "❌ Background run failed", budget: "💸 Background run hit its budget", stopped: "⏹ Background run stopped", limit: "🔁 Loop reached its cap" };
+        const label: Record<string, string> = { done: "Background run finished", failed: "Background run failed", budget: "Background run hit its budget", stopped: "Background run stopped", limit: "Loop reached its cap" };
         if (label[d?.status]) note(label[d.status], { tone: "info", runId: d.runId, title: d.status });
         return;
       }
@@ -300,7 +302,7 @@ class ChatStore {
         if (d?.title || d?.text) note(d.title ? `${d.title}${d.body ? `\n${d.body}` : ""}` : String(d.text), { tone: "info", runId: d.runId });
         return;
       case "loop":
-        if (d?.loop && d.loop.phase !== "start") note(d.loop.phase === "plan" ? "🔁 Loop plan ready" : d.loop.achieved ? `🎯 Goal achieved after loop ${d.loop.n}` : `🔁 Loop ${d.loop.n}/${d.loop.maxLoops} reviewed`, { tone: "info", runId: d.runId });
+        if (d?.loop && d.loop.phase !== "start") note(d.loop.phase === "plan" ? "Loop plan ready" : d.loop.achieved ? `Goal achieved after loop ${d.loop.n}` : `Loop ${d.loop.n}/${d.loop.maxLoops} reviewed`, { tone: "info", runId: d.runId });
         return;
     }
   }

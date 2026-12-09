@@ -1,3 +1,4 @@
+import { ArrowUp, FileText, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { fileToBase64, shrinkImage, toast } from "./kit.tsx";
 
@@ -63,62 +64,64 @@ export function Composer({ onSend, onStop, running, disabled, placeholder, draft
         const a = await toAttachment(f);
         setFiles((cur) => (cur.length >= 5 ? (toast("At most 5 attachments"), cur) : [...cur, a]));
       } catch (e) {
-        toast(`⚠️ ${(e as Error).message}`);
+        toast((e as Error).message);
       }
     }
   };
 
   return (
     <div className="composer">
-      {!!files.length && (
-        <div className="files">
-          {files.map((f, i) => (
-            <span key={i}>
-              📎 {f.name}{" "}
-              <button className="icon-btn" style={{ fontSize: 12, padding: 0 }} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
-                ✕
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      {running && <div className="hint">A reply is in progress — what you send now waits its turn. {coarse ? "" : "Esc stops it."}</div>}
-      <div className="composer-inner">
-        <button className="icon-btn attach-btn" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files">
-          📎
-        </button>
-        <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.json,.csv,.ts,.js,.py,.go,.rs,.swift,.yaml,.yml,.toml,.sh,.sql,.html,.css" onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ""))} />
-        <textarea
-          ref={ta}
-          rows={1}
-          value={text}
-          placeholder={placeholder ?? "Message"}
-          onChange={(e) => setText(e.target.value)}
-          onPaste={(e) => {
-            const fs = Array.from(e.clipboardData.files);
-            if (fs.length) {
-              e.preventDefault();
-              void add(fs);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              send();
-            }
-          }}
-          enterKeyHint="send"
-          aria-label="Message"
-        />
-        {running && !text.trim() && !files.length && onStop ? (
-          <button className="send stop" onClick={onStop} aria-label="Stop" title="Stop">
-            ■
-          </button>
-        ) : (
-          <button className="send" onClick={send} disabled={disabled || (!text.trim() && !files.length)} aria-label="Send">
-            ↑
-          </button>
+      {running && <div className="hint">A reply is in progress. What you send now waits its turn.{coarse ? "" : " Esc stops it."}</div>}
+      <div className="composer-box">
+        {!!files.length && (
+          <div className="files">
+            {files.map((f, i) => (
+              <span key={i}>
+                <FileText style={{ width: 14, height: 14 }} /> {f.name}
+                <button className="icon sm" style={{ width: 22, height: 22 }} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
+                  <X />
+                </button>
+              </span>
+            ))}
+          </div>
         )}
+        <div className="composer-row">
+          <button className="icon" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach images, PDFs or text files">
+            <Paperclip />
+          </button>
+          <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.json,.csv,.ts,.js,.py,.go,.rs,.swift,.yaml,.yml,.toml,.sh,.sql,.html,.css" onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ""))} />
+          <textarea
+            ref={ta}
+            rows={1}
+            value={text}
+            placeholder={placeholder ?? "Message"}
+            onChange={(e) => setText(e.target.value)}
+            onPaste={(e) => {
+              const fs = Array.from(e.clipboardData.files);
+              if (fs.length) {
+                e.preventDefault();
+                void add(fs);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            enterKeyHint="send"
+            aria-label="Message"
+          />
+          {running && !text.trim() && !files.length && onStop ? (
+            <button className="send stop" onClick={onStop} aria-label="Stop" title="Stop">
+              <Square style={{ width: 14, height: 14, fill: "currentColor" }} />
+            </button>
+          ) : (
+            <button className="send" onClick={send} disabled={disabled || (!text.trim() && !files.length)} aria-label="Send">
+              <ArrowUp />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

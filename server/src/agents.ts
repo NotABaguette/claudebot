@@ -8,6 +8,7 @@ import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
 import { ingestCloudLearning, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
+import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES } from "./prompts.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
@@ -216,7 +217,7 @@ export function normalizeSdkMessage(m: SDKMessage, names: NameMaps): FeedItem[] 
     return items;
   }
   if (m.type === "result") {
-    const status = m.subtype === "success" ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
+    const status = m.subtype === "success" && !m.is_error ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
     return [{ id: `${m.uuid}-result`, kind: "status", status, at }];
   }
   return [];
@@ -498,7 +499,10 @@ export async function oneQuery(
   a: Active,
   budget: number,
   onSession?: (sessionId: string) => Promise<void>,
+  onApi = false,
 ): Promise<{ status: string; sessionId?: string; cost: number; finalText: string }> {
+  // the Claude plan first; the API key once the plan's usage runs out (see plan.ts)
+  const sub = onApi ? undefined : await planToken(ctx);
   const lead = setup.primaryBot;
   const mode = MODES[modeOf(lead.mode)];
   const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map() };
@@ -557,7 +561,7 @@ export async function oneQuery(
     env: { CLAUDE_CONFIG_DIR: configDir },
     spawnClaudeCodeProcess: (o) => {
       const file = o.command === ctx.agentBin || o.command.endsWith("/claude") ? ctx.runtime.agentBinary(ctx.agentBin) : o.command;
-      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir, ctx.env.CLAUDE_CODE_OAUTH_TOKEN) });
+      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir, sub) });
       child.stderr?.on("data", (d: Buffer) => process.env.FORGE_DEBUG && process.stderr.write(`[run ${runId}] ${d}`));
       o.signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
       return child as never;
@@ -568,9 +572,19 @@ export async function oneQuery(
   let status = "failed";
   let cost = 0;
   let finalText = "";
+  let planHit: { resetsAt?: number; why: string } | undefined;
   const q = runQuery({ prompt, options });
   try {
     for await (const m of q) {
+      if (sub && !planHit) {
+        if (m.type === "rate_limit_event" && m.rate_limit_info.status === "rejected") planHit = { resetsAt: resetMs(m.rate_limit_info.resetsAt), why: m.rate_limit_info.rateLimitType ?? "rate limit" };
+        else if (m.type === "assistant" && m.error === "rate_limit") planHit = { why: "rate_limit" };
+        else if (m.type === "result" && m.is_error) {
+          const text = "result" in m ? String(m.result ?? "") : (m.errors ?? []).join(" ");
+          const hit = isPlanLimitText(text);
+          if (hit) planHit = { ...hit, why: text };
+        }
+      }
       if ("session_id" in m && m.session_id && !sessionId) {
         sessionId = m.session_id;
         if (onSession) await onSession(sessionId);
@@ -578,20 +592,32 @@ export async function oneQuery(
       }
       for (const item of normalizeSdkMessage(m, names)) await emit(ctx, runId, item);
       if (m.type === "result") {
-        status = m.subtype === "success" ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
+        // a "success" that is_error is a turn that ended on an API error: its result is the error text
+        const ok = m.subtype === "success" && !m.is_error;
+        status = ok ? "done" : m.subtype === "error_max_budget_usd" ? "budget" : "failed";
         cost = m.total_cost_usd ?? 0;
-        if (m.subtype === "success") finalText = m.result ?? "";
+        if (ok) finalText = m.result ?? "";
         await ctx.db.prepare("UPDATE runs SET cost_usd = cost_usd + ? WHERE id = ?").bind(cost, runId).run();
         // on a subscription the gateway never sees these calls: record what Claude Code reports, as notional
-        if (ctx.env.CLAUDE_CODE_OAUTH_TOKEN) await ctx.meter.record({ source: runId.startsWith("loop_") ? "loop" : "run", runId, chatId: setup.chat.id }, mode.model, cost, true);
+        if (sub) await ctx.meter.record({ source: runId.startsWith("loop_") ? "loop" : "run", runId, chatId: setup.chat.id }, mode.model, cost, true);
       }
     }
   } finally {
     a.abort.signal.removeEventListener("abort", stopTurn);
     if (a.turn === turn) a.turn = undefined;
   }
+  if (planHit && status !== "done") {
+    await markPlanLimited(ctx, planHit.resetsAt, planHit.why);
+    if (ctx.env.ANTHROPIC_API_KEY && !a.abort.signal.aborted) {
+      await emit(ctx, runId, { id: newId("pln"), kind: "activity", bot: lead.name, text: "Claude plan limit reached. Continuing on the API key.", at: nowIso() });
+      const next = await oneQuery(ctx, runId, setup, box, token, sessionId ? PLAN_CONTINUE : prompt, sessionId ?? resume, a, Math.max(0.05, budget - cost), onSession, true);
+      return { ...next, cost: cost + next.cost, sessionId: next.sessionId ?? sessionId };
+    }
+  }
   return { status, sessionId, cost, finalText };
 }
+
+const PLAN_CONTINUE = "Your previous turn was cut off by a usage limit before you finished. Continue the task from where you left off.";
 
 /** Live run items as SSE for the app: replays what already happened, then follows. */
 export async function streamRun(ctx: Ctx, runId: string, signal?: AbortSignal): Promise<Response> {

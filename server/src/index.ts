@@ -9,6 +9,8 @@ import type { BotRecord, ChatRecord } from "./db.ts";
 import { getBot } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
+import { applyTeam, planTeam } from "./builder.ts";
+import { clearPlanLimit, planStatus } from "./plan.ts";
 import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, getPage, listPages } from "./chatlane.ts";
 import { serveWeb } from "./webapp.ts";
@@ -169,6 +171,7 @@ route("PUT", "/settings/subscription", async ({ req, ctx }) => {
   if (!/^sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,500}$/.test(t)) bad("that doesn't look like a token from `claude setup-token` (sk-ant-oat01-…)");
   saveEnvValue(configFile(ctx), "CLAUDE_CODE_OAUTH_TOKEN", t);
   ctx.env.CLAUDE_CODE_OAUTH_TOKEN = t;
+  await clearPlanLimit(ctx);
   await audit(ctx.db, { actor: "app", action: "settings.subscription.set" });
   return json(providerView(ctx));
 });
@@ -177,6 +180,15 @@ route("DELETE", "/settings/subscription", async ({ ctx }) => {
   ctx.env.CLAUDE_CODE_OAUTH_TOKEN = undefined;
   await audit(ctx.db, { actor: "app", action: "settings.subscription.remove" });
   return json(providerView(ctx));
+});
+
+/** Plan first, then the API key: what background runs use now, and until when the plan is out of usage. */
+route("GET", "/settings/plan", async ({ ctx }) => json(await planStatus(ctx)));
+/** Try the plan again before its reset time (say, after upgrading it). */
+route("DELETE", "/settings/plan/limit", async ({ ctx }) => {
+  await clearPlanLimit(ctx);
+  await audit(ctx.db, { actor: "app", action: "plan.retry" });
+  return json(await planStatus(ctx));
 });
 
 /** Model calls need the provider's key: say so plainly instead of sending a placeholder upstream. */
@@ -672,6 +684,13 @@ route("DELETE", "/chats/:id", async ({ ctx, params }) => {
   await audit(ctx.db, { actor: "app", action: "chat.delete", target: params.id });
   return json({ ok: true });
 });
+
+// ---- team builder: describe the need and the goal, get a team (builder.ts) ----
+route("POST", "/builder/plan", async ({ req, ctx }) => {
+  needKey(ctx);
+  return json(await planTeam(ctx, await readJson<{ need: string; goal?: string }>(req)));
+});
+route("POST", "/builder/apply", async ({ req, ctx }) => json(await applyTeam(ctx, await readJson(req))));
 
 // ---- a chat's conversation (the same thread Telegram uses), live ----
 route("GET", "/chats/:id/thread", async ({ ctx, params, url }) => {

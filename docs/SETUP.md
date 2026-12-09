@@ -351,7 +351,14 @@ It then opens full screen like an app. A home-screen app has its own storage, so
 **What it does**
 - **Chats and teams.** Replies stream in as they're written, with each command shown as a step (tap it to see the output). You can approve or deny commands, rate replies, edit a reply to teach the bot, and attach photos, PDFs and text files.
 - **The rest of the app:** background runs and loops (including steering them and marking results good or bad), the approvals inbox, goals, schedules, heartbeat, triggers, learning, the library, and the team machine (terminal, files, previews).
-- **Settings:** model provider and key, Claude subscription token, spend caps, the kill switch, Telegram, and audit log export.
+- **Settings:** model provider and key, Claude subscription token (and whether background work is on the plan or the API key right now), spend caps, the kill switch, Telegram, and audit log export.
+
+**Build a team.** Describe what you need, and what done looks like, in your own words (**Build a team** in the sidebar, or the Build tab on the iPhone).
+1. Forge designs the smallest team that can do it. It reuses bots you already have where their role fits, and drafts new bots for the gaps, each with a role, instructions, a thinking mode, machine access and web search. It picks one bot as the lead.
+2. You see the proposal before anything is saved: each bot's card says why it's on the team and whether it's yours or new. Rename the team, edit the goal, change any new bot, make a different bot the lead, remove bots or add your own, or ask for another team.
+3. **Create team** saves the new bots and the chat, and sends the first message if you leave that on.
+
+Your existing bots join as they are, with their memory and skills; edit them in Bots. Designing a team is one model call on your API key (`POST /builder/plan`); creating it (`POST /builder/apply`) makes no model calls.
 
 **Shared with Telegram.** A chat's conversation lives on the server, so the web app and Telegram show the same thread. Messages from both wait their turn in one queue. The iPhone app keeps its own chat history, as before.
 
@@ -447,12 +454,18 @@ Claude Code can run on your Claude Pro or Max plan instead of an API key:
 
 From the next run, background runs, loop workers and routines use your subscription: Claude Code inside the team machine signs in with `CLAUDE_CODE_OAUTH_TOKEN` and calls Anthropic directly, counting against your plan's usage limits. Remove the token to go back to the API key.
 
+**Plan first, then the API key.** With both a plan token and an API key set, background work uses the plan until its usage runs out.
+- A run that hits the plan's limit doesn't fail. It resumes the same session on the API key, through the server's gateway, and carries on from where it stopped.
+- Later runs go straight to the API key until the plan resets (the time Claude Code reports, or an hour if it doesn't say). The feed tells you once when this happens.
+- **Settings → Model** shows which one is in use and when the plan comes back. **Try the plan again** switches back early, say after you upgrade your plan.
+- Work on the API key counts against your spend caps, as usual. With no API key, a run that hits the plan's limit fails with Claude Code's message.
+
 What it doesn't cover:
 
 - **The app's chat, the Loop Master and the Coach** still use the model provider. They call the Messages API directly, and Anthropic documents subscription sign-in for Claude Code only, not for other apps built on the API or the SDK.
 - **It's for your own use.** Anthropic's terms let you use your own plan with Claude Code, and don't allow offering claude.ai sign-in to other people through your product. Don't share this server with others while the token is set.
 - **The token is visible inside the team machines**, unlike the API key, because Claude Code runs there. Anything a bot runs can read it. Revoke it from your claude.ai settings if a machine was compromised.
-- Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; a run that hits a limit fails with Claude Code's message.
+- Your plan's limits assume ordinary individual use. Long loops and many routines can hit them; then work moves to the API key, as described above.
 
 ## Background tasks from chat
 

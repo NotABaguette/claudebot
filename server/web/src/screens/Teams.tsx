@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Bot as BotIcon, ChevronRight, Crown, Globe, Hammer, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users } from "lucide-react";
+import { useState, type CSSProperties } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, newId, put } from "../api.ts";
 import { botMap, qc, useBots, useChats, useUnread } from "../queries.ts";
 import type { Bot, Chat, MachinePolicy, Mode } from "../types.ts";
-import { Act, Field, Loading, Page, Seg, ago, toast } from "../ui/kit.tsx";
+import { Avatar, AvatarStack, nameStyle } from "../ui/Avatar.tsx";
+import { Act, Empty, Field, Loading, Page, Seg, ago, toast } from "../ui/kit.tsx";
 
 export function ChatList() {
   const chats = useChats();
@@ -15,20 +17,27 @@ export function ChatList() {
     <Page
       title="Chats"
       actions={
-        <Link href="/new" className="btn small primary">
-          + New
+        <Link href="/new" className="icon" aria-label="New chat with bots you pick" title="New chat">
+          <Plus />
         </Link>
       }
     >
+      <Link href="/build" className="build-card">
+        <span className="ava lg" style={{ "--hue": "var(--ember)" } as CSSProperties}>
+          <Hammer style={{ width: 24, height: 24, color: "var(--ember)" }} />
+        </span>
+        <span className="main-col">
+          <b>Build a team</b>
+          <span className="muted small">Describe the work; Forge picks the bots.</span>
+        </span>
+        <ChevronRight />
+      </Link>
       {chats.isLoading || chats.error ? (
         <Loading error={chats.error} />
       ) : !chats.data?.length ? (
-        <div className="empty">
-          <p>No chats yet.</p>
-          <Link href="/new" className="btn primary">
-            Start a chat
-          </Link>
-        </div>
+        <Empty icon={<MessagesSquare />} title="No chats yet">
+          Build a team above, or tap + to pick bots yourself.
+        </Empty>
       ) : (
         <ChatRows chats={chats.data} map={map} unread={unread} />
       )}
@@ -41,40 +50,37 @@ export function ChatRows({ chats, map, unread, compact }: { chats: Chat[]; map: 
   const teams = chats.filter((c) => c.botIds.length > 1);
   const solo = chats.filter((c) => c.botIds.length <= 1);
   const row = (c: Chat) => {
-    const first = map.get(c.botIds[0] ?? "");
+    const members = c.botIds.map((b) => map.get(b));
     const active = loc === `/chats/${c.id}` || loc.startsWith(`/chats/${c.id}/`);
+    const isUnread = unread.has(c.id);
+    const snip = c.last ? `${c.last.botId ? `${map.get(c.last.botId)?.name ?? "Bot"}: ` : "You: "}${c.last.text}` : members.map((m) => m?.name).filter(Boolean).join(", ") || "No messages yet";
     return (
-      <Link key={c.id} href={`/chats/${c.id}`} className={`item${active ? " active" : ""}`} style={active ? { background: "var(--bg3)" } : undefined}>
-        <span className="emoji">{c.botIds.length > 1 ? "👥" : first?.emoji ?? "🤖"}</span>
-        <span className="grow">
-          <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-            <b className="grow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {c.title}
-            </b>
-            {c.telegram && <span title="Linked to Telegram">✈️</span>}
-            {!compact && <span className="muted small">{ago(c.last?.at ?? c.updatedAt)}</span>}
-          </div>
-          {!compact && <div className="sub">{c.last ? `${c.last.botId ? `${map.get(c.last.botId)?.name ?? "Bot"}: ` : "You: "}${c.last.text}` : c.botIds.map((b) => map.get(b)?.name).filter(Boolean).join(", ")}</div>}
+      <Link key={c.id} href={`/chats/${c.id}`} className={`chat-row${active ? " active" : ""}${isUnread ? " unread" : ""}`} aria-current={active ? "page" : undefined}>
+        {c.botIds.length > 1 ? <AvatarStack bots={members} size={compact ? "sm" : "md"} max={3} /> : <Avatar bot={members[0]} size={compact ? "sm" : "md"} />}
+        <span className="meta">
+          <span className="top">
+            <span className="name">{c.title}</span>
+            {c.telegram && <Send className="tg" aria-label="Linked to Telegram" />}
+            <span className="when">{ago(c.last?.at ?? c.updatedAt)}</span>
+          </span>
+          <span className="snip">{snip}</span>
         </span>
-        {c.busy && <span className="spinner" title="Working" />}
-        {unread.has(c.id) && <span className="dot" title="New" />}
+        {c.busy ? <span className="live-dot" title="Working" /> : isUnread ? <span className="unread-dot" title="New" /> : null}
       </Link>
     );
   };
   return (
-    <div className="stack">
+    <div className={compact ? "" : "chat-list"}>
       {!!teams.length && (
         <>
-          {!compact && <h3>Teams</h3>}
-          {compact && <div className="label">Teams</div>}
-          <div className={compact ? "" : "list"}>{teams.map(row)}</div>
+          <div className="rail-label">Teams</div>
+          {teams.map(row)}
         </>
       )}
       {!!solo.length && (
         <>
-          {!compact && <h3>Solo</h3>}
-          {compact && <div className="label">Solo</div>}
-          <div className={compact ? "" : "list"}>{solo.map(row)}</div>
+          <div className="rail-label">Solo</div>
+          {solo.map(row)}
         </>
       )}
     </div>
@@ -99,68 +105,90 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
   const [repo, setRepo] = useState(chat?.repo?.url ?? "");
   const [branch, setBranch] = useState(chat?.repo?.branch ?? "");
   const toggle = (b: string) => setBotIds(botIds.includes(b) ? botIds.filter((x) => x !== b) : [...botIds, b]);
+  const lead = botIds.includes(leadId) ? leadId : botIds[0];
   const save = async () => {
     if (!botIds.length) throw new Error("Pick at least one bot");
+    if (botIds.length > 5) throw new Error("A team can have at most 5 bots");
     const map = botMap(bots);
     const id = chat?.id ?? newId("chat");
     const t = title.trim() || (botIds.length === 1 ? map.get(botIds[0])!.name : "Team");
-    const lead = botIds.length > 1 ? (botIds.includes(leadId) ? leadId : botIds[0]) : undefined;
-    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: lead, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined });
+    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined });
     await qc.invalidateQueries({ queryKey: ["chats"] });
     await qc.invalidateQueries({ queryKey: ["chat", id] });
     nav(`/chats/${id}`);
   };
   return (
-    <Page title={chat ? "Team & bots" : "New chat"} back={chat ? `/chats/${chat.id}` : "/"}>
-      <div className="stack">
-        <Field label="Name">
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={botIds.length > 1 ? "e.g. Launch team" : "Optional"} />
-        </Field>
-        <div className="row">
-          <h2 className="grow">Bots</h2>
-          <Link href="/bots/new" className="btn small">
-            + New bot
-          </Link>
-        </div>
-        {!bots.length && <p className="muted">Create a bot first.</p>}
+    <Page
+      title={chat ? "Team settings" : "New chat"}
+      back={chat ? `/chats/${chat.id}` : "/"}
+      heading={
+        !chat && (
+          <div className="page-head">
+            <h1>Pick the bots</h1>
+            <Link href="/build" className="btn">
+              <Hammer /> Let Forge pick
+            </Link>
+          </div>
+        )
+      }
+    >
+      <Field label="Name">
+        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={botIds.length > 1 ? "e.g. Launch team" : "Optional"} />
+      </Field>
+      <div className="section-title">
+        <h2>
+          <Users /> Bots <span className="muted small" style={{ fontWeight: 450 }}>{botIds.length ? `${botIds.length} picked` : ""}</span>
+        </h2>
+        <Link href="/bots/new" className="btn sm">
+          <Plus /> New bot
+        </Link>
+      </div>
+      {!bots.length ? (
+        <Empty icon={<BotIcon />} title="No bots yet" action={<Link href="/bots/new" className="btn primary">Create a bot</Link>}>
+          A chat needs at least one bot. Or let the builder design a team for you.
+        </Empty>
+      ) : (
         <div className="list">
-          {bots.map((b) => (
-            <label key={b.id} className="item" style={{ cursor: "pointer" }}>
-              <input type="checkbox" checked={botIds.includes(b.id)} onChange={() => toggle(b.id)} />
-              <span className="emoji">{b.emoji ?? "🤖"}</span>
-              <span className="grow">
-                <b>{b.name}</b>
-                <div className="sub">{b.role}</div>
-              </span>
-              {botIds.length > 1 && botIds.includes(b.id) && (
-                <span className="check small" onClick={(e) => e.stopPropagation()}>
-                  <input type="radio" name="lead" checked={(leadId || botIds[0]) === b.id} onChange={() => setLeadId(b.id)} /> Lead
+          {bots.map((b) => {
+            const on = botIds.includes(b.id);
+            return (
+              <label key={b.id} className="item">
+                <input type="checkbox" className="switch" checked={on} onChange={() => toggle(b.id)} aria-label={`Include ${b.name}`} />
+                <Avatar bot={b} />
+                <span className="main-col">
+                  <span className="t">{b.name}</span>
+                  <span className="s">{b.role}</span>
                 </span>
-              )}
-              <Link href={`/bots/${b.id}`} className="btn small ghost" onClick={(e) => e.stopPropagation()}>
-                Edit
-              </Link>
-            </label>
-          ))}
+                {botIds.length > 1 && on && (
+                  <button type="button" className={`pill${lead === b.id ? " ember" : ""}`} style={{ border: "none", cursor: "pointer" }} onClick={(e) => (e.preventDefault(), setLeadId(b.id))} aria-pressed={lead === b.id}>
+                    <Crown /> {lead === b.id ? "Lead" : "Make lead"}
+                  </button>
+                )}
+                <Link href={`/bots/${b.id}`} className="icon sm" aria-label={`Edit ${b.name}`} onClick={(e) => e.stopPropagation()}>
+                  <Pencil />
+                </Link>
+              </label>
+            );
+          })}
         </div>
-        {botIds.length > 1 && (
-          <Field label="Team goal" hint="Every bot in this chat sees it.">
-            <textarea className="input" rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />
-          </Field>
-        )}
-        <Field label="Repository (optional)" hint="Cloned into the team machine's /workspace.">
-          <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/you/project" />
+      )}
+      {botIds.length > 1 && (
+        <Field label="Team goal" hint="Every bot in this chat sees it.">
+          <textarea className="input" rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />
         </Field>
-        {repo && (
-          <Field label="Branch">
-            <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main" />
-          </Field>
-        )}
-        <div className="row end">
-          <Act className="btn primary" onClick={save}>
-            {chat ? "Save" : "Create chat"}
-          </Act>
-        </div>
+      )}
+      <Field label="Repository (optional)" hint="Cloned into the team machine's /workspace.">
+        <input className="input" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/you/project" />
+      </Field>
+      {repo && (
+        <Field label="Branch">
+          <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main" />
+        </Field>
+      )}
+      <div className="row end">
+        <Act className="btn primary lg" onClick={save} disabled={!botIds.length}>
+          {chat ? "Save" : "Start chat"}
+        </Act>
       </div>
     </Page>
   );
@@ -174,38 +202,59 @@ export function BotList() {
     <Page
       title="Bots"
       back="/more"
-      actions={
-        <Link href="/bots/new" className="btn small primary">
-          + New
-        </Link>
+      heading={
+        <div className="page-head">
+          <h1>Bots</h1>
+          <Link href="/bots/new" className="btn primary">
+            <Plus /> New bot
+          </Link>
+        </div>
       }
     >
+      <p className="lead-text">Each bot keeps its own memory and skills, and can be on any number of teams.</p>
       {bots.isLoading ? (
         <Loading error={bots.error} />
+      ) : !bots.data?.length ? (
+        <Empty icon={<BotIcon />} title="No bots yet" action={<Link href="/build" className="btn primary"><Hammer /> Build a team</Link>}>
+          Create one by hand, or describe the work and let Forge draft the team.
+        </Empty>
       ) : (
-        <div className="list">
-          {bots.data?.map((b) => (
-            <Link key={b.id} href={`/bots/${b.id}`} className="item">
-              <span className="emoji">{b.emoji ?? "🤖"}</span>
-              <span className="grow">
-                <b>{b.name}</b>
-                <div className="sub">{b.role}</div>
+        <div className="bot-grid">
+          {bots.data.map((b) => (
+            <Link key={b.id} href={`/bots/${b.id}`} className="bot-card" style={nameStyle(b.id)}>
+              <Avatar bot={b} size="lg" />
+              <span className="main-col">
+                <span className="t who-name">{b.name}</span>
+                <span className="s">{b.role}</span>
               </span>
-              <span className="pill">{b.mode ?? "build"}</span>
+              <span className="tags">
+                <span className="pill">{MODE_LABEL[b.mode ?? "build"]}</span>
+                {b.webSearch && (
+                  <span className="pill">
+                    <Globe /> Web
+                  </span>
+                )}
+                {b.machine === "off" ? null : (
+                  <span className="pill">
+                    <TerminalSquare /> {b.machine === "free" ? "Runs freely" : "Asks first"}
+                  </span>
+                )}
+              </span>
             </Link>
           ))}
-          {!bots.data?.length && <div className="empty">No bots yet.</div>}
         </div>
       )}
     </Page>
   );
 }
 
+const MODE_LABEL: Record<Mode, string> = { fast: "Fast", build: "Build", deep: "Deep" };
+
 export function BotEditor({ id }: { id?: string }) {
   const bots = useBots();
   if (bots.isLoading) return <Loading />;
   const bot = id ? bots.data?.find((b) => b.id === id) : undefined;
-  if (id && !bot) return <Loading error={new Error("No such bot")} />;
+  if (id && !bot) return <Empty icon={<BotIcon />} title="This bot is gone" action={<Link href="/bots" className="btn">All bots</Link>}>It may have been deleted on another device.</Empty>;
   return <BotForm key={id ?? "new"} bot={bot} />;
 }
 
@@ -225,37 +274,52 @@ function BotForm({ bot }: { bot?: Bot }) {
     await put(`/bots/${enc(b.id)}`, { ...b, name: b.name.trim(), role: b.role.trim(), updatedAt: undefined });
     await qc.invalidateQueries({ queryKey: ["bots"] });
     toast("Saved");
-    if (!bot) nav("/new");
+    if (!bot) nav("/bots");
   };
   return (
-    <Page title={bot ? `${bot.emoji ?? "🤖"} ${bot.name}` : "New bot"} back={bot ? "/bots" : "/new"}>
-      <div className="stack">
-        {!bot && (
-          <div className="row">
-            {ROLES.map((r) => (
-              <button key={r.name} className="btn small" onClick={() => set({ emoji: r.emoji, name: r.name, role: r.role })}>
-                {r.emoji} {r.name}
-              </button>
-            ))}
+    <Page
+      title={bot ? bot.name : "New bot"}
+      back="/bots"
+      heading={
+        <div className="bot-hero" style={nameStyle(b.id)}>
+          <Avatar bot={b} size="xl" />
+          <div style={{ display: "grid", gap: 4 }}>
+            <h1 className="who-name">{b.name || "New bot"}</h1>
+            <span className="muted">{b.role || "Give it a role below."}</span>
           </div>
-        )}
-        <div className="row" style={{ alignItems: "flex-end" }}>
+        </div>
+      }
+    >
+      {!bot && (
+        <div className="examples">
+          {ROLES.map((r) => (
+            <button key={r.name} type="button" className="chip" onClick={() => set({ emoji: r.emoji, name: r.name, role: r.role })}>
+              {r.emoji} {r.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="card stack">
+        <div className="row" style={{ alignItems: "flex-end", flexWrap: "nowrap" }}>
           <Field label="Emoji">
-            <input className="input" style={{ width: 64, textAlign: "center" }} value={b.emoji ?? ""} onChange={(e) => set({ emoji: e.target.value.slice(0, 4) })} />
+            <input className="input" style={{ width: 64, textAlign: "center", fontSize: 20 }} value={b.emoji ?? ""} onChange={(e) => set({ emoji: e.target.value.slice(0, 8) })} />
           </Field>
           <div className="grow">
             <Field label="Name">
-              <input className="input" value={b.name} onChange={(e) => set({ name: e.target.value })} />
+              <input className="input" value={b.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} />
             </Field>
           </div>
         </div>
         <Field label="Role">
-          <input className="input" value={b.role} onChange={(e) => set({ role: e.target.value })} placeholder="What this bot does" />
+          <input className="input" value={b.role} onChange={(e) => set({ role: e.target.value })} placeholder="One line: what this bot does" />
         </Field>
-        <Field label="Personality & instructions">
-          <textarea className="input" rows={5} value={b.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value })} />
+        <Field label="Personality and instructions" hint="How it works, what it owns, and when it should ask you.">
+          <textarea className="input" rows={6} value={b.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value })} />
         </Field>
-        <Field label="Thinking">
+      </div>
+      <div className="card stack">
+        <h2>How it works</h2>
+        <Field label="Thinking" hint="Fast for quick answers, Build for most work, Deep for hard problems.">
           <Seg<Mode> value={b.mode ?? "build"} onChange={(mode) => set({ mode })} options={[{ value: "fast", label: "Fast" }, { value: "build", label: "Build" }, { value: "deep", label: "Deep" }]} />
         </Field>
         <Field label="Team machine">
@@ -267,43 +331,50 @@ function BotForm({ bot }: { bot?: Bot }) {
           </select>
         </Field>
         <label className="check">
-          <input type="checkbox" checked={b.webSearch ?? false} onChange={(e) => set({ webSearch: e.target.checked })} /> Web search
+          <input type="checkbox" className="switch" checked={b.webSearch ?? false} onChange={(e) => set({ webSearch: e.target.checked })} /> Search the web
         </label>
-        <div className="row">
-          <Field label="Learns memories">
-            <select className="input" value={b.learning?.memory ?? "auto"} onChange={(e) => set({ learning: { ...b.learning, memory: e.target.value as "auto" } })}>
-              <option value="auto">Automatically</option>
-              <option value="ask">Ask me</option>
-              <option value="off">Off</option>
-            </select>
-          </Field>
-          <Field label="Learns skills">
-            <select className="input" value={b.learning?.skills ?? "ask"} onChange={(e) => set({ learning: { ...b.learning, skills: e.target.value as "auto" } })}>
-              <option value="auto">Automatically</option>
-              <option value="ask">Ask me</option>
-              <option value="off">Off</option>
-            </select>
-          </Field>
+      </div>
+      <div className="card stack">
+        <h2>Learning</h2>
+        <div className="row" style={{ gap: 14 }}>
+          <div className="grow">
+            <Field label="New memories">
+              <select className="input" value={b.learning?.memory ?? "auto"} onChange={(e) => set({ learning: { ...b.learning, memory: e.target.value as "auto" } })}>
+                <option value="auto">Keep automatically</option>
+                <option value="ask">Ask me first</option>
+                <option value="off">Off</option>
+              </select>
+            </Field>
+          </div>
+          <div className="grow">
+            <Field label="New skills">
+              <select className="input" value={b.learning?.skills ?? "ask"} onChange={(e) => set({ learning: { ...b.learning, skills: e.target.value as "auto" } })}>
+                <option value="auto">Keep automatically</option>
+                <option value="ask">Ask me first</option>
+                <option value="off">Off</option>
+              </select>
+            </Field>
+          </div>
         </div>
-        <div className="row">
-          {bot && (
-            <Act
-              className="btn danger"
-              confirm={`Delete ${bot.name}?`}
-              onClick={async () => {
-                await del(`/bots/${enc(bot.id)}`);
-                await qc.invalidateQueries({ queryKey: ["bots"] });
-                nav("/bots");
-              }}
-            >
-              Delete
-            </Act>
-          )}
-          <span className="grow" />
-          <Act className="btn primary" onClick={save}>
-            Save
+      </div>
+      <div className="row">
+        {bot && (
+          <Act
+            className="btn danger"
+            confirm={`Delete ${bot.name}? Its memory and skills go with it.`}
+            onClick={async () => {
+              await del(`/bots/${enc(bot.id)}`);
+              await qc.invalidateQueries({ queryKey: ["bots"] });
+              nav("/bots");
+            }}
+          >
+            <Trash2 /> Delete
           </Act>
-        </div>
+        )}
+        <span className="grow" />
+        <Act className="btn primary lg" onClick={save}>
+          {bot ? "Save changes" : "Create bot"}
+        </Act>
       </div>
     </Page>
   );

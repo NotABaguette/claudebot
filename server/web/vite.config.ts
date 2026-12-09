@@ -16,6 +16,8 @@ export default defineConfig({
     sourcemap: false,
     target: "es2022",
     chunkSizeWarningLimit: 900,
+    // The CSP allows fonts and images from this origin only, so never inline them as data: URLs.
+    assetsInlineLimit: 0,
   },
   server: {
     proxy: Object.fromEntries(proxied.map((p) => [p, { target: api, changeOrigin: false, ws: p === "/chats" }])),

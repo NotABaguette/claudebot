@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { Clock, Copy, HeartPulse, Pause, Play, Plus, RotateCw, Target, Trash2, Webhook, Zap } from "lucide-react";
 import { useState } from "react";
 import { del, enc, get, patch, post, put, timeZone } from "../api.ts";
 import { qc } from "../queries.ts";
 import type { Goal, Routine, Trigger } from "../types.ts";
-import { Act, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast } from "../ui/kit.tsx";
+import { Act, Empty, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, toastError } from "../ui/kit.tsx";
 
 // ---------- schedules, heartbeat, triggers ----------
 
 export function Automations({ chatId }: { chatId: string }) {
   return (
-    <Page title="Automations" back={`/chats/${chatId}`}>
+    <Page title="Automations" back={`/chats/${chatId}`} heading={<p className="lead-text">Ways this team works without you asking: a regular check-in, scheduled jobs, and web addresses other services can call.</p>}>
       <Heartbeat chatId={chatId} />
       <Schedules chatId={chatId} />
       <Triggers chatId={chatId} />
@@ -31,37 +32,42 @@ function Schedules({ chatId }: { chatId: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ["routines", chatId] });
   return (
     <>
-      <div className="row">
-        <h2 className="grow">⏰ Schedules</h2>
-        <button className="btn small" onClick={() => setAdd(true)}>
-          + Add
+      <div className="section-title">
+        <h2>
+          <Clock /> Schedules
+        </h2>
+        <button className="btn sm" onClick={() => setAdd(true)}>
+          <Plus /> Add
         </button>
       </div>
       {q.isLoading ? (
         <Loading error={q.error} />
       ) : !list.length ? (
-        <p className="muted">Nothing scheduled. Bots can also schedule their own follow-ups.</p>
+        <p className="muted small" style={{ margin: 0 }}>Nothing scheduled yet. Bots can also schedule their own follow-ups.</p>
       ) : (
         <div className="list">
           {list.map((r) => (
-            <div key={r.id} className="item">
-              <span className="grow">
-                <b>{r.name}</b>
-                <div className="sub">
-                  {r.run_at ? `once, ${new Date(r.run_at).toLocaleString()}` : r.cron} · by {r.created_by === "user" ? "you" : r.created_by}
+            <div key={r.id} className="item wrap">
+              <span className="main-col">
+                <span className="t">
+                  {r.name} {r.paused ? <span className="pill">Paused</span> : null}
+                </span>
+                <span className="s">
+                  {r.run_at ? `Once, ${new Date(r.run_at).toLocaleString()}` : <span className="mono">{r.cron}</span>} · by {r.created_by === "user" ? "you" : r.created_by === "agent" ? "a bot" : r.created_by}
                   {r.upcoming?.[0] && !r.paused ? ` · next ${ago(r.upcoming[0])}` : ""}
-                </div>
+                </span>
               </span>
-              {r.paused ? <span className="pill">paused</span> : null}
-              <Act className="btn small" onClick={() => post(`/routines/${enc(r.id)}/run`).then(() => toast("Started"))}>
-                Run now
-              </Act>
-              <Act className="btn small" onClick={() => patch(`/routines/${enc(r.id)}`, { paused: !r.paused }).then(refresh)}>
-                {r.paused ? "Resume" : "Pause"}
-              </Act>
-              <Act className="btn small danger" confirm={`Delete "${r.name}"?`} onClick={() => del(`/routines/${enc(r.id)}`).then(refresh)}>
-                ✕
-              </Act>
+              <span className="acts">
+                <Act className="btn sm" onClick={() => post(`/routines/${enc(r.id)}/run`).then(() => toast("Started"))}>
+                  <Play /> Run now
+                </Act>
+                <Act className="icon sm" title={r.paused ? "Resume" : "Pause"} onClick={() => patch(`/routines/${enc(r.id)}`, { paused: !r.paused }).then(refresh)}>
+                  {r.paused ? <Play /> : <Pause />}
+                </Act>
+                <Act className="icon sm" title="Delete" confirm={`Delete "${r.name}"?`} onClick={() => del(`/routines/${enc(r.id)}`).then(refresh)}>
+                  <Trash2 />
+                </Act>
+              </span>
             </div>
           ))}
         </div>
@@ -85,9 +91,9 @@ function AddSchedule({ chatId, onClose }: { chatId: string; onClose: () => void 
         <Field label="What should the team do?">
           <textarea className="input" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
         </Field>
-        <div className="row">
+        <div className="examples">
           {CRON_PRESETS.map((p) => (
-            <button key={p.cron} className={`btn small${cron === p.cron ? " primary" : ""}`} onClick={() => setCron(p.cron)}>
+            <button key={p.cron} type="button" className="chip" aria-pressed={cron === p.cron} style={cron === p.cron ? { borderColor: "var(--ember)", background: "var(--ember-soft)" } : undefined} onClick={() => setCron(p.cron)}>
               {p.label}
             </button>
           ))}
@@ -96,7 +102,7 @@ function AddSchedule({ chatId, onClose }: { chatId: string; onClose: () => void 
           <input className="input mono" value={cron} onChange={(e) => setCron(e.target.value)} />
         </Field>
         <label className="check">
-          <input type="checkbox" checked={cont} onChange={(e) => setCont(e.target.checked)} /> Remember the previous run
+          <input type="checkbox" className="switch" checked={cont} onChange={(e) => setCont(e.target.checked)} /> Remember the previous run
         </label>
         <div className="row end">
           <Act
@@ -126,18 +132,22 @@ function Heartbeat({ chatId }: { chatId: string }) {
   };
   return (
     <>
-      <h2>💓 Heartbeat</h2>
+      <div className="section-title">
+        <h2>
+          <HeartPulse /> Heartbeat
+        </h2>
+      </div>
       <div className="card stack">
         <div className="muted small">The team checks in on its own, works through its checklist, and stays quiet when nothing needs doing.</div>
         <div className="row">
-          <Seg value={h.every} onChange={(every) => void set({ every }).catch((e) => toast(`⚠️ ${e.message}`))} options={[{ value: "off", label: "Off" }, { value: "30m", label: "30m" }, { value: "1h", label: "1h" }, { value: "4h", label: "4h" }]} />
+          <Seg value={h.every} onChange={(every) => void set({ every }).catch(toastError)} options={[{ value: "off", label: "Off" }, { value: "30m", label: "30m" }, { value: "1h", label: "1h" }, { value: "4h", label: "4h" }]} />
           {h.every !== "off" && (
             <label className="check small">
-              <input type="checkbox" checked={h.activeStart != null} onChange={(e) => void set(e.target.checked ? { activeStart: 8, activeEnd: 22 } : { activeStart: null, activeEnd: null })} /> Only 8:00–22:00
+              <input type="checkbox" className="switch" checked={h.activeStart != null} onChange={(e) => void set(e.target.checked ? { activeStart: 8, activeEnd: 22 } : { activeStart: null, activeEnd: null })} /> Only 8:00–22:00
             </label>
           )}
           <span className="grow" />
-          <button className="btn small" onClick={() => setEdit(true)}>
+          <button className="btn sm" onClick={() => setEdit(true)}>
             Edit checklist
           </button>
         </div>
@@ -189,38 +199,43 @@ function Triggers({ chatId }: { chatId: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ["triggers"] });
   return (
     <>
-      <div className="row">
-        <h2 className="grow">⚡️ Triggers</h2>
-        <button className="btn small" onClick={() => setAdd(true)}>
-          + Add
+      <div className="section-title">
+        <h2>
+          <Webhook /> Triggers
+        </h2>
+        <button className="btn sm" onClick={() => setAdd(true)}>
+          <Plus /> Add
         </button>
       </div>
       {!list.length ? (
-        <p className="muted">A trigger is a web address that starts a run when something calls it (GitHub, a form, a script).</p>
+        <p className="muted small" style={{ margin: 0 }}>A trigger is a web address that starts a run when something calls it: GitHub, a form, a script.</p>
       ) : (
         <div className="list">
           {list.map((t) => (
-            <div key={t.id} className="item">
-              <span className="grow">
-                <b>{t.name}</b>
-                <div className="sub mono">{t.url}</div>
-                <div className="sub">
-                  {t.kind} · {t.recent} in the last day
-                </div>
+            <div key={t.id} className="item wrap">
+              <span className="main-col">
+                <span className="t">
+                  {t.name} {!t.enabled && <span className="pill">Paused</span>}
+                </span>
+                <span className="s mono">{t.url}</span>
+                <span className="s">
+                  {t.kind === "github" ? "GitHub" : "Any service"} · {t.recent} in the last day
+                </span>
               </span>
-              {!t.enabled && <span className="pill">paused</span>}
-              <Act className="btn small" onClick={() => post(`/triggers/${enc(t.id)}/test`).then(() => toast("Test event sent"))}>
-                Test
-              </Act>
-              <Act className="btn small" onClick={() => patch(`/triggers/${enc(t.id)}`, { enabled: !t.enabled }).then(refresh)}>
-                {t.enabled ? "Pause" : "Resume"}
-              </Act>
-              <Act className="btn small" confirm="Make a new secret? The old one stops working." onClick={async () => setSecret({ url: t.url, secret: (await post<{ secret: string }>(`/triggers/${enc(t.id)}/rotate`)).secret })}>
-                New secret
-              </Act>
-              <Act className="btn small danger" confirm={`Delete "${t.name}"?`} onClick={() => del(`/triggers/${enc(t.id)}`).then(refresh)}>
-                ✕
-              </Act>
+              <span className="acts">
+                <Act className="btn sm" onClick={() => post(`/triggers/${enc(t.id)}/test`).then(() => toast("Test event sent"))}>
+                  <Zap /> Test
+                </Act>
+                <Act className="icon sm" title={t.enabled ? "Pause" : "Resume"} onClick={() => patch(`/triggers/${enc(t.id)}`, { enabled: !t.enabled }).then(refresh)}>
+                  {t.enabled ? <Pause /> : <Play />}
+                </Act>
+                <Act className="icon sm" title="New secret" confirm="Make a new secret? The old one stops working." onClick={async () => setSecret({ url: t.url, secret: (await post<{ secret: string }>(`/triggers/${enc(t.id)}/rotate`)).secret })}>
+                  <RotateCw />
+                </Act>
+                <Act className="icon sm" title="Delete" confirm={`Delete "${t.name}"?`} onClick={() => del(`/triggers/${enc(t.id)}`).then(refresh)}>
+                  <Trash2 />
+                </Act>
+              </span>
             </div>
           ))}
         </div>
@@ -249,7 +264,7 @@ function Triggers({ chatId }: { chatId: string }) {
             </Field>
             <div className="row end">
               <button className="btn" onClick={() => navigator.clipboard?.writeText(secret.secret).then(() => toast("Copied"))}>
-                Copy secret
+                <Copy /> Copy secret
               </button>
               <button className="btn primary" onClick={() => setSecret(null)}>
                 Done
@@ -311,23 +326,26 @@ export function Goals({ chatId }: { chatId: string }) {
       title="Goals"
       back={`/chats/${chatId}`}
       actions={
-        <button className="btn small primary" onClick={() => setAdd(true)}>
-          + Goal
+        <button className="btn sm primary" onClick={() => setAdd(true)}>
+          <Plus /> New goal
         </button>
       }
     >
       {q.isLoading ? (
         <Loading error={q.error} />
       ) : !q.data?.length ? (
-        <div className="empty">A goal is an outcome with a number the team measures and keeps improving.</div>
+        <Empty icon={<Target />} title="No goals yet" action={<button className="btn primary" onClick={() => setAdd(true)}><Plus /> Set a goal</button>}>
+          A goal is an outcome with a number the team measures, reviews on a schedule and keeps improving.
+        </Empty>
       ) : (
         <div className="stack">
           {q.data.map((g) => (
             <div key={g.id} className="card stack">
               <div className="row">
-                <b className="grow">🎯 {g.title}</b>
+                <h2 className="grow">{g.title}</h2>
                 <StatusPill status={g.status} />
               </div>
+              <GoalMeter g={g} />
               <div className="small">
                 {g.metric}: <b>{g.value ?? "—"}</b>
                 {g.unit ? ` ${g.unit}` : ""}
@@ -341,16 +359,16 @@ export function Goals({ chatId }: { chatId: string }) {
               </div>
               {g.outcome && <div className="muted small">{g.outcome}</div>}
               <div className="row">
-                <Act className="btn small" onClick={() => post(`/goals/${enc(g.id)}/review`).then(() => toast("Review started"))}>
+                <Act className="btn sm" onClick={() => post(`/goals/${enc(g.id)}/review`).then(() => toast("Review started"))}>
                   Review now
                 </Act>
-                <Act className="btn small" onClick={() => patch(`/goals/${enc(g.id)}`, { status: g.status === "paused" ? "active" : "paused" }).then(refresh)}>
+                <Act className="btn sm" onClick={() => patch(`/goals/${enc(g.id)}`, { status: g.status === "paused" ? "active" : "paused" }).then(refresh)}>
                   {g.status === "paused" ? "Resume" : "Pause"}
                 </Act>
-                <Act className="btn small danger" confirm="Archive this goal?" onClick={() => patch(`/goals/${enc(g.id)}`, { status: "archived" }).then(refresh)}>
+                <Act className="btn sm danger" confirm="Archive this goal?" onClick={() => patch(`/goals/${enc(g.id)}`, { status: "archived" }).then(refresh)}>
                   Archive
                 </Act>
-                <button className="btn small ghost" onClick={() => setOpen(open === g.id ? null : g.id)}>
+                <button className="btn sm ghost" onClick={() => setOpen(open === g.id ? null : g.id)}>
                   History ({g.history.length})
                 </button>
               </div>
@@ -423,5 +441,17 @@ function AddGoal({ chatId, onClose }: { chatId: string; onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+function GoalMeter({ g }: { g: Goal }) {
+  if (g.target == null || g.value == null || !g.history.length) return null;
+  const first = g.history[0]?.value ?? 0;
+  const span = g.target - first;
+  const pct = span === 0 ? 100 : Math.max(0, Math.min(100, ((g.value - first) / span) * 100));
+  return (
+    <div className={`meter${g.status === "met" ? "" : " hot"}`} aria-label={`${Math.round(pct)}% of the way to the target`}>
+      <div style={{ width: `${pct}%` }} />
+    </div>
   );
 }

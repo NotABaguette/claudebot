@@ -1,22 +1,59 @@
-import { useState } from "react";
+import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, Paperclip, Pencil, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { enc, post } from "../api.ts";
 import type { Item, LiveApproval, LiveStep } from "../lane/store.ts";
 import { chatStore } from "../lane/store.ts";
 import type { Bot, Entry } from "../types.ts";
-import { Act, Modal, ago, toast, toastError } from "../ui/kit.tsx";
+import { Avatar, nameStyle } from "../ui/Avatar.tsx";
+import { Act, Modal, Spinner, ago, toast, toastError } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
+
+const TOOL_ICON: Record<string, ReactNode> = {
+  save_page: <BookOpen />,
+  remember: <Brain />,
+  load_skill: <Sparkles />,
+  propose_skill: <Sparkles />,
+  read_file: <FileText />,
+  write_file: <FilePen />,
+  edit_file: <FilePen />,
+  start_background_task: <Cloud />,
+  handoff: <ArrowRight />,
+  web_search: <Globe />,
+};
+
+function stepIcon(step: LiveStep): ReactNode {
+  if (step.command || step.label.startsWith("$")) return <SquareTerminal />;
+  if (step.tool && TOOL_ICON[step.tool]) return TOOL_ICON[step.tool];
+  return <Wrench />;
+}
+
+/** Saved steps from older turns may carry an emoji in front; the icon says it now. */
+const cleanLabel = (l: string) => l.replace(/^[\p{Extended_Pictographic}️‍\s]+(?=\S)/u, "");
 
 export function StepRow({ step }: { step: LiveStep }) {
   const [open, setOpen] = useState(false);
-  const badge = step.running ? <span className="spinner" /> : step.exit === undefined || step.exit === null ? null : step.exit === 0 ? <span className="pill ok">exit 0</span> : <span className="pill bad">exit {step.exit}</span>;
-  if (!step.command && step.output === undefined) return <span className="chip">{step.label}</span>;
+  const isCmd = step.command || step.label.startsWith("$");
+  const label = isCmd ? step.label.replace(/^\$\s*/, "") : cleanLabel(step.label);
+  const end = step.running ? <Spinner /> : step.exit == null ? null : step.exit === 0 ? <Check className="exit-ok" aria-label="exit 0" /> : <span className="exit-bad">exit {step.exit}</span>;
+  const expandable = isCmd && (step.output !== undefined || step.running);
+  if (!expandable) {
+    return (
+      <div className="step">
+        <div className="head">
+          {stepIcon(step)}
+          <span className={`lbl${isCmd ? "" : " plain"}`}>{label}</span>
+          {end}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="step">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="muted">{open ? "▾" : "▸"}</span>
-        <span className="lbl">{step.label}</span>
-        {badge}
+        {open ? <ChevronDown /> : <ChevronRight />}
+        <span className="lbl">{label}</span>
+        {end}
       </button>
       {open && <pre>{step.output || (step.running ? "…" : "(no output kept)")}</pre>}
     </div>
@@ -35,19 +72,23 @@ export function ApprovalCard({ chatId, a }: { chatId: string; a: LiveApproval })
   };
   return (
     <div className="approval">
-      <div className="small">⚠️ Wants to run{a.reason ? ` — ${a.reason}` : ""}</div>
+      <div className="q">
+        <ShieldAlert /> Allow this?{a.reason ? <span className="muted" style={{ fontWeight: 450 }}> {a.reason}</span> : null}
+      </div>
       <pre>{a.command}</pre>
       {a.state === "pending" ? (
         <div className="row">
-          <Act className="btn small primary" onClick={() => decide(true)}>
+          <Act className="btn sm dark" onClick={() => decide(true)}>
             Allow
           </Act>
-          <Act className="btn small danger" onClick={() => decide(false)}>
+          <Act className="btn sm" onClick={() => decide(false)}>
             Deny
           </Act>
         </div>
       ) : (
-        <span className={`pill ${a.state === "allowed" ? "ok" : "bad"}`}>{a.state === "error" ? a.error ?? "error" : a.state}</span>
+        <span className={`pill ${a.state === "allowed" ? "ok" : "bad"}`} style={{ justifySelf: "start" }}>
+          {a.state === "error" ? a.error ?? "Error" : a.state === "allowed" ? "Allowed" : "Denied"}
+        </span>
       )}
     </div>
   );
@@ -71,7 +112,7 @@ export function TeachEdit({ chatId, entry, onClose }: { chatId: string; entry: E
             disabled={text.trim() === entry.text.trim() || !text.trim()}
             onClick={async () => {
               await post("/feedback/edit", { chatId, botId: entry.botId, before: entry.text, after: text });
-              toast("Thanks — the bot will learn from this.");
+              toast("Thanks. The bot will learn from this.");
               onClose();
             }}
           >
@@ -97,71 +138,86 @@ function Rate({ chatId, entry }: { chatId: string; entry: Entry }) {
   };
   return (
     <div className={`actions${rating ? " on" : ""}`}>
-      <button className={rating === 1 ? "on" : ""} onClick={() => rate(1)} title="Good reply">
-        👍
+      <button className={`icon sm${rating === 1 ? " on" : ""}`} onClick={() => rate(1)} title="Good reply" aria-label="Good reply" aria-pressed={rating === 1}>
+        <ThumbsUp />
       </button>
-      <button className={rating === -1 ? "on" : ""} onClick={() => rate(-1)} title="Bad reply">
-        👎
+      <button className={`icon sm${rating === -1 ? " on" : ""}`} onClick={() => rate(-1)} title="Bad reply" aria-label="Bad reply" aria-pressed={rating === -1}>
+        <ThumbsDown />
       </button>
-      <button onClick={() => setTeach(true)} title="Edit to teach">
-        ✏️
+      <button className="icon sm" onClick={() => setTeach(true)} title="Edit to teach" aria-label="Edit to teach">
+        <Pencil />
       </button>
-      <button onClick={() => navigator.clipboard?.writeText(entry.text).then(() => toast("Copied"))} title="Copy">
-        ⧉
+      <button className="icon sm" onClick={() => navigator.clipboard?.writeText(entry.text).then(() => toast("Copied"))} title="Copy" aria-label="Copy">
+        <Copy />
       </button>
       {teach && <TeachEdit chatId={chatId} entry={entry} onClose={() => setTeach(false)} />}
     </div>
   );
 }
 
+function RunLink({ runId, children = "Open run" }: { runId?: string; children?: ReactNode }) {
+  return runId ? <Link href={`/runs/${runId}`}>{children}</Link> : null;
+}
+
 export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; bots: Map<string, Bot> }) {
   const e = item.entry;
   if (item.system) {
-    const cls = `note${item.system.tone === "error" ? " error" : ""}`;
     if (item.system.tone === "cloud") {
+      const bot = [...bots.values()].find((b) => b.name === item.bot?.name);
       return (
-        <div className="msg">
-          <div className="avatar">☁️</div>
-          <div className="body cloud">
-            <div className="who">
-              {item.bot?.name ?? "Background run"} <span className="time">{ago(e.at)}</span>
-              {e.runId && (
-                <Link href={`/runs/${e.runId}`} className="small">
-                  open run
-                </Link>
-              )}
+        <div className="msg cloud-msg">
+          {bot ? <Avatar bot={bot} /> : <span className="ava"><Cloud style={{ width: 18, height: 18 }} /></span>}
+          <div className="body">
+            <div className="who" style={nameStyle(bot?.id)}>
+              <span className="who-name">{item.bot?.name ?? "Background run"}</span>
+              <span className="pill" style={{ height: 19, fontFamily: "var(--text)" }}>
+                <Cloud /> background
+              </span>
+              <span className="time">{ago(e.at)}</span>
             </div>
-            <Markdown text={e.text} />
+            <div className="text">
+              <Markdown text={e.text} />
+            </div>
+            <span className="small">
+              <RunLink runId={e.runId}>See what it did</RunLink>
+            </span>
           </div>
         </div>
       );
     }
     return (
-      <div className={cls}>
-        {e.text}
-        {e.runId && (
-          <>
-            {" · "}
-            <Link href={`/runs/${e.runId}`}>open</Link>
-          </>
-        )}
+      <>
+        <div className={`notice${item.system.tone === "error" ? " error" : ""}`}>
+          {item.system.tone === "error" ? <TriangleAlert /> : item.system.approval ? <ShieldAlert /> : e.runId ? <Cloud /> : <Info />}
+          <span>
+            {e.text}
+            {e.runId && !item.system.approval && (
+              <>
+                {" · "}
+                <RunLink runId={e.runId}>Open</RunLink>
+              </>
+            )}
+          </span>
+        </div>
         {item.system.approval && <ApprovalCard chatId={chatId} a={item.system.approval} />}
-      </div>
+      </>
     );
   }
   if (e.kind === "user") {
     return (
-      <div className={`msg user${item.pending ? " pending" : ""}`}>
-        <div style={{ maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-          <div className="bubble">{e.text}</div>
+      <div className={`msg you${item.pending ? " pending" : ""}`}>
+        <div className="col">
+          {e.text && <div className="bubble">{e.text}</div>}
           {!!e.attachments?.length && (
             <div className="attach">
               {e.attachments.map((a, n) =>
                 item.pending || item.failed ? (
-                  <span key={n}>📎 {a.name}</span>
+                  <span key={n}>
+                    <Paperclip /> {a.name}
+                  </span>
                 ) : (
                   <a key={n} href={`/chats/${enc(chatId)}/entries/${enc(e.id)}/attachments/${n}`} target="_blank" rel="noopener noreferrer">
-                    📎 {a.name}
+                    <Paperclip /> {a.name}
                   </a>
                 ),
               )}
@@ -169,9 +225,9 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
           )}
           {item.failed && (
             <div className="failed">
-              Not sent: {item.failed}{" "}
+              <TriangleAlert style={{ width: 15, height: 15 }} /> Not sent: {item.failed}
               <button
-                className="btn small"
+                className="btn sm"
                 onClick={() => {
                   chatStore(chatId).dismiss(item.key);
                   void chatStore(chatId).send(e.text);
@@ -188,50 +244,66 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
   if (e.kind === "handoff") {
     const from = bots.get(e.botId ?? "");
     const to = bots.get(e.toBotId ?? "");
-    return <div className="handoff">{from && to ? `${from.emoji ?? "🤖"} ${from.name} → ${to.emoji ?? "🤖"} ${to.name}` : "handoff"}</div>;
+    return (
+      <div className="handoff">
+        <span>
+          {from && <Avatar bot={from} size="xs" />} {from?.name ?? "A bot"} <Repeat2 /> {to?.name ?? "another bot"} {to && <Avatar bot={to} size="xs" />}
+        </span>
+      </div>
+    );
   }
   if (e.kind === "note" || e.kind === "goal") {
     return (
-      <div className="note">
-        {e.text}
-        {e.runId && (
-          <>
-            {" · "}
-            <Link href={`/runs/${e.runId}`}>open run</Link>
-          </>
-        )}
+      <div className="notice">
+        {e.kind === "goal" ? <Sparkles /> : e.runId ? <Cloud /> : <Info />}
+        <span>
+          {e.text}
+          {e.runId && (
+            <>
+              {" · "}
+              <RunLink runId={e.runId} />
+            </>
+          )}
+        </span>
       </div>
     );
   }
   // a bot's turn
-  const bot = item.bot ?? (e.botId ? bots.get(e.botId) : undefined);
+  const bot = (e.botId ? bots.get(e.botId) : undefined) ?? (item.bot ? { ...item.bot } : undefined);
   const steps: LiveStep[] = item.steps?.length ? item.steps : (e.steps ?? []).map((s) => ({ label: s.label, exit: s.exit, command: s.label.startsWith("$") }));
   return (
     <div className="msg">
-      <div className="avatar">{bot?.emoji ?? "🤖"}</div>
+      <Avatar bot={bot} />
       <div className="body">
-        <div className="who">
-          {bot?.name ?? "Bot"} <span className="time">{ago(e.at)}</span>
+        <div className="who" style={nameStyle(bot?.id)}>
+          <span className="who-name">{bot?.name ?? "Bot"}</span>
+          <span className="time">{ago(e.at)}</span>
           {item.stopped && <span className="pill">stopped</span>}
         </div>
         {!!steps.length && (
-          <div className="steps">
+          <div className="worklog">
             {steps.map((s, i) => (
               <StepRow key={i} step={s} />
             ))}
           </div>
         )}
         {item.approvals?.map((a) => <ApprovalCard key={a.id} chatId={chatId} a={a} />)}
-        {e.text && <Markdown text={e.text} streaming={item.live} />}
+        {e.text && (
+          <div className="text">
+            <Markdown text={e.text} streaming={item.live} />
+          </div>
+        )}
         {item.live && item.status && (
           <div className="status">
-            <span className="spinner" /> {item.status}…
+            <Spinner /> {item.status[0].toUpperCase() + item.status.slice(1)}…
           </div>
         )}
         {item.live && !item.status && !e.text && (
-          <div className="status">
-            <span className="spinner" />
-          </div>
+          <span className="typing" aria-label="Thinking">
+            <i />
+            <i />
+            <i />
+          </span>
         )}
         {!item.live && e.canRate && e.text && <Rate chatId={chatId} entry={e} />}
       </div>

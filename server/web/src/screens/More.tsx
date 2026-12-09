@@ -1,39 +1,63 @@
 import { useQuery } from "@tanstack/react-query";
+import { Bot as BotIcon, Brain, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, File, FileText, Folder, KeyRound, Library as LibraryIcon, Play, Plug, RotateCw, Send, Settings as SettingsIcon, Shield, Sparkles, Square, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { del, enc, get, post, put } from "../api.ts";
 import { botMap, qc, useBots, useChats } from "../queries.ts";
 import type { Health, Learning, SpendView } from "../types.ts";
-import { Act, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, usd } from "../ui/kit.tsx";
+import { Avatar } from "../ui/Avatar.tsx";
+import { Act, Empty, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, toastError, usd } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 
 export function More() {
   const chats = useChats();
   return (
-    <Page title="More">
+    <Page title="More" heading={<div className="page-head"><h1>More</h1></div>}>
       <div className="list">
         <Link href="/bots" className="item">
-          <span className="emoji">🤖</span>
-          <span className="grow">Bots</span>
+          <BotIcon />
+          <span className="main-col">
+            <span className="t">Bots</span>
+            <span className="s">Everyone on your teams</span>
+          </span>
+          <ChevronRight />
         </Link>
         <Link href="/learning" className="item">
-          <span className="emoji">🧠</span>
-          <span className="grow">Learning</span>
+          <Brain />
+          <span className="main-col">
+            <span className="t">Learning</span>
+            <span className="s">Memories and skills your bots picked up</span>
+          </span>
+          <ChevronRight />
         </Link>
         <Link href="/settings" className="item">
-          <span className="emoji">⚙️</span>
-          <span className="grow">Settings</span>
+          <SettingsIcon />
+          <span className="main-col">
+            <span className="t">Settings</span>
+            <span className="s">Model, spending limits, Telegram, sign-in</span>
+          </span>
+          <ChevronRight />
         </Link>
       </div>
-      <h3>Per chat</h3>
-      <div className="list">
-        {chats.data?.map((c) => (
-          <Link key={c.id} href={`/chats/${c.id}/automations`} className="item">
-            <span className="grow">{c.title}</span>
-            <span className="muted small">automations ›</span>
-          </Link>
-        ))}
-      </div>
+      {!!chats.data?.length && (
+        <>
+          <div className="section-title">
+            <h2>
+              <Timer /> Automations by chat
+            </h2>
+          </div>
+          <div className="list">
+            {chats.data.map((c) => (
+              <Link key={c.id} href={`/chats/${c.id}/automations`} className="item">
+                <span className="main-col">
+                  <span className="t">{c.title}</span>
+                </span>
+                <ChevronRight />
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
     </Page>
   );
 }
@@ -44,8 +68,8 @@ export function Library({ chatId, title }: { chatId: string; title?: string }) {
   const page = useQuery({ queryKey: ["page", chatId, title], queryFn: () => get<{ title: string; markdown: string }>(`/chats/${enc(chatId)}/pages/${enc(title!)}`), enabled: !!title });
   if (title)
     return (
-      <Page title={`📄 ${title}`} back={`/chats/${chatId}/library`} actions={page.data && <button className="btn small" onClick={() => navigator.clipboard?.writeText(page.data.markdown).then(() => toast("Copied"))}>Copy</button>}>
-        {page.isLoading || page.error ? <Loading error={page.error} /> : <div className="card"><Markdown text={page.data!.markdown} /></div>}
+      <Page title={title} back={`/chats/${chatId}/library`} actions={page.data && <button className="btn sm" onClick={() => navigator.clipboard?.writeText(page.data.markdown).then(() => toast("Copied"))}><Copy /> Copy</button>}>
+        {page.isLoading || page.error ? <Loading error={page.error} /> : <article className="doc"><Markdown text={page.data!.markdown} /></article>}
       </Page>
     );
   return (
@@ -53,13 +77,15 @@ export function Library({ chatId, title }: { chatId: string; title?: string }) {
       {list.isLoading ? (
         <Loading error={list.error} />
       ) : !list.data?.length ? (
-        <div className="empty">Pages the bots save (plans, notes, drafts) appear here.</div>
+        <Empty icon={<LibraryIcon />} title="The library is empty">Plans, notes and drafts the bots save for this chat show up here.</Empty>
       ) : (
         <div className="list">
           {list.data.map((p) => (
             <Link key={p.title} href={`/chats/${chatId}/library/${enc(p.title)}`} className="item">
-              <span className="emoji">📄</span>
-              <span className="grow">{p.title}</span>
+              <FileText />
+              <span className="main-col">
+                <span className="t">{p.title}</span>
+              </span>
               <span className="muted small">{ago(p.updated_at)}</span>
             </Link>
           ))}
@@ -82,18 +108,30 @@ export function LearningScreen() {
   };
   const source: Record<string, string> = { coach: "from a conversation", edit: "from your edit", outcome: "from a run's result", dream: "overnight review", feedback: "from your rating", bot: "the bot proposed it" };
   return (
-    <Page title="Learning" back="/more" actions={<Seg value={filter} onChange={setFilter} options={[{ value: "pending", label: "Waiting" }, { value: "all", label: "All" }]} />}>
+    <Page
+      title="Learning"
+      back="/more"
+      heading={
+        <div className="page-head">
+          <h1>Learning</h1>
+          <Seg value={filter} onChange={setFilter} options={[{ value: "pending", label: "Waiting for you" }, { value: "all", label: "Everything" }]} />
+        </div>
+      }
+    >
       {q.isLoading ? (
         <Loading error={q.error} />
       ) : !q.data?.length ? (
-        <div className="empty">{filter === "pending" ? "Nothing waiting for review." : "Nothing learned yet."}</div>
+        <Empty icon={<Brain />} title={filter === "pending" ? "Nothing to review" : "Nothing learned yet"}>
+          {filter === "pending" ? "When a bot wants to keep a memory or a new skill and asks first, it shows up here." : "Bots learn from conversations, your ratings and edits, and run results."}
+        </Empty>
       ) : (
         <div className="stack">
           {q.data.map((l) => (
             <div key={l.id} className="card stack">
-              <div className="row">
-                <span>{l.kind === "skill" ? "📘" : "🧠"}</span>
-                <b className="grow mono small">{l.path}</b>
+              <div className="row" style={{ flexWrap: "nowrap" }}>
+                {l.bot_id && map.get(l.bot_id) ? <Avatar bot={map.get(l.bot_id)} size="sm" /> : <span className="ava sm">{l.kind === "skill" ? <Sparkles style={{ width: 15, height: 15 }} /> : <Brain style={{ width: 15, height: 15 }} />}</span>}
+                <b className="grow mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{l.path}</b>
+                <span className="pill">{l.kind === "skill" ? "Skill" : "Memory"}</span>
                 <StatusPill status={l.status} />
               </div>
               <div className="muted small">
@@ -102,30 +140,30 @@ export function LearningScreen() {
                 {l.action === "delete" && " · removes this"}
               </div>
               {l.reason && <div className="small">{l.reason}</div>}
-              {open === l.id && l.content && <pre className="card mono small" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{l.content}</pre>}
+              {open === l.id && l.content && <pre className="code-block">{l.content}</pre>}
               <div className="row">
                 {l.content && (
-                  <button className="btn small ghost" onClick={() => setOpen(open === l.id ? null : l.id)}>
+                  <button className="btn sm ghost" onClick={() => setOpen(open === l.id ? null : l.id)}>
                     {open === l.id ? "Hide" : "Show"}
                   </button>
                 )}
                 <span className="grow" />
                 {l.status === "pending" && (
                   <>
-                    <Act className="btn small danger" onClick={() => act(l.id, "reject")}>
+                    <Act className="btn sm" onClick={() => act(l.id, "reject")}>
                       Reject
                     </Act>
-                    <Act className="btn small primary" onClick={() => act(l.id, "approve")}>
-                      Approve
+                    <Act className="btn sm dark" onClick={() => act(l.id, "approve")}>
+                      Keep it
                     </Act>
                   </>
                 )}
                 {l.status === "applied" && (
                   <>
-                    <Act className="btn small" onClick={() => act(l.id, "undo")}>
+                    <Act className="btn sm" onClick={() => act(l.id, "undo")}>
                       Undo
                     </Act>
-                    <Act className="btn small danger" confirm="Forget this for good?" onClick={() => act(l.id, "forget")}>
+                    <Act className="btn sm danger" confirm="Forget this for good?" onClick={() => act(l.id, "forget")}>
                       Forget
                     </Act>
                   </>
@@ -147,25 +185,25 @@ export function Machine({ chatId }: { chatId: string }) {
     <Page
       title="Team machine"
       back={`/chats/${chatId}`}
-      narrow={false}
+      wide
       actions={<Seg value={tab} onChange={setTab} options={[{ value: "terminal", label: "Terminal" }, { value: "files", label: "Files" }]} />}
     >
-      <div className="stack" style={{ height: "100%" }}>
+      <div className="stack">
         <div className="row">
-          <span className="muted small">Preview a dev server:</span>
+          <span className="muted small">Preview a dev server on port</span>
           <input className="input" style={{ width: 90 }} value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" aria-label="Port" />
           <Act
-            className="btn small"
+            className="btn sm"
             onClick={async () => {
               const { url } = await post<{ url: string }>(`/chats/${enc(chatId)}/machine/preview`, { port: Number(port) });
               window.open(url, "_blank", "noopener,noreferrer");
             }}
           >
-            Open preview
+            <ExternalLink /> Open preview
           </Act>
           <span className="grow" />
-          <Act className="btn small danger" confirm="Restart the machine? Running programs stop; files in /workspace stay." onClick={() => post(`/chats/${enc(chatId)}/machine/reset`).then(() => toast("Restarted"))}>
-            Restart
+          <Act className="btn sm danger" confirm="Restart the machine? Running programs stop; files in /workspace stay." onClick={() => post(`/chats/${enc(chatId)}/machine/reset`).then(() => toast("Restarted"))}>
+            <RotateCw /> Restart
           </Act>
         </div>
         {tab === "terminal" ? <Terminal chatId={chatId} /> : <Files chatId={chatId} />}
@@ -176,7 +214,7 @@ export function Machine({ chatId }: { chatId: string }) {
 
 function Terminal({ chatId }: { chatId: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState("connecting…");
+  const [state, setState] = useState("Connecting");
   useEffect(() => {
     let ws: WebSocket | undefined;
     let disposed = false;
@@ -184,7 +222,7 @@ function Terminal({ chatId }: { chatId: string }) {
     void (async () => {
       const [{ Terminal: XTerm }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit"), import("@xterm/xterm/css/xterm.css")]);
       if (disposed || !box.current) return;
-      const term = new XTerm({ fontSize: 13, cursorBlink: true, theme: { background: "#0b0d10" }, fontFamily: "ui-monospace, Menlo, Consolas, monospace" });
+      const term = new XTerm({ fontSize: 13, cursorBlink: true, theme: { background: "#0e0d0c", foreground: "#f2eee8", cursor: "#ff6a33", selectionBackground: "#ff6a3355" }, fontFamily: '"JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace' });
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(box.current);
@@ -194,7 +232,7 @@ function Terminal({ chatId }: { chatId: string }) {
       ws.binaryType = "arraybuffer";
       const dec = new TextDecoder();
       ws.onopen = () => setState("");
-      ws.onclose = (e) => setState(e.reason ? `closed: ${e.reason}` : "disconnected");
+      ws.onclose = (e) => setState(e.reason ? `Closed: ${e.reason}` : "Disconnected");
       ws.onmessage = (m) => {
         if (typeof m.data === "string") {
           try {
@@ -227,7 +265,7 @@ function Terminal({ chatId }: { chatId: string }) {
   return (
     <>
       {state && <div className="muted small">{state}</div>}
-      <div ref={box} className="term" style={{ height: "60dvh" }} />
+      <div ref={box} className="term" />
     </>
   );
 }
@@ -245,8 +283,8 @@ function Files({ chatId }: { chatId: string }) {
     <div className="stack">
       <div className="row mono small">
         {path !== "/workspace" && (
-          <button className="btn small" onClick={() => setPath(up)}>
-            ‹ Up
+          <button className="btn sm" onClick={() => setPath(up)}>
+            <ChevronLeft /> Up
           </button>
         )}
         {path}
@@ -255,11 +293,11 @@ function Files({ chatId }: { chatId: string }) {
         <Loading error={q.error} />
       ) : (
         <div className="list">
-          {q.data!.entries.length === 0 && <div className="empty">Empty folder</div>}
+          {q.data!.entries.length === 0 && <div className="empty">This folder is empty.</div>}
           {q.data!.entries.map((e) => (
-            <button key={e.name} className="item" onClick={() => (e.type === "dir" ? setPath(`${path}/${e.name}`.replace("//", "/")) : open(`${path}/${e.name}`).catch((x) => toast(`⚠️ ${x.message}`)))}>
-              <span className="emoji">{e.type === "dir" ? "📁" : "📄"}</span>
-              <span className="grow mono small">{e.name}</span>
+            <button key={e.name} className="item" onClick={() => (e.type === "dir" ? setPath(`${path}/${e.name}`.replace("//", "/")) : open(`${path}/${e.name}`).catch(toastError))}>
+              {e.type === "dir" ? <Folder /> : <File />}
+              <span className="main-col mono">{e.name}</span>
               {e.type === "file" && e.size !== undefined && <span className="muted small">{e.size < 1024 ? `${e.size} B` : `${Math.round(e.size / 1024)} KB`}</span>}
             </button>
           ))}
@@ -267,7 +305,7 @@ function Files({ chatId }: { chatId: string }) {
       )}
       {file && (
         <Modal title={file.path.split("/").pop()} onClose={() => setFile(null)}>
-          <pre className="mono small" style={{ whiteSpace: "pre-wrap", margin: 0 }}>{file.content}</pre>
+          <pre className="code-block">{file.content}</pre>
         </Modal>
       )}
     </div>
@@ -278,15 +316,20 @@ function Files({ chatId }: { chatId: string }) {
 export function Settings({ onLogout }: { onLogout: () => void }) {
   const health = useQuery({ queryKey: ["health"], queryFn: () => get<Health>("/health") });
   return (
-    <Page title="Settings" back="/more">
+    <Page title="Settings" back="/more" heading={<div className="page-head"><h1>Settings</h1></div>}>
       {health.isLoading || !health.data ? <Loading error={health.error} /> : <Safety h={health.data} refresh={() => health.refetch()} />}
       <Provider />
       <Telegram />
       <Sessions onLogout={onLogout} />
-      <h2>Audit log</h2>
-      <a className="btn" href="/audit?format=csv" download>
-        ⬇️ Export CSV
-      </a>
+      <div className="section-title">
+        <h2>
+          <Download /> Audit log
+        </h2>
+        <a className="btn sm" href="/audit?format=csv" download>
+          Export CSV
+        </a>
+      </div>
+      <p className="muted small" style={{ margin: 0 }}>Every command, file change, approval and settings change, with who did it and when.</p>
     </Page>
   );
 }
@@ -297,24 +340,28 @@ function Safety({ h, refresh }: { h: Health; refresh: () => void }) {
   const pct = (a: number, b: number) => `${Math.min(100, b ? (a / b) * 100 : 0)}%`;
   return (
     <>
-      <h2>🛡 Safety</h2>
+      <div className="section-title">
+        <h2>
+          <Shield /> Spending and safety
+        </h2>
+      </div>
       <div className="card stack">
-        {h.halted && <div className="err">⏹ Everything is stopped. Schedules, heartbeats and triggers are paused.</div>}
-        {s.blocked && <div className="err">Spend cap reached: {String(s.blocked)}</div>}
+        {h.halted && <div className="notice error" style={{ justifySelf: "start" }}>Everything is stopped. Schedules, heartbeats and triggers are paused.</div>}
+        {s.blocked && <div className="notice error" style={{ justifySelf: "start" }}>Spend cap reached: {String(s.blocked)}</div>}
         <div className="small">
           Today {usd(s.dayUsd)} of {usd(s.limits.dailyUsd)}
         </div>
-        <div className="meter">
+        <div className="meter hot">
           <div style={{ width: pct(s.dayUsd, s.limits.dailyUsd) }} />
         </div>
         <div className="small">
           This hour {usd(s.hourUsd)} of {usd(s.limits.hourlyUsd)}
         </div>
-        <div className="meter">
+        <div className="meter hot">
           <div style={{ width: pct(s.hourUsd, s.limits.hourlyUsd) }} />
         </div>
-        {s.subscriptionDayUsd > 0 && <div className="muted small">Subscription use today (not counted): {usd(s.subscriptionDayUsd)}</div>}
-        <div className="row">
+        {s.subscriptionDayUsd > 0 && <div className="muted small">Work on your Claude plan today, not counted against the caps: about {usd(s.subscriptionDayUsd)}</div>}
+        <div className="row" style={{ alignItems: "flex-end" }}>
           <Field label="Daily cap $">
             <input className="input" style={{ width: 90 }} type="number" value={limits.dailyUsd} onChange={(e) => setLimits({ ...limits, dailyUsd: e.target.value })} />
           </Field>
@@ -331,11 +378,11 @@ function Safety({ h, refresh }: { h: Health; refresh: () => void }) {
         <div className="row">
           {h.halted ? (
             <Act className="btn primary" onClick={() => post("/control/resume").then(refresh)}>
-              ▶️ Resume everything
+              <Play /> Resume everything
             </Act>
           ) : (
-            <Act className="btn danger solid" confirm="Stop every run and loop, empty the queue and pause all schedules?" onClick={() => post("/control/stop-all").then(refresh)}>
-              ⏹ Stop everything
+            <Act className="btn solid-danger" confirm="Stop every run and loop, empty the queue and pause all schedules?" onClick={() => post("/control/stop-all").then(refresh)}>
+              <Square style={{ fill: "currentColor" }} /> Stop everything
             </Act>
           )}
         </div>
@@ -352,24 +399,28 @@ function Provider() {
   const p = q.data;
   return (
     <>
-      <h2>🧩 Model provider</h2>
+      <div className="section-title">
+        <h2>
+          <Plug /> Model
+        </h2>
+      </div>
       <div className="card stack">
         <div className="small">
-          {p.kind === "anthropic" ? "Anthropic" : "OpenAI-compatible"} · <span className="mono">{p.baseUrl}</span> · {p.hasKey ? <span className="ok">key saved</span> : <span className="err">no key</span>}
+          {p.kind === "anthropic" ? "Anthropic" : "OpenAI-compatible"} · <span className="mono">{p.baseUrl}</span> · {p.hasKey ? <span className="pill ok">Key saved</span> : <span className="pill bad">No key</span>}
         </div>
         <div className="muted small">
           Fast {p.models.fast || "default"} · Build {p.models.build || "default"} · Deep {p.models.deep || "default"}
         </div>
-        <div className="small">Claude subscription for team machines: {p.subscription ? <span className="ok">connected</span> : "not connected"}</div>
+        <PlanStatus subscription={p.subscription} hasKey={p.hasKey} />
         <div className="row">
-          <button className="btn small" onClick={() => setEdit(true)}>
+          <button className="btn sm" onClick={() => setEdit(true)}>
             Change provider or key
           </button>
-          <button className="btn small" onClick={() => setSub(true)}>
+          <button className="btn sm" onClick={() => setSub(true)}>
             {p.subscription ? "Replace" : "Add"} subscription token
           </button>
           {p.subscription && (
-            <Act className="btn small danger" confirm="Remove the subscription token?" onClick={() => del("/settings/subscription").then(() => q.refetch())}>
+            <Act className="btn sm danger" confirm="Remove the subscription token?" onClick={() => del("/settings/subscription").then(() => q.refetch())}>
               Remove
             </Act>
           )}
@@ -445,18 +496,22 @@ function Telegram() {
   const t = q.data;
   return (
     <>
-      <h2>✈️ Telegram</h2>
+      <div className="section-title">
+        <h2>
+          <Send /> Telegram
+        </h2>
+      </div>
       <div className="card stack">
         {t.configured ? (
           <>
             <div className="small">
-              @{t.bot} · {t.paired ? <span className="ok">paired</span> : <span className="err">not paired</span>} · {t.links} linked chat{t.links === 1 ? "" : "s"}
+              @{t.bot} · {t.paired ? <span className="pill ok">Paired</span> : <span className="pill warn">Not paired</span>} · {t.links} linked chat{t.links === 1 ? "" : "s"}
             </div>
             <div className="row">
-              <Act className="btn small" confirm="Forget the paired Telegram account? You'll get a new pairing code." onClick={async () => setPair({ code: (await post<{ pairCode?: string; code?: string }>("/settings/telegram/unpair")).pairCode ?? null, link: `https://t.me/${t.bot}` })}>
+              <Act className="btn sm" confirm="Forget the paired Telegram account? You'll get a new pairing code." onClick={async () => setPair({ code: (await post<{ pairCode?: string; code?: string }>("/settings/telegram/unpair")).pairCode ?? null, link: `https://t.me/${t.bot}` })}>
                 Pair again
               </Act>
-              <Act className="btn small danger" confirm="Turn Telegram off?" onClick={() => del("/settings/telegram").then(() => q.refetch())}>
+              <Act className="btn sm danger" confirm="Turn Telegram off?" onClick={() => del("/settings/telegram").then(() => q.refetch())}>
                 Turn off
               </Act>
             </div>
@@ -482,9 +537,11 @@ function Telegram() {
           </>
         )}
         {pair?.code && (
-          <div className="card">
-            Open <a href={pair.link} target="_blank" rel="noopener noreferrer">{pair.link}</a> and send:
-            <pre className="mono">/start {pair.code}</pre>
+          <div className="card tint stack">
+            <span>
+              Open <a href={pair.link} target="_blank" rel="noopener noreferrer">{pair.link}</a> and send:
+            </span>
+            <pre className="code-block">/start {pair.code}</pre>
           </div>
         )}
       </div>
@@ -496,19 +553,23 @@ function Sessions({ onLogout }: { onLogout: () => void }) {
   const q = useQuery({ queryKey: ["sessions"], queryFn: () => get<{ id: string; createdAt: string; lastSeen: string; userAgent: string | null; ip: string | null; current: boolean }[]>("/auth/sessions") });
   return (
     <>
-      <h2>🔑 Signed-in browsers</h2>
+      <div className="section-title">
+        <h2>
+          <KeyRound /> Signed-in browsers
+        </h2>
+      </div>
       {q.data ? (
         <div className="list">
           {q.data.map((s) => (
             <div key={s.id} className="item">
-              <span className="grow">
-                <div className="small">{s.userAgent?.slice(0, 80) ?? "Unknown browser"}</div>
-                <div className="sub">
-                  {s.ip} · active {ago(s.lastSeen)} {s.current && "· this browser"}
-                </div>
+              <span className="main-col">
+                <span className="t">{browserName(s.userAgent)} {s.current && <span className="pill ok">This browser</span>}</span>
+                <span className="s">
+                  {s.ip} · active {ago(s.lastSeen)}
+                </span>
               </span>
               {!s.current && (
-                <Act className="btn small danger" onClick={() => del(`/auth/sessions/${s.id}`).then(() => q.refetch())}>
+                <Act className="btn sm danger" onClick={() => del(`/auth/sessions/${s.id}`).then(() => q.refetch())}>
                   Sign out
                 </Act>
               )}
@@ -524,5 +585,36 @@ function Sessions({ onLogout }: { onLogout: () => void }) {
         </Act>
       </div>
     </>
+  );
+}
+
+function browserName(ua: string | null): string {
+  if (!ua) return "Unknown browser";
+  const os = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  return os ? `${br} on ${os}` : br;
+}
+
+/** Background work runs on the Claude plan first and moves to the API key only when the plan's usage runs out. */
+function PlanStatus({ subscription, hasKey }: { subscription: boolean; hasKey: boolean }) {
+  const q = useQuery({ queryKey: ["plan"], queryFn: () => get<{ subscription: boolean; hasKey: boolean; limitedUntil: string | null; using: "plan" | "api" | "none" }>("/settings/plan"), enabled: subscription, retry: false });
+  if (!subscription) return <div className="small">Claude plan: <span className="muted">not connected.</span> {hasKey ? "Background runs use the API key." : ""}</div>;
+  const until = q.data?.limitedUntil;
+  return (
+    <div className="small stack" style={{ gap: 6 }}>
+      <span className="row" style={{ gap: 6 }}>
+        Claude plan: <span className="pill ok">Connected</span>
+        {until && <span className="pill warn">Out of usage until {new Date(until).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>}
+        {until && (
+          <Act className="btn sm ghost" onClick={() => del("/settings/plan/limit").then(() => q.refetch())}>
+            Try the plan again
+          </Act>
+        )}
+      </span>
+      <span className="muted">
+        Background runs, loops and schedules use your plan first.{" "}
+        {hasKey ? (until ? "Until it resets they run on the API key." : "If the plan's usage runs out, they carry on with the API key until it resets.") : "Add an API key to keep working when the plan's usage runs out."} Chat replies and the team builder always use the API key.
+      </span>
+    </div>
   );
 }
