@@ -1,9 +1,9 @@
-import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, Paperclip, Pencil, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, Network, Newspaper, Paperclip, Pencil, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { enc, post } from "../api.ts";
 import type { Item, LiveApproval, LiveStep } from "../lane/store.ts";
-import { chatStore } from "../lane/store.ts";
+import { chatStore, toolLabel } from "../lane/store.ts";
 import type { Bot, Entry } from "../types.ts";
 import { Avatar, nameStyle } from "../ui/Avatar.tsx";
 import { Act, Modal, Spinner, ago, toast, toastError } from "../ui/kit.tsx";
@@ -20,6 +20,8 @@ const TOOL_ICON: Record<string, ReactNode> = {
   start_background_task: <Cloud />,
   handoff: <ArrowRight />,
   web_search: <Globe />,
+  read_page: <Newspaper />,
+  crawl_site: <Network />,
 };
 
 function stepIcon(step: LiveStep): ReactNode {
@@ -270,7 +272,7 @@ export function ItemView({ chatId, item, bots }: { chatId: string; item: Item; b
   }
   // a bot's turn
   const bot = (e.botId ? bots.get(e.botId) : undefined) ?? (item.bot ? { ...item.bot } : undefined);
-  const steps: LiveStep[] = item.steps?.length ? item.steps : (e.steps ?? []).map((s) => ({ label: s.label, exit: s.exit, command: s.label.startsWith("$") }));
+  const steps: LiveStep[] = item.steps?.length ? item.steps : (e.steps ?? []).map((s) => (s.label.startsWith("$") ? { label: s.label, exit: s.exit, command: true } : { label: toolLabel(s.label), tool: s.label, exit: s.exit }));
   return (
     <div className="msg">
       <Avatar bot={bot} />

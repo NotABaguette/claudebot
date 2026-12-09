@@ -1,3 +1,4 @@
+import { WebError, crawlSite, formatCrawl, formatHits, formatPage, readPage, search } from "./websearch.ts";
 import { createHash } from "node:crypto";
 import { withRules } from "./rules.ts";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -300,7 +301,7 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
     out.push(clientTool("write_file", "Create or replace a file on the team machine.", { path: { type: "string" }, content: { type: "string", description: "the complete file content" } }));
     out.push(clientTool("edit_file", "Replace one exact snippet in a file. `old` must appear exactly once; include enough surrounding lines to make it unique.", { path: { type: "string" }, old: { type: "string" }, new: { type: "string" } }));
   }
-  if (bot.webSearch) out.push({ type: "web_search_20260318", name: "web_search", max_uses: 5 });
+  if (bot.webSearch) out.push(...webTools());
   return out;
 }
 
@@ -332,7 +333,7 @@ export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messa
     model: MODES[bot.mode].model,
     max_tokens: m.maxTokens,
     system: [{ type: "text", text: systemPrompt(bot, chat, bots), cache_control: { type: "ephemeral" } }],
-    messages: normalized(adaptive ? messages : withoutThinking(messages)),
+    messages: normalized(withoutServerTools(adaptive ? messages : withoutThinking(messages))),
     tools: tools(bot, chat, bots),
     output_config: { effort: m.effort },
     cache_control: { type: "ephemeral" },
@@ -343,6 +344,46 @@ export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messa
 
 export function knowledgeHash(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/** The server's own web search (websearch.ts): the same three tools in chat and in background runs. */
+function webTools(): unknown[] {
+  return [
+    clientTool("web_search", "Search the web (several search engines at once). Returns up to 10 results with title, URL and snippet. Read promising results with read_page before relying on them.", {
+      query: { type: "string", description: "what to look for; plain words work best" },
+      time_range: { type: "string", enum: ["any", "day", "week", "month", "year"], description: "only results from this period (any for no limit)" },
+    }),
+    clientTool("read_page", "Read one web page as clean markdown (articles, docs, product pages; JavaScript-heavy pages work too). Public http(s) URLs only.", {
+      url: { type: "string", description: "the full URL" },
+    }),
+    clientTool("crawl_site", "Read several pages of one site at once, following its links (same site only). Use it to survey docs or a company's pages; each page is shortened, so use read_page for the full text of one page.", {
+      url: { type: "string", description: "where to start" },
+      max_pages: { type: "integer", description: "how many pages to read, 1-20 (10 is a good default)" },
+    }),
+  ];
+}
+
+const SERVER_TOOL_RESULTS = new Set(["web_search_tool_result", "web_fetch_tool_result"]);
+
+/**
+ * Turns written with the provider's own web search (before the server ran its own) carry server-tool blocks that
+ * only work while that tool is in the request. They are replayed as plain text: what was searched and found.
+ */
+export function withoutServerTools(messages: Msg[]): Msg[] {
+  return messages.map((m) => {
+    if (m.role !== "assistant" || !Array.isArray(m.content)) return m;
+    const blocks = m.content as { type: string; name?: string; input?: { query?: string; url?: string }; content?: unknown }[];
+    if (!blocks.some((b) => b.type === "server_tool_use" || SERVER_TOOL_RESULTS.has(b.type))) return m;
+    const out: unknown[] = [];
+    for (const b of blocks) {
+      if (b.type === "server_tool_use") out.push({ type: "text", text: `[${b.name === "web_fetch" ? "Read" : "Searched the web for"}: ${b.input?.query ?? b.input?.url ?? ""}]` });
+      else if (SERVER_TOOL_RESULTS.has(b.type)) {
+        const items = Array.isArray(b.content) ? (b.content as { title?: string; url?: string }[]).filter((x) => x.url).slice(0, 10) : [];
+        out.push({ type: "text", text: items.length ? `[Results:\n${items.map((x) => `- ${x.title ?? x.url}: ${x.url}`).join("\n")}]` : "[No results kept.]" });
+      } else out.push(b);
+    }
+    return { ...m, content: out };
+  });
 }
 
 // ---------- the model call ----------
@@ -467,10 +508,26 @@ async function runTool(
   api: LaneApi,
   name: string,
   input: Record<string, any>,
-  s: { bot: LaneBot; chat: LaneChat; bots: LaneBot[]; allowHandoff: boolean; handoffs: Handoff[]; turn: Turn; entryId: string; emit: (e: LaneEvent) => void },
+  s: { bot: LaneBot; chat: LaneChat; bots: LaneBot[]; allowHandoff: boolean; handoffs: Handoff[]; turn: Turn; entryId: string; emit: (e: LaneEvent) => void; signal?: AbortSignal },
 ): Promise<{ text: string; isError?: boolean }> {
   const { bot, chat } = s;
   switch (name) {
+    case "web_search":
+    case "read_page":
+    case "crawl_site": {
+      if (!bot.webSearch) throw new ToolError("web search is off for this bot");
+      try {
+        if (name === "web_search") {
+          const query = String(input.query ?? "");
+          return { text: formatHits(query, await search(ctx.env, { query, timeRange: input.time_range === "any" ? undefined : input.time_range }, s.signal)) };
+        }
+        if (name === "read_page") return { text: formatPage(await readPage(ctx.env, String(input.url ?? ""), s.signal)) };
+        return { text: formatCrawl(await crawlSite(ctx.env, { url: String(input.url ?? ""), maxPages: input.max_pages }, s.signal)) };
+      } catch (e) {
+        if (e instanceof WebError) throw new ToolError(e.message);
+        throw e;
+      }
+    }
     case "handoff": {
       if (!s.allowHandoff) throw new ToolError("Hand-off limit reached for this message: no one else will reply. Finish what you can yourself and state the next step.");
       const to = String(input.to ?? "");
@@ -628,7 +685,7 @@ async function runTurn(
       let out: { text: string; isError?: boolean };
       try {
         await checkToolRule(ctx, chat, bot, use.name, signal);
-        out = await runTool(ctx, api, use.name, use.input ?? {}, { bot, chat, bots, allowHandoff, handoffs, turn, entryId: entry.id, emit });
+        out = await runTool(ctx, api, use.name, use.input ?? {}, { bot, chat, bots, allowHandoff, handoffs, turn, entryId: entry.id, emit, signal });
       } catch (e) {
         out = { text: e instanceof ToolError ? e.message : `Tool failed: ${(e as Error).message}`, isError: true };
       }

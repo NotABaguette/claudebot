@@ -39,7 +39,7 @@
   - A Coach reviews finished tasks, learns from your edits to replies and from results marked good or bad (a merged pull request counts), and every night "dreams" over the day's runs before cleaning up.
   - In **Learning** you can approve, undo or forget anything.
   - Skill versions that do worse than the one before are rolled back automatically.
-- Web search with sources, photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.
+- Web search that runs on your own server (SearXNG to search, Crawl4AI to read pages), with no per-search fees and the same tools in chat and background runs ([details](docs/SETUP.md#web-search)). Also photos and files (PDF, text, code), and a hands-free voice mode with a different voice for each bot.
 - **Works in any browser.** The server also serves a web app for Mac, Windows and Linux. On the iPhone you can add it to the home screen, with no App Store or developer account. It shares each chat with Telegram ([setup](docs/SETUP.md#use-forge-in-a-browser-any-computer-or-your-iphones-home-screen)).
 - **Build a team from a description.** Say what you need and what the goal is. Forge proposes a team that reuses your bots where they fit and drafts new ones for the gaps. You edit the proposal, then it creates the group chat.
 - **Your Claude plan first.** Background runs use your Claude plan until its usage runs out, then carry on with the API key until the plan resets.

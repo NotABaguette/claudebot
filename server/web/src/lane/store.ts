@@ -65,6 +65,8 @@ const TOOL_LABEL: Record<string, string> = {
   start_background_task: "Started a background run",
   handoff: "Handed off",
   web_search: "Searched the web",
+  read_page: "Read a web page",
+  crawl_site: "Read pages of a site",
 };
 export const toolLabel = (name: string) => TOOL_LABEL[name] ?? name;
 

@@ -210,6 +210,34 @@ Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by al
 - **Bots can't change their own permissions.** Background runs ignore any Claude Code settings files in the workspace, so a bot can't grant itself tools.
 - **The server runs as root**, because it manages Docker, which is root-equivalent. Run it on a machine you'd trust with that, and don't add other services to the `forge` Docker network.
 
+## Web search
+
+Bots search the web and read pages through services that run on your own server, not through the model provider's paid search.
+
+- **What runs.** `install.sh` starts two containers (Docker Compose project `forge-web`, `server/deploy/websearch/compose.yaml`):
+  - **SearXNG** searches several engines at once and needs no API keys. It listens on `127.0.0.1:8890`, with a 512 MB memory cap.
+  - **Crawl4AI** opens pages in a headless browser and returns clean markdown, so JavaScript-heavy sites work too. It listens on `127.0.0.1:11235`, with a 3 GB memory cap, and needs a token that only the server holds.
+  - Their keys are in `/etc/forge/websearch.env`, and SearXNG's settings are in `/etc/forge/searxng/settings.yml`.
+- **The tools.** A bot with **Search the web** on gets three tools, in chat and in background runs alike:
+  - `web_search` returns up to 10 results.
+  - `read_page` returns one page as markdown (the first 40,000 characters).
+  - `crawl_site` reads up to 20 pages of one site.
+
+  Claude Code's own WebSearch and WebFetch are turned off on the team machines. Because the requests leave from the server, this works with any model provider and from a team machine whose internet is closed.
+- **Safety.**
+  - Only public `http(s)` addresses can be read. Local, private and cloud-metadata addresses are refused, and so are URLs with a password. Each redirect is checked again, and the address is checked again when the connection is made.
+  - The crawler's network (`172.29.71.0/24`) is firewalled away from private ranges and from the server itself (`forge-firewall.service`), so a page's own scripts and redirects can't reach them either.
+  - Page text is marked as untrusted data for the bot.
+- **Check it.** **Settings → Model** shows whether search and the page reader are up, and warns if the crawler firewall is missing. You can also check from the server:
+
+  ```
+  docker compose -p forge-web ps
+  curl -s 'http://127.0.0.1:8890/search?q=test&format=json' | head -c 300
+  ```
+
+  If the page reader is down, `read_page` falls back to a plain download (no JavaScript). An update (`update.mjs`) pulls and restarts both services.
+- **Firecrawl later.** If you need Firecrawl, run its self-hosted stack on a machine with spare memory (it wants about 8 GB more), and point the server at it.
+
 ## Running on a Mac
 
 For a Mac at home that's always on:
@@ -443,7 +471,7 @@ For another provider, use `PUT /settings/provider` (see [Model provider](#model-
 - Give the provider's model name for each tier: **Fast**, **Build** and **Deep**. The Loop Master and the Coach use Deep. With Anthropic you can leave them empty to keep Claude's models.
 - **Test and save** sends one tiny message with the Fast model, and saves only if it works. The server writes `MODEL_PROVIDER`, `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_FAST/BUILD/DEEP` to `forge.env`; you can also set them there and restart.
 - **A model server on your own network** (Ollama, vLLM) needs `FORGE_ALLOW_PRIVATE_PROVIDER=1` in `forge.env`, because by default the server refuses private addresses.
-- **With an OpenAI-compatible provider**, Forge translates Claude's API. Text, images, tools, structured output and streaming work. Web search, PDFs, extended thinking and prompt caching don't. Claude Code on the team machines needs a model that is good at tool calling. Budgets and costs are estimated at Claude's prices, so treat them as rough.
+- **With an OpenAI-compatible provider**, Forge translates Claude's API. Text, images, tools, structured output, streaming and web search (it runs on your server) work. PDFs, extended thinking and prompt caching don't. Claude Code on the team machines needs a model that is good at tool calling. Budgets and costs are estimated at Claude's prices, so treat them as rough.
 
 ### Claude subscription for the team machines
 
@@ -536,6 +564,7 @@ Open **Automations** from the menu on the chat list.
 - **Caching:** each bot's history is replayed identically every turn, so most of the input is read from cache at a discount.
 - **Loops** stop at their dollar cap, which covers every worker session plus the Master's reviews. A review of a loop costs a few cents on Opus 5.5.
 - **Background runs** stop at their budget. Routines run on a schedule, so set them up deliberately. You can pause them from **Automations**. A heartbeat's quiet beats cost little; busy ones cost like any run.
+- **Web search** costs nothing per search. Results and pages are added to the conversation like any tool output, so long pages cost input tokens.
 - **Your server** is the only other cost, and the team machines sleep (`sleep infinity`) when idle.
 
 ## Development

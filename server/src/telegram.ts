@@ -366,6 +366,8 @@ const TOOL_LABEL: Record<string, string> = {
   start_background_task: "☁️ started a background run",
   handoff: "↪️ handed off",
   web_search: "🔎 searched the web",
+  read_page: "📰 read a web page",
+  crawl_site: "🕸 read pages of a site",
 };
 
 /** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */

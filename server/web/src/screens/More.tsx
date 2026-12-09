@@ -412,6 +412,7 @@ function Provider() {
           Fast {p.models.fast || "default"} · Build {p.models.build || "default"} · Deep {p.models.deep || "default"}
         </div>
         <PlanStatus subscription={p.subscription} hasKey={p.hasKey} />
+        <WebSearchStatus />
         <div className="row">
           <button className="btn sm" onClick={() => setEdit(true)}>
             Change provider or key
@@ -596,6 +597,22 @@ function browserName(ua: string | null): string {
 }
 
 /** Background work runs on the Claude plan first and moves to the API key only when the plan's usage runs out. */
+/** The server's own web search (SearXNG + Crawl4AI): what bots use to search and read the web. */
+function WebSearchStatus() {
+  const q = useQuery({ queryKey: ["websearch"], queryFn: () => get<{ search: boolean; reader: boolean; firewall: boolean | null }>("/settings/websearch"), retry: false, staleTime: 30_000 });
+  const w = q.data;
+  const pill = (ok: boolean | undefined, on: string, off: string) => (w ? <span className={`pill ${ok ? "ok" : "bad"}`}>{ok ? on : off}</span> : <span className="pill">Checking</span>);
+  return (
+    <div className="small stack" style={{ gap: 6 }}>
+      <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        Web search: {pill(w?.search, "Search up", "Search down")} {pill(w?.reader, "Page reader up", "Page reader down")}
+        {w?.firewall === false && <span className="pill warn">Crawler firewall missing</span>}
+      </span>
+      <span className="muted">Bots search with your own SearXNG and read pages with Crawl4AI, on this server: no per-search fees.{w && !w.reader ? " Without the page reader, pages are read with a plain download (no JavaScript)." : ""}</span>
+    </div>
+  );
+}
+
 function PlanStatus({ subscription, hasKey }: { subscription: boolean; hasKey: boolean }) {
   const q = useQuery({ queryKey: ["plan"], queryFn: () => get<{ subscription: boolean; hasKey: boolean; limitedUntil: string | null; using: "plan" | "api" | "none" }>("/settings/plan"), enabled: subscription, retry: false });
   if (!subscription) return <div className="small">Claude plan: <span className="muted">not connected.</span> {hasKey ? "Background runs use the API key." : ""}</div>;

@@ -14,7 +14,7 @@ import { withRules } from "./rules.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES } from "./prompts.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
-import { automationNote, forgeServer } from "./forgetools.ts";
+import { automationNote, forgeServer, WEB_TOOL_NAMES } from "./forgetools.ts";
 import { HEARTBEAT_OK } from "./routines.ts";
 import { goalsNote } from "./goals.ts";
 
@@ -132,7 +132,8 @@ export function memberAgents(s: RunSetup): Record<string, AgentDefinition> {
       prompt: [BUILDER_CORE, `Your name is ${m.name}. Your role: ${m.role}.`, m.instructions?.trim() ? `Instructions from the user for this bot:\n${m.instructions.trim()}` : "", GROUP_RULES, SUBAGENT_RULES, MACHINE_RULES, memoryNote(m, s.chat)]
         .filter(Boolean)
         .join("\n\n"),
-      ...(m.webSearch === false ? { disallowedTools: ["WebSearch", "WebFetch"] } : {}),
+      // the web goes through Forge's own tools (websearch.ts); Claude Code's built-in ones are always off
+      disallowedTools: ["WebSearch", "WebFetch", ...(m.webSearch === false ? WEB_TOOL_NAMES : [])],
     };
   }
   return out;
@@ -508,9 +509,15 @@ export async function oneQuery(
   const mode = MODES[modeOf(lead.mode)];
   const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map() };
   const policy = lead.machine;
+  const anyWeb = lead.webSearch !== false || setup.members.some((m) => m.webSearch !== false);
 
   const canUseTool: CanUseTool = async (toolName, input, { signal }) => {
-    if (toolName.startsWith("mcp__forge__")) return { behavior: "allow", updatedInput: input };
+    if (toolName.startsWith("mcp__forge__")) {
+      // Forge's own tools are allowed, unless one of your rules says otherwise
+      const d = await withRules(ctx.db, { action: "allow" }, "tool", toolName, lead.id);
+      if (d.action === "deny") return { behavior: "deny", message: `Not allowed: ${d.reason}.` };
+      if (d.action === "allow") return { behavior: "allow", updatedInput: input };
+    }
     let decision;
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
@@ -558,9 +565,9 @@ export async function oneQuery(
     agents: setup.isGroup ? memberAgents(setup) : undefined,
     permissionMode: "default",
     canUseTool,
-    mcpServers: { forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id }) },
+    mcpServers: { forge: forgeServer(ctx, { runId, chatId: setup.chat.id, botName: lead.name, soloBotId: setup.isGroup ? undefined : lead.id, web: anyWeb }) },
     settingSources: [], // never load settings from the workspace: a bot could grant itself permissions there
-    disallowedTools: [...HEADLESS_DISALLOWED, ...(lead.webSearch === false ? ["WebSearch", "WebFetch"] : [])],
+    disallowedTools: [...HEADLESS_DISALLOWED, "WebSearch", "WebFetch", ...(lead.webSearch === false && anyWeb ? WEB_TOOL_NAMES : [])],
     maxBudgetUsd: Math.max(0.05, budget),
     abortController: turn,
     resume,

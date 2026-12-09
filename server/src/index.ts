@@ -1,3 +1,4 @@
+import { webStatus } from "./websearch.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -185,6 +186,7 @@ route("DELETE", "/settings/subscription", async ({ ctx }) => {
 
 /** Plan first, then the API key: what background runs use now, and until when the plan is out of usage. */
 route("GET", "/settings/plan", async ({ ctx }) => json(await planStatus(ctx)));
+route("GET", "/settings/websearch", async ({ ctx }) => json(await webStatus(ctx.env)));
 /** Try the plan again before its reset time (say, after upgrading it). */
 route("DELETE", "/settings/plan/limit", async ({ ctx }) => {
   await clearPlanLimit(ctx);

@@ -60,6 +60,10 @@ export interface Env {
   HOURLY_SPEND_USD?: string;
   /** Background runs and loops at once (default 3); more wait in the queue. */
   MAX_CONCURRENT_RUNS?: string;
+  /** Self-hosted web search (deploy/websearch): SearXNG for search, Crawl4AI for reading pages. */
+  SEARXNG_URL?: string;
+  CRAWL4AI_URL?: string;
+  CRAWL4AI_API_TOKEN?: string;
 }
 
 /** Load KEY=VALUE lines from a file into process.env (without overriding what's already set). */
@@ -111,6 +115,9 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     DAILY_SPEND_USD: e.FORGE_DAILY_SPEND_USD,
     HOURLY_SPEND_USD: e.FORGE_HOURLY_SPEND_USD,
     MAX_CONCURRENT_RUNS: e.FORGE_MAX_CONCURRENT_RUNS,
+    SEARXNG_URL: e.FORGE_SEARXNG_URL || undefined,
+    CRAWL4AI_URL: e.FORGE_CRAWL4AI_URL || undefined,
+    CRAWL4AI_API_TOKEN: e.CRAWL4AI_API_TOKEN || undefined,
     ENV_FILE: e.FORGE_ENV_FILE ?? "/etc/forge/forge.env",
   };
 }

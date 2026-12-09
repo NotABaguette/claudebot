@@ -7,6 +7,7 @@ import { addFeed, newId } from "./db.ts";
 import { HttpError, nowIso } from "./http.ts";
 import { type RoutineRow, createRoutine, listRoutines, parseWhen, userTimeZone } from "./routines.ts";
 import { reportMetric } from "./goals.ts";
+import { WebError, crawlSite, formatCrawl, formatHits, formatPage, readPage, search } from "./websearch.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -19,7 +20,12 @@ export interface ForgeToolContext {
   botName: string;
   /** Set for a one-bot run: follow-ups go to the same bot. */
   soloBotId?: string;
+  /** The server's web search tools (websearch.ts), when a bot in the run has web search on. */
+  web?: boolean;
 }
+
+/** Forge's web tools as run tool names, for disallowing them per bot. */
+export const WEB_TOOL_NAMES = ["mcp__forge__web_search", "mcp__forge__read_page", "mcp__forge__crawl_site"];
 
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) });
 const fail = (e: unknown) => text(e instanceof HttpError ? e.message : `Failed: ${String((e as Error)?.message ?? e)}`, true);
@@ -118,10 +124,41 @@ export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
           return text(sent ? "Sent." : "Shown in the app (push isn't set up on this server).");
         },
       ),
+      ...(f.web ? webTools(ctx) : []),
+  ];
+}
+
+function webTools(ctx: Ctx) {
+  const guard = async (fn: () => Promise<string>) => {
+    try {
+      return text(await fn());
+    } catch (e) {
+      return e instanceof WebError ? text(e.message, true) : fail(e);
+    }
+  };
+  return [
+    tool(
+      "web_search",
+      "Search the web (several search engines at once). Returns up to 10 results with title, URL and snippet. Read promising results with read_page before relying on them.",
+      { query: z.string().describe("what to look for; plain words work best"), time_range: z.enum(["any", "day", "week", "month", "year"]).optional().describe("only results from this period") },
+      async (a) => guard(async () => formatHits(a.query, await search(ctx.env, { query: a.query, timeRange: a.time_range === "any" ? undefined : a.time_range }))),
+    ),
+    tool(
+      "read_page",
+      "Read one web page as clean markdown (articles, docs, product pages; JavaScript-heavy pages work too). Public http(s) URLs only.",
+      { url: z.string().describe("the full URL") },
+      async (a) => guard(async () => formatPage(await readPage(ctx.env, a.url))),
+    ),
+    tool(
+      "crawl_site",
+      "Read several pages of one site at once, following its links (same site only). Each page is shortened; use read_page for the full text of one page.",
+      { url: z.string().describe("where to start"), max_pages: z.number().int().min(1).max(20).optional().describe("how many pages, 1-20 (default 10)") },
+      async (a) => guard(async () => formatCrawl(await crawlSite(ctx.env, { url: a.url, maxPages: a.max_pages }))),
+    ),
   ];
 }
 
 /** The line in a run's instructions that tells the bot about these tools. */
 export function automationNote(): string {
-  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, and notify the user's phone. When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
+  return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, notify the user's phone, and, where web search is on, search the web (web_search), read a page (read_page) or several pages of a site (crawl_site). When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
 }

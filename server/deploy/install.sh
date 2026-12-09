@@ -76,7 +76,38 @@ CONF
 fi
 chmod 600 "$ENV_FILE"
 
-say "Firewall: team machines can't reach cloud metadata"
+# Web search (deploy/websearch): its keys live in their own file; the server reads where to find it from forge.env.
+WEB_ENV=/etc/forge/websearch.env
+if [ ! -f "$WEB_ENV" ]; then
+  umask 077
+  printf 'SEARXNG_SECRET=%s\nCRAWL4AI_API_TOKEN=%s\n' "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" > "$WEB_ENV"
+fi
+chmod 600 "$WEB_ENV"
+mkdir -p /etc/forge/searxng
+if [ ! -f /etc/forge/searxng/settings.yml ]; then
+  cat > /etc/forge/searxng/settings.yml <<YML
+# SearXNG for Forge: a private instance only the Forge server talks to (JSON results, no bot limiter).
+# Its secret key comes from SEARXNG_SECRET in /etc/forge/websearch.env, so this file holds nothing private.
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+  bind_address: "0.0.0.0"
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+YML
+fi
+chmod 755 /etc/forge/searxng
+chmod 644 /etc/forge/searxng/settings.yml # the container's own user reads it
+add_env() { grep -q "^$1=" "$ENV_FILE" || printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"; }
+add_env FORGE_SEARXNG_URL http://127.0.0.1:8890
+add_env FORGE_CRAWL4AI_URL http://127.0.0.1:11235
+add_env CRAWL4AI_API_TOKEN "$(sed -n 's/^CRAWL4AI_API_TOKEN=//p' "$WEB_ENV")"
+
+say "Firewall: no cloud metadata for containers; the web crawler stays on the public internet"
 cp "$APP/deploy/forge-firewall.service" /etc/systemd/system/forge-firewall.service
 systemctl daemon-reload
 systemctl enable --now forge-firewall >/dev/null
@@ -185,6 +216,18 @@ else
   echo "  - with Tailscale:  install Tailscale, then re-run this script"
   echo "Then print the pairing link: sudo node $APP/scripts/pair.mjs https://<that address>"
 fi
+say "Web search (SearXNG + Crawl4AI)"
+# Optional: if it fails (an image pull hiccup), bots read pages with a plain download until an update retries.
+if ! docker compose version >/dev/null 2>&1; then
+  apt-get install -y -q docker-compose-plugin >/dev/null 2>&1 || apt-get install -y -q docker-compose-v2 >/dev/null 2>&1 || true
+fi
+WEB_COMPOSE=(docker compose -p forge-web -f "$APP/deploy/websearch/compose.yaml" --env-file "$WEB_ENV")
+if "${WEB_COMPOSE[@]}" pull -q && "${WEB_COMPOSE[@]}" up -d --remove-orphans; then
+  echo "Web search is running (127.0.0.1:8890 search, 127.0.0.1:11235 page reader)."
+else
+  echo "Web search didn't start; it will be retried on the next update."
+fi
+
 # Built last: the server, the updater and HTTPS are already up, so if this fails (a package mirror hiccup)
 # the server stays reachable and an update can retry it.
 say "Team machine image (forge-workspace)"
