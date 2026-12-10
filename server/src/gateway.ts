@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { privateAddress } from "./addresses.ts";
 import type { Env } from "./env.ts";
 import { MODES, type Mode } from "./models.ts";
-import { anthropicError, fromChatResponse, fromChatStream, toChatRequest } from "./openai.ts";
+import { anthropicError, fromChatResponse, fromChatStream, jsonOnly, toChatRequest } from "./openai.ts";
 
 /**
  * Every model call goes through here: the app's chat (proxy.ts), the server's own calls (Loop Master, Coach,
@@ -114,10 +114,22 @@ export async function callProvider(env: Env, path: string, init: { method: strin
   const auth = { authorization: `Bearer ${p.apiKey}`, "content-type": "application/json" };
   if (route === "/v1/messages" && init.method === "POST" && body) {
     const model = mapModel(p, requested);
-    const upstream = await fetch(openaiUrl(p, "/chat/completions"), { method: "POST", headers: auth, body: JSON.stringify(toChatRequest(body, model, { maxTokensField: maxTokensField(p) })), signal: init.signal, redirect: "error" });
+    const chat = toChatRequest(body, model, { maxTokensField: maxTokensField(p) });
+    const send = (b: Record<string, unknown>) => fetch(openaiUrl(p, "/chat/completions"), { method: "POST", headers: auth, body: JSON.stringify(b), signal: init.signal, redirect: "error" });
+    let upstream = await send(chat);
+    if (!upstream.ok && chat.response_format && [400, 404, 422].includes(upstream.status)) {
+      // a model without structured output refuses the request; the schema is in the system prompt too, so ask again without it
+      const { response_format: _, ...plain } = chat;
+      const again = await send(plain);
+      if (again.ok) upstream = again;
+    }
     if (!upstream.ok) return jsonResponse(upstream.status, anthropicError(upstream.status, await upstream.text()));
     if (body.stream && upstream.body) return new Response(fromChatStream(upstream.body, requested), { status: 200, headers: { "content-type": "text/event-stream", "cache-control": "no-cache" } });
-    return jsonResponse(200, fromChatResponse((await upstream.json()) as Record<string, unknown>, requested));
+    const message = fromChatResponse((await upstream.json()) as Record<string, unknown>, requested);
+    if (chat.response_format || (body.output_config as { format?: unknown } | undefined)?.format) {
+      for (const b of (message.content ?? []) as { type: string; text?: string }[]) if (b.type === "text" && b.text) b.text = jsonOnly(b.text);
+    }
+    return jsonResponse(200, message);
   }
   if (route === "/v1/messages/count_tokens" && body) {
     // no standard endpoint: a rough estimate is enough for what callers use it for (context sizing)

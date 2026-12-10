@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bot as BotIcon, ChevronRight, Crown, Globe, Hammer, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users } from "lucide-react";
+import { BellRing, Bot as BotIcon, ChevronRight, Crown, Globe, Hammer, LayoutGrid, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users, Wand2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, newId, put } from "../api.ts";
@@ -104,6 +104,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
   const [goal, setGoal] = useState(chat?.goal ?? "");
   const [repo, setRepo] = useState(chat?.repo?.url ?? "");
   const [branch, setBranch] = useState(chat?.repo?.branch ?? "");
+  const [wake, setWake] = useState(chat?.wake !== false);
   const toggle = (b: string) => setBotIds(botIds.includes(b) ? botIds.filter((x) => x !== b) : [...botIds, b]);
   const lead = botIds.includes(leadId) ? leadId : botIds[0];
   const save = async () => {
@@ -112,7 +113,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
     const map = botMap(bots);
     const id = chat?.id ?? newId("chat");
     const t = title.trim() || (botIds.length === 1 ? map.get(botIds[0])!.name : "Team");
-    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined });
+    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined, wake });
     await qc.invalidateQueries({ queryKey: ["chats"] });
     await qc.invalidateQueries({ queryKey: ["chat", id] });
     nav(`/chats/${id}`);
@@ -132,6 +133,26 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
         )
       }
     >
+      {chat && (
+        <div className="card stack layout-summary">
+          <div className="row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
+            <LayoutGrid style={{ width: 20, height: 20, color: "var(--ember)", flex: "none", marginTop: 2 }} />
+            <div className="grow" style={{ display: "grid", gap: 4 }}>
+              <b>{chat.layout ? chat.layout.shapeName : "This team has no designed layout yet"}</b>
+              <span className="muted small">{chat.layout ? chat.layout.why : "The architect can design one from how the team has actually been working: how work is split, where it is checked and what gets written down."}</span>
+            </div>
+          </div>
+          <div className="row">
+            <Link href={`/chats/${chat.id}/memory`} className="btn sm">
+              Working agreement and memory
+            </Link>
+            <span className="grow" />
+            <Link href={`/build?team=${enc(chat.id)}`} className="btn sm primary">
+              <Wand2 /> {chat.layout ? "Redesign this team" : "Design its layout"}
+            </Link>
+          </div>
+        </div>
+      )}
       <Field label="Name">
         <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={botIds.length > 1 ? "e.g. Launch team" : "Optional"} />
       </Field>
@@ -185,6 +206,14 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
           <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main" />
         </Field>
       )}
+      <label className="extra">
+        <input type="checkbox" className="switch" checked={wake} onChange={(e) => setWake(e.target.checked)} />
+        <BellRing />
+        <span className="main-col">
+          <b>Wake the bot when its background work ends</b>
+          <span className="muted small">The bot that started a background task gets a turn when it finishes, to tell you the result and carry on. Each wake is one more reply from that bot. With this off, the result still lands in the chat and the bot sees it the next time you write.</span>
+        </span>
+      </label>
       <div className="row end">
         <Act className="btn primary lg" onClick={save} disabled={!botIds.length}>
           {chat ? "Save" : "Start chat"}

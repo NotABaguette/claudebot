@@ -152,7 +152,7 @@ const LAYOUT = {
   ],
   checks: [{ what: "Every price has a source that says that number on that date", by: "Checker", when: "before anything reaches the user" }],
   state: [
-    { path: "findings.md", purpose: "Every price found, with source and date", starts_as: "| item | price | source | date | checked |\n|---|---|---|---|---|" },
+    { path: "findings.md", purpose: "Every price found, with source and date", owner: "Price Finder", starts_as: "| item | price | source | date | checked |\n|---|---|---|---|---|" },
     { path: "../escape.md", purpose: "bad", starts_as: "x" },
     { path: "charter.md", purpose: "dup", starts_as: "x" },
   ],
@@ -187,6 +187,8 @@ describe("the team architect", () => {
   it("knows that the layout comes before the bots", () => {
     expect(SYSTEM).toContain("The layout matters more than the bots.");
     expect(SYSTEM).toContain("Split by context, not by job title.");
+    expect(SYSTEM).toContain("One owner per stage.");
+    expect(SYSTEM).toContain("One writer per file.");
     expect(SYSTEM).toContain("Fewer bots is usually better.");
   });
 
@@ -213,6 +215,7 @@ describe("the team architect", () => {
     expect(d.members.map((m: any) => [m.name, m.lead, m.mode, m.machine, m.existingId])).toEqual([["Researcher", true, "build", "off", null], ["Checker", false, "fast", "off", null]]); // the unknown bot with no role is dropped; one lead
     expect(d.layout).toMatchObject({ shape: "maker_and_checker", shapeName: "One researcher, one checker", cost: "moderate", heartbeat: "off" });
     expect(d.layout.state.map((s: any) => s.path)).toEqual(["findings.md"]); // nothing outside the team's memory, and not a second charter
+    expect(d.layout.state[0].owner).toBe("Price Finder"); // one writer per shared file
     expect(d.layout.schedules.map((s: any) => s.title)).toEqual(["Weekly price refresh"]); // a schedule that isn't a valid cron line is dropped
     expect(d.metric).toEqual({ name: "prices verified this week", unit: "prices", target: 30, direction: "higher" });
 

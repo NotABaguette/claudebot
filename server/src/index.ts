@@ -11,7 +11,7 @@ import { getBot } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
-import { type ApplyInput, type ArchitectInput, applyDesign, architect } from "./architect.ts";
+import { type ApplyInput, type ArchitectInput, applyDesign, architect, normalizeLayout } from "./architect.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
 import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
@@ -222,6 +222,8 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
   const chat = await readJson<ChatRecord>(req);
   if (chat.id !== params.id) bad("id mismatch");
   if (await isDeleted(ctx, "chat", chat.id)) throw new HttpError(410, "this chat was deleted");
+  if (chat.layout !== undefined) chat.layout = normalizeLayout(chat.layout as unknown as Record<string, unknown>);
+  if (chat.wake !== undefined) chat.wake = !!chat.wake;
   return json(await upsertChat(ctx, chat));
 });
 

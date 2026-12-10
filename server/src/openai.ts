@@ -103,6 +103,21 @@ export function toChatRequest(body: J, model: string, opts: { maxTokensField?: "
   return req;
 }
 
+/**
+ * The JSON object in a model's answer. Providers without structured output are only told to return JSON, and
+ * their models often wrap it: a code fence, a sentence before it, a block of thinking. Callers parse the text as
+ * JSON, so the wrapping is taken off here.
+ */
+export function jsonOnly(s: string): string {
+  const t = s.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  if (t.startsWith("{") && t.endsWith("}")) return t;
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(t);
+  const inner = (fenced ? fenced[1] : t).trim();
+  const a = inner.indexOf("{");
+  const b = inner.lastIndexOf("}");
+  return a >= 0 && b > a ? inner.slice(a, b + 1) : t;
+}
+
 const STOP: Record<string, string> = { stop: "end_turn", length: "max_tokens", tool_calls: "tool_use", function_call: "tool_use", content_filter: "refusal" };
 
 function parseArgs(s: unknown): unknown {

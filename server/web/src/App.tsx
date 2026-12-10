@@ -9,6 +9,7 @@ import { Automations, Goals } from "./screens/Automations.tsx";
 import { Builder } from "./screens/Builder.tsx";
 import { ChatScreen } from "./screens/Chat.tsx";
 import { Library, LearningScreen, Machine, More, Settings } from "./screens/More.tsx";
+import { Memory } from "./screens/Memory.tsx";
 import { SkillsScreen } from "./screens/Skills.tsx";
 import { BotEditor, BotList, ChatList, ChatRows, TeamEditor } from "./screens/Teams.tsx";
 import { HUES, Mark } from "./ui/Avatar.tsx";
@@ -164,6 +165,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/chats/:id/runs">{(p) => <ChatRuns id={p.id} />}</Route>
           <Route path="/chats/:id/goals">{(p) => <Goals chatId={p.id} />}</Route>
           <Route path="/chats/:id/automations">{(p) => <Automations chatId={p.id} />}</Route>
+          <Route path="/chats/:id/memory">{(p) => <Memory chatId={p.id} />}</Route>
           <Route path="/chats/:id/library">{(p) => <Library chatId={p.id} />}</Route>
           <Route path="/chats/:id/library/:title">{(p) => <Library chatId={p.id} title={decodeURIComponent(p.title)} />}</Route>
           <Route path="/chats/:id/machine">{(p) => <Machine chatId={p.id} />}</Route>

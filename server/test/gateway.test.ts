@@ -5,7 +5,7 @@ import { agentEnv } from "../src/agents.ts";
 import type { Env } from "../src/env.ts";
 import { callProvider, checkProviderUrl, gatewayFetch, mapModel, providerOf } from "../src/gateway.ts";
 import { MODES } from "../src/models.ts";
-import { anthropicError, fromChatResponse, fromChatStream, toChatRequest } from "../src/openai.ts";
+import { anthropicError, fromChatResponse, fromChatStream, jsonOnly, toChatRequest } from "../src/openai.ts";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
 
@@ -207,6 +207,37 @@ describe("model gateway", () => {
     expect(final.content).toHaveLength(1);
     expect(final.content[0]).toMatchObject({ type: "text", text: "streamed reply" });
     expect(final.stop_reason).toBe("end_turn");
+  });
+
+  it("gets JSON out of a provider that has no structured output", async () => {
+    expect(jsonOnly('{"a":1}')).toBe('{"a":1}');
+    expect(jsonOnly('Here you go:\n```json\n{"a": {"b": 2}}\n```\nHope it helps.')).toBe('{"a": {"b": 2}}');
+    expect(jsonOnly('<think>maybe {x}</think>\nSure. {"ok": true} Done.')).toBe('{"ok": true}');
+    expect(jsonOnly("no json here")).toBe("no json here");
+
+    // a model that refuses response_format is asked again without it, and its fenced answer is unwrapped
+    const up = await upstream((s, res) => {
+      const body = JSON.parse(s.body);
+      if (body.response_format) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "response_format is not supported by this model" } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: '```json\n{"kind":"design"}\n```' } }] }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_FAST: "m", MODEL_BUILD: "m", MODEL_DEEP: "m" });
+    const body = { model: MODES.deep.model, max_tokens: 100, output_config: { format: { type: "json_schema", schema: { type: "object" } } }, messages: [{ role: "user", content: "design" }] };
+    const r = await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify(body) });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as any).content).toEqual([{ type: "text", text: '{"kind":"design"}' }]);
+    expect(up.seen).toHaveLength(2);
+    expect(JSON.parse(up.seen[1].body).response_format).toBeUndefined();
+    expect(JSON.parse(up.seen[1].body).messages[0].content).toContain("JSON Schema"); // still told what to return
+
+    // ordinary text answers are left alone
+    const plain = await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify({ model: MODES.fast.model, max_tokens: 10, messages: [{ role: "user", content: "hi" }] }) });
+    expect(((await plain.json()) as any).content[0].text).toContain("```json");
   });
 
   it("passes provider errors back in Anthropic form, and answers models and token counts itself", async () => {

@@ -328,6 +328,23 @@ Stores are folders under `/srv/forge/brain/`.
 
 **Overnight.** Every night at 04:17 server time, each team that did something that day looks back over it (see [Practice sessions](#practice-sessions-how-the-team-improves-itself)), and then the Coach merges duplicates and prunes stale memories in each store.
 
+## Memory and state: what a team shares, and what each bot keeps
+
+Each team has three places it remembers things. All three carry over between conversations and are read at the start of every reply.
+
+| Where | The bots call it | Who reads it | Who writes it | What belongs there |
+|---|---|---|---|---|
+| The team's shared memory | `shared/` | every bot on this team | every bot on this team, and you | the working agreement (`charter.md`), the plan and its status, findings with source and date, decisions and their reasons, where recurring work left off |
+| Each bot's own notebook | `mine/` | only that bot, on every team it is on | only that bot, and you | lessons about its own job, its drafts and working notes |
+| What is known about you | `user/` | every bot on every team | every bot, and you | your preferences and standards |
+
+- **The `memory` tool.** In chat, a bot lists, reads, writes, edits and deletes these files with one tool. A file can hold 16 KB; larger state is split across files. The same checks apply as for anything a bot learns: secrets are refused, and every change is a version you can undo in **Learning**.
+- **What a bot sees without asking.** The shared files come first, the working agreement first of all. When there is more than fits, the rest are listed by name and size and the bot opens the ones it needs.
+- **The working agreement** (`shared/charter.md`) says how work moves through this team: who does what, what must be written down and in which file, who checks it, what "done" means. The [team architect](#the-team-architect) writes the first one; the team and you can change it. Background runs get it in their instructions too.
+- **A chat with one bot** has no shared memory: the bot's own notebook is its state.
+- **You can see and change all of it.** The chat's **⋯ → Memory** shows the three groups. Open a file to read it, correct it or remove it, or add one. In Telegram, `/memory` lists the files and `/memory shared/plan.md` (or `/memory <bot name>/notes.md`, `/memory user/preferences.md`) shows one.
+- **Background runs** see the same stores as folders under `/mnt/memory/` (see [The team machine](#the-team-machine)).
+
 ## Skills: what bots know how to do
 
 A skill is a folder in the skills library (`/srv/forge/brain/skills/<name>/`):
@@ -469,12 +486,7 @@ It then opens full screen like an app. A home-screen app has its own storage, so
 - **The rest of the app:** background runs and loops (including steering them and marking results good or bad), the approvals inbox, goals, schedules, heartbeat, triggers, learning, the library, and the team machine (terminal, files, previews).
 - **Settings:** model provider and key, Claude subscription token (and whether background work is on the plan or the API key right now), spend caps, the kill switch, Telegram, and audit log export.
 
-**Build a team.** Describe what you need, and what done looks like, in your own words (**Build a team** in the sidebar, or the Build tab on the iPhone).
-1. Forge designs the smallest team that can do it. It reuses bots you already have where their role fits, and drafts new bots for the gaps, each with a role, instructions, a thinking mode, machine access and web search. It picks one bot as the lead.
-2. You see the proposal before anything is saved: each bot's card says why it's on the team and whether it's yours or new. Rename the team, edit the goal, change any new bot, make a different bot the lead, remove bots or add your own, or ask for another team.
-3. **Create team** saves the new bots and the chat, and sends the first message if you leave that on.
-
-Your existing bots join as they are, with their memory and skills; edit them in Bots. Designing a team is one model call on your API key (`POST /builder/plan`); creating it (`POST /builder/apply`) makes no model calls.
+**Build a team.** Describe what you need in your own words (**Build a team** in the sidebar, or the Build tab on the iPhone). See [The team architect](#the-team-architect).
 
 **Shared with Telegram.** A chat's conversation lives on the server, so the web app and Telegram show the same thread. Messages from both wait their turn in one queue. The iPhone app keeps its own chat history, as before.
 
@@ -487,6 +499,28 @@ Your existing bots join as they are, with their memory and skills; edit them in 
 1. Run a local server (see Development).
 2. Run `cd server && FORGE_DEV_API=http://127.0.0.1:8787 npm run dev:web`.
 3. Open the address Vite prints. The source is in `server/web/`, and `npm run build` builds it into `dist/web`.
+
+## The team architect
+
+How a team is laid out matters more than which bots are on it, so the architect designs the layout first and the bots follow from it.
+
+**What it decides, in this order**
+1. **How the work is split.** It traces one typical piece of work from your request to something you can use. It splits by context (which information each member must hold that the others don't), not by job title, and it prefers fewer bots: one capable bot with good notes often beats a team.
+2. **Where the work is checked.** A check goes where being wrong is costly (figures, sources, money, anything sent out), and is done by a member who did not produce the work. If nothing is costly to get wrong, there is no checker.
+3. **What the team writes down.** The files in the team's shared memory (a plan, a ledger of findings, decisions), what each starts with, and the one member who keeps each file. Each step of the flow has one owner too.
+4. **What runs without you.** Usually nothing. A schedule, a check-in on a clock or a tracked goal is only suggested when the work is recurring or must be watched.
+5. **Who is needed.** It reuses bots you already have where their role fits and drafts new ones for the gaps, each with the least access it needs.
+
+**How you use it**
+1. **Say what you need.** If the layout depends on something it can't infer, it asks first: at most four questions, each with options to tap or your own answer. You can skip them.
+2. **Read the design.** The layout comes first: its shape and why, the flow step by step, the checks, the files, what could go wrong, the other layouts it weighed, and a rough running cost. Then the members: each card says what that bot holds that the others don't, and why the layout needs it. Then the working agreement, which you can edit.
+3. **Ask for changes in your own words** ("fewer bots", "check prices against two sources", or **Try this instead** on one of the other layouts). It keeps your edits, changes what has to change with it, and says what it traded. Repeat until it fits.
+4. **Tick what should run without you.** The goal, schedules and check-in it suggests are off until you tick them, because each one spends from your model budget every time it runs.
+5. **Create team.** This saves the new bots and the chat, writes the working agreement (`charter.md`) and the starting files into the team's shared memory, and sends the first message if you leave that on.
+
+**Redesign a team that exists.** The chat's **⋯ → Team settings → Redesign this team**. The architect reads the team's record before anything else: who actually did the work in the last two weeks, which replies you rated down or threw away, what the bots reported as broken, what the last practice session found. Say what should change, or leave it empty. Applying a redesign keeps the chat, its history and the files the team has already written; a bot that only this team uses can be retuned (the card says what changes), and a bot other teams share is left as it is.
+
+**Cost and speed.** Each design or revision is one call to your Deep model through your provider, so it takes from half a minute to a couple of minutes. The request keeps running if you look at another screen. Nothing is saved until you create or apply. (`POST /architect` designs; `POST /architect/apply` saves and makes no model calls. The older one-step `POST /builder/plan` is still there for the iPhone app.)
 
 ## Use Forge from Telegram
 
@@ -588,8 +622,18 @@ What it doesn't cover:
 You don't have to open **Background run** yourself. When you ask for something that takes more than a few minutes (build a feature, write a research report, fix something across many files), the bot can hand it to a background run with its `start_background_task` tool, and keep chatting with you.
 - A note appears in the chat: "☁️ Working on it in the background: …". It shows the run's status; tap it to watch the run live, reply to it, or stop it.
 - In a group chat the bot hands the task to the whole team under its Lead, or takes it on alone.
-- While a background run is working, the open chat checks for results every 10 seconds; they arrive as ☁️ messages. Otherwise a push tells you when it's done.
-- These runs use the same queue, budget and spend caps as runs you start yourself.
+- These runs use the same queue, budget and spend caps as runs you start yourself. One bot can have at most 3 running at a time.
+
+**The bots know what became of their work.**
+
+- **When a run ends,** a note is added to the conversation itself, not only to your screen: how it ended (finished, failed, hit its budget, stopped), how long it took, what it cost, and the run's own report. Every bot on the team reads it, and it is still in the chat after a reload. A run is asked to open its report with `STATUS: done`, `partial` or `blocked`.
+- **While a run is working,** each bot's turn starts with a line on what is running right now, its last step, and anything waiting for your approval.
+- **`background_tasks` tool.** A bot can list this chat's runs, read one run's status and steps, send it a message to steer it, or stop it. It is told not to poll: it will hear when the run ends.
+- **The wake.** The bot that started a run is given a turn when the run ends, so it can tell you what matters and carry on with the next step without you asking. If the report already says everything, it stays silent and nothing is posted.
+  - A wake is one more reply from that bot, which re-reads its part of the conversation, so on a long thread it is not free.
+  - Limits, in code: one wake per run; none if the bot already spoke after the result arrived; at most 3 wakes in a row without a message from you; a wake reply gets at most 8 tool rounds; none while the kill switch is on; none for runs you started or stopped yourself.
+  - To turn it off for a team: the chat's **⋯ → Team settings → Wake the bot when its background work ends**. With it off, the result still lands in the chat and the bot sees it the next time you write.
+- **In Telegram** the result note and the bot's wake reply are posted to the linked chat the same way.
 
 ## Automations: schedules, heartbeat, triggers
 

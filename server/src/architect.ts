@@ -136,7 +136,7 @@ const SCHEMA = {
             why: { type: "string", description: "Why this layout fits this work, in two or three sentences" },
             flow: list({ who: S, does: S, then: { type: "string", description: "what it hands on, to whom, or 'done'" } }),
             checks: list({ what: S, by: S, when: S }),
-            state: list({ path: { type: "string", description: "file in the team's shared memory, like plan.md" }, purpose: S, starts_as: { type: "string", description: "the text the file starts with: headings or a table header" } }),
+            state: list({ path: { type: "string", description: "file in the team's shared memory, like plan.md" }, purpose: S, owner: { type: "string", description: "the one member who writes this file; the others read it" }, starts_as: { type: "string", description: "the text the file starts with: headings or a table header" } }),
             heartbeat: { type: "string", enum: BEATS, description: "a check-in on a clock, only if the work needs one" },
             heartbeat_why: S,
             schedules: list({ title: S, cron: { type: "string", description: "5-field cron line in the user's time zone" }, task: S }),
@@ -182,7 +182,9 @@ How to think about a layout:
 - Fewer bots is usually better. One capable bot with good notes and skills beats a team for most work, because every extra bot costs handoffs, repeated context and money. Add a member only when one of these holds: parts can run at the same time; a result must be checked by someone who didn't produce it; the parts need bodies of context too large or too different to hold together; a part should have fewer permissions than the rest; a part is routine enough for a faster, cheaper model.
 - Split by context, not by job title. "Researcher, Analyst, Writer" copies an org chart. Ask which information each member must hold that the others don't, and say so in "owns".
 - Check finished work, not every step. A check belongs where being wrong is costly (figures, sources, money, anything sent out), is done by a member who did not produce the work, and tests it against criteria stated up front. If nothing is costly to get wrong, have no checker.
+- One owner per stage. Every step of the flow belongs to exactly one member. A step two members share is a step nobody owns, so split it or give it to one of them.
 - Decide what the team writes down. Shared memory is how members build on each other's work instead of repeating it: a plan with status, a ledger of findings with source and date, decisions with their reasons, a bookmark of where recurring work left off. Name each file and what it starts with. Keep it to the few files this work needs.
+- One writer per file. Each shared file has one member who keeps it (its "owner"); the others read it and tell the owner what belongs in it. Two bots editing one file overwrite each other's work.
 - Decide what runs without the user: usually nothing. A schedule or a check-in costs money every time it fires, so propose one only when the need is recurring or must be watched.
 - Give each member the least access it needs: machine "off" unless it writes or runs code or files, web search only where it needs current facts. Mode "fast" for lookups and coordination, "build" for most real work, "deep" only for hard reasoning or difficult writing.
 - A goal the team can tell it has reached. Give a metric only when there is an honest number; otherwise leave its name empty.
@@ -194,7 +196,7 @@ Changing. When the user asks for a change, make it and whatever must change with
 Redesigning. When a <team_record> is given, read it before anything else: who actually did the work, what the user corrected or threw away, what the bots reported as broken. Keep what works. Reuse members by their id. Leave an existing member's instructions empty to keep them; rewrite them only for a reason the record shows, and say the reason in "why".
 
 Writing it down:
-- charter: the working agreement every member reads at the start of every reply, in plain words: how a piece of work moves through this team, who decides what, what must be written to shared memory and where, what "done" means, and when to stop and ask the user. No role descriptions (each member has its own) and no encouragement.
+- charter: the working agreement every member reads at the start of every reply, in plain words: how a piece of work moves through this team, who decides what, what must be written to shared memory, in which file and by whom, what "done" means, and when to stop and ask the user. No role descriptions (each member has its own) and no encouragement.
 - A new member gets a short, distinct name (a role name such as "Price Checker"), one emoji, a one-line role, and instructions of four to eight sentences in the second person: what it owns, what it needs from whom and hands to whom, its quality bar, when to ask the user. Give reasons, not only rules.
 - Reuse an existing bot unchanged (existing_id set, instructions empty) when its role fits; don't create a near-duplicate.
 - Exactly one lead.
@@ -368,7 +370,7 @@ export function normalizeLayout(raw: Record<string, unknown> | null | undefined)
     flow: rows(l.flow, 8).map((f) => ({ who: str(f.who, 60), does: str(f.does, 300), then: str(f.then, 200) })).filter((f) => f.does),
     checks: rows(l.checks, 6).map((c) => ({ what: str(c.what, 300), by: str(c.by, 60), when: str(c.when, 200) })).filter((c) => c.what),
     state: rows(l.state, 6)
-      .map((s) => ({ path: str(s.path, 80).replace(/^\/+/, ""), purpose: str(s.purpose, 300), startsAs: String(s.startsAs ?? s.starts_as ?? "").slice(0, 3000) }))
+      .map((s) => ({ path: str(s.path, 80).replace(/^\/+/, ""), purpose: str(s.purpose, 300), owner: str(s.owner, 60), startsAs: String(s.startsAs ?? s.starts_as ?? "").slice(0, 3000) }))
       .filter((s) => /^[A-Za-z0-9._\-/ ]+$/.test(s.path) && !s.path.includes("..") && s.path.toLowerCase() !== "charter.md"),
     heartbeat: (BEATS as readonly string[]).includes(beat) ? (beat as TeamLayout["heartbeat"]) : "off",
     heartbeatWhy: str(l.heartbeatWhy ?? l.heartbeat_why, 300),
@@ -471,7 +473,7 @@ function wire(step: Step): Record<string, unknown> {
           goal: d.goal,
           summary: d.summary,
           kickoff: d.kickoff,
-          layout: { shape: d.layout.shape, shape_name: d.layout.shapeName, why: d.layout.why, flow: d.layout.flow, checks: d.layout.checks, state: d.layout.state.map((s) => ({ path: s.path, purpose: s.purpose, starts_as: s.startsAs })), heartbeat: d.layout.heartbeat, heartbeat_why: d.layout.heartbeatWhy, schedules: d.layout.schedules, risks: d.layout.risks, alternatives: d.layout.alternatives, cost: d.layout.cost, cost_why: d.layout.costWhy },
+          layout: { shape: d.layout.shape, shape_name: d.layout.shapeName, why: d.layout.why, flow: d.layout.flow, checks: d.layout.checks, state: d.layout.state.map((s) => ({ path: s.path, purpose: s.purpose, owner: s.owner ?? "", starts_as: s.startsAs })), heartbeat: d.layout.heartbeat, heartbeat_why: d.layout.heartbeatWhy, schedules: d.layout.schedules, risks: d.layout.risks, alternatives: d.layout.alternatives, cost: d.layout.cost, cost_why: d.layout.costWhy },
           charter: d.charter,
           metric: d.metric ? { name: d.metric.name, unit: d.metric.unit, target: d.metric.target ?? 0, direction: d.metric.direction } : empty.metric,
           members: d.members.map((m) => ({ existing_id: m.existingId, name: m.name, emoji: m.emoji, role: m.role, instructions: m.changes?.includes("instructions") || !m.existingId ? m.instructions : "", owns: m.owns, mode: m.mode, web_search: m.webSearch, machine: m.machine, why: m.why, lead: m.lead })),

@@ -23,10 +23,75 @@ export interface Chat {
   leadId?: string;
   goal?: string;
   repo?: { url: string; branch?: string };
+  /** How the team's work is laid out, when the architect designed it. */
+  layout?: TeamLayout;
+  /** false: bots are not given a turn when background work they started ends. */
+  wake?: boolean;
   updatedAt?: string;
   last?: { text: string; at: string; botId: string | null } | null;
   telegram?: boolean;
   busy?: boolean;
+}
+
+/** A team's layout: how its work is split, checked, written down and scheduled. */
+export interface TeamLayout {
+  shape: string;
+  shapeName: string;
+  why: string;
+  flow: { who: string; does: string; then: string }[];
+  checks: { what: string; by: string; when: string }[];
+  state: { path: string; purpose: string; owner?: string; startsAs: string }[];
+  heartbeat: "off" | "30m" | "1h" | "4h";
+  heartbeatWhy: string;
+  schedules: { title: string; cron: string; task: string }[];
+  risks: { risk: string; guard: string }[];
+  alternatives: { option: string; tradeoff: string }[];
+  cost: "light" | "moderate" | "heavy";
+  costWhy: string;
+}
+
+// ---- the team architect (a conversation that ends in a design) ----
+export interface DesignMember extends ProposedMember {
+  /** The context this member holds that the others don't. */
+  owns: string;
+  /** For one of your bots in a redesign: the settings the architect would change. */
+  changes?: string[];
+}
+export interface TeamDesign {
+  title: string;
+  goal: string;
+  summary: string;
+  kickoff: string;
+  layout: TeamLayout;
+  charter: string;
+  metric: { name: string; unit: string; target: number | null; direction: "higher" | "lower" } | null;
+  members: DesignMember[];
+}
+export interface ArchitectQuestion {
+  id: string;
+  question: string;
+  why: string;
+  options: string[];
+}
+export interface ArchitectStep {
+  kind: "questions" | "design";
+  note: string;
+  questions: ArchitectQuestion[];
+  design: TeamDesign | null;
+}
+/** One exchange: what the architect said, and what you said back. */
+export interface ArchitectTurn {
+  step: ArchitectStep;
+  answers?: Record<string, string>;
+  message?: string;
+}
+
+export interface MemoryScope {
+  scope: "shared" | "bot" | "user";
+  botId?: string;
+  title: string;
+  about: string;
+  files: { path: string; bytes: number }[];
 }
 
 export interface PublicStep {

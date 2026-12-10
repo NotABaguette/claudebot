@@ -602,6 +602,29 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
     case "memory": {
       const link = io.link;
       const chat = link ? await chatOf(ctx, link) : null;
+      if (chat) {
+        // the team's memory as it is laid out: what it shares, what each bot keeps, what is known about the user
+        const view = (await call("GET", `/chats/${encodeURIComponent(chat.id)}/memory`)) as { scopes: { scope: string; botId?: string; title: string; files: { path: string; bytes: number }[] }[] };
+        const names = new Map((await allBots(ctx)).map((b) => [b.id, b.name]));
+        const label = (sc: { scope: string; botId?: string }) => (sc.scope === "shared" ? "shared" : sc.scope === "user" ? "user" : (names.get(sc.botId ?? "") ?? "bot"));
+        const asked = /^(.+?)\/(.+)$/.exec(args.trim());
+        if (asked) {
+          const sc = view.scopes.find((x) => label(x).toLowerCase() === asked[1].trim().toLowerCase());
+          if (!sc) return void (await io.reply(`No memory called "${esc(asked[1])}" here. Send /memory to see what there is.`));
+          const q = new URLSearchParams({ scope: sc.scope, path: `/${asked[2].trim().replace(/^\/+/, "")}` });
+          if (sc.botId) q.set("bot", sc.botId);
+          const f = (await call("GET", `/chats/${encodeURIComponent(chat.id)}/memory/file?${q}`).catch(() => null)) as { path: string; content: string } | null;
+          if (!f) return void (await io.reply("No such file. Send /memory to see what there is."));
+          return void (await io.reply(`<b>${esc(label(sc))}${esc(f.path)}</b>\n<pre>${esc(f.content.trim().slice(0, 3500))}</pre>`));
+        }
+        if (!args.trim()) {
+          const icon = (x: string) => (x === "shared" ? "👥" : x === "user" ? "👤" : "🧠");
+          const groups = view.scopes.map((sc) => `${icon(sc.scope)} <b>${esc(sc.title)}</b>\n${sc.files.length ? sc.files.map((f) => `• <code>${esc(label(sc))}${esc(f.path)}</code>`).join("\n") : "• nothing yet"}`);
+          const first = view.scopes.find((x) => x.files.length);
+          await io.reply(`${groups.join("\n\n")}${first ? `\n\nRead one: <code>/memory ${esc(label(first))}${esc(first.files[0].path)}</code>` : ""}`);
+          return;
+        }
+      }
       const bot = args ? await findBot(ctx, args) : chat ? (await getBot(ctx.db, chat.leadId ?? chat.botIds[0]))?.bot : null;
       const q = new URLSearchParams();
       if (bot) q.set("bot", bot.id);

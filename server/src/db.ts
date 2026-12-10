@@ -148,7 +148,7 @@ export interface TeamLayout {
   /** Where finished work is checked, and by whom. */
   checks: { what: string; by: string; when: string }[];
   /** The files the team keeps in its shared memory. */
-  state: { path: string; purpose: string; startsAs: string }[];
+  state: { path: string; purpose: string; /** The one member who writes it. */ owner?: string; startsAs: string }[];
   heartbeat: "off" | "30m" | "1h" | "4h";
   heartbeatWhy: string;
   schedules: { title: string; cron: string; task: string }[];

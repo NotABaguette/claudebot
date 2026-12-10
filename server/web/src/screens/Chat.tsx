@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Brush, Cloud, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
+import { BookOpen, Brain, Brush, Cloud, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
@@ -80,6 +80,7 @@ export function ChatScreen({ id }: { id: string }) {
     { href: `/chats/${id}/runs`, icon: <Cloud />, label: "Background runs" },
     { href: `/chats/${id}/goals`, icon: <Target />, label: "Goals" },
     { href: `/chats/${id}/automations`, icon: <Timer />, label: "Automations" },
+    { href: `/chats/${id}/memory`, icon: <Brain />, label: "Memory" },
     { href: `/chats/${id}/library`, icon: <BookOpen />, label: "Library" },
     { href: `/chats/${id}/machine`, icon: <TerminalSquare />, label: "Machine" },
   ];

@@ -229,6 +229,32 @@ describe("telegram transport", () => {
     expect(JSON.stringify(replay)).toBe(JSON.stringify([...designerTurn.context, ...designerTurn.messages]));
   });
 
+  it("shows a team's memory in its three groups, and one file on request", async () => {
+    setup();
+    await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");
+    await putBot("bot_des", "Designer", "🎨", "Product designer");
+    await handleUpdate(h.ctx, msg("/team Engineer Designer", { group: true }));
+    const link = (await linkOf(h.ctx, -100))!;
+    const put = async (body: Record<string, unknown>) => expect((await handle(req("PUT", `/chats/${link.chat_id}/memory/file`, body), h.ctx)).status).toBe(200);
+    await put({ scope: "shared", path: "plan.md", content: "| task | status |\n| login page | doing |" });
+    await put({ scope: "bot", botId: "bot_des", path: "notes.md", content: "The user likes dark themes." });
+
+    await handleUpdate(h.ctx, msg("/memory", { group: true }));
+    const list = lastText(-100);
+    expect(list).toContain("<b>Shared by the team</b>");
+    expect(list).toContain("<code>shared/plan.md</code>");
+    expect(list).toContain("<b>Designer's own</b>");
+    expect(list).toContain("<code>Designer/notes.md</code>");
+    expect(list).toContain("<b>About you</b>");
+
+    await handleUpdate(h.ctx, msg("/memory shared/plan.md", { group: true }));
+    expect(lastText(-100)).toContain("| login page | doing |");
+    await handleUpdate(h.ctx, msg("/memory designer/notes.md", { group: true }));
+    expect(lastText(-100)).toContain("dark themes");
+    await handleUpdate(h.ctx, msg("/memory shared/nope.md", { group: true }));
+    expect(lastText(-100)).toContain("No such file");
+  });
+
   it("splits long replies and falls back to plain text when Telegram rejects the HTML", async () => {
     setup();
     await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");
