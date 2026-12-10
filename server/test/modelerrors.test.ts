@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type LaneTransport, type ModelReply, setLaneTransport } from "../src/chatlane.ts";
+import { kvGet, kvSet } from "../src/db.ts";
+import { forgetModelLists } from "../src/gateway.ts";
 import { handle } from "../src/index.ts";
 import { meteredFetch } from "../src/meter.ts";
 import { clearModelErrors, errorReason, shownReason } from "../src/modelerrors.ts";
@@ -53,6 +55,7 @@ const routerError = (raw: string) => JSON.stringify({ error: { message: "Provide
 beforeEach(async () => {
   h = makeHarness();
   clearModelErrors();
+  forgetModelLists();
   await call("PUT", "/bots/eng", { id: "eng", name: "Engineer", role: "Writes code", mode: "fast" });
   await call("PUT", "/chats/solo", { id: "solo", title: "Solo", botIds: ["eng"] });
 });
@@ -107,9 +110,9 @@ describe("a failed model call in a chat", () => {
     expect(all).not.toContain("PINEAPPLE");
     expect(all).not.toContain("sk-ant-test");
     // the tags that name the chat and bot stay on this server
-    expect(up.seen[0].headers["x-forge-chat"]).toBeUndefined();
-    expect(up.seen[0].headers["x-forge-bot"]).toBeUndefined();
-    expect(up.seen[0].body).toContain("PINEAPPLE");
+    const sent = up.seen.filter((s) => s.body);
+    expect(sent.every((s) => s.headers["x-forge-chat"] === undefined && s.headers["x-forge-bot"] === undefined)).toBe(true);
+    expect(sent[0].body).toContain("PINEAPPLE");
   });
 
   it("says why through an OpenAI-compatible router too (OpenRouter, as the translation layer sees it)", async () => {
@@ -123,7 +126,7 @@ describe("a failed model call in a chat", () => {
     await until(async () => (await thread("solo")).some((e) => e.kind === "bot"), 8000);
     expect((await thread("solo")).find((e) => e.kind === "bot")!.text).toContain("403 Provider returned error. Meta says: Request blocked by the host's safety policy");
     expect((await errors())[0]).toMatchObject({ status: 403, upstream: "Meta", model: "meta/muse-ember-1.1:free", host: "127.0.0.1", chatId: "solo", botId: "eng" });
-    expect(up.seen[0].body).toContain('"model":"meta/muse-ember-1.1:free"');
+    expect(up.seen.find((s) => s.body)!.body).toContain('"model":"meta/muse-ember-1.1:free"');
   });
 
   it("logs a host that doesn't answer at all", async () => {
@@ -153,5 +156,94 @@ describe("a failed model call in a chat", () => {
     await until(async () => (await call("GET", "/status/busy")).body.busyChats === 1);
     release();
     await until(async () => (await call("GET", "/status/busy")).body.busyChats === 0);
+  });
+});
+
+describe("a host that shuts a team out of a model", () => {
+  const blocked = JSON.stringify({
+    error: { message: "Provider returned error", code: 403, metadata: { raw: JSON.stringify({ error: { message: "Your access has been restricted due to repeated policy violations." } }), provider_name: "Meta" } },
+  });
+  /** An OpenRouter-like router: Meta refuses this team's chat; every other request is answered. */
+  async function router(refuse: (body: string) => boolean) {
+    return provider((res) => {
+      const body = up.seen.at(-1)!.body;
+      if (!body) {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ data: [] }));
+      }
+      if (refuse(body)) {
+        res.writeHead(403, { "content-type": "application/json" });
+        return res.end(blocked);
+      }
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Answered." }, finish_reason: "stop" }] })}\n\n`);
+      res.end("data: [DONE]\n\n");
+    });
+  }
+  let up: { url: string; seen: Seen[] };
+  const asked = () => up.seen.filter((s) => s.body).length;
+  const botReplies = async (chat: string) => (await thread(chat)).filter((e) => e.kind === "bot").map((e) => e.text);
+  async function say(chat: string, text: string) {
+    const before = (await botReplies(chat)).length;
+    await send(chat, text);
+    await until(async () => (await botReplies(chat)).length > before, 8000);
+    return (await botReplies(chat)).at(-1)!;
+  }
+
+  beforeEach(async () => {
+    await call("PUT", "/chats/other", { id: "other", title: "Other", botIds: ["eng"] });
+  });
+
+  it("is not asked again from that team for that model until a few hours pass or the model is changed", async () => {
+    up = await router((body) => body.includes('"model":"meta/muse-ember-1.1:free"') && body.includes("TEAM-ONE"));
+    realClient(up.url);
+    Object.assign(h.ctx.env, { MODEL_PROVIDER: "openai", MODEL_FAST: "meta/muse-ember-1.1:free", MODEL_BUILD: "meta/muse-ember-1.1:free", MODEL_DEEP: "nvidia/nemotron:free" });
+
+    // the refusal is shown with the host's reason, once
+    expect(await say("solo", "TEAM-ONE first")).toContain("Meta says: Your access has been restricted due to repeated policy violations.");
+    const calls = asked();
+    expect(calls).toBe(1);
+
+    // the next message in that chat is not sent: the reply says so, what to do, and when Forge tries again
+    const again = await say("solo", "TEAM-ONE second");
+    expect(again).toContain("Not sent: Meta shut this team out of meta/muse-ember-1.1:free");
+    expect(again).toContain("Your access has been restricted due to repeated policy violations.");
+    expect(again).toMatch(/Settings → Model provider; Forge tries this one again after \d\d:\d\d UTC/);
+    expect(asked()).toBe(calls);
+    // the log shows only the real refusal, not the calls held back
+    expect((await errors()).filter((e) => e.status === 403)).toHaveLength(1);
+
+    // another team is not held back
+    expect(await say("other", "a different team")).toBe("Answered.");
+    expect(asked()).toBe(calls + 1);
+
+    // another model for this team: sent at once
+    h.ctx.env.MODEL_FAST = "openai/gpt-oss-120b:free";
+    expect(await say("solo", "TEAM-ONE on another model")).toBe("Answered.");
+
+    // and the first model is tried again once the hold runs out
+    h.ctx.env.MODEL_FAST = "meta/muse-ember-1.1:free";
+    const key = "model-block:solo:meta/muse-ember-1.1:free";
+    const hold = JSON.parse((await kvGet(h.ctx.env.DB, key))!);
+    expect(Date.parse(hold.until) - Date.now()).toBeGreaterThan(5.9 * 3_600_000);
+    await kvSet(h.ctx.env.DB, key, JSON.stringify({ ...hold, until: new Date(Date.now() - 1000).toISOString() }));
+    const n0 = asked();
+    expect(await say("solo", "TEAM-ONE later")).toContain("Meta says:");
+    expect(asked()).toBe(n0 + 1);
+  });
+
+  it("holds back only a refusal of access, not other 403s", async () => {
+    // a refusal of one request (moderation, a safety filter) says nothing about the next
+    const once = JSON.stringify({ error: { message: "Provider returned error", code: 403, metadata: { raw: JSON.stringify({ error: { message: "Request blocked by the host's safety policy" } }), provider_name: "Meta" } } });
+    up = await provider((res) => {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(up.seen.at(-1)!.body ? once : JSON.stringify({ data: [] }));
+    });
+    realClient(up.url);
+    Object.assign(h.ctx.env, { MODEL_PROVIDER: "openai", MODEL_FAST: "meta/muse-ember-1.1:free", MODEL_BUILD: "meta/muse-ember-1.1:free", MODEL_DEEP: "nvidia/nemotron:free" });
+    await say("solo", "one");
+    await say("solo", "two");
+    expect(asked()).toBe(2);
+    expect(await kvGet(h.ctx.env.DB, "model-block:solo:meta/muse-ember-1.1:free")).toBeNull();
   });
 });

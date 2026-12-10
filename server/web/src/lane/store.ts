@@ -57,6 +57,7 @@ export interface ChatState {
 const MAX_OUTPUT = 64_000;
 
 const TOOL_LABEL: Record<string, string> = {
+  compact_history: "Summarized its earlier work to stay within the model's window",
   save_page: "Saved a page to the library",
   remember: "Remembered something",
   load_skill: "Loaded a skill",

@@ -69,6 +69,51 @@ function openaiUrl(p: Provider, path: string): string {
   return /\/v\d+[a-z]*$/.test(p.baseUrl) ? `${p.baseUrl}${path}` : `${p.baseUrl}/v1${path}`;
 }
 
+/** Claude's own models (no lookup needed). */
+const KNOWN_WINDOWS: Record<string, number> = { "claude-haiku-5-5": 1_000_000, "claude-sonnet-5-5": 1_000_000, "claude-opus-5-5": 1_000_000 };
+const modelLists = new Map<string, { windows: Map<string, number>; at: number }>();
+
+/**
+ * A model's context window in tokens as its provider lists it: Anthropic's Models API (max_input_tokens), or an
+ * OpenAI-compatible /models list (OpenRouter's context_length, vLLM's max_model_len). Cached for 6 hours (10
+ * minutes when the list couldn't be read). Null when nobody says.
+ */
+export async function listedWindow(env: Env, model: string): Promise<number | null> {
+  if (KNOWN_WINDOWS[model]) return KNOWN_WINDOWS[model];
+  const p = providerOf(env);
+  if (!p.apiKey) return null;
+  // (an OpenAI-compatible host lists every model at once; Anthropic's is asked per model)
+  const key = p.kind === "openai" ? p.baseUrl : `${p.baseUrl}#${model}`;
+  const cached = modelLists.get(key);
+  if (cached && Date.now() - cached.at < (cached.windows.size ? 6 * 3_600_000 : 600_000)) return cached.windows.get(model) ?? null;
+  const windows = new Map<string, number>();
+  try {
+    if (p.kind === "openai") {
+      const r = await fetch(openaiUrl(p, "/models"), { headers: { authorization: `Bearer ${p.apiKey}` }, signal: AbortSignal.timeout(15_000), redirect: "error" });
+      if (r.ok) {
+        const list = ((await r.json()) as { data?: Record<string, unknown>[] }).data ?? [];
+        for (const m of list) {
+          const v = Number(m.context_length ?? m.max_model_len ?? m.context_window ?? m.max_context_length);
+          if (typeof m.id === "string" && v > 0) windows.set(m.id, v);
+        }
+      }
+    } else if (isAnthropicHost(p.baseUrl)) {
+      const r = await fetch(`${p.baseUrl}/v1/models/${encodeURIComponent(model)}`, { headers: { "x-api-key": p.apiKey, "anthropic-version": "2023-06-01" }, signal: AbortSignal.timeout(15_000), redirect: "error" });
+      const v = r.ok ? Number(((await r.json()) as { max_input_tokens?: unknown }).max_input_tokens) : 0;
+      if (v > 0) windows.set(model, v);
+    }
+  } catch {
+    // unreachable: try again later
+  }
+  modelLists.set(key, { windows, at: Date.now() });
+  return windows.get(model) ?? null;
+}
+
+/** Tests. */
+export function forgetModelLists(): void {
+  modelLists.clear();
+}
+
 const jsonResponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const noRetry = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "x-should-retry": "false" } });
 

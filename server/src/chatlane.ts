@@ -14,6 +14,7 @@ import { tagHeaders } from "./meter.ts";
 import { MODES, modeOf } from "./models.ts";
 import { sanitizeMessageRequest } from "./proxy.ts";
 import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, YOLO_NOTE, goalNote, learnedKnowledge } from "./prompts.ts";
+import { CHARS_PER_TOKEN, chars, clearOldOutput, contextLimitOf, contextWindow, fitFreshContext, learnWindow, pastFor, type Summarizer } from "./compact.ts";
 
 /**
  * The fast chat lane on the server: the same engine as the app's Orchestrator (ForgeCore), so a chat
@@ -190,10 +191,15 @@ export function displayText(turn: Turn | undefined): string {
 }
 
 export function history(botId: string, entries: LaneEntry[]): Msg[] {
-  return entries.filter((e) => e.kind === "bot" && e.botId === botId && e.turn).flatMap((e) => [...e.turn!.context, ...e.turn!.messages]);
+  return ownTurns(botId, entries).flatMap((t) => [...t.turn.context, ...t.turn.messages]);
 }
 
-export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entries: LaneEntry[], extraNote?: string): { messages: Msg[]; goalSeen?: string } {
+/** A bot's own earlier turns in this chat, oldest first, with their entry ids (sent again each turn; compact.ts). */
+export function ownTurns(botId: string, entries: LaneEntry[]): { id: string; turn: Turn }[] {
+  return entries.filter((e) => e.kind === "bot" && e.botId === botId && e.turn).map((e) => ({ id: e.id, turn: e.turn! }));
+}
+
+export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entries: LaneEntry[], extraNote?: string): { messages: Msg[]; goalSeen?: string; lastUserAt: number } {
   let lastOwn = -1;
   entries.forEach((e, i) => {
     if (e.kind === "bot" && e.botId === bot.id && e.turn) lastOwn = i;
@@ -202,6 +208,8 @@ export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entrie
   const names = new Map(bots.map((b) => [b.id, b.name]));
   const previousGoal = lastOwn >= 0 ? entries[lastOwn].turn?.goalSeen : undefined;
   const blocks: unknown[] = [];
+  // where the newest message from the user starts: it and what follows are never summarized (compact.ts)
+  let lastUserAt = 0;
   const addText = (s: string) => {
     const t = s.trim();
     if (t) blocks.push({ type: "text", text: t });
@@ -214,6 +222,7 @@ export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entrie
     if (skipped.has(e.id) || e.silent) continue;
     switch (e.kind) {
       case "user":
+        lastUserAt = blocks.length;
         addText(chat.isGroup ? `[You]: ${e.text}` : e.text);
         blocks.push(...(e.attachments ?? []));
         break;
@@ -248,7 +257,7 @@ export function newContext(bot: LaneBot, chat: LaneChat, bots: LaneBot[], entrie
     messages.push({ role: "system", content: goalNote(goal) });
     goalSeen = goal;
   }
-  return { messages, goalSeen };
+  return { messages, goalSeen, lastUserAt };
 }
 
 function contentArray(m: Msg): unknown[] {
@@ -1084,7 +1093,9 @@ async function runTurn(
   signal?: AbortSignal,
   o: { /** Saying nothing is fine (a wake). */ quiet?: boolean; rounds?: number } = {},
 ): Promise<{ entry: LaneEntry; handoffs: Handoff[] }> {
-  const past = history(bot.id, entries);
+  // what the bot's model can take (compact.ts); its own earlier turns are fitted below, once what happened since is known
+  const window = await contextWindow(ctx.env, MODES[bot.mode].model);
+  const memory: Summarizer = { ctx, chatId: chat.id, botId: bot.id, botName: bot.name, model: MODES[bot.mode].model, windowTokens: window.tokens, signal };
   // what is going on in the background right now rides in with this turn (and stays in it, like everything else)
   const live = await activeRunsNote(ctx, chat.id, bot);
   // and so does what is still owed to the user: a promise made in an earlier reply is not lost when that reply ends
@@ -1103,6 +1114,17 @@ async function runTurn(
   const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, knowledgeSeen: kh, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
   const entry: LaneEntry = { id: newId("ent"), kind: "bot", botId: bot.id, text: "", at: nowIso() };
   emit({ type: "turn_started", entry, bot, ...(o.quiet ? { quiet: true as const } : {}) });
+  // too much to send: the older part becomes the bot's summarized memory of the chat (compact.ts)
+  const compacting = () => emit({ type: "tool", entryId: entry.id, name: "compact_history" });
+  const first = turn.context[0];
+  // (the newest user message and what follows it are never summarized: `kept` blocks at the end)
+  const kept = first?.role === "user" && Array.isArray(first.content) ? first.content.length - c.lastUserAt : 0;
+  const fitFresh = async () => {
+    if (first?.role === "user" && Array.isArray(first.content)) first.content = await fitFreshContext(memory, first.content, first.content.length - kept, { onCompact: compacting });
+  };
+  await fitFresh();
+  let past = (await pastFor(memory, ownTurns(bot.id, entries), chars(turn.context), { onCompact: compacting })).messages as Msg[];
+  let windowRetried = false;
   const handoffs: Handoff[] = [];
   const rounds = o.rounds ?? (bot.machine === "off" ? MAX_TOOL_ROUNDS : Math.max(MAX_TOOL_ROUNDS, MACHINE_TOOL_ROUNDS));
   // In a quiet turn the reply may be just the "nothing to add" token: text is held back while it could still be
@@ -1133,6 +1155,8 @@ async function runTurn(
   for (let round = 0; round <= rounds + 1; round++) {
     signal?.throwIfAborted();
     if (round > rounds) wordsOnly = true;
+    // one reply that has grown past the window: older tool output in it is cleared (and stays cleared in history)
+    if (chars([...past, ...turn.context, ...turn.messages]) > window.tokens * CHARS_PER_TOKEN * 0.85) clearOldOutput(turn.messages);
     const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages], { wordsOnly });
     let reply: ModelReply;
     try {
@@ -1142,9 +1166,26 @@ async function runTurn(
       gap = spoken;
       reply = await transport(ctx, body, say, signal, { chatId: chat.id, botId: bot.id });
     } catch (e) {
+      const msg = (e as Error).message ?? String(e);
+      // refused as too long: the window it names is learned, the history compacted, and the call made again once
+      const tooLong = !windowRetried && !signal?.aborted ? contextLimitOf((e as { status?: number }).status, msg) : null;
+      if (tooLong) {
+        windowRetried = true;
+        const sent = Math.round(chars(body.messages) / CHARS_PER_TOKEN);
+        memory.windowTokens = tooLong.tokens ?? Math.round(sent * 0.7);
+        window.tokens = memory.windowTokens;
+        await learnWindow(ctx.env, window.model, memory.windowTokens);
+        await fitFresh();
+        past = (await pastFor(memory, ownTurns(bot.id, entries), chars(turn.context), { force: true, onCompact: compacting })).messages as Msg[];
+        clearOldOutput(turn.messages);
+        // sent again only if that made it smaller: the same request would be refused the same way
+        if (chars([...past, ...turn.context, ...turn.messages]) < chars(body.messages) * 0.9) {
+          round--;
+          continue;
+        }
+      }
       // keep what we have as plain text; an incomplete turn can't be replayed as-is
       const partial = displayText(turn);
-      const msg = (e as Error).message ?? String(e);
       entry.text = partial ? `${partial}\n\n⚠️ ${msg}` : `⚠️ ${msg}`;
       entry.turn = undefined;
       // a wake that couldn't run (a spending cap, the model down) leaves nothing behind: nobody asked for it

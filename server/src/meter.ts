@@ -1,10 +1,11 @@
 import type { EventEmitter } from "node:events";
+import { audit } from "./audit.ts";
 import { type Db, kvGet, kvSet } from "./db.ts";
 import type { Env } from "./env.ts";
 import { callProvider, mapModel, providerOf } from "./gateway.ts";
 import { nowIso } from "./http.ts";
 import { MODES } from "./models.ts";
-import { type FailedCall, explainFailure, noteUnreachable } from "./modelerrors.ts";
+import { type FailedCall, type ModelErrorLog, explainFailure, isAccessBlock, noteUnreachable } from "./modelerrors.ts";
 import { redactModelBody } from "./redact.ts";
 import { knownSecretValues } from "./secrets.ts";
 
@@ -219,6 +220,12 @@ export async function meteredCall(env: Env, meter: Meter | undefined, tag: Spend
     }
     return { tag, model: model && mapModel(p, model), host, body: init.body, secrets: [env.ANTHROPIC_API_KEY, ...(await knownSecretValues(env).catch(() => []))] };
   };
+  // a host that shut this team out of a model isn't asked again for a while: every refusal may count against it
+  const providerModel = model && mapModel(providerOf(env), model);
+  if (tag.chatId && providerModel) {
+    const block = await modelBlock(env, tag.chatId, providerModel);
+    if (block) return blockedResponse(block, providerModel);
+  }
   let res: Response;
   try {
     res = await callProvider(env, path, init);
@@ -226,8 +233,53 @@ export async function meteredCall(env: Env, meter: Meter | undefined, tag: Spend
     noteUnreachable(e, await failed());
     throw e;
   }
-  if (!res.ok) res = await explainFailure(res, await failed());
+  if (!res.ok) {
+    const { response, logged } = await explainFailure(res, await failed());
+    res = response;
+    if (tag.chatId && providerModel && isAccessBlock(logged.status, logged.reason)) await setModelBlock(env, tag.chatId, providerModel, logged);
+  }
   return meter ? meter.watch(res, tag, model) : res;
+}
+
+// ---------- a model a host has shut a team out of ----------
+
+/** How long a team's calls to a model stay stopped after its host shut them out (or until the model is changed). */
+export const BLOCK_HOURS = 6;
+
+interface ModelBlock {
+  reason: string;
+  host: string;
+  upstream?: string;
+  until: string;
+}
+
+const blockKey = (chatId: string, model: string) => `model-block:${chatId}:${model}`;
+
+export async function modelBlock(env: Env, chatId: string, model: string): Promise<ModelBlock | null> {
+  const raw = await kvGet(env.DB, blockKey(chatId, model));
+  if (!raw) return null;
+  try {
+    const b = JSON.parse(raw) as ModelBlock;
+    return Date.parse(b.until) > Date.now() ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+async function setModelBlock(env: Env, chatId: string, model: string, logged: ModelErrorLog): Promise<void> {
+  const block: ModelBlock = { reason: logged.reason, host: logged.host, ...(logged.upstream ? { upstream: logged.upstream } : {}), until: new Date(Date.now() + BLOCK_HOURS * 3_600_000).toISOString() };
+  await kvSet(env.DB, blockKey(chatId, model), JSON.stringify(block));
+  await audit(env.DB, { actor: "gateway", action: "model.blocked", target: model, detail: { chat: chatId, reason: logged.reason, until: block.until } }).catch(() => {});
+  console.warn(`calls to ${model} stopped for chat ${chatId} until ${block.until}: ${logged.reason}`);
+}
+
+function blockedResponse(b: ModelBlock, model: string): Response {
+  const who = b.upstream ?? b.host;
+  const message = `Not sent: ${who} shut this team out of ${model} ("${b.reason}"). Pick another model in Settings → Model provider; Forge tries this one again after ${b.until.slice(11, 16)} UTC.`;
+  return new Response(JSON.stringify({ type: "error", error: { type: "permission_error", message } }), {
+    status: 403,
+    headers: { "content-type": "application/json", "x-should-retry": "false" },
+  });
 }
 
 /** Headers callers set on ctx.client requests to tag their spend; stripped before the provider sees them. */

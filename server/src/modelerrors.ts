@@ -131,11 +131,12 @@ function entryOf(status: number, reason: string, call: FailedCall, upstream?: st
 const clean = (s: string, secrets: string[]) => redactText(s, secrets.filter((v) => v && v.length >= 8)).text;
 
 /** A failed provider response -> the same failure with the host's reason in its message. It is logged and kept. */
-export async function explainFailure(res: Response, call: FailedCall): Promise<Response> {
+export async function explainFailure(res: Response, call: FailedCall): Promise<{ response: Response; logged: ModelErrorLog }> {
   const text = await res.text().catch(() => "");
   const r = errorReason(text);
   const reason = clean(shownReason(r), call.secrets);
-  keep(entryOf(res.status, reason, call, r.upstream ? clean(r.upstream, call.secrets) : undefined));
+  const logged = entryOf(res.status, reason, call, r.upstream ? clean(r.upstream, call.secrets) : undefined);
+  keep(logged);
   let out: string;
   try {
     const j = JSON.parse(text) as { error?: unknown };
@@ -151,7 +152,15 @@ export async function explainFailure(res: Response, call: FailedCall): Promise<R
   // the body was read (and decoded): what is sent on is plain JSON of a new length
   for (const h of ["content-length", "content-encoding", "transfer-encoding"]) headers.delete(h);
   headers.set("content-type", "application/json");
-  return new Response(out, { status: res.status, statusText: res.statusText, headers });
+  return { response: new Response(out, { status: res.status, statusText: res.statusText, headers }), logged };
+}
+
+/**
+ * A host shutting this traffic out (an account or its requests restricted for policy reasons), as opposed to
+ * refusing one request: sending more only adds to the count against it.
+ */
+export function isAccessBlock(status: number, reason: string): boolean {
+  return status === 403 && /access (has been |was |is )?(restricted|revoked|suspended|disabled|blocked)|repeated (policy )?violations|account (has been |was |is )?(suspended|banned|disabled|blocked|restricted)/i.test(reason);
 }
 
 /** A call that got no answer at all (the host unreachable, a timeout). Stops by the user aren't failures. */
