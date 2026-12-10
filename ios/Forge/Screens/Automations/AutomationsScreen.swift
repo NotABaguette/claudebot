@@ -12,32 +12,36 @@ struct AutomationsScreen: View {
 
     var body: some View {
         List {
-            intro
             AutomationHeartbeatSection(chatId: chatId, remote: heartbeat, onChecklist: { sheet = .checklist })
-            AutomationSchedulesSection(remote: schedules, onAdd: { sheet = .newSchedule })
-            AutomationTriggersSection(chatId: chatId, remote: triggers, onAdd: { sheet = .newTrigger }, onSecret: { sheet = .secret($0) })
+            AutomationSchedulesSection(remote: schedules)
+            AutomationTriggersSection(chatId: chatId, remote: triggers, onSecret: { sheet = .secret($0) })
         }
         .navigationTitle("Automations")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                InfoButton(text: "Ways this team works without you asking: a regular check-in, scheduled jobs, and web addresses other services can call.",
+                           label: "About automations")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button { sheet = .newSchedule } label: { Label("New schedule", systemImage: "clock") }
+                    Button { sheet = .newTrigger } label: { Label("New trigger", systemImage: "link") }
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+            }
+        }
         .task(id: app.stamp(.automations)) { await loadHeartbeat() }
         .task(id: app.stamp(.automations)) { await loadSchedules() }
         .task(id: app.stamp(.automations)) { await loadTriggers() }
         .refreshable {
-            await loadHeartbeat()
-            await loadSchedules()
-            await loadTriggers()
+            async let h: Void = loadHeartbeat()
+            async let s: Void = loadSchedules()
+            async let t: Void = loadTriggers()
+            _ = await (h, s, t)
         }
         .sheet(item: $sheet) { s in
             sheetContent(s).environment(app)
-        }
-    }
-
-    private var intro: some View {
-        Section {
-            Text("Ways this team works without you asking: a regular check-in, scheduled jobs, and web addresses other services can call.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         }
     }
 
@@ -82,35 +86,25 @@ enum AutomationSheet: Identifiable {
     }
 }
 
-/// A section title with its icon and, when there's something to add, "+ Add".
-struct AutomationSectionHeader: View {
-    let title: String
-    let icon: String
-    var onAdd: (() -> Void)?
-
-    var body: some View {
-        HStack {
-            Label(title, systemImage: icon)
-            Spacer()
-            if let onAdd {
-                Button(action: onAdd) {
-                    Label("Add", systemImage: "plus")
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-        }
-        .textCase(nil)
-    }
-}
-
-/// A short muted line inside a section: an empty list, or why it couldn't load.
+/// A short muted line inside a section: an empty list.
 struct AutomationNote: View {
     let text: String
-    var tint: Color = .secondary
 
     var body: some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(tint)
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// A row's shape while a section first loads (redacted by `.skeleton()`).
+struct AutomationSkeletonRow: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text("Morning check").font(.body.weight(.medium))
+            Text("0 9 * * * · by you · next in 2h").font(.footnote)
+        }
+        .padding(.vertical, Space.xxs)
+        .skeleton()
     }
 }
