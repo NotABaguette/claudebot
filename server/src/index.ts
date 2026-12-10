@@ -7,7 +7,7 @@ import { buildDigest, ensureStore, findSkill, normPath, readFile, readSkillFile,
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
-import { getBot, getChat } from "./db.ts";
+import { chatYolo, getBot, getChat } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
@@ -28,7 +28,7 @@ import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFrom
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
 import { editText, hostPath, listDir, readText, writeText } from "./machine.ts";
-import { decideCommand, decideWrite } from "./policy.ts";
+import { decideCommand, decideWrite, effectivePolicy } from "./policy.ts";
 import { withRules } from "./rules.ts";
 import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
 import { proxyMessages } from "./proxy.ts";
@@ -228,6 +228,10 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
   if (chat.layout !== undefined) chat.layout = normalizeLayout(chat.layout as unknown as Record<string, unknown>);
   if (chat.wake !== undefined) chat.wake = !!chat.wake;
   if (chat.talk !== undefined) chat.talk = chat.talk === "lead" ? "lead" : "all";
+  if (chat.yolo !== undefined) {
+    chat.yolo = chat.yolo === true;
+    if (chat.yolo !== (await chatYolo(ctx.db, chat.id))) await audit(ctx.db, { actor: "app", action: chat.yolo ? "chat.yolo_on" : "chat.yolo_off", target: chat.id });
+  }
   return json(await upsertChat(ctx, chat));
 });
 
@@ -507,6 +511,18 @@ route("DELETE", "/rules/:id", async ({ ctx, params }) => {
 route("GET", "/settings/review", async ({ ctx }) => json(await getReview(ctx.db)));
 route("PUT", "/settings/review", async ({ req, ctx }) => json(await setReview(ctx.db, await readJson<{ mode?: "off" | "on" }>(req))));
 
+// ---- YOLO mode for one chat: nothing waits for your approval there, and the bots don't stop to ask ----
+route("POST", "/chats/:id/yolo", async ({ req, ctx, params }) => {
+  const row = await getChat(ctx.db, params.id);
+  if (!row) notFound("no such chat");
+  const on = (await readJson<{ on?: boolean }>(req)).on === true;
+  if (on !== (row.chat.yolo === true)) {
+    await upsertChat(ctx, { ...row.chat, yolo: on });
+    await audit(ctx.db, { actor: "app", action: on ? "chat.yolo_on" : "chat.yolo_off", target: params.id });
+  }
+  return json({ yolo: on });
+});
+
 // ---- a chat's open work (todos.ts): what was asked for and has not been delivered yet ----
 route("GET", "/chats/:id/todos", async ({ ctx, params, url }) => {
   if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
@@ -572,8 +588,10 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
   const command = String(body.command ?? "");
   if (!command.trim()) bad("command required");
   if (command.length > 100_000) bad("command too long");
-  const { policy, name } = await botPolicy(ctx, body.botId);
-  const decision = await withRules(ctx.db, decideCommand(policy, command), "command", command, body.botId);
+  const { policy: own, name } = await botPolicy(ctx, body.botId);
+  const yolo = await chatYolo(ctx.db, params.id);
+  // (your rules come after: a block still blocks and an ask-first rule still asks, YOLO or not)
+  const decision = await withRules(ctx.db, decideCommand(effectivePolicy(own, yolo), command), "command", command, body.botId);
   const { box } = await teamBox(ctx, params.id);
   const enc = new TextEncoder();
   const abort = new AbortController();
@@ -599,7 +617,7 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
             return;
           }
         }
-        await audit(ctx.db, { actor: `bot:${name}`, action: "exec", target: command.slice(0, 2000), detail: { chat: params.id, decision: decision.action } });
+        await audit(ctx.db, { actor: `bot:${name}`, action: "exec", target: command.slice(0, 2000), detail: { chat: params.id, decision: decision.action, ...(yolo ? { yolo: true } : {}) } });
         const r = await ctx.runtime.shell(box, command, { timeoutS: body.timeoutS, background: body.background, signal: abort.signal, onOutput: (s, data) => send({ type: "output", stream: s, data }) });
         send({ type: "exit", ...r });
       } catch (e) {
@@ -620,8 +638,9 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
 route("POST", "/chats/:id/machine/files/:op", async ({ req, ctx, params }) => {
   const body = await readJson<{ path: string; offset?: number; limit?: number; content?: string; old?: string; new?: string; all?: boolean; botId?: string }>(req);
   const { box, mounts } = await teamBox(ctx, params.id);
-  const { policy, name } = await botPolicy(ctx, body.botId);
-  if (policy === "off") bad("machine access is off for this bot");
+  const { policy: own, name } = await botPolicy(ctx, body.botId);
+  if (own === "off") bad("machine access is off for this bot");
+  const policy = effectivePolicy(own, await chatYolo(ctx.db, params.id));
   const target = hostPath(box, String(body.path ?? ""), mounts);
   if (params.op === "read") return json(readText(target.full, body.offset, body.limit));
   if (params.op === "list") return json({ entries: listDir(target.full) });

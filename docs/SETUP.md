@@ -607,6 +607,7 @@ For another provider, use `PUT /settings/provider` (see [Model provider](#model-
 | Always on | `/heartbeat [off\|30m\|1h\|4h] [8-22]`, `/checklist`, `/schedule <when> \| <task>`, `/schedules`, `/trigger <name> [github] \| <task>`, `/triggers`, `/goals`, `/newgoal` |
 | Learning | `/learning`, `/memory`, `/wrapup`, `/teach`, `/clear` |
 | Open work | `/todo`, `/todo add <text>`, `/todo done <n>`, `/todo drop <n>` |
+| YOLO mode | `/yolo`, `/yolo on`, `/yolo off` |
 | Library and machine | `/pages`, `/page <title>`, `/sh <command>`, `/files [path]`, `/cat <path>`, `/preview <port>`, `/restart` |
 | Safety | `/spend`, `/limits`, `/stopall`, `/resume`, `/audit` (sends a CSV), `/provider` |
 
@@ -737,6 +738,13 @@ Open **Automations** from the menu on the chat list.
 - Runs on your Claude subscription are shown separately at API prices and don't count toward the caps.
 - With another provider the prices are Claude's, so treat them as estimates.
 - Defaults can also be set in `forge.env`: `FORGE_DAILY_SPEND_USD`, `FORGE_HOURLY_SPEND_USD`, `FORGE_MAX_CONCURRENT_RUNS`.
+
+**YOLO mode (per team, off by default).** For a team you'd rather let get on with it, turn on YOLO mode: the chat's **⋯ → Turn YOLO mode on**, its **Team settings**, or `/yolo on` in Telegram. A **YOLO** badge then shows in the chat's header.
+- **What changes.** In that chat nothing waits for your approval: risky commands, file changes outside the usual places and connected-service tools set to "ask" go ahead, in chat and in background runs. A bot set to ask before every command stops asking there. The bots are also told not to stop for confirmations or clarifying questions: make the call, say what they assumed, and finish.
+- **What doesn't.** Your block rules still block and your ask-first rules still ask. Tools you turned off stay off, and a bot with no machine access gets none. The spend caps, the per-run budgets and step cap, **Stop everything** and a plain "stop" all still work.
+- **Turning it off** takes effect at the bots' very next step, including in background runs already working.
+- **On the record.** Turning it on or off is in the audit log, and so is every command that ran under it.
+- **Use it where a mistake is cheap.** With no approvals, a wrong command runs. If there is one thing you never want done unasked (a push, a deploy, an email), add a block or ask-first rule for it; rules apply even in YOLO mode.
 
 **Your rules.** In **Settings → Approvals** you can add rules that apply to every bot, in chat and in background runs, from the next command on.
 - **Block** refuses the action outright. **Ask first** always waits for your tap.

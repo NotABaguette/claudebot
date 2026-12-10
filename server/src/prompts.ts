@@ -108,6 +108,12 @@ export const SPOKEN_STYLE = `This reply will be spoken aloud. Use short sentence
 
 // ---- background work: what a worker is told, and what the bot that started it is told when it ends ----
 
+/**
+ * What a team is told while YOLO mode is on for it. The approvals are gone, so the care they stood for has to come
+ * from the bot; and the user has said, by turning it on, that they don't want to be asked.
+ */
+export const YOLO_NOTE = `YOLO mode is on for this team: the user has chosen not to be asked. Nothing you do waits for their approval, so the care is yours to take. Read a command before you run it, prefer the step that can be undone, and keep to what was asked: being trusted to act is not being asked to do more. Don't stop to ask for confirmation or to clarify. Make the call, say in a line what you assumed, and carry the job through to the end. Ask the user only when you cannot go on without something only they have, such as a credential or a file. The user's own rules still apply, and "stop" still means stop.`;
+
 /** What a bot is told when the user did not approve something: the answer stands, and going around it is not an option. */
 export const REFUSED =
   "The user did not approve this (they said no, or did not answer in time). That is final for this action: do not retry it, reword it, split it up or get the same effect another way. If a safer route reaches the goal (a smaller scope, reading instead of changing), take it; otherwise tell the user what you could not do and why.";

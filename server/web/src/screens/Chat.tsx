@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Brain, Brush, Cloud, ListTodo, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
+import { BookOpen, Brain, Brush, Cloud, ListTodo, MoreHorizontal, Rocket, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
@@ -95,6 +95,11 @@ export function ChatScreen({ id }: { id: string }) {
         back="/"
         lead={team ? <AvatarStack bots={members} size="sm" max={3} /> : members[0] && <Avatar bot={members[0]} size="sm" />}
       >
+        {chat.data?.yolo && (
+          <Link href={`/chats/${id}/settings`} className="pill yolo" title="YOLO mode is on: the bots here act without asking you first. Click to change it.">
+            <Rocket /> YOLO
+          </Link>
+        )}
         {tools.map((t) => (
           <Link key={t.href} href={t.href} className="icon wide-only" title={t.label} aria-label={t.label}>
             {t.icon}
@@ -120,6 +125,18 @@ export function ChatScreen({ id }: { id: string }) {
               <button onClick={() => setWork(true)}>
                 <ListTodo /> Open work
               </button>
+              {team && (
+                <button
+                  onClick={async () => {
+                    const on = !chat.data?.yolo;
+                    if (on && !confirm("Turn on YOLO mode for this chat?\n\nThe bots will run commands, change files and use connected services without asking you first, and won't stop to ask questions. Your rules, tools you turned off, the spend caps and Stop everything still apply.")) return;
+                    await post(`/chats/${enc(id)}/yolo`, { on }).catch(toastError);
+                    await qc.invalidateQueries({ queryKey: ["chat", id] });
+                  }}
+                >
+                  <Rocket /> {chat.data?.yolo ? "Turn YOLO mode off" : "Turn YOLO mode on"}
+                </button>
+              )}
               <div className="narrow-only">
                 {tools.map((t) => (
                   <Link key={t.href} href={t.href}>

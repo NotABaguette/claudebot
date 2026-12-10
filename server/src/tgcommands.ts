@@ -213,6 +213,7 @@ Reply to a bot's message with /teach <i>better answer</i>.
 /sh <i>command</i> · /files [path] · /cat <i>path</i> · /preview <i>port</i> · /restart
 
 <b>Safety</b>
+/yolo [on|off]: this team stops asking you before it acts
 /spend · /limits [daily 20] [hourly 5] [concurrent 2] · /stopall · /resume · /audit · /provider
 /retry: answer your last message again · /edit <i>new text</i>: replace your last message and ask again
 /clear: start this chat's conversation fresh (memory stays)`;
@@ -588,6 +589,21 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
       const e = r.evidence;
       await io.reply(`🏋️ Practice session started${e ? `: looking back over ${e.runs} run${e.runs === 1 ? "" : "s"}, ${e.replies} repl${e.replies === 1 ? "y" : "ies"}${e.signals ? ` (${e.signals} you corrected or rated down)` : ""}${e.problems ? ` and ${e.problems} reported problem${e.problems === 1 ? "" : "s"}` : ""}` : ""}. Its report will arrive here.`);
       return;
+    }
+    case "yolo": {
+      const link = await need(io);
+      if (!link) return;
+      const chat = await chatOf(ctx, link);
+      const want = args.trim().toLowerCase();
+      if (want === "on" || want === "off") {
+        await call("POST", `/chats/${encodeURIComponent(chat.id)}/yolo`, { on: want === "on" });
+        return void (await io.reply(
+          want === "on"
+            ? "🚀 <b>YOLO mode is on</b> for this chat. The bots run commands, change files and use connected services without asking you first, and they won't stop to ask questions. Your block and ask-first rules, tools you turned off, bots with no machine access, the spend caps and /stopall still apply.\nTurn it off with /yolo off."
+            : "YOLO mode is off. Risky actions wait for your approval again.",
+        ));
+      }
+      return void (await io.reply(`YOLO mode is <b>${chat.yolo ? "on" : "off"}</b> for this chat.\n${chat.yolo ? "Nothing here waits for your approval. /yolo off turns it off." : "With it on, the bots act without asking you first and don't stop for questions. /yolo on turns it on."}`));
     }
     case "todo": {
       const link = await need(io);

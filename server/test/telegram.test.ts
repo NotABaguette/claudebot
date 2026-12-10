@@ -255,6 +255,23 @@ describe("telegram transport", () => {
     expect(lastText(-100)).toContain("No such file");
   });
 
+  it("turns YOLO mode on and off for a team with /yolo", async () => {
+    setup();
+    await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");
+    await putBot("bot_des", "Designer", "🎨", "Product designer");
+    await handleUpdate(h.ctx, msg("/team Engineer Designer", { group: true }));
+    const link = (await linkOf(h.ctx, -100))!;
+    await handleUpdate(h.ctx, msg("/yolo", { group: true }));
+    expect(lastText(-100)).toContain("YOLO mode is <b>off</b>");
+    await handleUpdate(h.ctx, msg("/yolo on", { group: true }));
+    expect(lastText(-100)).toContain("YOLO mode is on");
+    expect(lastText(-100)).toContain("block and ask-first rules");
+    const chat = await handle(req("GET", `/chats/${link.chat_id}`), h.ctx).then((r) => r.json() as Promise<any>);
+    expect(chat.yolo).toBe(true);
+    await handleUpdate(h.ctx, msg("/yolo off", { group: true }));
+    expect(lastText(-100)).toContain("YOLO mode is off");
+  });
+
   it("shows and changes a chat's open work with /todo", async () => {
     setup();
     await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");

@@ -529,3 +529,8 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
 .answers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .answers .chip { font-weight: 550; border-color: var(--ember-line); background: var(--ember-soft); color: var(--ink); }
 .answers .chip:hover { border-color: var(--ember); }
+
+/* YOLO mode: a team that acts without asking */
+.pill.yolo { background: var(--ember); color: var(--ember-ink); text-decoration: none; font-weight: 650; letter-spacing: .03em; }
+.pill.yolo svg { color: inherit; }
+.extra.hot:has(input:checked) { border-color: var(--ember); }

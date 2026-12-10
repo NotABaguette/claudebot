@@ -29,6 +29,8 @@ export interface Chat {
   wake?: boolean;
   /** Who answers a message that names nobody: everyone on the team may ("all", the default), or only the Lead. */
   talk?: "all" | "lead";
+  /** YOLO mode: nothing in this chat waits for your approval, and the bots don't stop to ask. */
+  yolo?: boolean;
   updatedAt?: string;
   last?: { text: string; at: string; botId: string | null } | null;
   telegram?: boolean;

@@ -5,7 +5,7 @@ import { type AvailableTool, availableTools, callConnectionTool, catalogNote } f
 import { audit } from "./audit.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Ctx } from "./context.ts";
-import { type BotRecord, type ChatRecord, type TeamLayout, getBot, getChat, newId } from "./db.ts";
+import { type BotRecord, type ChatRecord, type TeamLayout, chatYolo, getBot, getChat, newId } from "./db.ts";
 import { MAX_OPEN_TODOS, addTodo, getTodo, listTodos, openWorkNote, updateTodo } from "./todos.ts";
 import { type MemoryScope, buildDigest, currentSkillVersion, ensureStore, listFiles, normPath, readFile, skillsInText } from "./brain.ts";
 import { applyOp } from "./learning.ts";
@@ -13,7 +13,7 @@ import { nowIso } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
 import { MODES, modeOf } from "./models.ts";
 import { sanitizeMessageRequest } from "./proxy.ts";
-import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, goalNote, learnedKnowledge } from "./prompts.ts";
+import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, YOLO_NOTE, goalNote, learnedKnowledge } from "./prompts.ts";
 
 /**
  * The fast chat lane on the server: the same engine as the app's Orchestrator (ForgeCore), so a chat
@@ -98,6 +98,8 @@ export interface LaneChat {
   layout?: TeamLayout;
   /** "lead": only the Lead answers a message that names nobody. Otherwise every teammate has the floor after it. */
   talk?: "all" | "lead";
+  /** YOLO mode is on: nothing waits for approval here, and the bots are told not to stop for questions. */
+  yolo?: boolean;
 }
 
 export function laneBot(b: BotRecord): LaneBot {
@@ -105,7 +107,7 @@ export function laneBot(b: BotRecord): LaneBot {
 }
 
 export function laneChat(c: ChatRecord): LaneChat {
-  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout, talk: c.talk === "lead" ? "lead" : "all" };
+  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout, talk: c.talk === "lead" ? "lead" : "all", yolo: c.yolo === true };
 }
 
 /** What the caller sees while a chat turn runs. */
@@ -278,6 +280,7 @@ export function systemPrompt(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): str
     if (chat.effectiveLeadId === bot.id) parts.push(LEAD_GUIDE);
   }
   if (bot.machine !== "off") parts.push(MACHINE_RULES);
+  if (chat.yolo) parts.push(YOLO_NOTE);
   const guides = [TOOL_GUIDE];
   if (bot.machine !== "off") guides.push(MACHINE_TOOL_GUIDE);
   if (chat.isGroup) guides.push(HANDOFF_GUIDE);
@@ -689,7 +692,8 @@ async function runTool(
       if (!args || typeof args !== "object" || Array.isArray(args)) throw new ToolError("arguments_json must be a JSON object");
       // your rules name the real tool (mcp__github__*), and "ask" tools wait for you
       await checkToolRule(ctx, chat, bot, full, s.signal);
-      if (t.mode === "ask") {
+      // (with YOLO mode on for this chat, a tool set to ask goes ahead; a tool the user turned off is not in the list at all)
+      if (t.mode === "ask" && !(await chatYolo(ctx.db, chat.id))) {
         const shown = `${full} ${JSON.stringify(args)}`.slice(0, 600);
         const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool: full, command: shown, reason: `${t.connection} tool` }, undefined, s.signal);
         if (!ok) throw new ToolError(REFUSED);

@@ -234,6 +234,14 @@ export function classify(command: string): Risk {
 /** `always`: the user chose to be asked (this bot asks every time, or a rule of theirs says ask), so nobody answers for them. */
 export type Decision = { action: "allow" } | { action: "ask"; reason: string; always?: true } | { action: "deny"; reason: string };
 
+/**
+ * A bot's machine setting as it applies in a chat. With YOLO mode on, a bot that may use the machine uses it
+ * without asking; a bot whose machine access is off stays off (that is what it can do, not how it asks).
+ */
+export function effectivePolicy(policy: CommandPolicy | undefined, yolo: boolean): CommandPolicy | undefined {
+  return yolo && policy !== "off" ? "free" : policy;
+}
+
 export function decideCommand(policy: CommandPolicy | undefined, command: string): Decision {
   switch (policy ?? "askRisky") {
     case "off":

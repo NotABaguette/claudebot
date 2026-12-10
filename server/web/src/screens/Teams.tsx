@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, Bot as BotIcon, ChevronRight, Crown, Globe, Hammer, LayoutGrid, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users, Wand2 } from "lucide-react";
+import { BellRing, Bot as BotIcon, Rocket, ChevronRight, Crown, Globe, Hammer, LayoutGrid, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users, Wand2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, newId, put } from "../api.ts";
@@ -106,6 +106,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
   const [branch, setBranch] = useState(chat?.repo?.branch ?? "");
   const [wake, setWake] = useState(chat?.wake !== false);
   const [talk, setTalk] = useState<"all" | "lead">(chat?.talk === "lead" ? "lead" : "all");
+  const [yolo, setYolo] = useState(chat?.yolo === true);
   const toggle = (b: string) => setBotIds(botIds.includes(b) ? botIds.filter((x) => x !== b) : [...botIds, b]);
   const lead = botIds.includes(leadId) ? leadId : botIds[0];
   const save = async () => {
@@ -114,7 +115,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
     const map = botMap(bots);
     const id = chat?.id ?? newId("chat");
     const t = title.trim() || (botIds.length === 1 ? map.get(botIds[0])!.name : "Team");
-    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined, wake, talk });
+    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined, wake, talk, yolo });
     await qc.invalidateQueries({ queryKey: ["chats"] });
     await qc.invalidateQueries({ queryKey: ["chat", id] });
     nav(`/chats/${id}`);
@@ -218,6 +219,19 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
         <Field label="Branch">
           <input className="input" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main" />
         </Field>
+      )}
+      {botIds.length > 1 && (
+        <label className={`extra${yolo ? " hot" : ""}`}>
+          <input type="checkbox" className="switch" checked={yolo} onChange={(e) => setYolo(e.target.checked)} />
+          <Rocket />
+          <span className="main-col">
+            <b>YOLO mode</b>
+            <span className="muted small">
+              The bots here act without asking you first: they run commands, change files and use connected services with no approval step, and they don't stop to ask you questions. Use it when you'd rather look at the result than answer prompts.
+            </span>
+            <span className="muted small">Still in force: your block and ask-first rules, tools you turned off, bots with no machine access, the spend caps and Stop everything. You can turn it off at any moment, and it stops applying at the bots' very next step.</span>
+          </span>
+        </label>
       )}
       <label className="extra">
         <input type="checkbox" className="switch" checked={wake} onChange={(e) => setWake(e.target.checked)} />

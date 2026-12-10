@@ -6,15 +6,15 @@ import { pushAll } from "./apns.ts";
 import { audit } from "./audit.ts";
 import { tagHeaders } from "./meter.ts";
 import type { Ctx } from "./context.ts";
-import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId } from "./db.ts";
+import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId, chatYolo } from "./db.ts";
 import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
 import { ingestCloudLearning, recordSkillUses, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
 import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
-import { decideCommand, decideWrite } from "./policy.ts";
+import { decideCommand, decideWrite, effectivePolicy } from "./policy.ts";
 import { withRules } from "./rules.ts";
-import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, REFUSED, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, runReportNote } from "./prompts.ts";
+import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, REFUSED, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, YOLO_NOTE, runReportNote } from "./prompts.ts";
 import { type RunWake, runNews } from "./lanehub.ts";
 import type { LaneEntry } from "./chatlane.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
@@ -56,9 +56,9 @@ export async function upsertChat(ctx: Ctx, chat: ChatRecord): Promise<{ ok: true
   if (chat.leadId && !chat.botIds.includes(chat.leadId)) bad("lead must be a member");
   for (const id of chat.botIds) if (!(await getBot(ctx.db, id))) bad(`bot ${id} is not synced`);
   // a client that edits the team's name or members doesn't send the layout or the wake switch back: they stay
-  if (chat.layout === undefined || chat.wake === undefined || chat.talk === undefined) {
+  if (chat.layout === undefined || chat.wake === undefined || chat.talk === undefined || chat.yolo === undefined) {
     const before = (await getChat(ctx.db, chat.id))?.chat;
-    if (before) chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake, talk: chat.talk ?? before.talk };
+    if (before) chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake, talk: chat.talk ?? before.talk, yolo: chat.yolo ?? before.yolo };
   }
   await ctx.db
     .prepare(`INSERT INTO chats (id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`)
@@ -572,13 +572,15 @@ export async function oneQuery(
   const kind = (await ctx.db.prepare("SELECT kind FROM runs WHERE id = ?").bind(runId).first<{ kind: string }>())?.kind;
   const toolNames = new Map<string, string>();
   const skillsSeen = new Set<string>();
-  const policy = lead.machine;
   const anyWeb = lead.webSearch !== false || setup.members.some((m) => m.webSearch !== false);
 
   const runBots = [lead.id, ...setup.members.map((m) => m.id)];
   const connections = await connectionsFor(ctx, setup.chat.id, runBots);
   const canUseTool: CanUseTool = async (toolName, input, { signal }) => {
     // a connected service's tool (mcphub.ts): approved tools only, run as the user set each one (allow, ask, off)
+    // read at every call: turning YOLO mode off stops a run from going ahead unasked from its very next step
+    const yolo = await chatYolo(ctx.db, setup.chat.id);
+    const policy = effectivePolicy(lead.machine, yolo);
     const connMode = toolName.startsWith("mcp__") ? await toolModeFor(ctx, toolName, setup.chat.id, runBots) : null;
     if (connMode === "off") {
       await audit(ctx.db, { actor: `bot:${lead.name}`, action: "mcp_call", target: toolName, detail: { result: "off or not approved", chat: setup.chat.id }, runId });
@@ -593,7 +595,7 @@ export async function oneQuery(
     let decision;
     if (toolName === "Bash") decision = decideCommand(policy, String(input.command ?? ""));
     else if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) decision = decideWrite(policy, virtualPath(String(input.file_path ?? input.notebook_path ?? ""), box));
-    else if (connMode) decision = connMode === "allow" ? { action: "allow" as const } : { action: "ask" as const, reason: "connected service tool" };
+    else if (connMode) decision = connMode === "allow" || yolo ? { action: "allow" as const } : { action: "ask" as const, reason: "connected service tool" };
     else decision = policy === "off" && toolName !== "Read" && toolName !== "Glob" && toolName !== "Grep" ? { action: "deny" as const, reason: "machine access is off for this bot" } : { action: "allow" as const };
     // your live rules (rules.ts) apply on top, read fresh at every call
     if (toolName === "Bash") decision = await withRules(ctx.db, decision, "command", String(input.command ?? ""), lead.id);
@@ -606,7 +608,7 @@ export async function oneQuery(
         ? audit(ctx.db, { actor: `bot:${lead.name}`, action: isMcp ? "mcp_call" : toolName === "Bash" ? "exec" : "file_write", target: isMcp ? toolName : shown, detail: { result, chat: setup.chat.id }, runId })
         : Promise.resolve();
     if (decision.action === "allow") {
-      await log("allowed");
+      await log(yolo ? "allowed (YOLO mode)" : "allowed");
       return { behavior: "allow", updatedInput: input };
     }
     if (decision.action === "deny") {
@@ -635,7 +637,7 @@ export async function oneQuery(
     model: mode.model,
     effort: mode.effort,
     // the real limit, shown: a run plans better around a budget it can see than one it hits by surprise
-    systemPrompt: { type: "preset", preset: "claude_code", append: `${localize(leadPrompt(setup), box)}${kind === "improve" ? "" : `\n\n${budgetNote(Math.max(0.05, budget))}`}` },
+    systemPrompt: { type: "preset", preset: "claude_code", append: `${localize(leadPrompt(setup), box)}${kind === "improve" ? "" : `\n\n${budgetNote(Math.max(0.05, budget))}`}${(await chatYolo(ctx.db, setup.chat.id)) ? `\n\n${YOLO_NOTE}` : ""}` },
     agents: setup.isGroup ? memberAgents(setup) : undefined,
     permissionMode: "default",
     canUseTool,

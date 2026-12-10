@@ -140,6 +140,17 @@ export interface ChatRecord {
    * has the floor and speaks if it has something of its own. "lead": only the Lead, and whoever it hands work to.
    */
   talk?: "all" | "lead";
+  /**
+   * YOLO mode: the user has chosen not to be asked in this chat. Commands, file changes and connected-service
+   * tools that would wait for approval go ahead, and the bots are told not to stop for questions. What the user
+   * set explicitly still holds: their block and ask-first rules, tools turned off, bots with no machine access.
+   */
+  yolo?: boolean;
+}
+
+/** Whether YOLO mode is on for a chat right now (read at each action, so turning it off takes effect at once). */
+export async function chatYolo(db: Db, chatId: string): Promise<boolean> {
+  return (await getChat(db, chatId))?.chat.yolo === true;
 }
 
 /** A team's layout: how its work is split, checked, written down and scheduled. */
