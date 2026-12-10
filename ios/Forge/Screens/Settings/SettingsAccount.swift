@@ -309,8 +309,9 @@ struct SettingsSessionRow: View {
     let session: SettingsWebSession?
 
     private var line: String {
-        guard let session else { return "192.168.1.10 · active 2m ago" }
-        let active = "active " + Format.ago(session.lastSeen)
+        guard let session else { return "192.168.1.10 · Active 2 minutes ago" }
+        let seen = Format.date(session.lastSeen)
+        let active = "Active " + (seen?.formatted(.relative(presentation: .named)) ?? Format.ago(session.lastSeen))
         guard let ip = session.ip, !ip.isEmpty else { return active }
         return ip + " · " + active
     }
