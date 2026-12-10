@@ -25,6 +25,10 @@ struct BuilderDesignForm: View {
             BuilderKickoffSection(key: key, kickoff: s.kickoff)
             BuilderReviseSection(key: key, chatId: chatId, thinking: s.thinking, since: s.since)
         }
+        .scrollDismissesKeyboard(.interactively)
+        // a revised design lands, or a member comes or goes: the rows move into place (never on typing)
+        .motion(Motion.smooth, value: s.thinking)
+        .motion(Motion.smooth, value: design.members.map(\.key))
         .sheet(item: editingMember) { ref in
             BuilderMemberEditor(key: key, memberKey: ref.key)
         }
@@ -45,18 +49,14 @@ struct BuilderMemberRef: Identifiable, Hashable {
     var id: String { key }
 }
 
-/// A section title in the web app's casing, with its icon.
+/// A section title in sentence case (no icon, no buttons: the one header style).
 struct BuilderHeader: View {
     let title: String
-    let icon: String
 
-    init(_ title: String, icon: String) {
-        self.title = title
-        self.icon = icon
-    }
+    init(_ title: String) { self.title = title }
 
     var body: some View {
-        Label(title, systemImage: icon).textCase(nil)
+        Text(title).textCase(nil)
     }
 }
 
@@ -70,6 +70,7 @@ private struct BuilderDesignHeader: View {
 
     var body: some View {
         Section {
+            BuilderSummaryCard(design: design)
             TextField("Team name", text: store.design(key, \.title, "").architectMax(60))
                 .font(.title2.bold())
                 .accessibilityLabel("Team name")
@@ -95,6 +96,77 @@ private struct BuilderDesignHeader: View {
     }
 }
 
+/// The design at a glance, at the top: who's on it, the shape and what it costs to run. It settles into place the
+/// first time the design shows.
+private struct BuilderSummaryCard: View {
+    let design: ArchitectDesign
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var shown = false
+
+    private var layout: TeamLayout { design.layout }
+
+    private var costTone: Tone {
+        switch layout.cost {
+        case "light": .ok
+        case "heavy": .warn
+        default: .neutral
+        }
+    }
+
+    var body: some View {
+        let stack = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+                                             : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        stack {
+            BuilderMemberStack(members: design.members)
+                .scaleEffect(shown || reduce ? 1 : 0.85)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(layout.shapeName.isEmpty ? "Your team" : layout.shapeName)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(lineup)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText(value: Double(design.members.count)))
+            }
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
+            if !ArchitectText.cost(layout.cost).isEmpty {
+                Pill(ArchitectText.cost(layout.cost), tone: costTone)
+            }
+        }
+        .opacity(shown ? 1 : 0)
+        .offset(y: shown || reduce ? 0 : 6)
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .combine)
+        .onAppear { withMotion(Motion.lively) { shown = true } }
+    }
+
+    private var lineup: String {
+        let n = design.members.count
+        let yours = design.reused
+        return "\(n) bot\(n == 1 ? "" : "s") · \(yours) yours, \(n - yours) new"
+    }
+}
+
+/// The members' avatars, overlapping (the design's members are not bots yet, so not `AvatarStack`).
+private struct BuilderMemberStack: View {
+    let members: [ArchitectMember]
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    var body: some View {
+        let side = Avatar.Size.md.side * min(scale, 1.35)
+        HStack(spacing: -side * 0.35) {
+            ForEach(members.prefix(4)) { m in
+                Avatar(id: m.avatarId, emoji: m.emoji, size: .md)
+                    .padding(1.5)
+                    .background(.background, in: RoundedRectangle.forge(side * 0.3 + 1.5))
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - The layout
 
 private struct BuilderLayoutSections: View {
@@ -111,7 +183,7 @@ private struct BuilderLayoutSections: View {
         Section {
             overview
         } header: {
-            BuilderHeader("The layout", icon: "square.stack.3d.up")
+            BuilderHeader("The layout")
         }
         if !layout.flow.isEmpty { flow }
         checks
@@ -120,32 +192,19 @@ private struct BuilderLayoutSections: View {
         if !layout.alternatives.isEmpty { alternatives }
     }
 
-    private var costTint: Tone {
-        switch layout.cost {
-        case "light": return .ok
-        case "heavy": return .warn
-        default: return .neutral
-        }
-    }
-
     private var overview: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(layout.shapeName).font(.title3.bold())
-                Spacer(minLength: 8)
-                if !ArchitectText.cost(layout.cost).isEmpty {
-                    Pill(ArchitectText.cost(layout.cost), tone: costTint)
-                        .help(layout.costWhy)
-                }
-            }
+        VStack(alignment: .leading, spacing: Space.s) {
             if !layout.why.isEmpty {
                 Text(layout.why)
             }
             if !layout.costWhy.isEmpty {
                 Text("Cost: \(layout.costWhy)").font(.footnote).foregroundStyle(.secondary)
             }
+            if layout.why.isEmpty && layout.costWhy.isEmpty {
+                Text(layout.shapeName).font(.subheadline.weight(.semibold))
+            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Space.xs)
     }
 
     private var flow: some View {
@@ -154,7 +213,7 @@ private struct BuilderLayoutSections: View {
                 BuilderFlowRow(n: i + 1, step: step, member: design.member(named: step.who))
             }
         } header: {
-            BuilderHeader("How one piece of work moves", icon: "arrow.right")
+            BuilderHeader("How one piece of work moves")
         }
     }
 
@@ -169,7 +228,7 @@ private struct BuilderLayoutSections: View {
                 }
             }
         } header: {
-            BuilderHeader("Where it's checked", icon: "checkmark.shield")
+            BuilderHeader("Where it's checked")
         }
     }
 
@@ -187,37 +246,43 @@ private struct BuilderLayoutSections: View {
                 }
             }
         } header: {
-            BuilderHeader("What the team writes down", icon: "doc.text")
+            BuilderHeader("What the team writes down")
         }
     }
 
     private var risks: some View {
         Section {
-            ForEach(Array(layout.risks.enumerated()), id: \.offset) { _, r in
-                BuilderFact(title: r.risk, detail: r.guard_)
+            DisclosureGroup {
+                ForEach(Array(layout.risks.enumerated()), id: \.offset) { _, r in
+                    BuilderFact(title: r.risk, detail: r.guard_)
+                }
+            } label: {
+                Text("What could go wrong (\(layout.risks.count))")
             }
-        } header: {
-            BuilderHeader("What could go wrong", icon: "exclamationmark.triangle")
         }
     }
 
     private var alternatives: some View {
         Section {
-            ForEach(Array(layout.alternatives.enumerated()), id: \.offset) { _, a in
-                VStack(alignment: .leading, spacing: 8) {
-                    BuilderFact(title: a.option, detail: a.tradeoff)
-                    Button {
-                        store.ask(key, app: app, chatId: chatId, said: .message("Use this layout instead: \(a.option)"))
-                    } label: {
-                        Label("Try this instead", systemImage: "shuffle")
+            DisclosureGroup {
+                ForEach(Array(layout.alternatives.enumerated()), id: \.offset) { _, a in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        BuilderFact(title: a.option, detail: a.tradeoff)
+                        Button {
+                            withMotion(Motion.smooth) {
+                                store.ask(key, app: app, chatId: chatId, said: .message("Use this layout instead: \(a.option)"))
+                            }
+                        } label: {
+                            Label("Try this instead", systemImage: "shuffle")
+                        }
+                        .chipButton()
+                        .disabled(thinking)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(thinking)
+                    .padding(.vertical, Space.xxs)
                 }
+            } label: {
+                Text("Other layouts I weighed (\(layout.alternatives.count))")
             }
-        } header: {
-            BuilderHeader("Other layouts I weighed", icon: "shuffle")
         }
     }
 }
@@ -291,14 +356,22 @@ private struct BuilderLineup: View {
                 } label: {
                     BuilderMemberRow(member: m)
                 }
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    if !m.lead && design.members.count > 1 {
+                        Button { makeLead(m.key) } label: { Label("Make lead", systemImage: "crown.fill") }
+                            .tint(Color.emberFill)
+                    }
+                }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) { remove(m.key) } label: { Label("Remove", systemImage: "xmark") }
                 }
                 .contextMenu {
                     Button { editing = m.key } label: { Label("Edit", systemImage: "pencil") }
+                    if !m.lead && design.members.count > 1 {
+                        Button { makeLead(m.key) } label: { Label("Make lead", systemImage: "crown") }
+                    }
                     Button(role: .destructive) { remove(m.key) } label: { Label("Remove \(m.name.isEmpty ? "this bot" : m.name)", systemImage: "xmark") }
                 }
-                .listRowBackground(Color.hue(m.avatarId).opacity(0.08))
             }
             if design.members.isEmpty {
                 Text("The team is empty. Add a bot, or ask for a change below.").foregroundStyle(.secondary)
@@ -307,7 +380,7 @@ private struct BuilderLineup: View {
                 addMenu
             }
         } header: {
-            BuilderHeader("Who's on it", icon: "person.badge.plus")
+            BuilderHeader("Who's on it")
         }
     }
 
@@ -323,7 +396,7 @@ private struct BuilderLineup: View {
                 Divider()
                 ForEach(available) { b in
                     Button {
-                        store.patch(key) { s in s.design?.addExisting(b) }
+                        withMotion(Motion.smooth) { store.patch(key) { s in s.design?.addExisting(b) } }
                     } label: {
                         Text(verbatim: "\(b.emoji) \(b.name)")
                     }
@@ -336,12 +409,16 @@ private struct BuilderLineup: View {
 
     private func addNew() {
         var added: String?
-        store.patch(key) { s in added = s.design?.addNewMember() }
+        withMotion(Motion.smooth) { store.patch(key) { s in added = s.design?.addNewMember() } }
         editing = added
     }
 
+    private func makeLead(_ memberKey: String) {
+        withMotion(Motion.snappy) { store.patch(key) { s in s.design?.makeLead(memberKey) } }
+    }
+
     private func remove(_ memberKey: String) {
-        store.patch(key) { s in s.design?.removeMember(memberKey) }
+        withMotion(Motion.smooth) { store.patch(key) { s in s.design?.removeMember(memberKey) } }
         if editing == memberKey { editing = nil }
     }
 }
@@ -412,20 +489,16 @@ private struct BuilderCharterSection: View {
             } else if !charter.trimmed.isEmpty {
                 MarkdownText(text: charter)
             } else {
-                Text("None. Tap Edit to write one.").font(.footnote).foregroundStyle(.secondary)
+                Text("None yet.").font(.footnote).foregroundStyle(.secondary)
             }
+            Button {
+                withMotion(Motion.smooth) { editing.toggle() }
+            } label: {
+                Label(editing ? "Done editing" : "Edit the agreement", systemImage: editing ? "checkmark.circle" : "pencil")
+            }
+            .tint(Color.emberText)
         } header: {
-            HStack {
-                BuilderHeader("The working agreement", icon: "scroll")
-                Spacer(minLength: 8)
-                Button {
-                    editing.toggle()
-                } label: {
-                    Label(editing ? "Done" : "Edit", systemImage: editing ? "checkmark.circle" : "pencil")
-                }
-                .font(.subheadline)
-                .textCase(nil)
-            }
+            BuilderHeader("The working agreement")
         }
     }
 
@@ -447,9 +520,6 @@ private struct BuilderExtrasSection: View {
 
     var body: some View {
         Section {
-            Text("The architect suggests these. Each one spends from your model budget every time it runs, so they stay off until you tick them. You can add or remove them later in the team's Goals and Automations.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             if let metric = design.metric {
                 Toggle(isOn: store.binding(key, \.enable.metric)) {
                     BuilderExtraLabel(icon: "target", title: "Track a goal: \(metric.name)", detail: ArchitectText.metricDetail(metric))
@@ -468,7 +538,9 @@ private struct BuilderExtrasSection: View {
                 }
             }
         } header: {
-            BuilderHeader("Runs without you", icon: "calendar.badge.clock")
+            BuilderHeader("Runs without you")
+        } footer: {
+            Text("Each one spends from your model budget every time it runs, so they stay off until you turn them on. Change them later in the team's Goals and Automations.")
         }
     }
 
@@ -509,8 +581,9 @@ private struct BuilderKickoffSection: View {
 
     var body: some View {
         Section {
-            Toggle("Send a first message to get them started", isOn: store.binding(key, \.kickoff))
+            Toggle("Send a first message to get them started", isOn: store.binding(key, \.kickoff).animation(Motion.smooth))
                 .fontWeight(.medium)
+                .tint(Color.ember)
             if kickoff {
                 TextField("First message", text: store.design(key, \.kickoff, ""), axis: .vertical)
                     .lineLimit(3...10)

@@ -32,6 +32,8 @@ struct BuilderMemberEditor: View {
                 }
             }
         }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     private var title: String {
@@ -51,6 +53,7 @@ struct BuilderMemberEditor: View {
                 newBot(m)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .onAppear {
             if !m.isExisting && m.name.isEmpty { nameFocused = true }
         }
@@ -63,7 +66,7 @@ struct BuilderMemberEditor: View {
         return Section {
             HStack(spacing: 10) {
                 Avatar(id: m.avatarId, emoji: m.emoji, size: .sm)
-                Text(title.isEmpty ? "New bot" : title).font(.headline)
+                Text(title.isEmpty ? "New bot" : title).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if m.lead {
                     Pill("Lead", icon: "crown.fill", tone: .ember)
@@ -71,7 +74,7 @@ struct BuilderMemberEditor: View {
             }
             if !solo && !m.lead {
                 Button {
-                    store.patch(key) { s in s.design?.makeLead(memberKey) }
+                    withMotion(Motion.snappy) { store.patch(key) { s in s.design?.makeLead(memberKey) } }
                 } label: {
                     Label("Make lead", systemImage: "crown")
                 }
@@ -141,6 +144,7 @@ struct BuilderMemberEditor: View {
                 TextField("Name", text: store.member(key, memberKey, \.name, "").architectMax(40))
                     .multilineTextAlignment(.trailing)
                     .focused($nameFocused)
+                    .submitLabel(.done)
             }
         }
         Section {
