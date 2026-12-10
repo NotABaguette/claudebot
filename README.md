@@ -66,9 +66,9 @@ server/      Node 22 + TypeScript: API for the app, Claude proxy, team machines 
              approvals, background runs (Claude Agent SDK), routines, memory/skills on disk, SQLite
   deploy/    install.sh (VPS), systemd unit, Caddyfile, team machine image
 ios/
-  ForgeCore/   Swift package: streaming, per-bot transcripts, orchestrator (routing, handoffs,
-               hop limit, machine tools), server client. Tested on macOS and Linux.
-  Forge/       SwiftUI app
+  ForgeCore/   Swift package: the server's API and records, the live chat reducer (the same as the
+               web app's), Markdown rules. Tested on macOS and Linux.
+  Forge/       SwiftUI app: a client of the server's chat engine, at parity with the web app
   project.yml  XcodeGen project
 docs/SETUP.md  install, pair, push, build, security model
 ```

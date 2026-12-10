@@ -3,7 +3,7 @@
 Forge has two parts:
 
 - **The server** runs on your machine. It holds your Anthropic API key, streams chat replies, runs each team's Linux machine, runs background work and routines, and stores what the team learns. It runs on a Linux VPS or on a Mac at home.
-- **The app** is a native iPhone app that you build with Xcode.
+- **The apps** are clients of the server's chat engine, and all show the same chats: a native iPhone app (build it with Xcode, or sideload the IPA that CI builds), a web app the server serves to any browser (it can also go on the iPhone's home screen), and Telegram.
 
 The only thing that leaves your server is the calls to Claude. Your API key never leaves the server: the phone holds only a pairing token, and the team machines get a short-lived run token instead.
 
@@ -149,21 +149,32 @@ open Forge.xcodeproj
 
 1. In `project.yml`, set `bundleIdPrefix` and `PRODUCT_BUNDLE_IDENTIFIER` to your own reverse-DNS names (for example `com.yourname.forge.app`). Run `xcodegen generate` again afterwards.
 2. In Xcode, under **Signing & Capabilities**, pick your team. If you have no paid account, remove the Push Notifications capability; everything else still works.
-3. Run the app on your iPhone. Paste the pairing link, or open it from Notes or Messages, and tap **Connect**. With Tailscale, the phone must be on your tailnet too: install the Tailscale app.
+3. Run the app on your iPhone. Sign in with your server's address and app token (`APP_TOKEN` in `/etc/forge/forge.env`), or tap **Paste a pairing link**, or open the pairing link from Notes or Messages. With Tailscale, the phone must be on your tailnet too: install the Tailscale app.
+
+### Without a Mac: the IPA from CI
+
+Every push builds an unsigned `Forge.ipa` (the `ios-ipa` job in GitHub Actions; download the **Forge-ipa** artifact from the run).
+
+1. Sign and install it with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) and your Apple ID.
+2. With a free Apple ID the app must be re-signed every 7 days (AltStore does it in the background), and push notifications don't work: results still show up when you open the app.
+3. With a paid Apple Developer account, set your bundle ID and team in `project.yml` and build it yourself for push (step 2 above).
+4. Sign in as in step 3.
+
+### What the iPhone app does
+
+The same as the web app, screen for screen, on the server's chat engine: chats and teams with replies that stream in step by step, approvals, questions you answer with a tap, edit and resend, answer again, ratings and edit to teach, attachments, open work, YOLO mode; the team architect (Build tab); background runs and loops, the approvals inbox and Activity; goals and automations; memory, the library and the team machine (terminal, files, previews); bots, learning and skills; settings, connections, Telegram and the audit log. On top of that it has voice mode (**⋯ → Voice mode**: talk, and hear each bot answer in its own voice), dictation in the message box, and push notifications.
 
 ## 4. Try it
 
-1. Tap **New chat**, then **Build Team**. You get a Lead, an Engineer, a Researcher and a Critic.
-2. Tap the goal bar and lock a goal, for example "Ship a landing page for my app this week".
-3. Send "Plan it." The Lead writes a **Plan** page (open it from **Library**) and hands work to teammates. Each handoff shows up as a chip in the chat.
-4. Ask `@Engineer scaffold it and start the dev server`.
-   - The commands run on the team machine, and their output streams into the chat.
+1. Open **Build**, describe what you need (for example "a landing page for my app, shipped this week"), answer the architect's questions and tap **Create**. You get a team laid out for the work, with a Lead.
+2. Send "Plan it." The Lead plans and hands work to teammates; each handoff shows up as a line in the chat. Pages the bots save are in **⋯ → Library**.
+3. Ask `@Engineer scaffold it and start the dev server`.
+   - The commands run on the team machine. Each one is a step in the reply: tap it to see the output.
    - Anything risky shows **Allow / Deny**.
-   - Open **⋯ → Open preview…** with the dev server's port to see the site, and **⋯ → Terminal** to look around yourself.
-5. Long-press a reply and tap **Needs work** to correct it. Corrections become memories the team uses from then on.
-6. Choose **Background run** and lock your phone. The team keeps working on the machine, and you get a push when it finishes or needs approval.
-7. Choose **⋯ → Loop mode → Start a loop** for a bigger goal, for example "the landing page is live and Lighthouse scores 90+". Set the caps and lock your phone. You get a push after every loop; open the loop to see the checklist, read the Master's reviews and steer.
-8. Choose **Wrap up & learn** when a task is done. The Coach reviews the chat and proposes memories and skills, which appear in **Learning**.
+   - **⋯ → Machine** has a terminal, the files and a preview of the dev server.
+4. Under a reply, tap ✎ (**Edit to teach**) and rewrite it the way you wanted. The Coach turns the difference into a preference that bot keeps.
+5. Ask for something long, for example "research our three main competitors and write a report". The bot starts a background run and the chat stays free. Lock your phone: you get a push when it ends or needs approval, and its report lands in the chat.
+6. **⋯ → Goals** and **⋯ → Automations** keep the team working while you're away: a goal with a metric, schedules, a heartbeat and webhook triggers.
 
 ---
 
@@ -483,7 +494,6 @@ Every bot gets the same short set of rules, in the app, the web app and Telegram
 - **The Lead first (optional).** In the chat's **⋯ → Team settings → Who answers when you write to the team**, choose *The Lead first* and only the Lead answers; a teammate speaks when the Lead hands it work or when you name it. This is cheaper and quieter, because with *Everyone may speak* every teammate reads each of your messages (one model call each).
 - `@Name` messages only that bot. `@everyone` asks each bot in turn, and each one sees the earlier replies.
 - An answer to a question a bot asked you goes back to that bot alone, and a round ends when a bot asks you a question.
-- The iPhone app's own chat engine still answers through the Lead first.
 - Each message allows at most 6 bot turns. After that, the Lead sums up and names the next step, so handoffs can't loop forever.
 - A team has 2–5 bots, and the first one is the Lead by default. To make a different bot the Lead, long-press it while creating the team.
 - In background runs, the Lead is the main Claude Code session and teammates are its subagents, so the Lead keeps the plan and delegates.
@@ -524,7 +534,7 @@ It then opens full screen like an app. A home-screen app has its own storage, so
 
 **Build a team.** Describe what you need in your own words (**Build a team** in the sidebar, or the Build tab on the iPhone). See [The team architect](#the-team-architect).
 
-**Shared with Telegram.** A chat's conversation lives on the server, so the web app and Telegram show the same thread. Messages from both wait their turn in one queue. The iPhone app keeps its own chat history, as before.
+**Shared by every app.** A chat's conversation lives on the server, so the web app, the iPhone app and Telegram show the same thread. Messages from all of them wait their turn in one queue.
 
 **Previews.** A preview of a bot's dev server runs code from the team machine, so it gets its own address, `FORGE_PREVIEW_HOST`.
 - With `FORGE_DOMAIN=auto` (sslip.io), `install.sh` sets this up as `preview.<your address>`.
@@ -556,7 +566,7 @@ How a team is laid out matters more than which bots are on it, so the architect 
 
 **Redesign a team that exists.** The chat's **⋯ → Team settings → Redesign this team**. The architect reads the team's record before anything else: who actually did the work in the last two weeks, which replies you rated down or threw away, what the bots reported as broken, what the last practice session found. Say what should change, or leave it empty. Applying a redesign keeps the chat, its history and the files the team has already written; a bot that only this team uses can be retuned (the card says what changes), and a bot other teams share is left as it is.
 
-**Cost and speed.** Each design or revision is one call to your Deep model through your provider, so it takes from half a minute to a couple of minutes. The request keeps running if you look at another screen. Nothing is saved until you create or apply. (`POST /architect` designs; `POST /architect/apply` saves and makes no model calls. The older one-step `POST /builder/plan` is still there for the iPhone app.)
+**Cost and speed.** Each design or revision is one call to your Deep model through your provider, so it takes from half a minute to a couple of minutes. The request keeps running if you look at another screen. Nothing is saved until you create or apply. (`POST /architect` designs; `POST /architect/apply` saves and makes no model calls. The older one-step `POST /builder/plan` is still there for older clients.)
 
 ## Use Forge from Telegram
 
@@ -807,9 +817,10 @@ FORGE_ENV_FILE=/dev/null FORGE_DATA_DIR=/tmp/forge FORGE_RUNTIME=local \
 
 Point the ForgeCore integration tests at it with `FORGE_BACKEND_URL=http://127.0.0.1:8787 FORGE_APP_TOKEN=dev-token-dev-token-dev-token swift test`.
 
-CI (`.github/workflows/ci.yml`) runs four jobs:
+CI (`.github/workflows/ci.yml`) runs five jobs:
 
 - **server:** tests, a build, and a boot of the build
 - **docker:** builds the team machine image and tests real team containers on Ubuntu
 - **forgecore:** ForgeCore's tests, including the integration tests against a live server on macOS
-- **ios-app:** builds the iOS app
+- **ios-app:** builds the iOS app for the simulator
+- **ios-ipa:** builds an unsigned `Forge.ipa` for sideloading (artifact **Forge-ipa**)
