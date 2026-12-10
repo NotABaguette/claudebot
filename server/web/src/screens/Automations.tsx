@@ -375,7 +375,7 @@ export function Goals({ chatId }: { chatId: string }) {
               {open === g.id && (
                 <table className="grid">
                   <tbody>
-                    {[...g.history].reverse().map((h, i) => (
+                    {g.history.map((h, i) => (
                       <tr key={i}>
                         <td className="muted">{ago(h.at)}</td>
                         <td>
@@ -446,7 +446,8 @@ function AddGoal({ chatId, onClose }: { chatId: string; onClose: () => void }) {
 
 function GoalMeter({ g }: { g: Goal }) {
   if (g.target == null || g.value == null || !g.history.length) return null;
-  const first = g.history[0]?.value ?? 0;
+  // History comes newest first; the meter starts from the oldest measurement.
+  const first = g.history[g.history.length - 1]?.value ?? 0;
   const span = g.target - first;
   const pct = span === 0 ? 100 : Math.max(0, Math.min(100, ((g.value - first) / span) * 100));
   return (
