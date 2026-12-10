@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ForgeCore
 
 /// One open chat: its thread and live events (GET /chats/:id/events), folded by the same reducer as the web app's
@@ -8,7 +9,8 @@ import ForgeCore
 final class ChatController {
     let chatId: String
     private(set) var state = LaneState()
-    /// Bumped on every change to the thread, for scrolling.
+    /// Bumped on every change to the thread, for scrolling. Streamed text and command output are coalesced, so this
+    /// moves at most about 20 times a second while a reply streams. Never animate on it.
     private(set) var revision = 0
     private(set) var loadingOlder = false
 
@@ -20,6 +22,13 @@ final class ChatController {
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var lastEventId: String?
+
+    /// Streamed text and command output not shown yet, in arrival order (adjacent pieces for the same reply merged).
+    @ObservationIgnored private var buffered: [LaneEvent] = []
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    /// How often streamed pieces reach the screen: about 20 Hz, so text feels live but layout runs 20 times a second
+    /// instead of once per token.
+    static let streamTick: Duration = .milliseconds(50)
 
     init(chatId: String) { self.chatId = chatId }
 
@@ -55,6 +64,7 @@ final class ChatController {
     func stop() {
         task?.cancel()
         task = nil
+        flush()
     }
 
     /// Back in the foreground: reconnect now if the stream dropped.
@@ -65,6 +75,7 @@ final class ChatController {
     }
 
     private func disconnected() {
+        flush()
         if state.loaded, state.connection == .live {
             state.connection = .reconnecting
             revision += 1
@@ -72,6 +83,11 @@ final class ChatController {
     }
 
     private func apply(_ ev: HubEvent, eventId: String?) {
+        // Voice mode hears every delta at once; the thread gets them on the next tick.
+        if case .lane(_, .text(let entryId, let text)) = ev { onText?(entryId, text) }
+        if case .lane(_, let le) = ev, coalesce(le) { return }
+        // Anything else keeps its order: what was buffered goes first.
+        flush()
         let effects = state.apply(ev, eventId: eventId)
         revision += 1
         for fx in effects {
@@ -80,11 +96,59 @@ final class ChatController {
             }
         }
         switch ev {
-        case .lane(_, .text(let entryId, let text)): onText?(entryId, text)
-        case .lane(_, .turnFinished(let entry, let bot)): onFinished?(entry, bot)
+        case .lane(_, .turnFinished(let entry, let bot)):
+            onFinished?(entry, bot)
+            announce(entry, bot)
         case .done: onRoundDone?()
         default: break
         }
+    }
+
+    /// Buffers a streamed piece; true when it was buffered. The first text of a reply skips the wait, so the typing
+    /// dots turn into words the moment they arrive.
+    private func coalesce(_ ev: LaneEvent) -> Bool {
+        switch ev {
+        case .text(let id, let text):
+            if buffered.isEmpty, state.items.first(where: { $0.key == id })?.entry.text.isEmpty ?? true { return false }
+            if case .text(let lastId, let lastText) = buffered.last, lastId == id {
+                buffered[buffered.count - 1] = .text(entryId: id, text: lastText + text)
+            } else {
+                buffered.append(ev)
+            }
+        case .commandOutput(let id, let data):
+            if case .commandOutput(let lastId, let lastData) = buffered.last, lastId == id {
+                buffered[buffered.count - 1] = .commandOutput(entryId: id, data: lastData + data)
+            } else {
+                buffered.append(ev)
+            }
+        default:
+            return false
+        }
+        if flushTask == nil {
+            flushTask = Task { [weak self] in
+                try? await Task.sleep(for: Self.streamTick)
+                guard !Task.isCancelled else { return }
+                self?.flush()
+            }
+        }
+        return true
+    }
+
+    /// Shows what was buffered, as one change.
+    private func flush() {
+        flushTask?.cancel()
+        flushTask = nil
+        guard !buffered.isEmpty else { return }
+        let events = buffered
+        buffered = []
+        for ev in events { _ = state.apply(.lane(turnId: "", event: ev)) }
+        revision += 1
+    }
+
+    /// VoiceOver: say that a reply finished.
+    private func announce(_ entry: Entry, _ bot: BotTag) {
+        guard UIAccessibility.isVoiceOverRunning, !entry.text.isEmpty, entry.silent != true else { return }
+        UIAccessibility.post(notification: .announcement, argument: "\(bot.name) replied")
     }
 
     // MARK: the thread
