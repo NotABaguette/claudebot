@@ -13,7 +13,7 @@ import { nowIso } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
 import { MODES, modeOf } from "./models.ts";
 import { sanitizeMessageRequest } from "./proxy.ts";
-import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, TOOL_GUIDE, goalNote, learnedKnowledge } from "./prompts.ts";
+import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, goalNote, learnedKnowledge } from "./prompts.ts";
 
 /**
  * The fast chat lane on the server: the same engine as the app's Orchestrator (ForgeCore), so a chat
@@ -40,6 +40,16 @@ export interface Turn {
   inputTokens: number;
   outputTokens: number;
   skillsUsed: { skill: string; versionId: string }[];
+  /** The question this turn ended on (ask_user). */
+  ask?: Ask;
+}
+
+/** One question to the user, with the answers they can tap. */
+export interface Ask {
+  question: string;
+  options: string[];
+  /** They may also type an answer of their own. */
+  other: boolean;
 }
 
 export interface LaneEntry {
@@ -57,6 +67,8 @@ export interface LaneEntry {
   detail?: string;
   /** A finished run's own report, as people see it under the note. */
   report?: string;
+  /** The question this reply ended on: shown with its options as buttons. */
+  ask?: Ask;
   /** A turn the bot was given because a background run ended, not because someone wrote. */
   wake?: true;
   /** A wake the bot had nothing to add to: kept so its history stays whole, shown to nobody. */
@@ -155,7 +167,8 @@ export function displayText(turn: Turn | undefined): string {
         .join("")
         .trim(),
     )
-    .filter(Boolean)
+    // (the "nothing to add" token is never something to show, wherever a bot put it)
+    .filter((t) => t && t !== QUIET_REPLY)
     .join("\n\n");
 }
 
@@ -314,6 +327,18 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
         item: { type: "string", description: "the item's number, like 3; empty for add and list" },
         text: { type: "string", description: "add: what is to be done, in one line. update: where it stands now. close: the outcome, in one line. drop: why. list: empty." },
         waiting_on_user: { type: "boolean", description: "add or update: true when it cannot move until the user answers, approves or signs in somewhere" },
+      },
+    ),
+  );
+  out.push(
+    clientTool(
+      "ask_user",
+      "Put one question to the user that they can answer with a tap. Use it only when you cannot go on without them: a wrong guess would send, spend, delete or publish something; the ambiguity would change the result; or only they know the answer. In every other case decide, carry on, and say what you assumed. " +
+        "Give two to four real options, each written as the answer the user would give (not 'Option A'), and never one that hands the work back to them. The question appears with the options as buttons and ends your reply: their answer arrives as their next message, so do not ask it again in words and do not carry on with a guess.",
+      {
+        question: { type: "string", description: "one question, in one sentence" },
+        options: { type: "array", items: { type: "string" }, description: "2 to 4 answers to choose from, a few words each" },
+        other: { type: "boolean", description: "true if an answer of their own would also make sense" },
       },
     ),
   );
@@ -652,7 +677,7 @@ async function runTool(
       if (t.mode === "ask") {
         const shown = `${full} ${JSON.stringify(args)}`.slice(0, 600);
         const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool: full, command: shown, reason: `${t.connection} tool` }, undefined, s.signal);
-        if (!ok) throw new ToolError("The user did not approve this call.");
+        if (!ok) throw new ToolError(REFUSED);
       }
       const out = await callConnectionTool(ctx, t, args as Record<string, unknown>, s.signal, chat.id);
       await audit(ctx.db, { actor: `bot:${bot.name}`, action: "mcp_call", target: full, detail: { result: out.isError ? "error" : "ok", chat: chat.id } });
@@ -722,6 +747,15 @@ async function runTool(
       return backgroundTasks(ctx, api, bot, chat, input);
     case "todo":
       return todoTool(ctx, bot, chat, input);
+    case "ask_user": {
+      const question = String(input.question ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+      const options = [...new Set((Array.isArray(input.options) ? input.options : []).map((o: unknown) => String(o ?? "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean))].slice(0, 4);
+      if (question.length < 8) throw new ToolError("ask_user needs a question: one sentence.");
+      if (options.length < 2) throw new ToolError("ask_user needs two to four different options, each one an answer the user could give. If there is nothing to choose between, don't ask: decide and say what you assumed.");
+      if (s.turn.ask) throw new ToolError("You have already asked a question in this reply. One at a time: wait for the answer.");
+      s.turn.ask = { question, options, other: !!input.other };
+      return { text: "Asked. Your reply ends here: the answer arrives as the user's next message." };
+    }
     case "start_background_task": {
       const task = String(input.task ?? "").trim();
       if (!task) throw new ToolError("start_background_task needs task");
@@ -746,7 +780,7 @@ async function runTool(
       const note: LaneEntry = { id: `run-${r.runId}-start`, kind: "note", botId: bot.id, text: `☁️ Working on it in the background: ${first.slice(0, 100)}`, runId: r.runId, at: nowIso() };
       s.emit({ type: "added", entry: note });
       return {
-        text: `Started background run ${r.runId}${todo ? ` for #${todo.n}` : ""}${r.status === "queued" ? " (queued: it starts when a slot frees up)" : ""}. Tell the user in one line and end your reply: you get a turn when it ends, with its report.`,
+        text: `Started${todo ? ` for #${todo.n}` : ""} (its id, for your own use with background_tasks: ${r.runId})${r.status === "queued" ? "; it is queued and starts when a slot frees up" : ""}. Tell the user in one line that the work is under way, in plain words without the id, and end your reply: you get a turn when it ends, with its report.`,
       };
     }
     default:
@@ -990,7 +1024,7 @@ async function checkToolRule(ctx: Ctx, chat: LaneChat, bot: LaneBot, tool: strin
   if (d.action === "allow") return;
   if (d.action === "deny") throw new ToolError(`Not allowed: ${d.reason}.`);
   const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool, command: tool, reason: d.reason, always: d.always }, undefined, signal);
-  if (!ok) throw new ToolError("The user did not approve this tool call.");
+  if (!ok) throw new ToolError(REFUSED);
 }
 
 // ---------- the orchestrator ----------
@@ -1084,7 +1118,8 @@ async function runTurn(
     let reply: ModelReply;
     try {
       held = "";
-      streaming = !o.quiet;
+      // (held back in every turn, not only quiet ones: a bot that answers with the token where silence isn't allowed is asked again)
+      streaming = false;
       gap = spoken;
       reply = await transport(ctx, body, say, signal);
     } catch (e) {
@@ -1108,7 +1143,8 @@ async function runTurn(
       // an empty message can't be sent back to the model later: it isn't kept
       if (Array.isArray(reply.message.content) && !reply.message.content.length) turn.messages.pop();
       // done, unless it said nothing at all: then it is asked once more, in words only
-      if (displayText(turn).trim() || reply.stopReason === "refusal" || wordsOnly || nudged || o.quiet) break;
+      // (a bot that handed the work to a teammate has done its part: the handoff is what the user sees)
+      if (displayText(turn).trim() || reply.stopReason === "refusal" || wordsOnly || nudged || o.quiet || handoffs.length) break;
       nudged = true;
       wordsOnly = true;
       turn.messages.push({ role: "user", content: [{ type: "text", text: NO_ANSWER_NOTE }] });
@@ -1137,6 +1173,8 @@ async function runTurn(
     if (left === 0) results.push({ type: "text", text: LAST_ROUND_NOTE });
     else if (left <= ROUNDS_WARNING) results.push({ type: "text", text: `[Note]: ${left} more round${left === 1 ? "" : "s"} of tool use in this reply. Wrap up what you have, or hand longer work to a background task.` });
     turn.messages.push({ role: "user", content: results });
+    // a question to the user is the end of the reply: their answer is the next thing that happens
+    if (turn.ask) break;
   }
 
   // never leave an unanswered tool call in history
@@ -1146,6 +1184,12 @@ async function runTurn(
     if (unanswered.length) turn.messages.push({ role: "user", content: unanswered });
   }
   entry.turn = turn;
+  if (turn.ask) {
+    // the question is part of the reply's text too, so a surface without buttons still shows it
+    entry.ask = turn.ask;
+    entry.text = [displayText(turn), turn.ask.question].filter((t) => t.trim()).join("\n\n");
+    return { entry, handoffs };
+  }
   const text = displayText(turn);
   if (o.quiet) {
     // silent when its last word is the token, or nothing: the turn is kept for the bot's own history only
@@ -1158,6 +1202,12 @@ async function runTurn(
     }
   }
   // an answer is always shown, even when the bot never wrote one
+  if (!text.trim() && handoffs.length) {
+    // nothing to say beyond the handoff itself: no empty message, and no filler in its place
+    entry.silent = true;
+    entry.text = "";
+    return { entry, handoffs };
+  }
   entry.text = text.trim() ? text : turn.stopReason === "refusal" ? "I can't help with that request." : "⚠️ I didn't get to an answer this time. Ask me to go on and I'll continue from what I found.";
   return { entry, handoffs };
 }
@@ -1188,6 +1238,16 @@ export async function respond(
   const hops = wake ? WAKE_HOP_LIMIT : HOP_LIMIT;
   let turns = 0;
   let lastSpeaker: string | undefined;
+  // In a team, saying nothing is a proper answer when someone has already answered and this bot has nothing new:
+  // a round the user sent to everyone, and the turn a bot gets when a teammate reports back to it.
+  const toEveryone = !wake && chat.isGroup && queue.length > 1 && EVERYONE.test(userText.toLowerCase());
+  const reported = new Map<string, string[]>(); // bot -> the teammates whose reports it is about to read
+  let shown = 0;
+  // "stop" is carried out by the server before any bot reads it, so it never depends on a bot remembering to
+  const stopped = !wake && isStopRequest(userText) ? await stopEverything(ctx, api, chat.id).catch(() => [] as string[]) : [];
+  const stopNote = stopped.length
+    ? `[Stopped]: The user asked to stop. The server has already ended ${stopped.length === 1 ? "the background run" : `${stopped.length} background runs`} in this chat: ${stopped.join("; ")}. Do not continue, restart or hand off that work. Tell the user in one line what was stopped, and nothing else.`
+    : undefined;
   const emitAndKeep = (e: LaneEvent) => {
     if (e.type === "added") push(e.entry);
     emit(e);
@@ -1198,13 +1258,27 @@ export async function respond(
     const bot = byId.get(queue.shift()!);
     if (!bot) continue;
     const first = !!wake && turns === 0;
-    const { entry, handoffs } = await runTurn(ctx, api, bot, chat, members, all, first ? wake!.cue : undefined, turns + 1 < hops, emitAndKeep, signal, wake ? { quiet: first, rounds: WAKE_TOOL_ROUNDS } : undefined);
+    const from = reported.get(bot.id);
+    reported.delete(bot.id);
+    // (the first bot to answer the user always answers: silence is only for those who follow)
+    const maySkip = !wake && shown > 0 && (toEveryone || !!from?.length);
+    const cue = first
+      ? wake!.cue
+      : turns === 0 && stopNote
+        ? stopNote
+        : maySkip
+          ? from?.length
+            ? `[Report back]: ${from.join(" and ")} answered what you handed off (above). Check it. Then tell the user only what is new: a decision you made, the next step, or what is still missing. If the answer above already gives the user everything, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
+            : `[Team round]: The user wrote to the whole team and others have answered (above). If you have something new to add, add only that. If you have nothing new, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
+          : undefined;
+    const { entry, handoffs } = await runTurn(ctx, api, bot, chat, members, all, cue, turns + 1 < hops && !(turns === 0 && stopNote), emitAndKeep, signal, wake ? { quiet: first, rounds: WAKE_TOOL_ROUNDS } : maySkip ? { quiet: true } : undefined);
     if (first) entry.wake = true;
     // a wake that failed before it could say anything isn't part of the thread
     if (!(entry.silent && !entry.turn)) push(entry);
     emit({ type: "turn_finished", entry, bot });
     turns++;
     lastSpeaker = bot.id;
+    if (!entry.silent) shown++;
     let requeue = false;
     for (const h of handoffs) {
       const target = byName.get(h.to.toLowerCase());
@@ -1213,9 +1287,13 @@ export async function respond(
       push(e);
       emit({ type: "added", entry: e });
       if (!queue.includes(target.id)) queue.push(target.id);
-      if (h.reportBack) requeue = true;
+      if (h.reportBack) {
+        requeue = true;
+        reported.set(bot.id, [...(reported.get(bot.id) ?? []), target.name]);
+      }
     }
     if (requeue && !queue.includes(bot.id)) queue.push(bot.id);
+    if (!requeue) reported.delete(bot.id);
   }
 
   const lead = chat.effectiveLeadId ? byId.get(chat.effectiveLeadId) : undefined;
@@ -1225,6 +1303,33 @@ export async function respond(
     emit({ type: "turn_finished", entry, bot: lead });
   }
   return added;
+}
+
+const EVERYONE = /(^|\s)@(everyone|all)\b/;
+
+/**
+ * A message that is nothing but a request to stop. Deliberately narrow: "stop", "cancel that", "stop everything"
+ * and their like, in English and Persian. Anything longer or less plain is left to the bot, which has stop_all.
+ */
+export function isStopRequest(text: string): boolean {
+  const t = text.replace(/(^|\s)@[\p{L}\p{N}_ -]{1,40}?(?=\s|$)/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!t || t.length > 60) return false;
+  if (/^(please\s+|pls\s+|ok(ay)?[,.]?\s+|just\s+)*(stop|cancel|halt|abort|quit)(\s+(it|that|this|now|please|pls|all|everything|working|all of (it|that|them)|(all\s+)?(the\s+)?(runs?|tasks?|work|jobs?)))*[.!\s]*$/.test(t)) return true;
+  return /^(لطفا\s+)?(بس کن|بسه|متوقف کن|متوقفش کن|متوقف شو|توقف|توقف کن|وایسا|لغو کن|لغوش کن|کنسل کن|ادامه نده|دست نگه دار)[.!\s]*$/u.test(t);
+}
+
+/** End every run in a chat that is queued, working or waiting, and say what they were. */
+async function stopEverything(ctx: Ctx, api: LaneApi, chatId: string): Promise<string[]> {
+  const going = ((await apiJson(api, "GET", `/runs?chat=${encodeURIComponent(chatId)}`)) as RunLine[]).filter((r) => ["queued", "running", "waiting"].includes(r.status));
+  const stopped: string[] = [];
+  for (const r of going) {
+    await apiJson(api, "POST", `/runs/${encodeURIComponent(r.id)}/stop`).then(
+      () => stopped.push(`"${(r.title ?? "").replace(/\s+/g, " ").slice(0, 80)}"`),
+      () => {},
+    );
+    await audit(ctx.db, { actor: "user", action: "run.stop", target: r.id, detail: { chat: chatId, by: "stop message" }, runId: r.id });
+  }
+  return stopped;
 }
 
 // ---------- storage: the server's copy of a chat thread, and its Library ----------

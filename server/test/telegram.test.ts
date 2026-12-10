@@ -275,6 +275,37 @@ describe("telegram transport", () => {
     expect(lastText()).toContain("Nothing is open");
   });
 
+  it("shows a bot's question with its answers as buttons, and leaves nothing behind for a bot that stays silent", async () => {
+    setup();
+    await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");
+    await putBot("bot_des", "Designer", "🎨", "Product designer");
+    await handleUpdate(h.ctx, msg("/team Engineer Designer", { group: true }));
+
+    // a question ends the reply; its options are the buttons under it
+    let m = scripted([() => ({ text: "The fix is ready.", tools: [{ name: "ask_user", input: { question: "Which branch should it go to?", options: ["main", "release-2.4"], other: false } }] })]);
+    setLaneTransport(m.transport);
+    await handleUpdate(h.ctx, msg("@forge_test_bot ship the fix", { group: true }));
+    const asked = calls.filter((c) => (c.method === "editMessageText" || c.method === "sendMessage") && String(c.p.chat_id) === "-100" && c.p.reply_markup?.inline_keyboard?.length).at(-1)!;
+    expect(asked.p.text).toContain("Which branch should it go to?");
+    expect(asked.p.reply_markup.inline_keyboard.map((row: { text: string }[]) => row[0].text)).toEqual(["main", "release-2.4"]);
+
+    // tapping one is the user's next message
+    m = scripted([() => ({ text: "Pushed to main." })]);
+    setLaneTransport(m.transport);
+    await handleUpdate(h.ctx, press(button("main"), { group: true, msgId: asked.p.message_id }));
+    expect(JSON.stringify(m.bodies[0].messages)).toContain("main");
+    expect(calls.some((c) => String(c.p.chat_id) === "-100" && String(c.p.text ?? "").includes("Pushed to main."))).toBe(true);
+
+    // a round to everyone: the Designer has nothing to add, so its "thinking" message is removed, not turned into "(no reply)"
+    m = scripted([() => ({ text: "It went out at 14:02." }), () => ({ text: "NOTHING_TO_ADD" })]);
+    setLaneTransport(m.transport);
+    const before = calls.length;
+    await handleUpdate(h.ctx, msg("@everyone did it deploy?", { group: true }));
+    const after = calls.slice(before);
+    expect(after.some((c) => c.method === "deleteMessage" && String(c.p.chat_id) === "-100")).toBe(true);
+    expect(after.some((c) => /no reply|NOTHING_TO_ADD/.test(String(c.p.text ?? "")))).toBe(false);
+  });
+
   it("splits long replies and falls back to plain text when Telegram rejects the HTML", async () => {
     setup();
     await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");

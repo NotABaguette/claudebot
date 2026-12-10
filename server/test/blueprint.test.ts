@@ -168,12 +168,12 @@ describe("open work", () => {
     expect((await call("GET", "/runs?chat=c1")).body).toHaveLength(1);
   });
 
-  it("stops everything in one call", async () => {
+  it("stops everything in one call when the bot decides to", async () => {
     runs();
     const bodies = script(startTask("Job A"), startTask("Job B"), text("Both started."), tool("background_tasks", { action: "stop_all", run: "", message: "" }), text("Stopped both."));
     await send("c1", "start both jobs");
     await until(() => bodies.length === 3);
-    await send("c1", "stop everything");
+    await send("c1", "actually we won't need either of those any more");
     await idle();
 
     expect(result(bodies[4])).toContain("Stopping 2 runs");
@@ -181,6 +181,26 @@ describe("open work", () => {
     // the items made for those runs go with them; nobody is woken for work the user stopped
     expect((await todos()).map((t) => [t.status, t.note])).toEqual([["dropped", "its run was stopped"], ["dropped", "its run was stopped"]]);
     expect(bodies).toHaveLength(5);
+  });
+
+  it("stops everything itself when the user just says stop", async () => {
+    runs();
+    const bodies = script(startTask("Job A"), startTask("Job B"), text("Both started."), text("Stopped both jobs."));
+    await send("c1", "start both jobs");
+    await until(() => bodies.length === 3);
+    await send("c1", "Stop everything.");
+    await idle();
+
+    // the runs were ended by the server before the bot read the message; the bot is told, and only reports it
+    expect(((await call("GET", "/runs?chat=c1")).body as { status: string }[]).map((r) => r.status)).toEqual(["stopped", "stopped"]);
+    expect(bodies).toHaveLength(4);
+    expect(last(bodies[3])).toContain("[Stopped]: The user asked to stop. The server has already ended 2 background runs in this chat");
+    expect(last(bodies[3])).toContain("Job A");
+    expect(last(bodies[3])).toContain("Do not continue, restart or hand off that work.");
+    const entries = (await call("GET", "/chats/c1/thread")).body.entries as { kind: string; text: string }[];
+    expect(entries.filter((e) => e.kind === "bot").at(-1)!.text).toBe("Stopped both jobs.");
+    // each run still leaves its own line saying it was stopped, and nobody is woken for it
+    expect(entries.filter((e) => e.text.includes("Background run was stopped")).length).toBe(2);
   });
 
   it("is the user's list too", async () => {

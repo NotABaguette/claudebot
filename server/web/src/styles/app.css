@@ -524,3 +524,8 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
   .open-work .row-item { gap: 6px; padding-right: 6px; }
   .open-work .row-item .pill { display: none; }
 }
+
+/* a question a bot ended its reply on: the answers, one tap each */
+.answers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.answers .chip { font-weight: 550; border-color: var(--ember-line); background: var(--ember-soft); color: var(--ink); }
+.answers .chip:hover { border-color: var(--ember); }

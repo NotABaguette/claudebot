@@ -447,6 +447,32 @@ A loop's state is saved in SQLite after every step. A loop interrupted by a serv
 
 API: `POST /loops {chatId, goal, maxLoops, budgetUsd}`, `GET /loops/:id`, `POST /loops/:id/steer|pause|resume|stop`. Its items stream from `GET /runs/:id/stream`, like any run.
 
+## How the bots talk and work
+
+Every bot gets the same short set of rules, in the app, the web app and Telegram.
+
+**Talking to you**
+- **Answer first.** The first line is the answer, the result, or what it is starting on. No restated question, no preamble, no closing recap or offers. A sentence or two for a conversational message; as long as the work needs when it delivers.
+- **The real state.** "Done" means it checked. Otherwise it says what it is: drafted, started, waiting, blocked. It never invents a number, a quote, a source or a name.
+- **No machinery.** It talks about the work, not about tool names, run ids or its internal steps, unless you ask.
+- **Decide or ask.** It decides and carries on when a step can be undone and is inside what you asked, and says what it assumed. It asks first only when a wrong guess would send, spend, delete or publish something, when the ambiguity would change the result, or when only you know.
+- **One question, with answers to tap.** When it does need you, it asks one question with two to four real answers (the `ask_user` tool). The question ends its reply. In the web app the answers are buttons under the message; in Telegram they are buttons too. Tapping one sends it as your reply, and you can always type your own.
+- **Inside what you asked.** "Help me with" or "I'll decide" means it prepares the thing and hands it back. Nothing goes out to another person under your name unless you asked for exactly that message.
+- **A refusal is final.** If you don't approve a command, it does not retry it, reword it, split it up or get the same effect another way.
+- **Stop means stop.** A message that is plainly a stop ("stop", "cancel that", "stop everything", and the common Persian forms) is carried out by the server before any bot reads it: every background run in the chat is ended, and the bot is told to report that and nothing else. Anything less plain is left to the bot, which can stop all runs in one call.
+
+**Bots talking to each other**
+- **A handoff is a short message to a colleague** who has not followed the conversation: what is needed, the exact inputs, what done looks like. It passes on the task, not your tone or your exact words about anyone's work.
+- **One owner for each piece of work.** A bot hands a piece to the one teammate whose role fits, never the same job to two.
+- **Work first, then the result.** A message that only says "got it" or "starting now" is not posted. Long results go in a page or a shared file, with one line in the chat saying where.
+- **No recap, no thanks.** A bot doesn't repeat or summarize what a teammate said, and doesn't reply just to agree or acknowledge.
+- **Saying nothing is allowed** where it makes the chat better, and only there:
+  - in a round you send to `@everyone`, a bot after the first may stay silent if it has nothing new;
+  - a bot that handed work off may say nothing more (the handoff is what you see);
+  - a bot whose teammate has reported back may stay silent if that report already tells you everything.
+  The first bot to answer you always answers, and so does a bot you name.
+- **Only you can approve.** A teammate can hand over work that is part of what you asked. It cannot approve a risky action or widen the job.
+
 ## Group chat rules
 
 - With no `@mention`, the Lead answers, and only the bots it hands work to reply after it. This is cheaper and calmer than having every bot read every message.

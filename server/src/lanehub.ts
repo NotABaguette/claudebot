@@ -41,6 +41,8 @@ export interface PublicEntry {
   silent?: true;
   /** A finished background run's report, shown under its note. */
   report?: string;
+  /** The question this reply ended on, with the answers the user can tap. */
+  ask?: { question: string; options: string[]; other: boolean };
   steps?: PublicStep[];
   attachments?: PublicAttachment[];
 }
@@ -89,6 +91,7 @@ export function publicEntry(e: LaneEntry, seq?: number): PublicEntry {
   if (e.wake) out.wake = true;
   if (e.silent) out.silent = true;
   if (e.report) out.report = e.report;
+  if (e.ask) out.ask = e.ask;
   const steps = stepsOf(e);
   if (steps) out.steps = steps;
   if (e.attachments?.length) out.attachments = e.attachments.map(attachmentView);

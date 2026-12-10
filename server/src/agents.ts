@@ -14,7 +14,7 @@ import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
 import { decideCommand, decideWrite } from "./policy.ts";
 import { withRules } from "./rules.ts";
-import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, runReportNote } from "./prompts.ts";
+import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, REFUSED, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, runReportNote } from "./prompts.ts";
 import { type RunWake, runNews } from "./lanehub.ts";
 import type { LaneEntry } from "./chatlane.ts";
 import { type Priority, PRIORITY, RESTART_PROMPT, dispatch } from "./queue.ts";
@@ -621,7 +621,7 @@ export async function oneQuery(
     );
     await setStatus(ctx, runId, "running");
     await log(allowed ? (by === "reviewer" ? "approved by the reviewer" : "approved by you") : "not approved");
-    return allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "The user did not approve this command (denied or no answer in 10 minutes). Find another way, or explain what you need and why." };
+    return allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: REFUSED };
   };
 
   const configDir = localize("/workspace/.forge/claude", box);

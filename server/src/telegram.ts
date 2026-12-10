@@ -307,13 +307,27 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
         if (!v) break;
         if (v.timer) clearTimeout(v.timer);
         const entry = e.entry;
+        if (entry.silent) {
+          // the bot had nothing to add: its "thinking" message goes away instead of turning into "(no reply)"
+          later(
+            (async () => {
+              await v.ready?.catch(() => undefined);
+              await v.rendering;
+              if (v.msgId) await tg(ctx.env, "deleteMessage", { chat_id: tgChat, message_id: v.msgId }).catch(() => undefined);
+            })(),
+          );
+          break;
+        }
         later(
           (async () => {
             await v.ready?.catch(() => undefined);
             await v.rendering;
+            // a question: one button for each answer (tapping one sends it as your reply); the rating buttons can wait
+            const answers: Button[][] = [];
+            for (const option of entry.ask?.options ?? []) answers.push([{ text: option.slice(0, 60), data: await cb(ctx, { a: "answer", text: option }) }]);
             const rate = [[{ text: "👍", data: await cb(ctx, { a: "rate", chat: link.chat_id, entry: entry.id, bot: e.bot.id, r: 1 }) }, { text: "👎", data: await cb(ctx, { a: "rate", chat: link.chat_id, entry: entry.id, bot: e.bot.id, r: -1 }) }]];
             const md = (v.steps.length ? v.steps.map((s) => `\`${s.slice(0, 160).replace(/`/g, "'")}\``).join("\n") + "\n\n" : "") + (entry.text || "(no reply)");
-            await sendReply(ctx, tgChat, v.head, md, { buttons: entry.turn ? rate : undefined, map: { chatId: link.chat_id, entryId: entry.id, botId: e.bot.id } }, v.msgId);
+            await sendReply(ctx, tgChat, v.head, md, { buttons: answers.length ? answers : entry.turn ? rate : undefined, map: { chatId: link.chat_id, entryId: entry.id, botId: e.bot.id } }, v.msgId);
           })(),
         );
         break;
@@ -379,6 +393,7 @@ const TOOL_LABEL: Record<string, string> = {
   memory: "🗂 used the team's memory",
   background_tasks: "☁️ checked on background work",
   todo: "📋 updated the list of open work",
+  ask_user: "❓ asked you a question",
 };
 
 /** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */
@@ -690,6 +705,17 @@ async function onButton(ctx: Ctx, q: NonNullable<TgUpdate["callback_query"]>): P
       await call("POST", `/runs/${a.run}/confirm`, { toolUseId: a.tu, allow: !!a.allow });
       await ack(a.allow ? "Allowed" : "Denied");
       if (tgChat && msgId && q.message?.text) await edit(ctx, tgChat, msgId, `${esc(q.message.text)}\n\n${a.allow ? "✅ Allowed" : "⛔ Denied"}`, []);
+      return;
+    }
+    case "answer": {
+      // an answer tapped under a bot's question is the user's next message in that chat
+      const link = tgChat ? await linkOf(ctx, tgChat) : null;
+      if (!link) return void (await ack("This chat isn't linked to a team any more."));
+      await ack();
+      await clearButtons();
+      const text = String(a.text ?? "").slice(0, 300);
+      if (tgChat) await send(ctx, tgChat, `<i>You: ${esc(text)}</i>`, { silent: true }).catch(() => undefined);
+      await laneMessage(ctx, link, { id: `tg-${tgChat}-answer-${q.id}`, kind: "user", text, at: nowIso() });
       return;
     }
     case "rate": {

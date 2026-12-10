@@ -143,6 +143,8 @@ export interface Entry {
   silent?: boolean;
   /** A finished background run's report, shown under its note. */
   report?: string;
+  /** The question this reply ended on, with the answers you can tap. */
+  ask?: { question: string; options: string[]; other: boolean };
 }
 
 export interface BotTag {

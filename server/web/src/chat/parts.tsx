@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, ListTodo, Network, Newspaper, Paperclip, Pencil, Plug, Repeat2, RotateCcw, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, ListTodo, MessageCircleQuestion, Network, Newspaper, Paperclip, Pencil, Plug, Repeat2, RotateCcw, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { enc, post } from "../api.ts";
@@ -27,6 +27,7 @@ const TOOL_ICON: Record<string, ReactNode> = {
   memory: <Brain />,
   background_tasks: <Cloud />,
   todo: <ListTodo />,
+  ask_user: <MessageCircleQuestion />,
 };
 
 function stepIcon(step: LiveStep): ReactNode {
@@ -141,6 +142,8 @@ export interface RedoCtl {
   lastUserId?: string;
   /** How many messages come after this one (an edit takes them out). */
   after: number;
+  /** Nothing has been said since this reply, so a question it ends on can still be answered with a tap. */
+  answerable?: boolean;
 }
 
 const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast("Copied"), toastError);
@@ -406,6 +409,16 @@ export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: It
         {e.text && (
           <div className="text">
             <Markdown text={e.text} streaming={item.live} />
+          </div>
+        )}
+        {!item.live && e.ask && ctl?.answerable && !ctl.busy && (
+          <div className="answers" role="group" aria-label={e.ask.question}>
+            {e.ask.options.map((o) => (
+              <button key={o} className="chip" onClick={() => void chatStore(chatId).send(o, [])}>
+                {o}
+              </button>
+            ))}
+            {e.ask.other && <span className="muted small">or type your own answer below</span>}
           </div>
         )}
         {item.live && item.status && (
