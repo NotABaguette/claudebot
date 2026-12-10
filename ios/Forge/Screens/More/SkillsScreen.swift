@@ -1,8 +1,9 @@
 import SwiftUI
 import ForgeCore
 
-/// Skills (the web app's /skills): how the teams get better (practice sessions, the nightly review), problems the
-/// bots ran into, the library of skills, and the repositories some of them were installed from.
+/// Skills (the web app's /skills): how the teams get better (practice settings, one row away), problems the bots ran
+/// into, the library of skills (searchable; each opens its own page), and the repositories some were installed from.
+/// Rows swipe and long-press for their actions.
 struct SkillsScreen: View {
     @Environment(AppModel.self) private var app
     @State private var skills = Remote<[SkillSummary]>()
@@ -10,34 +11,77 @@ struct SkillsScreen: View {
     @State private var problems = Remote<[SkillProblem]>()
     @State private var improve = Remote<SkillImproveSettings>()
     @State private var installing = false
+    @State private var query = ""
+    @State private var removingPack: SkillPack?
+    @State private var removingSkill: SkillSummary?
+    @State private var removed = 0
+
+    private var library: [SkillSummary]? {
+        guard let list = skills.value else { return nil }
+        let q = query.trimmed.lowercased()
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.name.lowercased().contains(q) || $0.description.lowercased().contains(q) }
+    }
+
+    private var searching: Bool { !query.trimmed.isEmpty }
 
     var body: some View {
         List {
-            if improve.value != nil {
-                SkillPracticeSection(improve: improve)
-            }
-            if let open = problems.value, !open.isEmpty {
-                problemsSection(open)
+            if !searching {
+                Section {
+                    NavigationLink {
+                        SkillPracticeScreen(improve: improve)
+                    } label: {
+                        LabeledContent("Practice settings") {
+                            if let mode = improve.value?.mode {
+                                Text(mode.label).contentTransition(.opacity)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("What happens overnight, what a session may spend, and what bots may change without asking.")
+                }
+                if let open = problems.value, !open.isEmpty {
+                    problemsSection(open)
+                }
             }
             librarySection
-            if let installed = packs.value, !installed.isEmpty {
+            if !searching, let installed = packs.value, !installed.isEmpty {
                 packsSection(installed)
             }
         }
         .navigationTitle("Skills")
+        .searchable(text: $query, prompt: "Find a skill")
         .scrollDismissesKeyboard(.interactively)
+        .motion(Motion.smooth, value: library?.map(\.id))
+        .motion(Motion.smooth, value: problems.value?.map(\.id))
+        .motion(Motion.smooth, value: packs.value?.map(\.id))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     installing = true
                 } label: {
-                    Label("Install", systemImage: "arrow.down.circle").labelStyle(.titleAndIcon)
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("Install skills")
             }
         }
         .sheet(isPresented: $installing) {
             SkillInstallSheet().environment(app)
         }
+        .confirmDestructive(item: $removingPack, title: { $0.removeQuestion }, actionLabel: "Remove") { pack in
+            Task {
+                if await app.perform({ try await app.api.removeSkillPack(id: pack.id) }) { removed += 1 }
+                app.touch(.skills)
+            }
+        }
+        .confirmDestructive(item: $removingSkill, title: { $0.removeQuestion }, actionLabel: "Remove") { skill in
+            Task {
+                if await app.perform({ try await app.api.removeSkill(name: skill.name) }) { removed += 1 }
+                app.touch(.skills)
+            }
+        }
+        .sensoryFeedback(.destructive, trigger: removed)
         .task(id: app.stamp(.skills)) { await loadImprove() }
         .task(id: app.stamp(.skills)) { await loadProblems() }
         .task(id: app.stamp(.skills)) { await loadSkills() }
@@ -50,35 +94,71 @@ struct SkillsScreen: View {
     private func problemsSection(_ list: [SkillProblem]) -> some View {
         Section {
             ForEach(list) { (p: SkillProblem) in
-                SkillProblemRow(problem: p) { await loadProblems() }
+                SkillProblemRow(problem: p)
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button { dismiss(p) } label: { Label("Done", systemImage: "checkmark") }
+                            .tint(Color.ok)
+                    }
+                    .contextMenu {
+                        Button { dismiss(p) } label: { Label("Done", systemImage: "checkmark") }
+                        if let details = p.details, !details.isEmpty {
+                            Button { Clipboard.copy(details, app) } label: { Label("Copy details", systemImage: "doc.on.doc") }
+                        }
+                    }
             }
         } header: {
-            Label("Problems bots ran into", systemImage: "exclamationmark.triangle")
+            Text("Problems bots ran into")
+        } footer: {
+            Text("Swipe one away once it's handled.")
         }
     }
 
     private var librarySection: some View {
-        Section {
+        Section("Library") {
             libraryRows
-        } header: {
-            Label("Library", systemImage: "sparkles")
         }
     }
 
     @ViewBuilder private var libraryRows: some View {
-        if let list = skills.value {
+        if let list = library {
             if list.isEmpty {
-                EmptyState(icon: "sparkles", title: "No skills yet",
-                           text: "Bots write skills as they work, and you can install ready-made ones from a GitHub repository.")
+                if searching {
+                    ContentUnavailableView.search(text: query)
+                } else {
+                    EmptyState(icon: "sparkles", title: "No skills yet",
+                               text: "Bots write skills as they work, and you can install ready-made ones from a GitHub repository.") {
+                        Button("Install skills") { installing = true }.buttonStyle(.forgePrimary)
+                    }
+                }
             } else {
                 ForEach(list) { (s: SkillSummary) in
-                    SkillRow(skill: s, packName: packName(s.packId))
+                    NavigationLink {
+                        SkillDetailScreen(skill: s, packName: packName(s.packId))
+                    } label: {
+                        SkillRow(skill: s, packName: packName(s.packId))
+                    }
+                    .swipeActions(edge: .trailing) {
+                        if s.isLearned {
+                            Button { removingSkill = s } label: { Label("Remove", systemImage: "trash") }
+                                .tint(.red)
+                        }
+                    }
+                    .contextMenu {
+                        Button { Clipboard.copy(s.name, app) } label: { Label("Copy name", systemImage: "doc.on.doc") }
+                        if s.isLearned {
+                            Button(role: .destructive) { removingSkill = s } label: { Label("Remove", systemImage: "trash") }
+                        }
+                    }
                 }
             }
         } else if let error = skills.error {
-            Text(error).font(.footnote).foregroundStyle(Color.bad)
+            InlineErrorRow(message: error) { await loadSkills() }
         } else {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+            ForEach(0..<4, id: \.self) { i in
+                SkillRow(skill: SkillSummary(name: "skill-name-\(i)", description: "What this skill does, in a sentence or so."),
+                         packName: nil)
+                    .skeleton()
+            }
         }
     }
 
@@ -86,15 +166,48 @@ struct SkillsScreen: View {
         Section {
             ForEach(list) { (p: SkillPack) in
                 SkillPackRow(pack: p)
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button { update(p) } label: { Label("Update", systemImage: "arrow.clockwise") }
+                            .tint(.blue)
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button { removingPack = p } label: { Label("Remove", systemImage: "trash") }
+                            .tint(.red)
+                    }
+                    .contextMenu {
+                        Button { update(p) } label: { Label("Update", systemImage: "arrow.clockwise") }
+                        Button(role: .destructive) { removingPack = p } label: { Label("Remove", systemImage: "trash") }
+                    }
             }
         } header: {
-            Label("Installed from", systemImage: "shippingbox")
+            Text("Installed from")
+        } footer: {
+            Text("Swipe right to update a repository's skills, left to remove them.")
         }
     }
 
     private func packName(_ id: String?) -> String? {
         guard let id else { return nil }
         return packs.value?.first(where: { $0.id == id })?.name
+    }
+
+    // MARK: actions
+
+    private func dismiss(_ p: SkillProblem) {
+        Task {
+            let ok = await app.perform { try await app.api.setSkillProblem(id: p.id, status: "dismissed") }
+            if ok { withMotion(Motion.smooth) { problems.value?.removeAll { $0.id == p.id } } }
+        }
+    }
+
+    private func update(_ p: SkillPack) {
+        Task {
+            let ok = await app.perform { try await app.api.updateSkillPack(id: p.id) }
+            if ok {
+                app.touch(.skills)
+                app.show("\(p.name) is up to date", kind: .success)
+            }
+        }
     }
 
     // MARK: loading
@@ -112,120 +225,169 @@ struct SkillsScreen: View {
     }
 }
 
-// MARK: - A skill
+// MARK: - Practice settings
 
-/// One skill: its name, where it came from, what it does and how it did; open it to read its files.
-private struct SkillRow: View {
-    @Environment(AppModel.self) private var app
-    let skill: SkillSummary
-    let packName: String?
-    @State private var open = false
-    @State private var file = "SKILL.md"
-    @State private var doc = Remote<SkillDocument>()
+/// The practice settings on their own page.
+private struct SkillPracticeScreen: View {
+    let improve: Remote<SkillImproveSettings>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(.snappy) { open.toggle() }
-            } label: {
-                summary
+        RemoteContent(improve, placeholder: { Form { Section { Text("Overnight"); Text("Most a session may spend") } } }) { _ in
+            Form {
+                SkillPracticeSection(improve: improve)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text(open ? "Hide" : "Show"))
-            if open {
-                details
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
-        .padding(.vertical, 2)
+        .navigationTitle("Practice settings")
+        .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    private var summary: some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: open ? "chevron.down" : "chevron.right")
-                .font(.footnote.weight(.semibold))
+// MARK: - A skill
+
+/// One skill in the library: its name, where it came from, what it does and how it did.
+private struct SkillRow: View {
+    let skill: SkillSummary
+    let packName: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(verbatim: skill.name)
+                .font(.subheadline.monospaced().bold())
+                .lineLimit(2)
+            SkillPills(skill: skill)
+            if !skill.description.isEmpty {
+                Text(skill.description).font(.subheadline).lineLimit(3)
+            }
+            Text(skill.statsLine(packName: packName))
+                .font(.footnote)
+                .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .frame(width: 16)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: skill.name)
-                    .font(.subheadline.monospaced().bold())
-                    .lineLimit(2)
-                pills
-                if !skill.description.isEmpty {
-                    Text(skill.description).font(.subheadline)
-                }
-                Text(skill.statsLine(packName: packName))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentShape(Rectangle())
+        .padding(.vertical, Space.xxs)
+        .accessibilityElement(children: .combine)
     }
+}
 
-    private var pills: some View {
-        HStack(spacing: 6) {
+/// Where a skill came from, and whether it has scripts or tools.
+private struct SkillPills: View {
+    let skill: SkillSummary
+
+    var body: some View {
+        FlowLayout(spacing: 6, lineSpacing: 6) {
             Pill(skill.originLabel)
             if skill.hasScripts { Pill("Scripts") }
             if skill.hasServer { Pill("Tools", tone: .ok) }
         }
     }
+}
 
-    @ViewBuilder private var details: some View {
-        if !skill.files.isEmpty {
-            Picker("File", selection: $file) {
-                ForEach(skill.fileTabs, id: \.self) { (f: String) in
-                    Text(verbatim: f).tag(f)
+/// A skill's page: what it is, then its files one at a time (a menu picks the file) as they are.
+private struct SkillDetailScreen: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let skill: SkillSummary
+    let packName: String?
+    @State private var file = "SKILL.md"
+    @State private var doc = Remote<SkillDocument>()
+    @State private var removing = false
+    @State private var removed = 0
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    SkillPills(skill: skill)
+                    if !skill.description.isEmpty {
+                        Text(skill.description).font(.body)
+                    }
+                    Text(skill.statsLine(packName: packName))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, Space.xs)
+            }
+            Section {
+                fileBody
+                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+            } header: {
+                Text(verbatim: file).textCase(nil).font(.footnote.monospaced())
+            }
+        }
+        .navigationTitle(skill.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if skill.fileTabs.count > 1 {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("File", selection: $file) {
+                            ForEach(skill.fileTabs, id: \.self) { (f: String) in
+                                Text(verbatim: f).tag(f)
+                            }
+                        }
+                    } label: {
+                        Label("Files", systemImage: "doc.on.doc")
+                    }
+                    .accessibilityLabel("Show another file")
                 }
             }
-            .pickerStyle(.menu)
-        }
-        fileBody
-            .task(id: file) { await loadFile() }
-        if skill.isLearned {
-            HStack {
-                Spacer(minLength: 0)
-                ActButton("Remove", role: .destructive, confirm: skill.removeQuestion, confirmLabel: "Remove") {
-                    try await app.api.removeSkill(name: skill.name)
-                    app.touch(.skills)
+            if skill.isLearned {
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Remove skill", role: .destructive) { removing = true }
+                        .tint(Color.bad)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
         }
+        .confirmDestructive(skill.removeQuestion, isPresented: $removing, actionLabel: "Remove") { remove() }
+        .sensoryFeedback(.destructive, trigger: removed)
+        .task(id: file) { await loadFile() }
     }
 
     @ViewBuilder private var fileBody: some View {
         if let d = doc.value {
             SkillCodeBlock(text: d.content)
+                .transition(.opacity)
         } else if let error = doc.error {
-            Text(error).font(.footnote).foregroundStyle(Color.bad)
+            InlineErrorRow(message: error) { await loadFile() }
         } else {
-            ProgressView().frame(maxWidth: .infinity)
+            SkillCodeBlock(text: String(repeating: "A line of the file as it is written\n", count: 8))
+                .skeleton()
         }
     }
 
     private func loadFile() async {
         let name = skill.name
         let f = file
-        // another file: a spinner, not the last file's text, until it's here
+        // another file: a skeleton, not the last file's text, until it's here
         doc.value = nil
         doc.error = nil
         await doc.load(app) { try await app.api.skillDocument(name: name, file: f) }
+    }
+
+    private func remove() {
+        Task {
+            let ok = await app.perform { try await app.api.removeSkill(name: skill.name) }
+            if ok {
+                removed += 1
+                app.touch(.skills)
+                dismiss()
+            }
+        }
     }
 }
 
 // MARK: - A pack
 
-/// A repository skills were installed from: which ones, when, the tool servers it mentions; update or remove it.
+/// A repository skills were installed from: which ones, when, the tool servers it mentions. Update and Remove are
+/// on swipe and long-press.
 private struct SkillPackRow: View {
-    @Environment(AppModel.self) private var app
     let pack: SkillPack
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(pack.name).font(.body.bold())
+                Text(pack.name).font(.body.weight(.semibold))
                 Text(pack.summary())
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -236,42 +398,20 @@ private struct SkillPackRow: View {
             if !pack.servers.isEmpty {
                 SkillServersBlock(servers: pack.servers)
             }
-            buttons
         }
-        .padding(.vertical, 4)
-    }
-
-    private var buttons: some View {
-        HStack(spacing: 8) {
-            ActButton {
-                try await app.api.updateSkillPack(id: pack.id)
-                app.touch(.skills)
-                app.show("Up to date")
-            } label: {
-                Label("Update", systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(.bordered)
-            ActButton("Remove", role: .destructive, confirm: pack.removeQuestion, confirmLabel: "Remove") {
-                try await app.api.removeSkillPack(id: pack.id)
-                app.touch(.skills)
-            }
-            .buttonStyle(.bordered)
-            Spacer(minLength: 0)
-        }
-        .controlSize(.small)
+        .padding(.vertical, Space.xs)
     }
 }
 
 // MARK: - A problem
 
-/// Something a bot couldn't get past while it worked. "Done" puts it away.
+/// Something a bot couldn't get past while it worked. Swiping "Done" puts it away.
 private struct SkillProblemRow: View {
     @Environment(AppModel.self) private var app
     let problem: SkillProblem
-    let reload: () async -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(problem.what).font(.subheadline.bold())
                 Text(problem.byline(chatTitle: app.chat(problem.chatId)?.title))
@@ -281,16 +421,7 @@ private struct SkillProblemRow: View {
             if let details = problem.details, !details.isEmpty {
                 SkillCodeBlock(text: details)
             }
-            HStack {
-                Spacer(minLength: 0)
-                ActButton("Done") {
-                    try await app.api.setSkillProblem(id: problem.id, status: "dismissed")
-                    await reload()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Space.xs)
     }
 }
