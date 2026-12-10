@@ -22,7 +22,7 @@ import { tagHeaders } from "./meter.ts";
  */
 
 /** Compact when a request passes this share of the model's window. */
-export const COMPACT_AT = 0.6;
+export const COMPACT_AT = 0.74;
 /** ... and never let it grow past this many tokens, however large the window. */
 export const CEILING_TOKENS = 400_000;
 /** On the safe side: code and non-English text take more tokens per character than English prose. */

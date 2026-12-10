@@ -21,7 +21,7 @@ import { handle } from "../src/index.ts";
 import { type Harness, jsonReply, makeHarness, req, until } from "./helpers.ts";
 
 /**
- * A long chat is not cut: when a bot's own earlier turns no longer fit the model's window (60% of it, at most
+ * A long chat is not cut: when a bot's own earlier turns no longer fit the model's window (74% of it, at most
  * 400k tokens), the older ones are summarized by the bot's model into its memory of the chat, and the newest stay
  * whole. A host that refuses a request as too long teaches the window, and the call is made again, smaller.
  */
@@ -131,8 +131,8 @@ describe("the window", () => {
     }
   });
 
-  it("compacts at 60% of the window, and never later than 400k tokens", () => {
-    expect(compactAtChars(128_000)).toBe(Math.round(128_000 * 0.6 * 3));
+  it("compacts at 74% of the window, and never later than 400k tokens", () => {
+    expect(compactAtChars(128_000)).toBe(Math.round(128_000 * 0.74 * 3));
     expect(compactAtChars(1_000_000)).toBe(400_000 * 3);
   });
 
@@ -163,7 +163,7 @@ describe("a bot's earlier turns", () => {
 
   it("are summarized by the bot's model when they don't, and the newest stay whole", async () => {
     await longChat();
-    // the window turns out smaller: 10k tokens, so compaction starts at 18,000 characters
+    // the window turns out smaller: 10k tokens, so compaction starts at 22,200 characters
     await learnWindow(h.ctx.env, "claude-haiku-5-5", 10_000);
     await turn("solo", "where are we?", text("REPLY-SIX"));
 
@@ -182,7 +182,7 @@ describe("a bot's earlier turns", () => {
     for (const t of ["DRAFT-ONE", "DRAFT-TWO", "DRAFT-THREE"]) expect(sent).not.toContain(t);
     // the two newest turns, and what the user just said, are whole
     for (const t of ["REPLY-FOUR", "REPLY-FIVE", "where are we?"]) expect(sent).toContain(t);
-    expect(sent.length).toBeLessThan(18_000);
+    expect(sent.length).toBeLessThan(22_200);
     expect(await loadCompaction(h.ctx.env, "solo", "eng")).toMatchObject({ turns: 3, summary: expect.stringContaining("MEMORY-ONE") });
 
     // the user's thread is untouched: every reply is still there to read
@@ -202,9 +202,11 @@ describe("a bot's earlier turns", () => {
     await longChat();
     await learnWindow(h.ctx.env, "claude-haiku-5-5", 10_000);
     await turn("solo", "where are we?", text("REPLY-SIX"));
-    summarizer = (p) => (JSON.stringify(p.messages).includes("MEMORY-ONE") ? "MEMORY-TWO: carries memory one and drafts 4-7." : "wrong: the old memory was not passed on");
+    // (in pieces when it's long: each piece gets the memory the one before made)
+    summarizer = (p) => (/<memory_so_far>\\nMEMORY-(ONE|TWO)/.test(JSON.stringify(p.messages)) ? "MEMORY-TWO: carries memory one and drafts 4-9." : "wrong: the old memory was not passed on");
     await turn("solo", "draft seven", text(big("DRAFT-SEVEN")));
     await turn("solo", "draft eight", text(big("DRAFT-EIGHT")));
+    await turn("solo", "draft nine", text(big("DRAFT-NINE")));
     await turn("solo", "and?", text("REPLY-NINE"));
     const c = await loadCompaction(h.ctx.env, "solo", "eng");
     expect(c?.summary).toContain("MEMORY-TWO");
