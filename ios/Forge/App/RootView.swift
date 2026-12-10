@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import ForgeCore
 
-/// Sign-in or the app, with the toast on top.
+/// Sign-in or the app. Toasts are shown by `ToastWindow`.
 struct RootView: View {
     @Environment(AppModel.self) private var app
 
@@ -17,21 +17,8 @@ struct RootView: View {
                 MainTabs()
             }
         }
-        .overlay(alignment: .top) {
-            if let toast = app.toast {
-                Text(toast)
-                    .font(.subheadline.weight(.medium))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
-                    .padding(.horizontal, 24).padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .onTapGesture { app.toast = nil }
-                    .accessibilityAddTraits(.isStaticText)
-            }
-        }
-        .animation(.snappy, value: app.toast)
+        // The toast is drawn in a window above everything, sheets included.
+        .background(ToastWindowInstaller(app: app).frame(width: 0, height: 0))
     }
 }
 
