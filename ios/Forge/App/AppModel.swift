@@ -59,7 +59,7 @@ final class AppModel {
     }
 
     init() {
-        if let data = Keychain.load(account: "backend"), let cfg = try? JSONDecoder().decode(BackendConfig.self, from: data) {
+        if let data = DebugLaunch.savedBackend(self), let cfg = try? JSONDecoder().decode(BackendConfig.self, from: data) {
             client = BackendClient(config: cfg)
             Task { await self.check() }
         } else {
