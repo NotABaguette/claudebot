@@ -96,6 +96,8 @@ export interface LaneChat {
   effectiveLeadId?: string;
   /** Who keeps which shared file, when the architect laid the team out. */
   layout?: TeamLayout;
+  /** "lead": only the Lead answers a message that names nobody. Otherwise every teammate has the floor after it. */
+  talk?: "all" | "lead";
 }
 
 export function laneBot(b: BotRecord): LaneBot {
@@ -103,12 +105,12 @@ export function laneBot(b: BotRecord): LaneBot {
 }
 
 export function laneChat(c: ChatRecord): LaneChat {
-  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout };
+  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout, talk: c.talk === "lead" ? "lead" : "all" };
 }
 
 /** What the caller sees while a chat turn runs. */
 export type LaneEvent =
-  | { type: "turn_started"; entry: LaneEntry; bot: LaneBot }
+  | { type: "turn_started"; entry: LaneEntry; bot: LaneBot; /** It may say nothing: surfaces show it only once it speaks. */ quiet?: true }
   | { type: "text"; entryId: string; text: string }
   | { type: "command"; entryId: string; command: string }
   | { type: "command_output"; entryId: string; data: string }
@@ -132,10 +134,15 @@ const MODE_SETTINGS = {
 // ---------- routing (Router in Orchestrator.swift) ----------
 
 export function route(text: string, chat: LaneChat, bots: LaneBot[]): string[] {
+  return routing(text, chat, bots).ids;
+}
+
+/** Who a message is for, and how it said so: `@everyone`, bots by name, or nobody in particular (the Lead). */
+export function routing(text: string, chat: LaneChat, bots: LaneBot[]): { ids: string[]; how: "everyone" | "named" | "nobody" } {
   const members = bots.filter((b) => chat.botIds.includes(b.id));
-  if (!chat.isGroup) return chat.botIds.slice(0, 1);
+  if (!chat.isGroup) return { ids: chat.botIds.slice(0, 1), how: "named" };
   const lower = text.toLowerCase();
-  if (/(^|\s)@(everyone|all)\b/.test(lower)) return [...chat.botIds];
+  if (/(^|\s)@(everyone|all)\b/.test(lower)) return { ids: [...chat.botIds], how: "everyone" };
   const hits: [number, string][] = [];
   for (const bot of [...members].sort((a, b) => b.name.length - a.name.length)) {
     const needle = "@" + bot.name.toLowerCase();
@@ -149,8 +156,8 @@ export function route(text: string, chat: LaneChat, bots: LaneBot[]): string[] {
       from = after;
     }
   }
-  if (hits.length) return hits.sort((a, b) => a[0] - b[0]).map(([, id]) => id);
-  return chat.effectiveLeadId ? [chat.effectiveLeadId] : [];
+  if (hits.length) return { ids: hits.sort((a, b) => a[0] - b[0]).map(([, id]) => id), how: "named" };
+  return { ids: chat.effectiveLeadId ? [chat.effectiveLeadId] : [], how: "nobody" };
 }
 
 // ---------- transcript (Transcript in Transcript.swift) ----------
@@ -1091,7 +1098,7 @@ async function runTurn(
   }
   const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, knowledgeSeen: kh, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
   const entry: LaneEntry = { id: newId("ent"), kind: "bot", botId: bot.id, text: "", at: nowIso() };
-  emit({ type: "turn_started", entry, bot });
+  emit({ type: "turn_started", entry, bot, ...(o.quiet ? { quiet: true as const } : {}) });
   const handoffs: Handoff[] = [];
   const rounds = o.rounds ?? (bot.machine === "off" ? MAX_TOOL_ROUNDS : Math.max(MAX_TOOL_ROUNDS, MACHINE_TOOL_ROUNDS));
   // In a quiet turn the reply may be just the "nothing to add" token: text is held back while it could still be
@@ -1242,17 +1249,29 @@ export async function respond(
   const byId = new Map(members.map((b) => [b.id, b]));
   const byName = new Map(members.map((b) => [b.name.toLowerCase(), b]));
   const userText = [...entries].reverse().find((e) => e.kind === "user")?.text ?? "";
-  const queue = wake ? [wake.botId] : route(userText, chat, members);
-  const hops = wake ? WAKE_HOP_LIMIT : HOP_LIMIT;
+  const addressed = wake ? { ids: [wake.botId], how: "named" as const } : routing(userText, chat, members);
+  const leader = chat.effectiveLeadId ? byId.get(chat.effectiveLeadId) : undefined;
+  const isStop = !wake && isStopRequest(userText);
+  // an answer to a question a bot just asked goes back to that bot
+  const before = [...entries].reverse().find((e, i) => i > 0 && (e.kind === "bot" || e.kind === "user"));
+  const asker = !wake && addressed.how === "nobody" && before?.kind === "bot" && before.ask && before.botId ? byId.get(before.botId) : undefined;
+  // In a team nobody needs leave to speak. A message that names no one is answered by the Lead first, and then each
+  // teammate has the floor: it speaks if it has something of its own, and otherwise says nothing. (With the team
+  // set to "lead", only the Lead answers and the others wait to be handed work or named.)
+  const openFloor = !wake && chat.isGroup && addressed.how === "nobody" && chat.talk !== "lead" && !!leader && !isStop && !asker;
+  const queue = asker ? [asker.id] : openFloor ? [leader!.id, ...chat.botIds.filter((id) => id !== leader!.id && byId.has(id))] : [...addressed.ids];
+  /** Teammates who have the floor without having been asked anything. */
+  const floor = new Set(openFloor ? queue.slice(1) : []);
+  const hops = wake ? WAKE_HOP_LIMIT : Math.max(HOP_LIMIT, queue.length + 3);
   let turns = 0;
   let lastSpeaker: string | undefined;
   // In a team, saying nothing is a proper answer when someone has already answered and this bot has nothing new:
-  // a round the user sent to everyone, and the turn a bot gets when a teammate reports back to it.
-  const toEveryone = !wake && chat.isGroup && queue.length > 1 && EVERYONE.test(userText.toLowerCase());
+  // a teammate with the floor, a round the user sent to everyone, and the turn a bot gets when a teammate reports back.
+  const toEveryone = !wake && chat.isGroup && queue.length > 1 && addressed.how === "everyone";
   const reported = new Map<string, string[]>(); // bot -> the teammates whose reports it is about to read
   let shown = 0;
   // "stop" is carried out by the server before any bot reads it, so it never depends on a bot remembering to
-  const stopped = !wake && isStopRequest(userText) ? await stopEverything(ctx, api, chat.id).catch(() => [] as string[]) : [];
+  const stopped = isStop ? await stopEverything(ctx, api, chat.id).catch(() => [] as string[]) : [];
   const stopNote = stopped.length
     ? `[Stopped]: The user asked to stop. The server has already ended ${stopped.length === 1 ? "the background run" : `${stopped.length} background runs`} in this chat: ${stopped.join("; ")}. Do not continue, restart or hand off that work. Tell the user in one line what was stopped, and nothing else.`
     : undefined;
@@ -1268,8 +1287,9 @@ export async function respond(
     const first = !!wake && turns === 0;
     const from = reported.get(bot.id);
     reported.delete(bot.id);
+    const free = floor.delete(bot.id); // it has the floor, and nobody has handed it anything
     // (the first bot to answer the user always answers: silence is only for those who follow)
-    const maySkip = !wake && shown > 0 && (toEveryone || !!from?.length);
+    const maySkip = !wake && shown > 0 && (toEveryone || !!from?.length || free);
     const cue = first
       ? wake!.cue
       : turns === 0 && stopNote
@@ -1277,8 +1297,12 @@ export async function respond(
         : maySkip
           ? from?.length
             ? `[Report back]: ${from.join(" and ")} answered what you handed off (above). Check it. Then tell the user only what is new: a decision you made, the next step, or what is still missing. If the answer above already gives the user everything, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
-            : `[Team round]: The user wrote to the whole team and others have answered (above). If you have something new to add, add only that. If you have nothing new, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
-          : undefined;
+            : free
+              ? `[Team]: The user wrote to the whole team, and ${leader!.name}, who leads it, has answered (above). You have the floor and need nobody's leave to speak: answer what is yours to answer, add what was missed in your area, or say so if something above is wrong for your part. Speak for yourself only, don't repeat what was said, and go with ${leader!.name}'s direction on who does what. If you have nothing of your own to add, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
+              : `[Team round]: The user wrote to the whole team and others have answered (above). If you have something new to add, add only that. If you have nothing new, reply with exactly ${QUIET_REPLY} and nothing else: no message is shown.`
+          : openFloor && turns === 0 && queue.length
+            ? "[Team]: Everyone on the team reads this message and will speak for themselves after you. Answer your own part and give direction where it is needed. Don't answer for your teammates or announce what they will say."
+            : undefined;
     const { entry, handoffs } = await runTurn(ctx, api, bot, chat, members, all, cue, turns + 1 < hops && !(turns === 0 && stopNote), emitAndKeep, signal, wake ? { quiet: first, rounds: WAKE_TOOL_ROUNDS } : maySkip ? { quiet: true } : undefined);
     if (first) entry.wake = true;
     // a wake that failed before it could say anything isn't part of the thread
@@ -1286,7 +1310,10 @@ export async function respond(
     emit({ type: "turn_finished", entry, bot });
     turns++;
     lastSpeaker = bot.id;
-    if (!entry.silent) shown++;
+    // (a bot that only handed work off has still done something the user sees)
+    if (!entry.silent || handoffs.length) shown++;
+    // a question to the user is where the round ends: the next thing to happen is their answer
+    if (entry.ask) break;
     let requeue = false;
     for (const h of handoffs) {
       const target = byName.get(h.to.toLowerCase());
@@ -1295,6 +1322,7 @@ export async function respond(
       push(e);
       emit({ type: "added", entry: e });
       if (!queue.includes(target.id)) queue.push(target.id);
+      floor.delete(target.id); // handed work: its turn is that work now, and it answers
       if (h.reportBack) {
         requeue = true;
         reported.set(bot.id, [...(reported.get(bot.id) ?? []), target.name]);
@@ -1304,7 +1332,7 @@ export async function respond(
     if (!requeue) reported.delete(bot.id);
   }
 
-  const lead = chat.effectiveLeadId ? byId.get(chat.effectiveLeadId) : undefined;
+  const lead = leader;
   if (turns >= hops && !wake && chat.isGroup && lead && lastSpeaker !== lead.id) {
     const { entry } = await runTurn(ctx, api, lead, chat, members, all, HOP_LIMIT_NOTE, false, emitAndKeep, signal);
     push(entry);
@@ -1312,8 +1340,6 @@ export async function respond(
   }
   return added;
 }
-
-const EVERYONE = /(^|\s)@(everyone|all)\b/;
 
 /**
  * A message that is nothing but a request to stop. Deliberately narrow: "stop", "cancel that", "stop everything"

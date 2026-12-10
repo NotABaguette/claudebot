@@ -23,7 +23,7 @@ beforeEach(async () => {
   (h.ctx.client as any).messages.create = async () => jsonReply({ memory_ops: [], skill_ops: [] });
   await call("PUT", "/bots/lead", { id: "lead", name: "Lead", role: "Coordinates", mode: "fast" });
   await call("PUT", "/bots/eng", { id: "eng", name: "Engineer", role: "Writes code", mode: "fast" });
-  await call("PUT", "/chats/c1", { id: "c1", title: "Launch", botIds: ["lead", "eng"], leadId: "lead" });
+  await call("PUT", "/chats/c1", { id: "c1", title: "Launch", botIds: ["lead", "eng"], leadId: "lead", talk: "lead" });
   await call("PUT", "/chats/c2", { id: "c2", title: "Solo", botIds: ["eng"] });
 });
 afterEach(async () => {

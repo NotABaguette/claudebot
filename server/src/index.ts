@@ -227,6 +227,7 @@ route("PUT", "/chats/:id", async ({ req, ctx, params }) => {
   if (await isDeleted(ctx, "chat", chat.id)) throw new HttpError(410, "this chat was deleted");
   if (chat.layout !== undefined) chat.layout = normalizeLayout(chat.layout as unknown as Record<string, unknown>);
   if (chat.wake !== undefined) chat.wake = !!chat.wake;
+  if (chat.talk !== undefined) chat.talk = chat.talk === "lead" ? "lead" : "all";
   return json(await upsertChat(ctx, chat));
 });
 

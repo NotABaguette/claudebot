@@ -105,6 +105,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
   const [repo, setRepo] = useState(chat?.repo?.url ?? "");
   const [branch, setBranch] = useState(chat?.repo?.branch ?? "");
   const [wake, setWake] = useState(chat?.wake !== false);
+  const [talk, setTalk] = useState<"all" | "lead">(chat?.talk === "lead" ? "lead" : "all");
   const toggle = (b: string) => setBotIds(botIds.includes(b) ? botIds.filter((x) => x !== b) : [...botIds, b]);
   const lead = botIds.includes(leadId) ? leadId : botIds[0];
   const save = async () => {
@@ -113,7 +114,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
     const map = botMap(bots);
     const id = chat?.id ?? newId("chat");
     const t = title.trim() || (botIds.length === 1 ? map.get(botIds[0])!.name : "Team");
-    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined, wake });
+    await put(`/chats/${enc(id)}`, { id, title: t, botIds, leadId: botIds.length > 1 ? lead : undefined, goal: goal.trim() || undefined, repo: repo.trim() ? { url: repo.trim(), branch: branch.trim() || undefined } : undefined, wake, talk });
     await qc.invalidateQueries({ queryKey: ["chats"] });
     await qc.invalidateQueries({ queryKey: ["chat", id] });
     nav(`/chats/${id}`);
@@ -192,6 +193,18 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
             );
           })}
         </div>
+      )}
+      {botIds.length > 1 && (
+        <Field
+          label="Who answers when you write to the team"
+          hint={
+            talk === "all"
+              ? "The Lead answers first. Then each teammate has the floor: it speaks if it has something of its own to say, and stays silent if not. They follow the Lead's direction. Every teammate reads each message, so this uses more of your model budget."
+              : "Only the Lead answers. A teammate speaks when the Lead hands it work, or when you name it with @Name or write to @everyone. Cheaper and quieter."
+          }
+        >
+          <Seg<"all" | "lead"> value={talk} onChange={setTalk} options={[{ value: "all", label: "Everyone may speak" }, { value: "lead", label: "The Lead first" }]} />
+        </Field>
       )}
       {botIds.length > 1 && (
         <Field label="Team goal" hint="Every bot in this chat sees it.">

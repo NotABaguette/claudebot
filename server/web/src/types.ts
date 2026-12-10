@@ -27,6 +27,8 @@ export interface Chat {
   layout?: TeamLayout;
   /** false: bots are not given a turn when background work they started ends. */
   wake?: boolean;
+  /** Who answers a message that names nobody: everyone on the team may ("all", the default), or only the Lead. */
+  talk?: "all" | "lead";
   updatedAt?: string;
   last?: { text: string; at: string; botId: string | null } | null;
   telegram?: boolean;
@@ -154,7 +156,7 @@ export interface BotTag {
 }
 
 export type LaneEvent =
-  | { type: "turn_started"; entry: Entry; bot: BotTag }
+  | { type: "turn_started"; entry: Entry; bot: BotTag; quiet?: boolean }
   | { type: "turn_finished"; entry: Entry; bot: BotTag }
   | { type: "added"; entry: Entry }
   | { type: "text"; entryId: string; text: string }

@@ -22,7 +22,8 @@ beforeEach(async () => {
   await call("PUT", "/bots/lead", { id: "lead", name: "Lead", role: "Coordinates", mode: "fast" });
   await call("PUT", "/bots/eng", { id: "eng", name: "Engineer", role: "Writes code", mode: "fast" });
   await call("PUT", "/bots/des", { id: "des", name: "Designer", role: "Designs screens", mode: "fast" });
-  await call("PUT", "/chats/team", { id: "team", title: "Launch", botIds: ["lead", "eng", "des"], leadId: "lead" });
+  await call("PUT", "/chats/team", { id: "team", title: "Launch", botIds: ["lead", "eng", "des"], leadId: "lead", talk: "lead" });
+  await call("PUT", "/chats/open", { id: "open", title: "Open floor", botIds: ["eng", "lead", "des"], leadId: "lead" });
   await call("PUT", "/chats/solo", { id: "solo", title: "Solo", botIds: ["eng"] });
 });
 afterEach(async () => {
@@ -85,6 +86,68 @@ describe("what the bots are told", () => {
     expect(P.HANDOFF_GUIDE).toContain("Pass on the task, not the user's tone");
     expect(P.MACHINE_RULES).toContain("A refusal is final for that action");
     expect(P.REFUSED).toContain("do not retry it, reword it, split it up or get the same effect another way");
+  });
+});
+
+describe("a team where everyone may speak", () => {
+  it("lets the Lead answer first and then gives every teammate the floor, to use or not", async () => {
+    const bodies = script(text("Hi Kiarash. I'm the Lead: I plan the work and keep it moving."), text("I'm the Engineer: I build and test what we ship."), text(P.QUIET_REPLY));
+    await send("open", "hi everyone, how are you? please introduce yourselves to the group");
+    await idle();
+
+    // nobody was named and nobody handed anything off, yet all three had a turn: the Lead first, whatever the member order
+    expect(bodies.map(who)).toEqual(["Lead", "Engineer", "Designer"]);
+    expect(all(bodies[0])).toContain("[Team]: Everyone on the team reads this message and will speak for themselves after you.");
+    expect(all(bodies[1])).toContain("[Team]: The user wrote to the whole team, and Lead, who leads it, has answered (above). You have the floor and need nobody's leave to speak");
+    expect(all(bodies[1])).toContain("go with Lead's direction on who does what");
+    // the one with nothing of its own to add is simply not there
+    expect(await said("open")).toEqual([
+      "user: hi everyone, how are you? please introduce yourselves to the group",
+      "lead: Hi Kiarash. I'm the Lead: I plan the work and keep it moving.",
+      "eng: I'm the Engineer: I build and test what we ship.",
+    ]);
+    // and every bot is told how a team works: speak freely, follow the Lead
+    expect(P.GROUP_RULES).toContain("You need nobody's leave to speak");
+    expect(P.GROUP_RULES).toContain("The Lead directs the work, as a team lead does.");
+    expect(P.LEAD_GUIDE).toContain("Your teammates speak for themselves.");
+  });
+
+  it("has a teammate who was handed work do that work, not choose whether to speak", async () => {
+    const bodies = script(tool("handoff", { to: "Designer", task: "Sketch the login screen: one phone layout, saved as a page.", report_back: false }), text(""), text(P.QUIET_REPLY), text("The sketch is in the Login page."));
+    await send("open", "we need a login screen");
+    await idle();
+    expect(bodies.map(who)).toEqual(["Lead", "Lead", "Engineer", "Designer"]);
+    expect(all(bodies[2])).toContain("You have the floor"); // the Engineer, who was not asked anything
+    expect(all(bodies[3])).not.toContain("You have the floor"); // the Designer has a task
+    expect((await said("open")).at(-1)).toBe("des: The sketch is in the Login page.");
+  });
+
+  it("stops the round at a question to the user, whose answer goes back to the bot that asked", async () => {
+    const bodies = script(tool("ask_user", { question: "Phone or desktop first?", options: ["Phone", "Desktop"], other: false }), text("Phone it is: Designer has it."));
+    await send("open", "we need a login screen");
+    await idle();
+    expect(bodies.map(who)).toEqual(["Lead"]);
+    await send("open", "Phone");
+    await idle();
+    expect(bodies.map(who)).toEqual(["Lead", "Lead"]);
+  });
+
+  it("can be set so that only the Lead answers, and still sends a named message to that bot alone", async () => {
+    await call("PUT", "/chats/open", { id: "open", title: "Open floor", botIds: ["eng", "lead", "des"], leadId: "lead", talk: "lead" });
+    let bodies = script(text("Here."));
+    await send("open", "is anyone there?");
+    await idle();
+    expect(bodies.map(who)).toEqual(["Lead"]);
+    expect(all(bodies[0])).not.toContain("[Team]:");
+    // a client that saves the team without the setting leaves it as it was
+    await call("PUT", "/chats/open", { id: "open", title: "Renamed", botIds: ["eng", "lead", "des"], leadId: "lead" });
+    expect((await call("GET", "/chats/open")).body.talk).toBe("lead");
+
+    await call("PUT", "/chats/open", { id: "open", title: "Open floor", botIds: ["eng", "lead", "des"], leadId: "lead", talk: "all" });
+    bodies = script(text("Yes?"));
+    await send("open", "@Designer are you there?");
+    await idle();
+    expect(bodies.map(who)).toEqual(["Designer"]);
   });
 });
 

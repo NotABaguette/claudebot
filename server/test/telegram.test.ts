@@ -296,13 +296,13 @@ describe("telegram transport", () => {
     expect(JSON.stringify(m.bodies[0].messages)).toContain("main");
     expect(calls.some((c) => String(c.p.chat_id) === "-100" && String(c.p.text ?? "").includes("Pushed to main."))).toBe(true);
 
-    // a round to everyone: the Designer has nothing to add, so its "thinking" message is removed, not turned into "(no reply)"
+    // a round to everyone: the Designer has nothing to add, so nothing of it appears, not even a "thinking" message
     m = scripted([() => ({ text: "It went out at 14:02." }), () => ({ text: "NOTHING_TO_ADD" })]);
     setLaneTransport(m.transport);
     const before = calls.length;
     await handleUpdate(h.ctx, msg("@everyone did it deploy?", { group: true }));
     const after = calls.slice(before);
-    expect(after.some((c) => c.method === "deleteMessage" && String(c.p.chat_id) === "-100")).toBe(true);
+    expect(after.some((c) => String(c.p.text ?? "").includes("Designer"))).toBe(false); // it never had a message to remove
     expect(after.some((c) => /no reply|NOTHING_TO_ADD/.test(String(c.p.text ?? "")))).toBe(false);
   });
 

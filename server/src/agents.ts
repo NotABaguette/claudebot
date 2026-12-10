@@ -56,9 +56,9 @@ export async function upsertChat(ctx: Ctx, chat: ChatRecord): Promise<{ ok: true
   if (chat.leadId && !chat.botIds.includes(chat.leadId)) bad("lead must be a member");
   for (const id of chat.botIds) if (!(await getBot(ctx.db, id))) bad(`bot ${id} is not synced`);
   // a client that edits the team's name or members doesn't send the layout or the wake switch back: they stay
-  if (chat.layout === undefined || chat.wake === undefined) {
+  if (chat.layout === undefined || chat.wake === undefined || chat.talk === undefined) {
     const before = (await getChat(ctx.db, chat.id))?.chat;
-    if (before) chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake };
+    if (before) chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake, talk: chat.talk ?? before.talk };
   }
   await ctx.db
     .prepare(`INSERT INTO chats (id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`)

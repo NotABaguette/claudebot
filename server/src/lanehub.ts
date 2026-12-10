@@ -100,7 +100,7 @@ export function publicEntry(e: LaneEntry, seq?: number): PublicEntry {
 
 /** A lane event as clients see it: entries projected, bots trimmed to what the UI shows. */
 export type PublicLaneEvent =
-  | { type: "turn_started"; entry: PublicEntry; bot: { id: string; name: string; emoji: string } }
+  | { type: "turn_started"; entry: PublicEntry; bot: { id: string; name: string; emoji: string }; quiet?: true }
   | { type: "turn_finished"; entry: PublicEntry; bot: { id: string; name: string; emoji: string } }
   | { type: "added"; entry: PublicEntry }
   | Exclude<LaneEvent, { type: "turn_started" | "turn_finished" | "added" }>;
@@ -108,6 +108,7 @@ export type PublicLaneEvent =
 function publicLane(e: LaneEvent): PublicLaneEvent {
   switch (e.type) {
     case "turn_started":
+      return { type: e.type, entry: publicEntry(e.entry), bot: { id: e.bot.id, name: e.bot.name, emoji: e.bot.emoji }, ...(e.quiet ? { quiet: true as const } : {}) };
     case "turn_finished":
       return { type: e.type, entry: publicEntry(e.entry), bot: { id: e.bot.id, name: e.bot.name, emoji: e.bot.emoji } };
     case "added":

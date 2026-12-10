@@ -386,7 +386,8 @@ export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: It
       </div>
     );
   }
-  // a bot's turn
+  // a bot's turn (one that may stay silent takes no room until it says or does something)
+  if (item.quiet && item.live && !e.text && !item.steps?.length && !item.approvals?.length) return null;
   const bot = (e.botId ? bots.get(e.botId) : undefined) ?? (item.bot ? { ...item.bot } : undefined);
   const steps: LiveStep[] = item.steps?.length ? item.steps : (e.steps ?? []).map((s) => (s.label.startsWith("$") ? { label: s.label, exit: s.exit, command: true } : { label: toolLabel(s.label), tool: s.label, exit: s.exit }));
   return (

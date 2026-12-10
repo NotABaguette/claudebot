@@ -198,6 +198,7 @@ interface View {
   steps: string[];
   status?: string;
   msgId?: number;
+  botId?: string;
   /** Resolves once the placeholder message exists. */
   ready?: Promise<unknown>;
   lastEdit: number;
@@ -252,21 +253,29 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
     later(v.rendering);
   };
 
+  /** Post the bot's live message, once. */
+  const open = (v: View) => {
+    if (v.ready) return;
+    v.ready = send(ctx, tgChat, liveHtml(v), { replyTo, map: { chatId: link.chat_id, botId: v.botId } }).then((id) => {
+      v.msgId = id;
+      if (v.text || v.steps.length) render(v);
+    });
+    later(v.ready);
+  };
+
   const onEvent = (e: LaneEvent) => {
     switch (e.type) {
       case "turn_started": {
-        const v: View = { botName: e.bot.name, head: header(e.bot), text: "", steps: [], lastEdit: Date.now() };
+        const v: View = { botName: e.bot.name, head: header(e.bot), text: "", steps: [], lastEdit: Date.now(), botId: e.bot.id };
         views.set(e.entry.id, v);
-        v.ready = send(ctx, tgChat, liveHtml(v), { replyTo, map: { chatId: link.chat_id, botId: e.bot.id } }).then((id) => {
-          v.msgId = id;
-          if (v.text || v.steps.length) render(v);
-        });
-        later(v.ready);
+        // (a bot that has the floor but may say nothing gets its message when it first says or does something)
+        if (!e.quiet) open(v);
         break;
       }
       case "text": {
         const v = views.get(e.entryId);
         if (!v) break;
+        open(v);
         v.text += e.text;
         v.status = undefined;
         render(v);
@@ -275,6 +284,7 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
       case "command": {
         const v = views.get(e.entryId);
         if (!v) break;
+        open(v);
         v.steps.push(`$ ${e.command.split("\n")[0]}`);
         v.status = "running a command…";
         render(v);
@@ -291,6 +301,7 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
       case "approval": {
         const v = views.get(e.entryId);
         if (!v) break;
+        open(v);
         v.status = "waiting for your approval (buttons below)";
         render(v, true);
         break;
@@ -298,6 +309,7 @@ export async function laneMessage(ctx: Ctx, link: Link, user: LaneEntry, replyTo
       case "tool": {
         const v = views.get(e.entryId);
         if (!v || e.name === "bash") break;
+        open(v);
         v.steps.push(TOOL_LABEL[e.name] ?? e.name);
         render(v);
         break;

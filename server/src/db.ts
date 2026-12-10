@@ -135,6 +135,11 @@ export interface ChatRecord {
   layout?: TeamLayout;
   /** false: bots are not given a turn when a background run they started ends (they still see its result next time). */
   wake?: boolean;
+  /**
+   * Who answers a message that names nobody, in a team. "all" (the default): the Lead first, then every teammate
+   * has the floor and speaks if it has something of its own. "lead": only the Lead, and whoever it hands work to.
+   */
+  talk?: "all" | "lead";
 }
 
 /** A team's layout: how its work is split, checked, written down and scheduled. */

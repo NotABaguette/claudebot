@@ -466,7 +466,9 @@ Every bot gets the same short set of rules, in the app, the web app and Telegram
 - **One owner for each piece of work.** A bot hands a piece to the one teammate whose role fits, never the same job to two.
 - **Work first, then the result.** A message that only says "got it" or "starting now" is not posted. Long results go in a page or a shared file, with one line in the chat saying where.
 - **No recap, no thanks.** A bot doesn't repeat or summarize what a teammate said, and doesn't reply just to agree or acknowledge.
+- **Nobody needs leave to speak, and the Lead leads.** See [Group chat rules](#group-chat-rules): after the Lead answers, every teammate has the floor. Each bot is told to speak up when a message is its to answer or something in its area was missed or is wrong, and to go with the Lead's direction on who does what (disagreeing once, with a reason, is fine).
 - **Saying nothing is allowed** where it makes the chat better, and only there:
+  - a teammate that has the floor after the Lead may stay silent if it has nothing of its own to add;
   - in a round you send to `@everyone`, a bot after the first may stay silent if it has nothing new;
   - a bot that handed work off may say nothing more (the handoff is what you see);
   - a bot whose teammate has reported back may stay silent if that report already tells you everything.
@@ -475,8 +477,12 @@ Every bot gets the same short set of rules, in the app, the web app and Telegram
 
 ## Group chat rules
 
-- With no `@mention`, the Lead answers, and only the bots it hands work to reply after it. This is cheaper and calmer than having every bot read every message.
+- **Everyone may speak (the default).** When you write to the team without naming anyone, the Lead answers first, and then each teammate has the floor in turn. A teammate speaks if it has something of its own to say and stays silent if not; a silent bot leaves nothing in the chat. A teammate the Lead hands work to does that work instead. So "hi everyone, introduce yourselves" gets an answer from each bot, and a question in one bot's area gets that bot's answer without the Lead having to pass it on.
+- **The Lead leads.** Teammates speak for themselves, and they follow the Lead's direction on who does what.
+- **The Lead first (optional).** In the chat's **⋯ → Team settings → Who answers when you write to the team**, choose *The Lead first* and only the Lead answers; a teammate speaks when the Lead hands it work or when you name it. This is cheaper and quieter, because with *Everyone may speak* every teammate reads each of your messages (one model call each).
 - `@Name` messages only that bot. `@everyone` asks each bot in turn, and each one sees the earlier replies.
+- An answer to a question a bot asked you goes back to that bot alone, and a round ends when a bot asks you a question.
+- The iPhone app's own chat engine still answers through the Lead first.
 - Each message allows at most 6 bot turns. After that, the Lead sums up and names the next step, so handoffs can't loop forever.
 - A team has 2–5 bots, and the first one is the Lead by default. To make a different bot the Lead, long-press it while creating the team.
 - In background runs, the Lead is the main Claude Code session and teammates are its subagents, so the Lead keeps the plan and delegates.

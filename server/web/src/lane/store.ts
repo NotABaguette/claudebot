@@ -31,6 +31,8 @@ export interface Item {
   bot?: BotTag;
   /** Still streaming. */
   live?: boolean;
+  /** This bot has the floor but may say nothing: it is shown once it says or does something. */
+  quiet?: boolean;
   status?: string;
   steps?: LiveStep[];
   approvals?: LiveApproval[];
@@ -253,7 +255,7 @@ class ChatStore {
   private applyLane(e: LaneEvent) {
     switch (e.type) {
       case "turn_started":
-        this.set((s) => ({ items: this.upsert(s.items, { key: e.entry.id, entry: e.entry, bot: e.bot, live: true, status: "thinking", steps: [] }) }));
+        this.set((s) => ({ items: this.upsert(s.items, { key: e.entry.id, entry: e.entry, bot: e.bot, live: true, status: "thinking", steps: [], quiet: e.quiet }) }));
         return;
       case "text":
         this.update(e.entryId, (it) => ({ ...it, status: undefined, entry: { ...it.entry, text: it.entry.text + e.text } }));
