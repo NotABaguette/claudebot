@@ -1,7 +1,7 @@
 import SwiftUI
 import ForgeCore
 
-/// Install skills from a GitHub repository: look inside first, then pick what to install (the web app's Install
+/// Install skills from a GitHub repository: preview it first, then pick what to install (the web app's Install
 /// dialog on the Skills screen).
 struct SkillInstallSheet: View {
     @Environment(AppModel.self) private var app
@@ -9,6 +9,8 @@ struct SkillInstallSheet: View {
     @State private var url = ""
     @State private var found: SkillPackPreview?
     @State private var picked: Set<String> = []
+    /// A preview started from the keyboard's Search key.
+    @State private var previewing = false
 
     var body: some View {
         NavigationStack {
@@ -22,6 +24,8 @@ struct SkillInstallSheet: View {
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit { previewOnSubmit() }
                 } header: {
                     Text("GitHub repository")
                 } footer: {
@@ -31,11 +35,26 @@ struct SkillInstallSheet: View {
                     foundSections(found)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Install skills")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            // a different address: look inside again
+            .motion(Motion.smooth, value: found?.url)
+            // a different address: preview again
             .onChange(of: url) { found = nil }
+            .sensoryFeedback(.selection, trigger: picked)
+        }
+        .presentationDetents([.large])
+        .interactiveDismissDisabled(!picked.isEmpty)
+    }
+
+    /// Return in the address field: preview it.
+    private func previewOnSubmit() {
+        guard found == nil, !url.trimmed.isEmpty, !previewing else { return }
+        previewing = true
+        Task {
+            await app.perform { try await look() }
+            previewing = false
         }
     }
 
@@ -45,11 +64,16 @@ struct SkillInstallSheet: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             if let found {
-                ActButton(picked.isEmpty ? "Install" : "Install \(picked.count)") { try await install(found) }
-                    .disabled(picked.isEmpty)
+                ActButton(action: { try await install(found) }) {
+                    Text(picked.isEmpty ? "Install" : "Install \(picked.count)")
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(picked.count)))
+                }
+                .disabled(picked.isEmpty)
+                .motion(Motion.snappy, value: picked.count)
             } else {
-                ActButton("Look inside") { try await look() }
-                    .disabled(url.trimmed.isEmpty)
+                ActButton("Preview") { try await look() }
+                    .disabled(url.trimmed.isEmpty || previewing)
             }
         }
     }
@@ -83,6 +107,7 @@ struct SkillInstallSheet: View {
             Image(systemName: on ? "checkmark.circle.fill" : "circle")
                 .imageScale(.large)
                 .foregroundStyle(on ? Color.ember : Color.secondary)
+                .contentTransition(.symbolEffect(.replace))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: s.name).font(.subheadline.monospaced().bold())
                 if !s.description.isEmpty {
@@ -95,7 +120,9 @@ struct SkillInstallSheet: View {
     }
 
     private func toggle(_ name: String) {
-        if picked.contains(name) { picked.remove(name) } else { picked.insert(name) }
+        withMotion(Motion.snappy) {
+            if picked.contains(name) { picked.remove(name) } else { picked.insert(name) }
+        }
     }
 
     // MARK: requests

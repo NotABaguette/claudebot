@@ -22,13 +22,12 @@ struct SkillCodeBlock: View {
                 content
             }
         }
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(.separator), lineWidth: 0.5))
+        .background(Color.surfaceSunk, in: .forge(Radius.field))
     }
 
     private var content: some View {
         Text(verbatim: text)
-            .font(.system(.caption, design: .monospaced))
+            .font(.footnote.monospaced())
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
@@ -59,22 +58,27 @@ struct SkillServersBlock: View {
                 }
             }
         }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color.ember.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color.emberSoft, in: .forge(Radius.field))
     }
 }
 
 /// A small glyph on a tile, for an entry without a bot (✨ a skill, 🧠 a memory).
 struct LearningGlyph: View {
     let systemName: String
+    /// Scales with text like an avatar of the same size.
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
     var body: some View {
+        let side = Avatar.Size.sm.side * min(scale, 1.35)
         Image(systemName: systemName)
-            .font(.system(size: 13, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
-            .frame(width: 26, height: 26)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .frame(width: side, height: side)
+            .background(Color(.tertiarySystemFill), in: .forge(side * 0.3))
             .accessibilityHidden(true)
     }
 }

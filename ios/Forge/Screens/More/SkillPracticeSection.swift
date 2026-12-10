@@ -1,7 +1,7 @@
 import SwiftUI
 import ForgeCore
 
-/// "Getting better" on the Skills screen: what happens overnight (a practice session, a quick review, or nothing),
+/// The practice settings page's sections: what happens overnight (a practice session, a quick review, or nothing),
 /// what a session may spend, what bots may change without asking, and a practice session now.
 struct SkillPracticeSection: View {
     @Environment(AppModel.self) private var app
@@ -14,8 +14,6 @@ struct SkillPracticeSection: View {
 
     var body: some View {
         Section {
-            Text("Bots write down what they learn as they work. Overnight, each team that did something can also look back over the day (what you corrected, what failed, which skills helped) and improve its skills, tools and notes.")
-                .font(.subheadline)
             Picker("Overnight", selection: modeBinding) {
                 ForEach(SkillImproveMode.allCases) { (m: SkillImproveMode) in
                     Text(m.label).tag(m)
@@ -25,41 +23,52 @@ struct SkillPracticeSection: View {
             .labelsHidden()
             if settings.mode == .practice {
                 budgetRow
+                    .transition(.opacity)
             }
+        } header: {
+            Text("Overnight")
+        } footer: {
+            Text("Each team that did something can look back over the day (what you corrected, what failed, which skills helped) and improve its skills, tools and notes. Nights with nothing to learn from are skipped.")
+        }
+        .motion(Motion.snappy, value: settings.mode)
+        Section {
             Toggle(isOn: autoSkillsBinding) {
                 SkillToggleLabel(
-                    title: "Let bots change what a skill says without asking me.",
-                    detail: "Off: changes to skills wait for you in Learning. A bot with its own Skills setting keeps it. Every change can be undone, and a version that does worse is put back.")
+                    title: "Change what a skill says",
+                    detail: "Off: changes wait for you in Learning. Every change can be undone, and a version that does worse is put back.")
             }
             Toggle(isOn: autoToolsBinding) {
                 SkillToggleLabel(
-                    title: "Also let them publish scripts and tools without asking me.",
+                    title: "Publish scripts and tools",
                     detail: "Off: anything with code in it waits for you first. Published code runs on every team's machine.")
             }
-            if !app.chats.isEmpty {
-                practiceRow
-            }
         } header: {
-            Label("Getting better", systemImage: "dumbbell")
+            Text("Bots may, without asking me")
+        } footer: {
+            Text("A bot with its own Skills setting keeps it.")
+        }
+        .tint(Color.ember)
+        if !app.chats.isEmpty {
+            Section {
+                practiceRow
+            } header: {
+                Text("Practice now")
+            } footer: {
+                Text("A session runs on the team's machine like any background task and counts toward your spending limits.")
+            }
         }
     }
 
     // MARK: the budget of a session
 
     private var budgetRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text("Most a session may spend (USD)")
-                Spacer(minLength: 8)
-                TextField("USD", text: $budget)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .focused($budgetFocused)
-                    .frame(maxWidth: 90)
-            }
-            Text("A session runs on the team's machine like any background task and counts toward your spending limits. Nights with nothing to learn from are skipped.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        LabeledContent("Most a session may spend (USD)") {
+            TextField("USD", text: $budget)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .focused($budgetFocused)
+                .frame(maxWidth: 90)
         }
         .onAppear {
             if !budgetFocused { budget = settings.budgetText }
@@ -73,8 +82,10 @@ struct SkillPracticeSection: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { budgetFocused = false }
+                if budgetFocused {
+                    Spacer()
+                    Button("Done") { budgetFocused = false }
+                }
             }
         }
     }
@@ -89,27 +100,23 @@ struct SkillPracticeSection: View {
 
     // MARK: practice now
 
-    private var practiceRow: some View {
-        HStack(spacing: 10) {
-            if app.chats.count > 1 {
-                Picker("Team", selection: chatBinding) {
-                    ForEach(app.chats) { (c: Chat) in
-                        Text(c.title).tag(c.id)
-                    }
+    @ViewBuilder private var practiceRow: some View {
+        if app.chats.count > 1 {
+            Picker("Team", selection: chatBinding) {
+                ForEach(app.chats) { (c: Chat) in
+                    Text(c.title).tag(c.id)
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
             }
-            Spacer(minLength: 0)
-            ActButton {
-                let r = try await app.api.startSkillPractice(chatId: target)
-                app.show(r.toast)
-            } label: {
-                Label("Practice now", systemImage: "dumbbell")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .pickerStyle(.menu)
         }
+        ActButton {
+            let r = try await app.api.startSkillPractice(chatId: target)
+            app.show(r.toast, kind: .success)
+        } label: {
+            Label("Start a practice session", systemImage: "dumbbell")
+        }
+        .buttonStyle(.borderless)
+        .tint(Color.emberText)
     }
 
     /// The chat picked, or the first one.
@@ -162,7 +169,7 @@ private struct SkillToggleLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.subheadline)
+            Text(title)
             Text(detail).font(.footnote).foregroundStyle(.secondary)
         }
     }
