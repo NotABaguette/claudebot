@@ -112,6 +112,20 @@ describe("a failed model call in a chat", () => {
     expect(up.seen[0].body).toContain("PINEAPPLE");
   });
 
+  it("says why through an OpenAI-compatible router too (OpenRouter, as the translation layer sees it)", async () => {
+    const up = await provider((res) => {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "Provider returned error", code: 403, metadata: { raw: JSON.stringify({ error: { message: "Request blocked by the host's safety policy" } }), provider_name: "Meta" } } }));
+    });
+    realClient(up.url);
+    Object.assign(h.ctx.env, { MODEL_PROVIDER: "openai", MODEL_FAST: "meta/muse-ember-1.1:free", MODEL_BUILD: "meta/muse-ember-1.1:free", MODEL_DEEP: "nvidia/nemotron:free" });
+    await send("solo", "check the login page");
+    await until(async () => (await thread("solo")).some((e) => e.kind === "bot"), 8000);
+    expect((await thread("solo")).find((e) => e.kind === "bot")!.text).toContain("403 Provider returned error. Meta says: Request blocked by the host's safety policy");
+    expect((await errors())[0]).toMatchObject({ status: 403, upstream: "Meta", model: "meta/muse-ember-1.1:free", host: "127.0.0.1", chatId: "solo", botId: "eng" });
+    expect(up.seen[0].body).toContain('"model":"meta/muse-ember-1.1:free"');
+  });
+
   it("logs a host that doesn't answer at all", async () => {
     const up = await provider(() => {});
     const url = up.url;

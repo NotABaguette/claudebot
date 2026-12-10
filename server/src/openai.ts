@@ -246,17 +246,22 @@ export function fromChatStream(upstream: ReadableStream<Uint8Array>, model: stri
   });
 }
 
-/** An OpenAI-style error body -> an Anthropic-style one, keeping the status. */
+/**
+ * An OpenAI-style error body -> an Anthropic-style one, keeping the status. A router's metadata (OpenRouter: the
+ * model host's own error and its name) rides along, so modelerrors.ts can say what the host actually said.
+ */
 export function anthropicError(status: number, body: string): J {
   let message = body.slice(0, 300);
+  let metadata: unknown;
   try {
     const j = JSON.parse(body) as J;
     const e = (j.error ?? j) as J;
     message = text(e.message) || text(j.message) || message;
+    if (e.metadata && typeof e.metadata === "object") metadata = e.metadata;
   } catch {
     // not JSON
   }
   const type =
     status === 401 ? "authentication_error" : status === 403 ? "permission_error" : status === 404 ? "not_found_error" : status === 429 ? "rate_limit_error" : status >= 500 ? "api_error" : "invalid_request_error";
-  return { type: "error", error: { type, message: message.slice(0, 300) } };
+  return { type: "error", error: { type, message: message.slice(0, 300), ...(metadata ? { metadata } : {}) } };
 }
