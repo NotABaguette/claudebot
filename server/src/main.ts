@@ -16,7 +16,7 @@ import { openDb } from "./db.ts";
 import { envFromProcess, loadEnvFile } from "./env.ts";
 import { handle } from "./index.ts";
 import { authorizeUpgrade } from "./websession.ts";
-import { DockerRuntime, LocalRuntime, type Runtime } from "./machine.ts";
+import { DockerRuntime, LocalRuntime, type Runtime, stageAgentBinary } from "./machine.ts";
 import { Meter, meteredFetch } from "./meter.ts";
 import { dispatch, installRuntime, requeueInterrupted } from "./queue.ts";
 import { startScheduler } from "./routines.ts";
@@ -134,7 +134,14 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   if (opts.runtime) runtime = opts.runtime;
   else if (env.RUNTIME === "local") runtime = new LocalRuntime(dataDir);
   else {
-    const agentBinDir = process.env.FORGE_AGENT_BIN_DIR ?? dirname(agentBin);
+    let agentBinDir = process.env.FORGE_AGENT_BIN_DIR ?? dirname(agentBin);
+    if (!process.env.FORGE_AGENT_BIN_DIR) {
+      try {
+        agentBinDir = stageAgentBinary(agentBin, join(dataDir, "agent-bin"));
+      } catch (e) {
+        console.warn(`could not copy the agent binary to ${join(dataDir, "agent-bin")} (${(e as Error).message}): team machines started before an update will need a restart`);
+      }
+    }
     if (process.platform !== "linux" && !process.env.FORGE_AGENT_BIN_DIR) console.warn("Docker runtime on a non-Linux host: set FORGE_AGENT_BIN_DIR to a folder with the Linux `claude` binary (install.sh does this)");
     const docker = new DockerRuntime({ dataDir, image: env.WORKSPACE_IMAGE, agentBinDir, memory: process.env.FORGE_TEAM_MEMORY, cpus: process.env.FORGE_TEAM_CPUS });
     runtime = docker;

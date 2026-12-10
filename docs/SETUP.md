@@ -175,6 +175,7 @@ Each team (each chat) gets one Docker container, `forge-team-<id>`, shared by al
 | `/workspace` | the team's folder, stored on the server at `/srv/forge/teams/<id>`. It survives restarts and upgrades. Logs of commands are in `/workspace/.forge/logs`. |
 | `/workspace/repo` | the project repo, if you set one |
 | `/mnt/memory/<store>` | the memory stores (`you`, `team-<id>`, `bot-<id>`) and `skills`, which is read-only |
+| `/opt/forge/bin` | the agent program for background runs, read-only. The server keeps it at `/srv/forge/agent-bin`, so machines still have it after an update; a machine that has lost it is recreated the next time it is used. |
 | network | the internet, plus the server's model proxy. No Docker socket, no host files, no API key (a Claude subscription token, if you set one, is in Claude Code's environment). |
 
 **Approvals.** Each bot has a **Team machine** setting in the bot editor:

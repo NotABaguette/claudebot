@@ -200,3 +200,48 @@ describe("kill switch and spend caps", () => {
     }
   });
 });
+
+describe("the agent binary on team machines", () => {
+  it("lives in a folder that survives the server's packages being reinstalled", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { stageAgentBinary } = await import("../src/machine.ts");
+    const root = mkdtempSync(join(tmpdir(), "forge-agentbin-"));
+    const install = (version: string, content: string) => {
+      // what `npm ci` does on an update: the package folder is deleted and made again
+      rmSync(join(root, "pkg"), { recursive: true, force: true });
+      mkdirSync(join(root, "pkg"));
+      writeFileSync(join(root, "pkg", "package.json"), JSON.stringify({ version }));
+      writeFileSync(join(root, "pkg", "claude"), content);
+    };
+    const home = join(root, "data", "agent-bin");
+
+    install("1.0.0", "binary one");
+    expect(stageAgentBinary(join(root, "pkg", "claude"), home)).toBe(home);
+    expect(readFileSync(join(home, "claude"), "utf8")).toBe("binary one");
+    expect(statSync(join(home, "claude")).mode & 0o111).not.toBe(0); // it can be run
+    const folder = statSync(home).ino;
+    const file = statSync(join(home, "claude")).ino;
+
+    // the same version again: nothing is copied
+    install("1.0.0", "binary one");
+    stageAgentBinary(join(root, "pkg", "claude"), home);
+    expect(statSync(join(home, "claude")).ino).toBe(file);
+
+    // an update brings a new binary: it replaces the old one inside the same folder, which containers have mounted
+    install("1.1.0", "binary two, longer");
+    stageAgentBinary(join(root, "pkg", "claude"), home);
+    expect(readFileSync(join(home, "claude"), "utf8")).toBe("binary two, longer");
+    expect(statSync(home).ino).toBe(folder);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("says what a start failure means, and passes a failed run's error to the bots", async () => {
+    const { failureText, lastError } = await import("../src/agents.ts");
+    expect(failureText(new Error("Claude Code process exited with code 127"))).toContain("could not start on the team machine");
+    expect(failureText(new Error("boom"))).toBe("boom");
+    expect(lastError([{ id: "a", kind: "message", bot: "Lead", text: "working", at: "" }, { id: "b", kind: "status", status: "failed", text: "the model refused", at: "" }] as never)).toBe("the model refused");
+    expect(lastError([{ id: "a", kind: "status", status: "done", at: "" }] as never)).toBe("");
+  });
+});

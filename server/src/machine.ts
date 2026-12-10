@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import { newId } from "./db.ts";
@@ -195,6 +195,38 @@ export interface DockerOptions {
 
 export const NETWORK = "forge";
 
+/**
+ * Put the agent binary where team machines keep seeing it, and return that folder.
+ *
+ * Containers mount the folder that holds the binary. It ships inside the server's packages, and an update
+ * reinstalls those, which deletes that folder and makes a new one: a container started before the update is left
+ * with an empty mount, and every run in it dies at once ("exited with code 127"). So the binary gets a folder of
+ * its own in the data directory. A new version is moved into place inside that folder; the folder itself is never
+ * replaced, so running containers see the new binary.
+ */
+export function stageAgentBinary(source: string, dir: string): string {
+  const src = statSync(source);
+  let version = "";
+  try {
+    version = String((JSON.parse(readFileSync(join(dirname(source), "package.json"), "utf8")) as { version?: string }).version ?? "");
+  } catch {
+    // a binary set by hand has no package next to it: its size and time identify it
+  }
+  // (a reinstall gives the same version a new file time, so the time only counts when there is no version)
+  const stamp = version ? `${version}:${src.size}` : `:${src.size}:${Math.round(src.mtimeMs)}`;
+  mkdirSync(dir, { recursive: true });
+  const target = join(dir, "claude");
+  const stampFile = join(dir, ".source");
+  const have = existsSync(stampFile) ? readFileSync(stampFile, "utf8") : "";
+  if (have === stamp && existsSync(target) && statSync(target).size === src.size) return dir;
+  const tmp = join(dir, `.claude.${process.pid}.tmp`);
+  copyFileSync(source, tmp);
+  chmodSync(tmp, 0o755);
+  renameSync(tmp, target);
+  writeFileSync(stampFile, stamp);
+  return dir;
+}
+
 export class DockerRuntime implements Runtime {
   kind = "docker" as const;
   private docker: string;
@@ -235,10 +267,18 @@ export class DockerRuntime implements Runtime {
       state = "missing";
     }
     const [running, label] = state.split(" ");
-    if (state !== "missing" && label !== hash) {
-      await this.dk(["rm", "-f", name]); // members changed: recreate with the new mounts (the workspace stays on disk)
+    // a machine whose mounts changed (members, or where the agent binary lives) is recreated: the workspace stays on disk
+    let stale = state !== "missing" && label !== hash;
+    if (state !== "missing" && !stale && running === "true") {
+      // and so is one that can no longer see the agent binary (its folder was replaced under it): no run could start there
+      stale = !(await this.dk(["exec", name, "test", "-x", this.agentBinary()], 20_000).then(
+        () => true,
+        (e: { code?: unknown }) => e.code !== 1, // only "no such file" counts; a docker hiccup is not a reason to rebuild
+      ));
+      if (stale) console.warn(`team machine ${name} lost the agent binary: recreating it`);
     }
-    if (state === "missing" || label !== hash) {
+    if (stale) await this.dk(["rm", "-f", name]);
+    if (state === "missing" || stale) {
       if (!(await this.hasImage())) {
         throw new HttpError(503, "The team machine image isn't built yet. A fresh install builds it last (a few minutes); if it failed, run an update to retry.");
       }
