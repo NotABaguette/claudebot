@@ -92,3 +92,35 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning:|BUILD" || true
           grep -q "BUILD SUCCEEDED" build.log
+
+  # An unsigned Forge.ipa for iPhone, as a build artifact. It must be signed before iOS will install it:
+  # Sideloadly or AltStore sign it with any Apple ID (a free one works; the app then runs for 7 days per signing).
+  ios-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build for iPhone (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Forge.xcodeproj -scheme Forge -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Forge.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee build.log | grep -E "error:|ARCHIVE" || true
+          grep -q "ARCHIVE SUCCEEDED" build.log
+      - name: Package Forge.ipa
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/Forge.xcarchive/Products/Applications/Forge.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry Forge.ipa Payload && ls -l Forge.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Forge-ipa
+          path: ${{ runner.temp }}/ipa/Forge.ipa
+          retention-days: 30
