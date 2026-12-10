@@ -145,12 +145,18 @@ export function route(text: string, chat: LaneChat, bots: LaneBot[]): string[] {
 
 export function displayText(turn: Turn | undefined): string {
   if (!turn) return "";
+  // what a bot says before a tool call and what it says after are separate remarks: a blank line between them
   return turn.messages
     .filter((m) => m.role === "assistant")
-    .flatMap((m) => (Array.isArray(m.content) ? (m.content as { type: string; text?: string }[]) : []))
-    .filter((b) => b.type === "text")
-    .map((b) => b.text ?? "")
-    .join("");
+    .map((m) =>
+      (Array.isArray(m.content) ? (m.content as { type: string; text?: string }[]) : [])
+        .filter((b) => b.type === "text")
+        .map((b) => b.text ?? "")
+        .join("")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function history(botId: string, entries: LaneEntry[]): Msg[] {
@@ -1050,7 +1056,15 @@ async function runTurn(
   // that token, so it never flashes on anyone's screen.
   let held = "";
   let streaming = !o.quiet;
+  // (as it streams, too: text after a tool call starts on a new paragraph)
+  let spoken = false;
+  let gap = false;
   const say = (t: string) => {
+    if (gap && t.trim()) {
+      t = `\n\n${t.replace(/^\s+/, "")}`;
+      gap = false;
+    }
+    if (t.trim()) spoken = true;
     if (streaming) return emit({ type: "text", entryId: entry.id, text: t });
     held += t;
     if (QUIET_REPLY.startsWith(held.trim())) return;
@@ -1071,6 +1085,7 @@ async function runTurn(
     try {
       held = "";
       streaming = !o.quiet;
+      gap = spoken;
       reply = await transport(ctx, body, say, signal);
     } catch (e) {
       // keep what we have as plain text; an incomplete turn can't be replayed as-is

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RUN_MAX_TURNS, activeIds, runMaxTurns, setRunQuery } from "../src/agents.ts";
-import { type LaneTransport, type ModelReply, type Msg, setLaneTransport, workerBrief } from "../src/chatlane.ts";
+import { type LaneTransport, type ModelReply, type Msg, displayText, setLaneTransport, workerBrief } from "../src/chatlane.ts";
 import { handle } from "../src/index.ts";
 import { QUIET_REPLY } from "../src/prompts.ts";
 import { MAX_OPEN_TODOS } from "../src/todos.ts";
@@ -215,6 +215,18 @@ describe("workers", () => {
     await idle();
     expect((await call("GET", `/runs/${started.body.runId}/brief`)).body.status).toBe("limit");
     expect((await call("GET", "/chats/c2/thread")).body.entries.at(-1).text).toContain("Background run reached its limit");
+  });
+
+  it("leave a reply that reads as separate remarks around a tool call", () => {
+    const turn = {
+      messages: [
+        { role: "assistant", content: [{ type: "text", text: "Starting it now." }, { type: "tool_use", id: "t1", name: "start_background_task", input: {} }] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "Started." }] },
+        { role: "assistant", content: [{ type: "text", text: "It's running: I'll report when it ends.\n" }] },
+        { role: "assistant", content: [{ type: "text", text: "  " }] },
+      ],
+    };
+    expect(displayText(turn as never)).toBe("Starting it now.\n\nIt's running: I'll report when it ends.");
   });
 
   it("get a brief that says what done is", () => {
