@@ -533,13 +533,13 @@ export interface ModelReply {
   outputTokens: number;
 }
 
-export type LaneTransport = (ctx: Ctx, body: Record<string, unknown>, onText: (t: string) => void, signal?: AbortSignal) => Promise<ModelReply>;
+export type LaneTransport = (ctx: Ctx, body: Record<string, unknown>, onText: (t: string) => void, signal?: AbortSignal, who?: { chatId: string; botId: string }) => Promise<ModelReply>;
 
 /** Streams through ctx.client, so the gateway, spend tracking and caps apply as for the app's chat. */
-const sdkTransport: LaneTransport = async (ctx, body, onText, signal) => {
+const sdkTransport: LaneTransport = async (ctx, body, onText, signal, who) => {
   const { params, betas } = sanitizeMessageRequest(body);
   const { stream: _stream, ...rest } = params as unknown as Record<string, unknown>;
-  const s = ctx.client.beta.messages.stream({ ...(rest as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal, headers: tagHeaders({ source: "chat" }) });
+  const s = ctx.client.beta.messages.stream({ ...(rest as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal, headers: tagHeaders({ source: "chat", ...(who ? { chatId: who.chatId, botId: who.botId } : {}) }) });
   s.on("text", (t) => onText(t));
   const final = await s.finalMessage();
   return { message: { role: "assistant", content: final.content }, stopReason: final.stop_reason ?? "end_turn", model: final.model, inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens };
@@ -1140,7 +1140,7 @@ async function runTurn(
       // (held back in every turn, not only quiet ones: a bot that answers with the token where silence isn't allowed is asked again)
       streaming = false;
       gap = spoken;
-      reply = await transport(ctx, body, say, signal);
+      reply = await transport(ctx, body, say, signal, { chatId: chat.id, botId: bot.id });
     } catch (e) {
       // keep what we have as plain text; an incomplete turn can't be replayed as-is
       const partial = displayText(turn);

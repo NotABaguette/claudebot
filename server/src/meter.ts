@@ -1,10 +1,12 @@
 import type { EventEmitter } from "node:events";
 import { type Db, kvGet, kvSet } from "./db.ts";
 import type { Env } from "./env.ts";
-import { callProvider } from "./gateway.ts";
+import { callProvider, mapModel, providerOf } from "./gateway.ts";
 import { nowIso } from "./http.ts";
 import { MODES } from "./models.ts";
+import { type FailedCall, explainFailure, noteUnreachable } from "./modelerrors.ts";
 import { redactModelBody } from "./redact.ts";
+import { knownSecretValues } from "./secrets.ts";
 
 /**
  * The spend ledger and its caps (the "LLM gateway" part of governance): every model call the server makes or
@@ -37,6 +39,8 @@ export interface SpendTag {
   source: string;
   runId?: string;
   chatId?: string;
+  /** Not in the ledger: names the bot when a call fails (modelerrors.ts). */
+  botId?: string;
 }
 
 export interface Limits {
@@ -193,25 +197,47 @@ export async function meteredCall(env: Env, meter: Meter | undefined, tag: Spend
   const isMessages = path.split("?")[0] === "/v1/messages" && init.method === "POST";
   // credentials never reach the provider, whoever made the call (redact.ts)
   if (isMessages && init.body) init = { ...init, body: await redactModelBody(env, init.body, tag) };
-  if (!meter || !isMessages) return callProvider(env, path, init);
-  const why = await meter.blocked();
-  if (why) return capError(why);
+  if (!isMessages) return callProvider(env, path, init);
+  if (meter) {
+    const why = await meter.blocked();
+    if (why) return capError(why);
+  }
   let model = "";
   try {
     model = String((JSON.parse(init.body ?? "{}") as { model?: string }).model ?? "");
   } catch {
     // callProvider reports the bad body
   }
-  return meter.watch(await callProvider(env, path, init), tag, model);
+  // a failure keeps the host's own reason, and is logged without anything of the conversation (modelerrors.ts)
+  const failed = async (): Promise<FailedCall> => {
+    const p = providerOf(env);
+    let host = p.baseUrl;
+    try {
+      host = new URL(p.baseUrl).hostname;
+    } catch {
+      // keep it as configured
+    }
+    return { tag, model: model && mapModel(p, model), host, body: init.body, secrets: [env.ANTHROPIC_API_KEY, ...(await knownSecretValues(env).catch(() => []))] };
+  };
+  let res: Response;
+  try {
+    res = await callProvider(env, path, init);
+  } catch (e) {
+    noteUnreachable(e, await failed());
+    throw e;
+  }
+  if (!res.ok) res = await explainFailure(res, await failed());
+  return meter ? meter.watch(res, tag, model) : res;
 }
 
 /** Headers callers set on ctx.client requests to tag their spend; stripped before the provider sees them. */
-export const TAG_HEADERS = { source: "x-forge-source", runId: "x-forge-run", chatId: "x-forge-chat" } as const;
+export const TAG_HEADERS = { source: "x-forge-source", runId: "x-forge-run", chatId: "x-forge-chat", botId: "x-forge-bot" } as const;
 
 export function tagHeaders(tag: SpendTag): Record<string, string> {
   const h: Record<string, string> = { [TAG_HEADERS.source]: tag.source };
   if (tag.runId) h[TAG_HEADERS.runId] = tag.runId;
   if (tag.chatId) h[TAG_HEADERS.chatId] = tag.chatId;
+  if (tag.botId) h[TAG_HEADERS.botId] = tag.botId;
   return h;
 }
 
@@ -220,7 +246,7 @@ export function meteredFetch(getEnv: () => Env, meter: Meter): typeof fetch {
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const headers = new Headers(init?.headers);
-    const tag: SpendTag = { source: headers.get(TAG_HEADERS.source) ?? "server", runId: headers.get(TAG_HEADERS.runId) ?? undefined, chatId: headers.get(TAG_HEADERS.chatId) ?? undefined };
+    const tag: SpendTag = { source: headers.get(TAG_HEADERS.source) ?? "server", runId: headers.get(TAG_HEADERS.runId) ?? undefined, chatId: headers.get(TAG_HEADERS.chatId) ?? undefined, botId: headers.get(TAG_HEADERS.botId) ?? undefined };
     for (const h of Object.values(TAG_HEADERS)) headers.delete(h);
     const body = typeof init?.body === "string" ? init.body : init?.body ? await new Response(init.body).text() : undefined;
     return meteredCall(getEnv(), meter, tag, url.pathname + url.search, { method: init?.method ?? "GET", headers, body, signal: init?.signal ?? undefined });

@@ -121,6 +121,7 @@ If the install or that check fails, it reinstalls the commit that was running be
 - **Lockout.** After 5 bad tokens, the caller is locked out for 10 minutes.
 - **Whoever can push to that branch can run code as root** on your server through an update, just as with any install from git. Keep the branch protected.
 - **Runs in progress are interrupted** when the server restarts. Loops can be resumed afterwards.
+- **Picking a quiet moment.** `GET /status/busy` (app token) answers `{"busyChats": 0, "activeRuns": 0}` when nothing is working. It returns counts only, never chat titles or text.
 
 ## 2. Push notifications (optional)
 
@@ -630,6 +631,7 @@ For another provider, use `PUT /settings/provider` (see [Model provider](#model-
 - Give the provider's model name for each tier: **Fast**, **Build** and **Deep**. The Loop Master and the Coach use Deep. With Anthropic you can leave them empty to keep Claude's models.
 - **Test and save** sends one tiny message with the Fast model, and saves only if it works. The server writes `MODEL_PROVIDER`, `MODEL_BASE_URL`, `MODEL_API_KEY` and `MODEL_FAST/BUILD/DEEP` to `forge.env`; you can also set them there and restart.
 - **A model server on your own network** (Ollama, vLLM) needs `FORGE_ALLOW_PRIVATE_PROVIDER=1` in `forge.env`, because by default the server refuses private addresses.
+- **When a model call fails**, the chat shows the host's own reason, not just a router's wrapper. For example, OpenRouter's "Provider returned error" is followed by what the model host behind it said, such as its context limit. Each failure is also logged on one line in the server log, and the last 50 are at `GET /logs/model-errors` (app token). An entry has the time, status, host, model, the chat, bot or run id, the request's size and the reason. It holds no message text, and secrets are removed. A restart clears the list.
 - **With an OpenAI-compatible provider**, Forge translates Claude's API. Text, images, tools, structured output, streaming and web search (it runs on your server) work. PDFs, extended thinking and prompt caching don't. Claude Code on the team machines needs a model that is good at tool calling. Budgets and costs are estimated at Claude's prices, so treat them as rough.
 
 ### Claude subscription for the team machines

@@ -13,7 +13,7 @@ import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession }
 import { applyTeam, planTeam } from "./builder.ts";
 import { type ApplyInput, type ArchitectInput, applyDesign, architect, normalizeLayout } from "./architect.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
-import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
+import { type Envelope, type PublicEntry, abort as abortTurn, busyChats, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
 import { type ConnectionPatch, type NewConnection, addConnection, approveTools, finishOAuth, getConnection, listConnections, refreshConnection, removeConnection, updateConnection } from "./mcphub.ts";
 import { serveWeb } from "./webapp.ts";
@@ -21,6 +21,7 @@ import { type ImproveSettings, type Problem, getImprove, listProblems, setImprov
 import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
 import { practice } from "./outcomes.ts";
 import { type ViewScope, deleteMemoryFile, memoryView, readMemoryFile, writeMemoryFile } from "./memoryview.ts";
+import { recentModelErrors } from "./modelerrors.ts";
 import { type TodoStatus, addTodo, listTodos, updateTodo } from "./todos.ts";
 import { getReview, setReview } from "./reviewer.ts";
 import { addRule, deleteRule, listRules } from "./rules.ts";
@@ -560,6 +561,16 @@ route("DELETE", "/packs/:id", async ({ ctx, params }) => {
 });
 
 // ---- how the team improves itself: problems bots reported, the nightly review, a practice session now ----
+// Failed model calls, newest first: status, host, model, which chat/bot/run (ids only), request size and the
+// host's reason. Nothing of the conversation (modelerrors.ts). Kept in memory: a restart starts it empty.
+route("GET", "/logs/model-errors", async () => json({ errors: recentModelErrors() }));
+
+// Whether anything is working right now, as counts only (no chat titles or text): for picking a moment to update.
+route("GET", "/status/busy", async ({ ctx }) => {
+  const runs = await ctx.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status IN ('queued', 'running', 'waiting')").first<{ n: number }>();
+  return json({ busyChats: busyChats(ctx), activeRuns: runs?.n ?? 0 });
+});
+
 route("GET", "/problems", async ({ ctx, url }) => json(await listProblems(ctx, url.searchParams.get("status") ?? undefined)));
 route("POST", "/problems/:id", async ({ req, ctx, params }) => {
   await setProblemStatus(ctx, params.id, (await readJson<{ status: Problem["status"] }>(req)).status);

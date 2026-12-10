@@ -264,6 +264,13 @@ export function subscribe(ctx: Ctx, chatId: string, after: string | undefined, f
   return { replay: ring ? ring.items.filter((e) => e.seq > seq) : [], epoch: h.epoch, off };
 }
 
+/** How many chats have a reply running or waiting: a count, nothing about which or what. */
+export function busyChats(ctx: Ctx): number {
+  let n = 0;
+  for (const l of hub(ctx).chats.values()) if (l.current || l.queue.length) n++;
+  return n;
+}
+
 export function status(ctx: Ctx, chatId: string): { running?: string; queued: string[] } {
   const l = hub(ctx).chats.get(chatId);
   return { running: l?.current?.turnId, queued: [...(l?.queue ?? [])] };
