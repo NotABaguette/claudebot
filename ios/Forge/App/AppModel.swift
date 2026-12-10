@@ -33,8 +33,8 @@ final class AppModel {
     var openChatId: String? {
         didSet { if let openChatId { unread.remove(openChatId) } }
     }
-    /// One message at a time, hidden after 3.5 s.
-    var toast: String?
+    /// One message at a time: errors stay 5 s, others 2.5 s.
+    var toast: Toast?
 
     // Navigation: one stack per tab.
     var tab: AppTab = .chats
@@ -272,12 +272,14 @@ final class AppModel {
 
     // MARK: errors and toasts
 
-    func show(_ text: String) {
-        toast = text
+    /// A toast: `.info` by default, `.success` ("Copied", "Saved") or `.error` (with its haptic).
+    func show(_ text: String, kind: Toast.Kind = .info) {
+        let t = Toast(text: text, kind: kind)
+        toast = t
         toastTask?.cancel()
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3.5))
-            if !Task.isCancelled { self?.toast = nil }
+            try? await Task.sleep(for: .seconds(kind == .error ? 5 : 2.5))
+            if !Task.isCancelled, self?.toast?.id == t.id { self?.toast = nil }
         }
     }
 
@@ -301,7 +303,7 @@ final class AppModel {
             signOut(reason: "The app token was changed on the server. Sign in again.")
             return
         }
-        if !quiet { show(message(error)) }
+        if !quiet { show(message(error), kind: .error) }
     }
 
     /// Runs an action and toasts its error. Returns whether it worked.

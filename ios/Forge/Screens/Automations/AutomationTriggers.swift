@@ -65,7 +65,7 @@ private struct TriggerItemRow: View {
         HStack(spacing: 8) {
             ActButton(action: {
                 try await app.api.testTrigger(id: trigger.id)
-                app.show("Test event sent")
+                app.show("Test event sent", kind: .success)
             }) {
                 Label("Test", systemImage: "bolt.fill")
             }

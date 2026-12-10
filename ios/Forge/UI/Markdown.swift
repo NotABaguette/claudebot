@@ -27,7 +27,7 @@ struct MarkdownText: View {
         }
         if linkify { linkBareURLs(&a) }
         for run in a.runs where run.link != nil {
-            a[run.range].foregroundColor = Color.ember
+            a[run.range].foregroundColor = Color.emberText
             a[run.range].underlineStyle = Text.LineStyle(pattern: .solid)
         }
         return a
@@ -85,7 +85,7 @@ struct MarkdownBlockView: View {
             CodeBlock(lang: lang, code: body)
         case .quote(let inner):
             HStack(alignment: .top, spacing: 8) {
-                RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
+                RoundedRectangle.forge(1.5).fill(Color.secondary.opacity(0.4)).frame(width: 3)
                 MarkdownBlocksView(blocks: inner, streaming: streaming).foregroundStyle(.secondary)
             }
         case .list(let ordered, let start, let items):
@@ -126,7 +126,7 @@ struct MarkdownBlockView: View {
                 }
                 .padding(10)
             }
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color(.secondarySystemBackground), in: .forge(10))
         case .rule:
             Divider().padding(.vertical, 4)
         }
@@ -158,6 +158,6 @@ struct CodeBlock: View {
                 Text(code).font(.system(.footnote, design: .monospaced)).textSelection(.enabled).padding(10)
             }
         }
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(.secondarySystemBackground), in: .forge(12))
     }
 }

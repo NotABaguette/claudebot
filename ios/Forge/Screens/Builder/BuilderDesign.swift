@@ -120,11 +120,11 @@ private struct BuilderLayoutSections: View {
         if !layout.alternatives.isEmpty { alternatives }
     }
 
-    private var costTint: Color {
+    private var costTint: Tone {
         switch layout.cost {
         case "light": return .ok
         case "heavy": return .warn
-        default: return .secondary
+        default: return .neutral
         }
     }
 
@@ -134,7 +134,7 @@ private struct BuilderLayoutSections: View {
                 Text(layout.shapeName).font(.title3.bold())
                 Spacer(minLength: 8)
                 if !ArchitectText.cost(layout.cost).isEmpty {
-                    Pill(ArchitectText.cost(layout.cost), tint: costTint)
+                    Pill(ArchitectText.cost(layout.cost), tone: costTint)
                         .help(layout.costWhy)
                 }
             }
@@ -232,9 +232,9 @@ private struct BuilderFlowRow: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
                 .font(.caption.bold())
-                .foregroundStyle(Color.ember)
+                .foregroundStyle(Color.emberText)
                 .frame(width: 24, height: 24)
-                .background(Color.ember.opacity(0.14), in: Circle())
+                .background(Color.emberSoft, in: Circle())
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if let member {
@@ -380,15 +380,15 @@ private struct BuilderMemberRow: View {
     private var tags: some View {
         HStack(spacing: 4) {
             if member.lead {
-                Pill("Lead", icon: "crown.fill", tint: .ember)
+                Pill("Lead", icon: "crown.fill", tone: .ember)
             }
             if member.isExisting {
                 Pill("Yours")
             } else {
-                Pill("New", tint: .ok)
+                Pill("New", tone: .ok)
             }
             if member.isChanged {
-                Pill("Changed", tint: .warn)
+                Pill("Changed", tone: .warn)
             }
         }
     }

@@ -140,7 +140,7 @@ struct ChatScreen: View {
         if members.isEmpty {
             EmptyState(icon: "person.2", title: "No bots in this chat", text: "Add at least one bot to start talking.") {
                 NavigationLink(value: Route.teamSettings(chatId)) { Text("Add bots") }
-                    .buttonStyle(.borderedProminent)
+                    .emberProminent()
             }
         } else {
             VStack(spacing: 14) {
@@ -151,7 +151,7 @@ struct ChatScreen: View {
                 Text(team ? "\(lead?.name ?? "The Lead") leads and answers first. Mention @Name to ask someone directly, or @everyone." : (members.first?.role ?? ""))
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 if let goal = chat?.goal, !goal.isEmpty {
-                    Pill(goal, icon: "target", tint: .ember)
+                    Pill(goal, icon: "target", tone: .ember)
                 }
                 VStack(spacing: 8) {
                     ForEach(starters, id: \.self) { s in
@@ -188,7 +188,7 @@ struct ChatScreen: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if chat?.yoloOn == true {
                 Button { app.go(.teamSettings(chatId)) } label: {
-                    Text("🚀 YOLO").font(.caption.weight(.bold)).foregroundStyle(Color.ember)
+                    Text("🚀 YOLO").font(.caption.weight(.bold)).foregroundStyle(Color.emberText)
                 }
                 .accessibilityHint("YOLO mode is on: the bots here act without asking you first. Tap to change it.")
             }

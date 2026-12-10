@@ -30,7 +30,7 @@ struct SettingsProviderRows: View {
             HStack(spacing: 6) {
                 Text(verbatim: provider.kind.label)
                 Spacer(minLength: 8)
-                Pill(provider.hasKey ? "Key saved" : "No key", tint: provider.hasKey ? Color.ok : Color.bad)
+                Pill(provider.hasKey ? "Key saved" : "No key", tone: provider.hasKey ? .ok : .bad)
             }
             Text(verbatim: provider.baseUrl)
                 .font(.footnote.monospaced())
@@ -88,10 +88,10 @@ struct SettingsPlanRows: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text("Claude plan:")
-                    Pill("Connected", tint: Color.ok)
+                    Pill("Connected", tone: .ok)
                 }
                 if let until = plan?.limitedUntil {
-                    Pill("Out of usage until " + Self.when(until), tint: Color.warn)
+                    Pill("Out of usage until " + Self.when(until), tone: .warn)
                 }
                 Text(verbatim: ProviderPlanStatus.explanation(hasKey: provider.hasKey, limited: plan?.isLimited == true))
                     .font(.footnote)
@@ -124,7 +124,7 @@ struct SettingsWebSearchRow: View {
                 pill(status?.reader, on: "Page reader up", off: "Page reader down")
             }
             if status?.firewall == false {
-                Pill("Crawler firewall missing", tint: Color.warn)
+                Pill("Crawler firewall missing", tone: .warn)
             }
             Text(verbatim: SettingsWebSearchStatus.note(status))
                 .font(.footnote)
@@ -134,7 +134,7 @@ struct SettingsWebSearchRow: View {
 
     private func pill(_ ok: Bool?, on: String, off: String) -> Pill {
         guard let ok else { return Pill("Checking") }
-        return Pill(ok ? on : off, tint: ok ? Color.ok : Color.bad)
+        return Pill(ok ? on : off, tone: ok ? .ok : .bad)
     }
 }
 
@@ -222,7 +222,7 @@ struct SettingsProviderForm: View {
         let saved = try await app.api.setProvider(kind: kind, baseUrl: baseUrl, apiKey: apiKey,
                                                   models: TierModels(fast: fast, build: build, deep: deep))
         data.provider.value = saved
-        app.show("Saved and tested")
+        app.show("Saved and tested", kind: .success)
         dismiss()
         await data.loadPlan(app)
         await data.loadHealth(app)

@@ -84,7 +84,7 @@ struct MachineScreen: View {
 
     private func restart() async throws {
         try await app.api.resetMachine(chatId: chatId)
-        app.show("Restarted")
+        app.show("Restarted", kind: .success)
     }
 }
 

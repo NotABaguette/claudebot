@@ -66,7 +66,7 @@ struct BuilderMemberEditor: View {
                 Text(title.isEmpty ? "New bot" : title).font(.headline)
                 Spacer(minLength: 8)
                 if m.lead {
-                    Pill("Lead", icon: "crown.fill", tint: .ember)
+                    Pill("Lead", icon: "crown.fill", tone: .ember)
                 }
             }
             if !solo && !m.lead {

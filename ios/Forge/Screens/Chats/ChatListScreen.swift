@@ -21,7 +21,7 @@ struct ChatListScreen: View {
                     HStack(spacing: 12) {
                         Image(systemName: "hammer.fill").font(.title3).foregroundStyle(Color.ember)
                             .frame(width: 40, height: 40)
-                            .background(Color.ember.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color.ember.opacity(0.14), in: .forge(12))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Build a team").font(.headline)
                             Text("Describe the work; Forge picks the bots.").font(.subheadline).foregroundStyle(.secondary)

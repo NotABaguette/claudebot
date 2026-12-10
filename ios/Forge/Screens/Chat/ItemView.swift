@@ -49,12 +49,12 @@ private struct CloudMessageView: View {
                 Avatar(bot: bot, size: .md)
             } else {
                 Image(systemName: "cloud").frame(width: Avatar.Size.md.side, height: Avatar.Size.md.side)
-                    .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Color.secondary.opacity(0.15), in: .forge(10))
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Text(item.bot?.name ?? "Background run").font(.subheadline.weight(.semibold))
-                        .foregroundStyle(bot.map { Color.hue($0.id) } ?? .primary)
+                        .foregroundStyle(.primary)
                     Pill("background", icon: "cloud")
                     Text(Format.ago(item.entry.at)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -140,8 +140,8 @@ private struct UserMessageView: View {
                 }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
-            .foregroundStyle(Color(.systemBackground))
-            .background(Color.primary.opacity(0.88), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .foregroundStyle(Color.onYou)
+            .background(Color.you, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .opacity(item.pending ? 0.55 : 1)
             .frame(maxWidth: 320, alignment: .trailing)
 
@@ -227,7 +227,7 @@ private struct RunEndedView: View {
             }
         }
         .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemBackground), in: .forge(14))
     }
 }
 
@@ -368,11 +368,11 @@ private struct AskChips: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            FlowRow(spacing: 8) {
+            FlowLayout(spacing: 8) {
                 ForEach(ask.options, id: \.self) { option in
                     Button(option) { lane.send(option) }
                         .buttonStyle(.bordered)
-                        .tint(.ember)
+                        .tint(Color.emberText)
                         .font(.subheadline)
                 }
             }
@@ -440,7 +440,7 @@ struct StepRow: View {
                         .padding(8)
                 }
                 .frame(maxHeight: 260)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color(.secondarySystemBackground), in: .forge(8))
             }
         }
     }
@@ -458,65 +458,17 @@ struct StepRow: View {
     }
 }
 
-/// "Allow this?" with the command and Allow / Deny, or how it was decided.
-struct ApprovalCard: View {
-    let approval: LiveApproval
-    let lane: ChatController
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "checkmark.shield").foregroundStyle(Color.warn)
-                Text("Allow this?").font(.subheadline.weight(.semibold))
-                Text(approval.reason).font(.footnote).foregroundStyle(.secondary)
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(approval.command).font(.caption.monospaced()).textSelection(.enabled).padding(8)
-            }
-            .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-            switch approval.state {
-            case .pending:
-                HStack {
-                    ActButton { await lane.decide(approval.id, allow: true) } label: { Text("Allow").bold() }
-                        .buttonStyle(.borderedProminent).tint(.primary)
-                    ActButton { await lane.decide(approval.id, allow: false) } label: { Text("Deny") }
-                        .buttonStyle(.bordered)
-                }
-            case .allowed: Pill("Allowed", tint: .ok)
-            case .denied: Pill("Denied", tint: .bad)
-            case .error: Text(approval.error ?? "Couldn't decide").font(.caption).foregroundStyle(Color.bad)
-            }
+/// A live approval in the thread, on the shared `ApprovalCard`.
+extension ApprovalCard where Footer == EmptyView {
+    init(approval: LiveApproval, lane: ChatController) {
+        let decision: Decision = switch approval.state {
+        case .pending: .pending
+        case .allowed: .allowed
+        case .denied: .denied
+        case .error: .failed(approval.error ?? "Couldn't decide")
         }
-        .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-    }
-}
-
-/// Chips that wrap onto new lines.
-struct FlowRow: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, maxX: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { x = 0; y += rowH + spacing; rowH = 0 }
-            x += size.width + spacing
-            rowH = max(rowH, size.height)
-            maxX = max(maxX, x - spacing)
-        }
-        return CGSize(width: min(maxX, width), height: y + rowH)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowH = max(rowH, size.height)
+        self.init(title: "Allow this?", detail: approval.reason, command: approval.command, decision: decision) { allow in
+            await lane.decide(approval.id, allow: allow)
         }
     }
 }

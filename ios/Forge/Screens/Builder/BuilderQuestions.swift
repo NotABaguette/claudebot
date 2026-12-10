@@ -27,7 +27,7 @@ struct BuilderQuestions: View {
     private func header(_ s: ArchitectSession, count: Int) -> some View {
         let title: String = count == 1 ? "One thing would change the layout" : "\(count) things would change the layout"
         return VStack(alignment: .leading, spacing: 10) {
-            Pill("Before I design it", icon: "text.bubble", tint: .ember)
+            Pill("Before I design it", icon: "text.bubble", tone: .ember)
             Text(title)
                 .font(.title2.bold())
             if let note = s.step?.note, !note.isEmpty {

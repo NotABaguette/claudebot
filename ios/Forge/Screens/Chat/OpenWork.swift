@@ -40,7 +40,7 @@ struct OpenWorkPanel: View {
                 Text(items.isEmpty ? "Nothing open" : "\(items.count) open").font(.subheadline.weight(.semibold))
                 if !open {
                     Text(items.map(\.title).joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                    if waiting > 0 { Pill("⏳ \(waiting) waiting on you", tint: .warn) }
+                    if waiting > 0 { Pill("⏳ \(waiting) waiting on you", tone: .warn) }
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(.secondary)
@@ -108,13 +108,13 @@ struct OpenWorkPanel: View {
 
     @ViewBuilder private func state(_ t: Todo) -> some View {
         if t.status == "waiting" {
-            Pill("Waiting on you", tint: .warn)
+            Pill("Waiting on you", tone: .warn)
         } else if t.runStatus == "running" {
-            Pill("Running", tint: .ember)
+            Pill("Running", tone: .ember)
         } else if t.runStatus == "queued" {
             Pill("Queued")
         } else if t.runStatus == "waiting" {
-            Pill("Needs your approval", tint: .warn)
+            Pill("Needs your approval", tone: .warn)
         } else {
             Pill("Open")
         }

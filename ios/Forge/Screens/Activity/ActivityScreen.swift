@@ -92,56 +92,38 @@ struct ActivityApprovalCard: View {
     let approval: ApprovalRow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            Text(RunFormat.approvalAsk(tool: approval.tool, reason: approval.reason))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            command
-            actions
+        ApprovalCard(title: approval.tool == "bash" ? "Run this command?" : "Allow \(approval.tool)?",
+                     detail: approval.reason,
+                     context: "\(chatTitle) · \(Format.ago(approval.createdAt))",
+                     command: approval.command,
+                     decision: decision,
+                     framed: false) { allow in
+            try await decide(allow)
+        } footer: {
+            if let runId = approval.runId {
+                Button { app.go(.run(runId)) } label: {
+                    HStack {
+                        Text("Open run")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .hitTarget()
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.emberText)
+            }
         }
-        .padding(.vertical, 4)
+        .listRowBackground(Color.emberSoft)
     }
 
     private var chatTitle: String { app.chat(approval.chatId)?.title ?? approval.chatId }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.shield.fill")
-                .foregroundStyle(Color.warn)
-            Text(chatTitle)
-                .font(.headline)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(Format.ago(approval.createdAt))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+    private var decision: ApprovalDecision {
+        switch approval.status {
+        case "allowed": .allowed
+        case "denied": .denied
+        default: .pending
         }
-    }
-
-    private var command: some View {
-        Text(approval.command)
-            .font(.system(.footnote, design: .monospaced))
-            .textSelection(.enabled)
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-
-    private var actions: some View {
-        HStack(spacing: 10) {
-            ActButton("Allow") { try await decide(true) }
-                .buttonStyle(.borderedProminent)
-            ActButton("Deny") { try await decide(false) }
-                .buttonStyle(.bordered)
-            Spacer(minLength: 8)
-            if let runId = approval.runId {
-                Button("Open run") { app.go(.run(runId)) }
-                    .buttonStyle(.borderless)
-                    .font(.footnote)
-            }
-        }
-        .controlSize(.small)
     }
 
     private func decide(_ allow: Bool) async throws {

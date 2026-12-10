@@ -169,7 +169,7 @@ private struct LearningCard: View {
                 ActButton("Reject") { try await decide(.reject) }
                     .buttonStyle(.bordered)
                 ActButton("Keep it") { try await decide(.approve) }
-                    .buttonStyle(.borderedProminent)
+                    .emberProminent()
             } else if entry.isApplied {
                 ActButton("Undo") { try await decide(.undo) }
                     .buttonStyle(.bordered)

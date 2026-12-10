@@ -48,8 +48,7 @@ struct GoalsScreen: View {
             } label: {
                 Label("Set a goal", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.ember)
+            .emberProminent()
         }
     }
 
@@ -120,7 +119,7 @@ private struct GoalCardSection: View {
         HStack(spacing: 8) {
             ActButton("Review now") {
                 try await app.api.reviewGoal(id: goal.id)
-                app.show("Review started")
+                app.show("Review started", kind: .success)
             }
             ActButton(goal.status == .paused ? "Resume" : "Pause") {
                 try await app.api.updateGoal(id: goal.id, GoalPatch(status: goal.status == .paused ? .active : .paused))

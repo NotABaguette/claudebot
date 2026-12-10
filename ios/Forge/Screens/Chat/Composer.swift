@@ -126,7 +126,7 @@ struct Composer: View {
 
     private func add(_ a: OutgoingAttachment) {
         guard files.count < OutgoingAttachment.maxCount else {
-            app.show(OutgoingAttachment.Problem.tooMany.localizedDescription)
+            app.show(OutgoingAttachment.Problem.tooMany.localizedDescription, kind: .error)
             return
         }
         files.append(a)

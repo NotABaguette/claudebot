@@ -25,22 +25,28 @@ struct RootView: View {
 /// Chats, Build, Activity (with what waits for you) and More: the web app's bottom tabs.
 struct MainTabs: View {
     @Environment(AppModel.self) private var app
+    /// Zoom navigation transitions (`.zoomSource(id:)` / `.zoomIn(id:)`) share this namespace.
+    @Namespace private var zoom
 
     var body: some View {
         @Bindable var app = app
         TabView(selection: $app.tab) {
             NavigationStack(path: $app.chatsPath) { ChatListScreen().routes() }
+                .environment(\.zoomNS, zoom)
                 .tabItem { Label("Chats", systemImage: "bubble.left.and.bubble.right") }
                 .tag(AppTab.chats)
             NavigationStack(path: $app.buildPath) { BuilderScreen(teamId: nil).routes() }
+                .environment(\.zoomNS, zoom)
                 .tabItem { Label("Build", systemImage: "hammer") }
                 .tag(AppTab.build)
             NavigationStack(path: $app.activityPath) { ActivityScreen().routes() }
+                .environment(\.zoomNS, zoom)
                 .tabItem { Label("Activity", systemImage: "bolt.horizontal.circle") }
                 .badge(app.approvals.count)
                 .tag(AppTab.activity)
             NavigationStack(path: $app.morePath) { MoreScreen().routes() }
-                .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                .environment(\.zoomNS, zoom)
+                .tabItem { Label("More", systemImage: "square.grid.2x2") }
                 .tag(AppTab.more)
         }
     }
@@ -59,7 +65,7 @@ struct LoginScreen: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
-                        Image(systemName: "flame.fill").font(.largeTitle).foregroundStyle(Color.ember)
+                        BrandMark(size: 64)
                         Text("Your team of bots, always on.").font(.title2.bold())
                         Text("Describe what you need. Forge lines up the right bots, gives them a machine and keeps them working while you're away.")
                             .foregroundStyle(.secondary)

@@ -77,7 +77,7 @@ struct TeachSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     ActButton {
                         try await app.api.editFeedback(chatId: chatId, botId: entry.botId ?? "", before: entry.text, after: text)
-                        app.show("Thanks. The bot will learn from this.")
+                        app.show("Thanks. The bot will learn from this.", kind: .success)
                         dismiss()
                     } label: { Text("Teach").bold() }
                     .disabled(text.trimmed.isEmpty || text.trimmed == entry.text.trimmed)

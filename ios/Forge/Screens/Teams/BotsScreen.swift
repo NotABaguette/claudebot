@@ -48,7 +48,7 @@ struct BotsScreen: View {
                 } label: {
                     Label("Build a team", systemImage: "hammer")
                 }
-                .buttonStyle(.borderedProminent)
+                .emberProminent()
             }
         } else {
             ProgressView().frame(maxWidth: .infinity, minHeight: 120)
@@ -64,7 +64,7 @@ private struct BotsListCard: View {
         HStack(alignment: .top, spacing: 12) {
             Avatar(bot: bot, size: .lg)
             VStack(alignment: .leading, spacing: 4) {
-                Text(bot.name).font(.headline).foregroundStyle(Color.hue(bot.id))
+                Text(bot.name).font(.headline).foregroundStyle(.primary)
                 if !bot.role.isEmpty {
                     Text(bot.role).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -193,7 +193,7 @@ private struct BotEditorForm: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(form.name.isEmpty ? "New bot" : form.name)
                         .font(.title2.bold())
-                        .foregroundStyle(Color.hue(form.id))
+                        .foregroundStyle(.primary)
                     Text(form.role.isEmpty ? "Give it a role below." : form.role)
                         .foregroundStyle(.secondary)
                 }
@@ -345,7 +345,7 @@ private struct BotEditorForm: View {
             await app.perform {
                 try await app.api.saveBotForm(form)
                 app.touch(.bots)
-                app.show("Saved")
+                app.show("Saved", kind: .success)
                 if isNew { app.teamsShow(.bots) }
             }
             saving = false

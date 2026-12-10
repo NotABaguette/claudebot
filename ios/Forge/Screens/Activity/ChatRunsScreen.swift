@@ -42,7 +42,7 @@ struct ChatRunsScreen: View {
                 Label("Start a run", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .emberProminent()
         }
         .controlSize(.large)
         .padding(.horizontal)

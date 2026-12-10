@@ -154,7 +154,7 @@ struct HeartbeatChecklistSheet: View {
         Task {
             do {
                 try await app.api.setHeartbeatChecklist(chatId: chatId, content: content)
-                app.show("Saved")
+                app.show("Saved", kind: .success)
                 dismiss()
             } catch {
                 self.error = app.message(error)

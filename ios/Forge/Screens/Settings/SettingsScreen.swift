@@ -289,7 +289,7 @@ struct SettingsLimitsEditor: View {
         let concurrent = try SettingsNumber.parse(runs, "maxConcurrentRuns")
         let limits = SpendLimits(dailyUsd: dailyUsd, hourlyUsd: hourlyUsd, maxConcurrentRuns: Int(min(concurrent, 1000)))
         try await app.api.setLimits(limits)
-        app.show("Saved")
+        app.show("Saved", kind: .success)
         await data.loadHealth(app)
     }
 }
@@ -331,7 +331,7 @@ struct SettingsTelegramSection: View {
     private func configuredRows(_ t: TelegramSettings) -> some View {
         HStack(spacing: 6) {
             Text(verbatim: "@" + (t.bot ?? ""))
-            Pill(t.paired ? "Paired" : "Not paired", tint: t.paired ? Color.ok : Color.warn)
+            Pill(t.paired ? "Paired" : "Not paired", tone: t.paired ? .ok : .warn)
             Spacer(minLength: 8)
             Text(verbatim: t.linksLine).font(.footnote).foregroundStyle(.secondary)
         }
@@ -396,7 +396,7 @@ struct SettingsPairingCard: View {
                 .accessibilityLabel("Copy")
             }
             .padding(10)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.secondary.opacity(0.12), in: .forge(8))
         }
         .padding(.vertical, 4)
         .listRowBackground(Color.ember.opacity(0.08))
@@ -415,7 +415,7 @@ struct SettingsNotificationsSection: View {
                 HStack {
                     Text("Your server")
                     Spacer()
-                    Pill(h.push ? "Can notify" : "No push key", tint: h.push ? Color.ok : Color.warn)
+                    Pill(h.push ? "Can notify" : "No push key", tone: h.push ? .ok : .warn)
                 }
             }
             permissionRow
@@ -440,13 +440,13 @@ struct SettingsNotificationsSection: View {
             HStack {
                 Text("This iPhone")
                 Spacer()
-                Pill("Allowed", tint: Color.ok)
+                Pill("Allowed", tone: .ok)
             }
         case .some(.denied):
             HStack {
                 Text("This iPhone")
                 Spacer()
-                Pill("Off", tint: Color.warn)
+                Pill("Off", tone: .warn)
             }
             Button("Open iOS Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -498,7 +498,7 @@ struct SettingsSessionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(verbatim: session.browser)
-                    if session.current { Pill("This browser", tint: Color.ok) }
+                    if session.current { Pill("This browser", tone: .ok) }
                 }
                 Text(verbatim: line).font(.caption).foregroundStyle(.secondary)
             }

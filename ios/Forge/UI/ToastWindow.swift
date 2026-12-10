@@ -22,30 +22,71 @@ enum ToastWindow {
     }
 }
 
-/// The toast itself, at the top of the screen.
+/// A short message at the top of the screen: what kind sets its icon, colour, haptic and how long it stays.
+struct Toast: Equatable, Identifiable {
+    enum Kind: Equatable { case info, success, error }
+    var text: String
+    var kind: Kind = .info
+    var id = UUID()
+
+    var icon: String {
+        switch kind {
+        case .info: "info.circle.fill"
+        case .success: "checkmark.circle.fill"
+        case .error: "exclamationmark.circle.fill"
+        }
+    }
+
+    var tint: Color {
+        switch kind {
+        case .info: .secondary
+        case .success: .ok
+        case .error: .bad
+        }
+    }
+}
+
+/// The toast itself, at the top of the screen: glass on iOS 26, material on iOS 18; it drops in with
+/// `Motion.lively` (a fade under Reduce Motion) and plays `.success` / `.error` haptics.
 private struct ToastLayer: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
         VStack {
             if let toast = app.toast {
-                Text(toast)
-                    .font(.subheadline.weight(.medium))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
-                    .padding(.horizontal, 24).padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .accessibilityAddTraits(.isStaticText)
+                HStack(spacing: Space.s) {
+                    Image(systemName: toast.icon)
+                        .foregroundStyle(toast.tint)
+                        .accessibilityHidden(true)
+                    Text(toast.text)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.horizontal, Space.l).padding(.vertical, 11)
+                .floatingGlass(in: Capsule())
+                .padding(.horizontal, Space.xxl).padding(.top, Space.s)
+                .transition(.drop(reduce: reduce))
+                .id(toast.id)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.snappy, value: app.toast)
-        .onChange(of: app.toast) { _, text in
+        .motion(Motion.lively, value: app.toast?.id)
+        .sensoryFeedback(trigger: app.toast?.id) { _, new in
+            guard new != nil, let kind = app.toast?.kind else { return nil }
+            switch kind {
+            case .error: return .error
+            case .success: return .success
+            case .info: return nil
+            }
+        }
+        .onChange(of: app.toast?.id) { _, id in
             // The window takes no touches, so VoiceOver hears the toast this way.
-            if let text { UIAccessibility.post(notification: .announcement, argument: text) }
+            if id != nil, let text = app.toast?.text { UIAccessibility.post(notification: .announcement, argument: text) }
         }
     }
 }

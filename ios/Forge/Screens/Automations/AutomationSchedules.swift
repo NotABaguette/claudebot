@@ -68,7 +68,7 @@ private struct ScheduleItemRow: View {
         HStack(spacing: 8) {
             ActButton(action: {
                 try await app.api.runRoutine(id: row.id)
-                app.show("Started")
+                app.show("Started", kind: .success)
             }) {
                 Label("Run now", systemImage: "play.fill")
             }

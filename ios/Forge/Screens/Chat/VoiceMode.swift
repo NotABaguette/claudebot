@@ -168,7 +168,7 @@ struct VoiceModeView: View {
             if let error = voice.error { Text(error).foregroundStyle(Color.bad).multilineTextAlignment(.center).padding(.horizontal) }
             Spacer()
             Button("End voice mode") { voice.end(); dismiss() }
-                .buttonStyle(.borderedProminent)
+                .emberProminent()
                 .padding(.bottom, 24)
         }
         .task { await voice.start(lane: lane, app: app) }

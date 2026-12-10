@@ -294,7 +294,7 @@ struct RunOutcomeCard: View {
             Label(title, systemImage: icon)
         }
         if run.hasOutcome(verdict) {
-            button.buttonStyle(.borderedProminent)
+            button.emberProminent()
         } else {
             button.buttonStyle(.bordered)
         }
@@ -337,7 +337,7 @@ struct RunReplyBar: View {
                     .padding(.vertical, 8)
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 ActButton("Send") { try await send() }
-                    .buttonStyle(.borderedProminent)
+                    .emberProminent()
                     .disabled(text.trimmed.isEmpty)
             }
         }
@@ -349,6 +349,6 @@ struct RunReplyBar: View {
     private func send() async throws {
         try await app.api.replyToRun(runId: runId, text: text.trimmed, mode: mode)
         text = ""
-        app.show("Sent")
+        app.show("Sent", kind: .success)
     }
 }

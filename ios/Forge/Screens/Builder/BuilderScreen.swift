@@ -117,8 +117,7 @@ struct BuilderScreen: View {
                         .fontWeight(.semibold)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.ember)
+                .emberProminent()
                 .disabled(d.members.isEmpty || creating || s.thinking)
             }
         }

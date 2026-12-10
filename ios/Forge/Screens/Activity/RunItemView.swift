@@ -91,35 +91,19 @@ struct RunApprovalItem: View {
     @State private var answer: Bool?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.shield.fill")
-                    .foregroundStyle(Color.warn)
-                Text(item.text ?? "")
-                    .font(.subheadline)
-                    .textSelection(.enabled)
+        if let toolUseId = item.toolUseId {
+            ApprovalCard(title: item.text ?? "Allow this?", decision: answer.map { $0 ? .allowed : .denied } ?? .pending) { allow in
+                try await decide(toolUseId, allow: allow)
             }
-            if let toolUseId = item.toolUseId {
-                if let answer {
-                    StatusPill(status: answer ? "allowed" : "denied")
-                } else {
-                    buttons(toolUseId)
-                }
+        } else {
+            // Can't be answered here: only what it asked.
+            Label {
+                Text(item.text ?? "").font(.subheadline).textSelection(.enabled)
+            } icon: {
+                Image(systemName: "checkmark.shield.fill").foregroundStyle(Color.emberText)
             }
+            .card(tone: .ember, bordered: true)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.warn.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private func buttons(_ toolUseId: String) -> some View {
-        HStack(spacing: 10) {
-            ActButton("Allow") { try await decide(toolUseId, allow: true) }
-                .buttonStyle(.borderedProminent)
-            ActButton("Deny") { try await decide(toolUseId, allow: false) }
-                .buttonStyle(.bordered)
-        }
-        .controlSize(.small)
     }
 
     private func decide(_ toolUseId: String, allow: Bool) async throws {

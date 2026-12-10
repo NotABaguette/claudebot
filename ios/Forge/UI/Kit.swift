@@ -2,85 +2,71 @@ import SwiftUI
 import UIKit
 import ForgeCore
 
-// The shared pieces every screen uses (the web app's ui/kit.tsx): colours, pills, buttons that run an action,
-// loading and empty states.
+// The shared pieces every screen uses (the web app's ui/kit.tsx): pills, buttons that run an action, the
+// destructive confirmation, notices and copying.
 
-// MARK: - Colours
-
-extension Color {
-    /// The accent: ember.
-    static let ember = Color(light: 0xEA4C16, dark: 0xFF6A33)
-    static let ok = Color(light: 0x18864B, dark: 0x4CCF87)
-    static let bad = Color(light: 0xC8321F, dark: 0xFF7A66)
-    static let warn = Color(light: 0x9A6400, dark: 0xF2BD4B)
-
-    init(rgb: UInt32) {
-        self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
-    }
-
-    init(light: UInt32, dark: UInt32) {
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
-    }
-
-    /// "#e0592a"
-    init(hex: String) {
-        self.init(rgb: UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0x888888)
-    }
-
-    /// A bot's colour, the same as on the web (by its id).
-    static func hue(_ id: String) -> Color { Color(hex: Format.hues[Format.hueIndex(id)]) }
-
-    static func tone(_ t: Format.Tone) -> Color {
-        switch t {
-        case .ok: .ok
-        case .bad: .bad
-        case .ember: .ember
-        case .warn: .warn
-        case .neutral: .secondary
-        }
-    }
-}
-
-extension UIColor {
-    convenience init(rgb: UInt32) {
-        self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
-    }
-}
+// Colours, tones, spacing and radii are in Tokens.swift; motion and haptics in Motion.swift; bars and glass
+// in Chrome.swift; loading, error and empty states in States.swift; the button styles in Buttons.swift.
 
 // MARK: - Pills
 
-/// A small rounded label.
+/// A small capsule label in a tone: `Pill("Paused")`, `Pill("Lead", icon: "crown.fill", tone: .ember)`.
+/// A pill is never a button; counts on tabs and rows use `.badge()`.
 struct Pill: View {
     let text: String
     var icon: String?
-    var tint: Color = .secondary
+    var tone: Tone = .neutral
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    init(_ text: String, icon: String? = nil, tint: Color = .secondary) {
-        self.text = text; self.icon = icon; self.tint = tint
+    init(_ text: String, icon: String? = nil, tone: Tone = .neutral) {
+        self.text = text; self.icon = icon; self.tone = tone
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            if let icon { Image(systemName: icon).imageScale(.small) }
-            Text(text).lineLimit(1)
+        Label {
+            Text(text).lineLimit(1).minimumScaleFactor(0.85)
+        } icon: {
+            if let icon { Image(systemName: icon) }
         }
-        .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 7).padding(.vertical, 3)
-        .foregroundStyle(tint)
-        .background(tint.opacity(0.14), in: Capsule())
+        .labelStyle(PillLabelStyle())
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(tone.text)
+        .padding(.horizontal, Space.s).padding(.vertical, 3)
+        .frame(minHeight: 22)
+        .background(tone.soft, in: Capsule())
+        .overlay {
+            if contrast == .increased { Capsule().strokeBorder(tone.text.opacity(0.5), lineWidth: 1) }
+        }
     }
 }
 
-/// A status as a coloured pill: green done/met/applied/allowed/active, red failed/denied/budget/rejected, ember
-/// running, amber waiting/queued/pending/limit.
+private struct PillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.xs) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
+    }
+}
+
+/// A status as a pill: green done/met/applied/allowed/active, red failed/denied/budget/rejected, ember running
+/// (with a dot, so colour is not the only cue), amber waiting/queued/pending/limit. Status changes cross-fade.
 struct StatusPill: View {
     let status: String
-    var body: some View { Pill(status, tint: .tone(Format.tone(status))) }
+
+    var body: some View {
+        let tone = Tone(status: status)
+        Pill(status.capitalizedFirst, icon: tone == .ember ? "circle.fill" : nil, tone: tone)
+            .contentTransition(.opacity)
+            .accessibilityLabel("Status: \(status)")
+    }
 }
 
 // MARK: - Buttons that run something
 
-/// Runs an async action: a spinner while it runs, an optional confirmation first, a toast if it fails.
+/// Runs an async action: a spinner while it runs (the button keeps its size), an optional confirmation first (a
+/// `.confirmationDialog` for `role: .destructive`, an alert otherwise), an error haptic and a toast if it fails.
+/// Never put one inside a `Menu`: its spinner can't render there and its confirmation can't present.
 struct ActButton<Label: View>: View {
     @Environment(AppModel.self) private var app
     var role: ButtonRole?
@@ -92,6 +78,7 @@ struct ActButton<Label: View>: View {
 
     @State private var busy = false
     @State private var asking = false
+    @State private var failures = 0
 
     init(role: ButtonRole? = nil, confirm: String? = nil, confirmLabel: String = "Continue",
          action: @escaping () async throws -> Void, @ViewBuilder label: @escaping () -> Label) {
@@ -99,21 +86,30 @@ struct ActButton<Label: View>: View {
     }
 
     var body: some View {
-        Button(role: role) {
+        let button = Button(role: role) {
             if confirm != nil { asking = true } else { run() }
         } label: {
-            if busy {
-                ProgressView().controlSize(.small)
-            } else {
-                label()
-            }
+            label()
+                .opacity(busy ? 0 : 1)
+                .overlay { if busy { ProgressView().controlSize(.small) } }
         }
         .disabled(busy)
-        .alert(question, isPresented: $asking) {
-            Button(confirmLabel, role: role) { run() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if let detail { Text(detail) }
+        .sensoryFeedback(.error, trigger: failures)
+
+        if role == .destructive {
+            button.confirmationDialog(question, isPresented: $asking, titleVisibility: .visible) {
+                Button(confirmLabel, role: .destructive) { run() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if let detail { Text(detail) }
+            }
+        } else {
+            button.alert(question, isPresented: $asking) {
+                Button(confirmLabel, role: role) { run() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if let detail { Text(detail) }
+            }
         }
     }
 
@@ -131,7 +127,10 @@ struct ActButton<Label: View>: View {
     private func run() {
         busy = true
         Task {
-            do { try await action() } catch { app.fail(error) }
+            do { try await action() } catch {
+                if !(error is CancellationError) { failures += 1 }
+                app.fail(error)
+            }
             busy = false
         }
     }
@@ -144,80 +143,37 @@ extension ActButton where Label == Text {
     }
 }
 
-// MARK: - Loading
+// MARK: - Confirmations
 
-/// Something loaded from the server, kept by a screen: `@State private var runs = Remote<[RunRow]>()`, then
-/// `.task(id: app.stamp(.runs)) { await runs.load(app) { try await app.api.runs(chatId: id) } }`.
-@MainActor
-@Observable
-final class Remote<T> {
-    var value: T?
-    var error: String?
-    var loading = false
-
-    init(_ value: T? = nil) { self.value = value }
-
-    func load(_ app: AppModel, _ fetch: () async throws -> T) async {
-        loading = true
-        defer { loading = false }
-        do {
-            value = try await fetch()
-            error = nil
-        } catch {
-            if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
-            self.error = app.message(error)
-            app.fail(error, quiet: true)
+extension View {
+    /// The one confirmation pattern for destructive actions: a `.confirmationDialog` with a visible title, the
+    /// destructive button and Cancel. (Use `.alert` only for a warning that needs reading, like turning YOLO on.)
+    ///
+    ///     .confirmDestructive("Delete this chat?", isPresented: $asking, actionLabel: "Delete chat",
+    ///                         message: "Its messages and runs are removed.") { delete() }
+    func confirmDestructive(_ title: String, isPresented: Binding<Bool>, actionLabel: String, message: String? = nil,
+                            action: @escaping () -> Void) -> some View {
+        confirmationDialog(title, isPresented: isPresented, titleVisibility: .visible) {
+            Button(actionLabel, role: .destructive, action: action)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let message { Text(message) }
         }
     }
-}
 
-/// Shows a `Remote` value once it's there, a spinner until then, or why it failed.
-struct RemoteContent<T, Content: View>: View {
-    let remote: Remote<T>
-    @ViewBuilder let content: (T) -> Content
-
-    init(_ remote: Remote<T>, @ViewBuilder content: @escaping (T) -> Content) {
-        self.remote = remote; self.content = content
-    }
-
-    var body: some View {
-        if let v = remote.value {
-            content(v)
-        } else if let e = remote.error {
-            ContentUnavailableView("Couldn't load this", systemImage: "exclamationmark.triangle", description: Text(e))
-        } else {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+    /// The same, for an item: the dialog shows while `item` is non-nil (a row picked by a swipe or context menu).
+    ///
+    ///     .confirmDestructive(item: $deleting, title: { "Delete \"\($0.title)\"?" }, actionLabel: "Delete") { c in ... }
+    func confirmDestructive<Item>(item: Binding<Item?>, title: (Item) -> String, actionLabel: String,
+                                  message: ((Item) -> String)? = nil, action: @escaping (Item) -> Void) -> some View {
+        let shown = Binding<Bool>(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+        return confirmationDialog(item.wrappedValue.map(title) ?? "", isPresented: shown, titleVisibility: .visible,
+                                  presenting: item.wrappedValue) { value in
+            Button(actionLabel, role: .destructive) { action(value) }
+            Button("Cancel", role: .cancel) {}
+        } message: { value in
+            if let message { Text(message(value)) }
         }
-    }
-}
-
-// MARK: - Empty states
-
-/// An icon, a title, a line of text and an optional action.
-struct EmptyState<Action: View>: View {
-    let icon: String
-    let title: String
-    let text: String
-    @ViewBuilder var action: () -> Action
-
-    init(icon: String, title: String, text: String, @ViewBuilder action: @escaping () -> Action) {
-        self.icon = icon; self.title = title; self.text = text; self.action = action
-    }
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: icon)
-        } description: {
-            Text(text)
-        } actions: {
-            action()
-        }
-    }
-}
-
-extension EmptyState where Action == EmptyView {
-    init(icon: String, title: String, text: String) {
-        self.init(icon: icon, title: title, text: text) { EmptyView() }
     }
 }
 
@@ -240,12 +196,37 @@ struct Notice: View {
     }
 }
 
+/// Explanation too long for a section footer (more than two lines): an `info.circle` button that shows it in a
+/// popover. Put it in the row or the toolbar, never in a section header.
+struct InfoButton: View {
+    let text: String
+    var label = "More about this"
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown = true } label: {
+            Image(systemName: "info.circle").hitTarget()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .popover(isPresented: $shown) {
+            Text(text)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .frame(idealWidth: 320)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 // MARK: - Copy
 
+/// Copies text and confirms with a success toast (the toast plays the success haptic).
 enum Clipboard {
     @MainActor static func copy(_ text: String, _ app: AppModel) {
         UIPasteboard.general.string = text
-        app.show("Copied")
+        app.show("Copied", kind: .success)
     }
 }
 

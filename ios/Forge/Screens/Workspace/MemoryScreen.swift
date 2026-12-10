@@ -136,7 +136,7 @@ private struct MemoryFileRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             if workingAgreement {
-                Pill("Working agreement", tint: .ember)
+                Pill("Working agreement", tone: .ember)
             }
             Spacer(minLength: 8)
             Text(file.sizeLabel)
@@ -239,7 +239,7 @@ private struct MemoryFileSheet: View {
                 } label: {
                     Label("Edit", systemImage: "pencil")
                 }
-                .buttonStyle(.borderedProminent)
+                .emberProminent()
             }
             .buttonStyle(.bordered)
             .padding(.horizontal)
@@ -303,7 +303,7 @@ private struct MemoryFileSheet: View {
         try MemoryEdit.check(path: path, content: body)
         try await app.api.saveMemoryFile(chatId: chatId, scope: open.scope, path: path, content: body)
         app.touch(.memory)
-        app.show("Saved")
+        app.show("Saved", kind: .success)
         dismiss()
     }
 

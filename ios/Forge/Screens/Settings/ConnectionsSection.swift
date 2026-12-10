@@ -57,7 +57,7 @@ struct ConnectionsSection: View {
             } label: {
                 Label("Sign in", systemImage: "arrow.up.right.square")
             }
-            .buttonStyle(.borderedProminent)
+            .emberProminent()
             .controlSize(.small)
         }
         .listRowBackground(Color.ember.opacity(0.1))
@@ -167,7 +167,7 @@ struct ConnectionHeadline: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(verbatim: connection.name).bold()
-                Pill(connection.statusLabel, tint: Color.tone(connection.statusTone))
+                Pill(connection.statusLabel, tone: Tone(connection.statusTone))
                 if connection.fromSkill {
                     Pill("from a skill")
                 }
@@ -197,7 +197,7 @@ struct ConnectionToolRow: View {
             HStack(spacing: 6) {
                 Text(verbatim: tool.name).font(.footnote.monospaced())
                 if !tool.approved {
-                    Pill("not approved", tint: Color.warn)
+                    Pill("not approved", tone: .warn)
                 }
             }
             Text(verbatim: tool.description.isEmpty ? "No description." : tool.description)

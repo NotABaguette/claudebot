@@ -103,7 +103,7 @@ struct SettingsRuleRow: View {
                 Text(verbatim: rule.detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 6)
-            Pill(rule.actionLabel, tint: rule.blocks ? Color.bad : Color.warn)
+            Pill(rule.actionLabel, tone: rule.blocks ? .bad : .warn)
             ActButton(role: .destructive, confirm: rule.removeQuestion, confirmLabel: "Remove") {
                 try await app.api.deleteSettingsRule(id: rule.id)
                 await data.loadRules(app)
@@ -169,6 +169,6 @@ struct SettingsAddRuleSection: View {
         pattern = ""
         note = ""
         await data.loadRules(app)
-        app.show("Rule added")
+        app.show("Rule added", kind: .success)
     }
 }

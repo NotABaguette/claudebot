@@ -167,7 +167,7 @@ private struct SkillRow: View {
         HStack(spacing: 6) {
             Pill(skill.originLabel)
             if skill.hasScripts { Pill("Scripts") }
-            if skill.hasServer { Pill("Tools", tint: .ok) }
+            if skill.hasServer { Pill("Tools", tone: .ok) }
         }
     }
 

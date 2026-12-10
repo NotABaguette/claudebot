@@ -116,7 +116,7 @@ private struct TeamEditorForm: View {
             }
             NavigationLink(value: Route.build(team: chat.id)) {
                 Label(chat.layout == nil ? "Design its layout" : "Redesign this team", systemImage: "wand.and.stars")
-                    .foregroundStyle(Color.ember)
+                    .foregroundStyle(Color.emberText)
             }
         }
     }
@@ -133,7 +133,7 @@ private struct TeamEditorForm: View {
             if app.bots.isEmpty {
                 EmptyState(icon: "person.2", title: "No bots yet", text: "A chat needs at least one bot. Or let the builder design a team for you.") {
                     Button("Create a bot") { app.go(.bot(nil)) }
-                        .buttonStyle(.borderedProminent)
+                        .emberProminent()
                 }
             } else {
                 ForEach(app.bots) { b in
@@ -323,7 +323,7 @@ private struct TeamEditorBotRow: View {
         Button {
             draft.leadId = bot.id
         } label: {
-            Pill(isLead ? "Lead" : "Make lead", icon: "crown", tint: isLead ? Color.ember : Color.secondary)
+            Pill(isLead ? "Lead" : "Make lead", icon: "crown", tone: isLead ? .ember : .neutral)
         }
         .buttonStyle(.borderless)
         .accessibilityAddTraits(isLead ? .isSelected : [])
