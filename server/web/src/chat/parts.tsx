@@ -24,6 +24,8 @@ const TOOL_ICON: Record<string, ReactNode> = {
   crawl_site: <Network />,
   find_tools: <Plug />,
   call_tool: <Plug />,
+  memory: <Brain />,
+  background_tasks: <Cloud />,
 };
 
 function stepIcon(step: LiveStep): ReactNode {

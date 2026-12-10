@@ -51,6 +51,10 @@ export interface Entry {
   canRate: boolean;
   steps?: PublicStep[];
   attachments?: PublicAttachment[];
+  /** A reply the bot gave when its background work ended, not in answer to a message. */
+  wake?: boolean;
+  /** A wake the bot had nothing to add to: not shown. */
+  silent?: boolean;
 }
 
 export interface BotTag {
@@ -74,9 +78,10 @@ export type HubEvent =
   | { type: "hello"; epoch: string; status?: { running?: string; queued: string[] } }
   | { type: "resync" }
   | { type: "queued"; turnId: string; user: Entry; origin: string; position: number }
-  | { type: "started"; turnId: string }
+  | { type: "started"; turnId: string; wake?: boolean }
   | { type: "lane"; turnId: string; event: LaneEvent }
-  | { type: "done"; turnId: string; added: Entry[]; aborted: boolean; error?: string }
+  | { type: "done"; turnId: string; added: Entry[]; aborted: boolean; error?: string; wake?: boolean }
+  | { type: "added"; entry: Entry }
   | { type: "feed"; kind: string; data: any }
   | { type: "cleared" }
   | { type: "rewound"; fromSeq: number }

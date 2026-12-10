@@ -85,6 +85,25 @@ export const LEAD_GUIDE = `You are the Lead of this team: you own the outcome. F
 
 export const SPOKEN_STYLE = `This reply will be spoken aloud. Use short sentences, no markdown, no lists longer than three items, no code blocks.`;
 
+// ---- background work: what a worker is told, and what the bot that started it is told when it ends ----
+
+/** What a woken bot answers when it has nothing to add: the reply is kept for its own history and shown to nobody. */
+export const QUIET_REPLY = "NOTHING_TO_ADD";
+
+/** Added to the task of a run that a chat bot started: who reads the result, and the shape it must have. */
+export function runReportNote(name: string): string {
+  return `You were started from the team's chat by ${name}, who is not watching while you work and cannot answer questions: decide what you reasonably can, and list what you could not. Your last message is what ${name} gets back. Start it with "STATUS: done", "STATUS: partial" or "STATUS: blocked" on a line of its own, then what you did, what you checked and saw, where the outputs are, and what is left.`;
+}
+
+/** Why a bot has this turn when no user wrote: a background run it started has ended. */
+export function wakeCue(o: { runs: { id: string; title: string; how: string }[]; clean: boolean; left: number }): string {
+  const what = o.runs.length === 1 ? `background run ${o.runs[0].id} ("${o.runs[0].title}"), which you started, ended: ${o.runs[0].how}` : `${o.runs.length} background runs you started ended: ${o.runs.map((r) => `${r.id} ("${r.title}"): ${r.how}`).join("; ")}`;
+  const then = o.clean
+    ? `If the result changes what the user should know or do, tell them in a line or two without repeating the report, and if your plan has a next step, take it. If there is nothing to add, reply with exactly ${QUIET_REPLY} and nothing else: nothing will be shown.`
+    : "This did not finish cleanly, so the user should hear from you: what happened, and what you will do or need next.";
+  return `[Wake]: You have this turn because ${what}. The report is in the note above. The user did not write and is not waiting for a reply; they have already been shown the run's own messages.\n${then}\nYou can be woken like this ${o.left} more time${o.left === 1 ? "" : "s"} before the user writes again.`;
+}
+
 export function goalNote(goal: string): string {
   return `The team's locked goal is: ${goal}\nEvery reply must advance this goal. If the user asks for something off-goal, say in one line how it relates (or that it doesn't) and offer to park it.`;
 }

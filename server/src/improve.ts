@@ -342,6 +342,7 @@ export async function collectEvidence(ctx: Ctx, chat: ChatRecord, since: string,
   let signals = 0;
   const talk: string[] = [];
   for (const { e, cut } of fresh) {
+    if ((e as { silent?: boolean }).silent) continue;
     if (e.kind === "user") talk.push(`[You]: ${e.text}${cut ? "  (the user rewrote or re-sent this message)" : ""}`, "");
     else if (e.kind === "bot") {
       replies++;

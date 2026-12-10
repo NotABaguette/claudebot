@@ -133,6 +133,8 @@ export interface ChatRecord {
   repo?: { url: string; branch?: string };
   /** How the team is laid out (architect.ts): kept so it can be shown, and redesigned later. */
   layout?: TeamLayout;
+  /** false: bots are not given a turn when a background run they started ends (they still see its result next time). */
+  wake?: boolean;
 }
 
 /** A team's layout: how its work is split, checked, written down and scheduled. */

@@ -59,6 +59,7 @@ interface Bridge {
   mode: "webhook" | "polling" | "off";
   stopPolling?: AbortController;
   unsubscribe?: () => void;
+  unsubscribeWakes?: () => void;
 }
 
 const bridges = new WeakMap<Ctx, Bridge>();
@@ -375,6 +376,8 @@ const TOOL_LABEL: Record<string, string> = {
   crawl_site: "🕸 read pages of a site",
   find_tools: "🔌 looked for a connected tool",
   call_tool: "🔌 used a connected tool",
+  memory: "🗂 used the team's memory",
+  background_tasks: "☁️ checked on background work",
 };
 
 /** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */
@@ -750,6 +753,31 @@ export const COMMANDS: [string, string][] = [
   ["stopall", "Kill switch"],
 ];
 
+/** Post what a woken bot said (and what it started or handed on) to the Telegram chats linked to this team. */
+async function postWake(ctx: Ctx, chatId: string, added: { id: string; kind: string; botId?: string; toBotId?: string; text: string; runId?: string; canRate?: boolean }[]): Promise<void> {
+  if (!ctx.env.TELEGRAM_BOT_TOKEN) return;
+  const setup = await laneSetup(ctx, chatId);
+  if (!setup) return;
+  const byId = new Map(setup.bots.map((b) => [b.id, b]));
+  for (const link of await linksFor(ctx, chatId)) {
+    for (const e of added) {
+      try {
+        const bot = e.botId ? byId.get(e.botId) : undefined;
+        if (e.kind === "bot" && bot && e.text.trim()) {
+          const rate = [[{ text: "👍", data: await cb(ctx, { a: "rate", chat: chatId, entry: e.id, bot: bot.id, r: 1 }) }, { text: "👎", data: await cb(ctx, { a: "rate", chat: chatId, entry: e.id, bot: bot.id, r: -1 }) }]];
+          await sendReply(ctx, link.tg_chat_id, header(bot), e.text, { buttons: e.canRate ? rate : undefined, map: { chatId, entryId: e.id, botId: bot.id } });
+        } else if (e.kind === "handoff") {
+          await send(ctx, link.tg_chat_id, `↪️ <b>${esc(bot?.name ?? "Bot")}</b> → <b>${esc((e.toBotId && byId.get(e.toBotId)?.name) || "Bot")}</b>: <i>${esc(e.text.slice(0, 500))}</i>`, { silent: true });
+        } else if (e.kind === "note" && e.text.trim()) {
+          await send(ctx, link.tg_chat_id, `<i>${esc(e.text.slice(0, 500))}</i>`, { silent: true, map: e.runId ? { chatId, runId: e.runId } : undefined });
+        }
+      } catch (err) {
+        console.warn("telegram wake post failed", err);
+      }
+    }
+  }
+}
+
 /** After a restart: a message that came from Telegram and was never answered is answered there (lanehub.resumeInterrupted). */
 export async function resumeInTelegram(ctx: Ctx, chatId: string, user: LaneEntry, fromSeq: number): Promise<boolean> {
   if (!ctx.env.TELEGRAM_BOT_TOKEN || !user.id.startsWith("tg-")) return false;
@@ -765,6 +793,11 @@ export async function startTelegram(ctx: Ctx, opts: { poll?: boolean } = {}): Pr
   stopTelegram(ctx);
   if (!ctx.env.TELEGRAM_BOT_TOKEN) return () => undefined;
   b.unsubscribe = onFeed(ctx.db, (chatId, kind, data) => ctx.defer(fanOut(ctx, chatId, kind, data as Record<string, any>)));
+  // a turn a bot got because its background run ended: nobody here started it, so it is posted when it is done
+  b.unsubscribeWakes = subscribe(ctx, "*", undefined, (env) => {
+    const ev = env.ev;
+    if (ev.type === "done" && ev.wake && env.chatId && ev.added.length) ctx.defer(postWake(ctx, env.chatId, ev.added));
+  }).off;
   try {
     b.me = await tg(ctx.env, "getMe");
     await tg(ctx.env, "setMyCommands", { commands: COMMANDS.map(([command, description]) => ({ command, description })) }).catch(() => undefined);
@@ -792,6 +825,8 @@ export function stopTelegram(ctx: Ctx): void {
   b.stopPolling = undefined;
   b.unsubscribe?.();
   b.unsubscribe = undefined;
+  b.unsubscribeWakes?.();
+  b.unsubscribeWakes = undefined;
   b.mode = "off";
 }
 

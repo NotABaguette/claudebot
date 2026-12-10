@@ -69,6 +69,8 @@ const TOOL_LABEL: Record<string, string> = {
   crawl_site: "Read pages of a site",
   find_tools: "Looked for a connected tool",
   call_tool: "Used a connected tool",
+  memory: "Used the team's memory",
+  background_tasks: "Checked on background work",
 };
 export const toolLabel = (name: string) => TOOL_LABEL[name] ?? name;
 
@@ -208,7 +210,12 @@ class ChatStore {
         this.set((s) => ({ items: this.upsert(s.items, { key: ev.user.id, entry: ev.user, pending: false, failed: undefined }), queued: s.queued + 1 }));
         return;
       case "started":
-        this.set((s) => ({ running: ev.turnId, queued: Math.max(0, s.queued - 1) }));
+        // a turn a bot was given because its background work ended was never in the queue
+        this.set((s) => ({ running: ev.turnId, queued: ev.wake ? s.queued : Math.max(0, s.queued - 1) }));
+        return;
+      case "added":
+        // a background run ended: its note joins the thread
+        this.set((s) => ({ items: this.upsert(s.items, { key: ev.entry.id, entry: ev.entry }) }));
         return;
       case "lane":
         this.applyLane(ev.event);
@@ -276,6 +283,11 @@ class ChatStore {
         this.update(e.entryId, (it) => ({ ...it, steps: [...(it.steps ?? []), { label: toolLabel(e.name), tool: e.name }] }));
         return;
       case "turn_finished":
+        if (e.entry.silent) {
+          // the bot was woken and had nothing to add: its placeholder goes away
+          this.set((s) => ({ items: s.items.filter((i) => i.key !== e.entry.id) }));
+          return;
+        }
         this.update(e.entry.id, (it) => ({ ...it, entry: { ...e.entry, steps: e.entry.steps }, bot: e.bot, live: false, status: undefined, steps: it.steps?.map((s) => ({ ...s, running: false })) }));
         return;
       case "added":
@@ -293,12 +305,9 @@ class ChatStore {
       case "message":
         if (d?.text) note(String(d.text), { tone: "cloud", runId: d.runId }, d.bot);
         return;
-      case "status": {
-        if (d?.quiet) return;
-        const label: Record<string, string> = { done: "Background run finished", failed: "Background run failed", budget: "Background run hit its budget", stopped: "Background run stopped", limit: "Loop reached its cap" };
-        if (label[d?.status]) note(label[d.status], { tone: "info", runId: d.runId, title: d.status });
+      case "status":
+        // how a run ended is a note in the thread now (it survives a reload, and the bots read it too)
         return;
-      }
       case "box_approval": {
         if (d?.status !== "pending") return;
         const already = this.state.items.some((i) => i.approvals?.some((a) => a.id === d.id));

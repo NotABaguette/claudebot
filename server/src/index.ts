@@ -2,7 +2,7 @@ import { webStatus } from "./websearch.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { type StartRunInput, confirmTool, needAgentAuth, replyToRun, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
+import { type StartRunInput, confirmTool, needAgentAuth, replyToRun, runBrief, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
 import { buildDigest, ensureStore, findSkill, normPath, readFile, readSkillFile, readSkillFiles, skillVersion } from "./brain.ts";
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
@@ -232,11 +232,13 @@ route("POST", "/runs", async ({ req, ctx }) => {
   return json(await startRun(ctx, await readJson<StartRunInput>(req)));
 });
 route("GET", "/runs/:id/stream", async ({ req, ctx, params }) => streamRun(ctx, params.id, req.signal));
+route("GET", "/runs/:id/brief", async ({ ctx, params }) => json(await runBrief(ctx, params.id)));
 route("POST", "/runs/:id/reply", async ({ req, ctx, params }) => {
-  const { text, mode } = await readJson<{ text: string; mode?: string }>(req);
+  const { text, mode, from } = await readJson<{ text: string; mode?: string; from?: string }>(req);
   if (params.id.startsWith("loop_")) return json(await steerLoop(ctx, params.id, text ?? "")); // a reply to a loop is a steer
   if (mode !== undefined && mode !== "queue" && mode !== "interrupt" && mode !== "steer") bad('mode must be "queue", "interrupt" or "steer"');
-  return json({ ok: true, ...(await replyToRun(ctx, params.id, text ?? "", mode)) });
+  // `from`: a chat bot steering a run it started (the background_tasks tool), named so the run knows who is speaking
+  return json({ ok: true, ...(await replyToRun(ctx, params.id, text ?? "", mode, typeof from === "string" ? from.slice(0, 60) : undefined)) });
 });
 route("POST", "/runs/:id/confirm", async ({ req, ctx, params }) => {
   const { toolUseId, allow } = await readJson<{ toolUseId: string; allow: boolean }>(req);
@@ -714,7 +716,7 @@ route("GET", "/chats", async ({ ctx }) => {
   const out = [];
   for (const r of rows) {
     const chat = JSON.parse(r.json) as ChatRecord;
-    const last = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND cut_at IS NULL AND json NOT LIKE '%\"kind\":\"handoff\"%' ORDER BY seq DESC LIMIT 1").bind(chat.id).first<{ json: string }>();
+    const last = await ctx.db.prepare("SELECT json FROM lane_entries WHERE chat_id = ? AND cut_at IS NULL AND json NOT LIKE '%\"kind\":\"handoff\"%' AND json NOT LIKE '%\"silent\":true%' ORDER BY seq DESC LIMIT 1").bind(chat.id).first<{ json: string }>();
     const lastEntry = last ? (JSON.parse(last.json) as LaneEntry) : null;
     const st = laneStatus(ctx, chat.id);
     out.push({ ...chat, updatedAt: r.updated_at, last: lastEntry ? { text: lastEntry.text.slice(0, 200), at: lastEntry.at, botId: lastEntry.botId ?? null } : null, telegram: linked.has(chat.id), busy: !!st.running || st.queued.length > 0 });
@@ -760,7 +762,8 @@ route("GET", "/chats/:id/thread", async ({ ctx, params, url }) => {
   const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
   const rows = (await ctx.db.prepare("SELECT seq, json FROM lane_entries WHERE chat_id = ? AND seq < ? AND cut_at IS NULL ORDER BY seq DESC LIMIT ?").bind(params.id, before, limit + 1).all<{ seq: number; json: string }>()).results;
   const hasMore = rows.length > limit;
-  const entries: PublicEntry[] = rows.slice(0, limit).reverse().map((r) => publicEntry(JSON.parse(r.json) as LaneEntry, r.seq));
+  // (a wake a bot had nothing to add to is in the thread for the bot's sake only)
+  const entries: PublicEntry[] = rows.slice(0, limit).reverse().map((r) => publicEntry(JSON.parse(r.json) as LaneEntry, r.seq)).filter((e) => !e.silent);
   return json({ entries, hasMore, status: laneStatus(ctx, params.id) });
 });
 

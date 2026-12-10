@@ -62,7 +62,8 @@ export function ChatScreen({ id }: { id: string }) {
       after[i] = n;
     }
     return {
-      ctl: (i: number): RedoCtl => ({ busy, latest: i === lastBot && lastBot > lastUser, lastUserId: lastUser >= 0 ? state.items[lastUser].entry.id : undefined, after: after[i] }),
+      // (a reply a bot gave when its background work ended answers no message, so there is nothing to ask again)
+      ctl: (i: number): RedoCtl => ({ busy, latest: i === lastBot && lastBot > lastUser && !state.items[i].entry.wake, lastUserId: lastUser >= 0 ? state.items[lastUser].entry.id : undefined, after: after[i] }),
     };
   }, [state.items, state.queued, running]);
   const members = (chat.data?.botIds ?? []).map((b) => map.get(b)).filter(Boolean) as Bot[];

@@ -39,7 +39,7 @@ function connect() {
   es = new EventSource(`/events${lastId ? `?after=${encodeURIComponent(lastId)}` : ""}`, { withCredentials: true });
   es.onmessage = (m) => {
     if (m.lastEventId) lastId = m.lastEventId;
-    let ev: { type: string; chatId?: string | null; kind?: string };
+    let ev: { type: string; chatId?: string | null; kind?: string; wake?: boolean; added?: unknown[] };
     try {
       ev = JSON.parse(m.data);
     } catch {
@@ -51,7 +51,7 @@ function connect() {
       return;
     }
     if (["queued", "started", "done", "cleared", "deleted"].includes(ev.type)) void qc.invalidateQueries({ queryKey: ["chats"] });
-    if (ev.type === "done" && ev.chatId && ev.chatId !== openChat) {
+    if (ev.type === "done" && ev.chatId && ev.chatId !== openChat && (!ev.wake || ev.added?.length)) {
       unread = new Set(unread).add(ev.chatId);
       subs.forEach((f) => f());
     }
