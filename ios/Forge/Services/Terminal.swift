@@ -4,112 +4,192 @@ import SafariServices
 import SwiftTerm
 import ForgeCore
 
-// A live shell on the team machine (SwiftTerm over the server's terminal WebSocket), and in-app web previews.
+// A live shell on the team machine (SwiftTerm over the server's terminal WebSocket, as the web app's xterm does), and
+// in-app web previews.
 
+/// The team terminal's WebSocket: `GET /chats/:id/machine/terminal?cols=&rows=` with the app token. Output comes as
+/// binary frames; keys go out as `{"type":"input","data"}` and size changes as `{"type":"resize","cols","rows"}`.
 @MainActor
 @Observable
 final class TerminalConnection {
-    enum Status: Equatable {
-        case idle, connecting, connected, closed(String)
-        var label: String {
-            switch self {
-            case .idle: "Not connected"
-            case .connecting: "Connecting…"
-            case .connected: "Connected · team machine"
-            case .closed(let why): why
-            }
-        }
-    }
+    /// The status line: "Connecting", empty once open, then "Closed: <reason>", "Disconnected" or the server's error.
+    var status = MachineTerminal.connecting
+    /// The socket closed; it can be opened again.
+    var closed = false
 
-    var status: Status = .idle
     @ObservationIgnored weak var view: SwiftTerm.TerminalView?
     @ObservationIgnored private var client: BackendClient?
     @ObservationIgnored private var chatId = ""
+    @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
+    @ObservationIgnored private var reader: Task<Void, Never>?
+    @ObservationIgnored private var isOpen = false
+    /// The server sent an error: it stays on the status line when the socket then closes.
+    @ObservationIgnored private var failed = false
     @ObservationIgnored private var size = (cols: 80, rows: 24)
+    /// The size the server was last told.
+    @ObservationIgnored private var sentSize = (cols: 80, rows: 24)
     @ObservationIgnored private var generation = 0
 
     func start(client: BackendClient, chatId: String) {
         self.client = client
         self.chatId = chatId
+        teardown()
         connect()
     }
 
     func reconnect() {
-        socket?.cancel(with: .goingAway, reason: nil)
-        socket = nil
+        teardown()
         connect()
     }
 
     func stop() {
+        teardown()
         generation += 1
+    }
+
+    private func teardown() {
+        reader?.cancel()
+        reader = nil
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
-        status = .idle
+        session?.invalidateAndCancel()
+        session = nil
+        isOpen = false
     }
 
     private func connect() {
         guard let client else { return }
         generation += 1
         let gen = generation
-        status = .connecting
-        let task = URLSession.shared.webSocketTask(with: client.terminalRequest(chatId: chatId, cols: size.cols, rows: size.rows))
+        status = MachineTerminal.connecting
+        closed = false
+        failed = false
+        isOpen = false
+
+        let events = TerminalSocketEvents(
+            opened: { [weak self] in Task { @MainActor in self?.opened(gen) } },
+            ended: { [weak self] reason in Task { @MainActor in self?.ended(gen, reason: reason) } }
+        )
+        let session = URLSession(configuration: .default, delegate: events, delegateQueue: nil)
+        let request = client.terminalRequest(chatId: chatId, cols: size.cols, rows: size.rows)
+        sentSize = size
+        let task = session.webSocketTask(with: request)
         task.maximumMessageSize = 4 << 20
+        self.session = session
         socket = task
         task.resume()
-        receive(task, gen: gen)
-    }
 
-    private func receive(_ task: URLSessionWebSocketTask, gen: Int) {
-        task.receive { [weak self] result in
-            Task { @MainActor in
-                guard let self, gen == self.generation else { return }
-                switch result {
-                case .success(let message):
-                    if self.status != .connected { self.status = .connected }
-                    switch message {
-                    case .data(let d): self.view?.feed(byteArray: ArraySlice([UInt8](d)))
-                    case .string(let s):
-                        if s.hasPrefix("{"), let v = try? JSONValue.parse(Data(s.utf8)), v["type"]?.string == "error" {
-                            self.status = .closed(v["message"]?.string ?? "The server refused the terminal")
-                        } else {
-                            self.view?.feed(text: s)
-                        }
-                    @unknown default: break
-                    }
-                    self.receive(task, gen: gen)
-                case .failure:
-                    if case .closed = self.status { return }
-                    let code = task.closeCode
-                    self.status = .closed(code == .normalClosure ? "Shell exited. Tap ↻ to start a new one." : "Disconnected. Tap ↻ to reconnect.")
+        reader = Task { [weak self] in
+            while !Task.isCancelled {
+                let message: URLSessionWebSocketTask.Message
+                do {
+                    message = try await task.receive()
+                } catch {
+                    let reason = task.closeReason.map { String(decoding: $0, as: UTF8.self) }
+                    self?.ended(gen, reason: reason)
+                    return
                 }
+                guard let self, gen == self.generation else { return }
+                self.handle(message)
             }
         }
     }
 
-    func send(_ bytes: ArraySlice<UInt8>) {
-        socket?.send(.data(Data(bytes))) { _ in }
+    private func opened(_ gen: Int) {
+        guard gen == generation, !closed else { return }
+        isOpen = true
+        if !failed { status = "" }
+        // the view may have measured itself while the socket was opening
+        if size != sentSize { sendResize() }
     }
 
+    private func ended(_ gen: Int, reason: String?) {
+        guard gen == generation, !closed else { return }
+        closed = true
+        isOpen = false
+        if !failed { status = MachineTerminal.closed(reason: reason) }
+    }
+
+    private func handle(_ message: URLSessionWebSocketTask.Message) {
+        switch message {
+        case .data(let d):
+            view?.feed(byteArray: ArraySlice([UInt8](d)))
+        case .string(let s):
+            switch MachineTerminal.incoming(s) {
+            case .error(let text):
+                failed = true
+                status = text
+            case .output(let text):
+                view?.feed(text: text)
+            case .ignored:
+                break
+            }
+        @unknown default:
+            break
+        }
+    }
+
+    /// Keys typed in the terminal.
+    func send(_ bytes: ArraySlice<UInt8>) {
+        guard isOpen, let socket else { return }
+        socket.send(.string(MachineTerminal.input(String(decoding: bytes, as: UTF8.self)))) { _ in }
+    }
+
+    /// The terminal view measured a new size.
     func resize(cols: Int, rows: Int) {
-        guard cols > 0, rows > 0, cols != size.cols || rows != size.rows else { return }
+        // a view not laid out yet measures a sliver; that is not a size to give the shell
+        guard cols >= 10, rows >= 3 else { return }
         size = (cols, rows)
-        socket?.send(.string(#"{"type":"resize","cols":\#(cols),"rows":\#(rows)}"#)) { _ in }
+        if isOpen, size != sentSize { sendResize() }
+    }
+
+    private func sendResize() {
+        guard let socket else { return }
+        sentSize = size
+        socket.send(.string(MachineTerminal.resize(cols: size.cols, rows: size.rows))) { _ in }
     }
 }
 
+/// Tells the connection when the socket opened and closed.
+private final class TerminalSocketEvents: NSObject, URLSessionWebSocketDelegate {
+    let opened: @Sendable () -> Void
+    let ended: @Sendable (String?) -> Void
+
+    init(opened: @escaping @Sendable () -> Void, ended: @escaping @Sendable (String?) -> Void) {
+        self.opened = opened
+        self.ended = ended
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        opened()
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+        ended(reason.map { String(decoding: $0, as: UTF8.self) })
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        ended((task as? URLSessionWebSocketTask)?.closeReason.map { String(decoding: $0, as: UTF8.self) })
+    }
+}
+
+/// The SwiftTerm view, in the web app's colours: background #0e0d0c, text #f2eee8, cursor #ff6a33, 13 pt mono.
 struct TerminalHost: UIViewRepresentable {
     let connection: TerminalConnection
 
     func makeCoordinator() -> Coordinator { Coordinator(connection: connection) }
 
     func makeUIView(context: Context) -> SwiftTerm.TerminalView {
-        let tv = SwiftTerm.TerminalView(frame: .zero, font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular))
+        let font = UIFont(name: "JetBrainsMono-Regular", size: 13) ?? UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let tv = SwiftTerm.TerminalView(frame: .zero, font: font)
         tv.terminalDelegate = context.coordinator
-        tv.nativeBackgroundColor = .black
-        tv.nativeForegroundColor = UIColor(white: 0.92, alpha: 1)
+        tv.nativeBackgroundColor = UIColor(rgb: 0x0E0D0C)
+        tv.nativeForegroundColor = UIColor(rgb: 0xF2EEE8)
+        tv.caretColor = UIColor(rgb: 0xFF6A33)
+        tv.selectedTextBackgroundColor = UIColor(rgb: 0xFF6A33).withAlphaComponent(0x55 / 255.0)
+        tv.backgroundColor = UIColor(rgb: 0x0E0D0C)
         connection.view = tv
-        DispatchQueue.main.async { _ = tv.becomeFirstResponder() }
         return tv
     }
 
