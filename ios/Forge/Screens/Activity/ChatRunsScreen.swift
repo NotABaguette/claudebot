@@ -19,11 +19,13 @@ struct ChatRunsScreen: View {
     var body: some View {
         RunList(chatId: chatId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) { startBar }
-            .navigationTitle("Background runs")
+            .forgeBar(.bottom) { startBar }
+            .navigationTitle("Background work")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $starting, onDismiss: { openStarted() }) { kind in
                 StartRunSheet(chatId: chatId, loop: kind == .loop) { id in started = id }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
     }
 
@@ -45,9 +47,7 @@ struct ChatRunsScreen: View {
             .emberProminent()
         }
         .controlSize(.large)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
+        .barPadding()
     }
 
     private func openStarted() {
@@ -69,7 +69,9 @@ struct StartRunSheet: View {
     @State private var prompt = ""
     @State private var budget: String
     @State private var maxLoops = 5
-    @FocusState private var focused: Bool
+    @FocusState private var focused: Field?
+
+    private enum Field { case prompt, budget }
 
     init(chatId: String, loop: Bool, onStarted: @escaping (String) -> Void) {
         self.chatId = chatId
@@ -90,14 +92,13 @@ struct StartRunSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(explanation)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Section(fieldTitle) {
                     TextField(fieldTitle, text: $prompt, axis: .vertical)
                         .lineLimit(5...12)
-                        .focused($focused)
+                        .focused($focused, equals: .prompt)
+                } header: {
+                    Text(fieldTitle)
+                } footer: {
+                    Text(explanation)
                 }
                 Section {
                     budgetRow
@@ -108,6 +109,7 @@ struct StartRunSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -118,8 +120,15 @@ struct StartRunSheet: View {
                     ActButton("Start") { try await start() }
                         .disabled(prompt.trimmed.isEmpty)
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    if focused == .budget {
+                        Spacer()
+                        Button("Done") { focused = nil }
+                    }
+                }
             }
-            .onAppear { focused = true }
+            .interactiveDismissDisabled(!prompt.trimmed.isEmpty)
+            .onAppear { focused = .prompt }
         }
     }
 
@@ -127,6 +136,8 @@ struct StartRunSheet: View {
         LabeledContent("Budget (USD)") {
             TextField("Budget", text: $budget)
                 .keyboardType(.decimalPad)
+                .monospacedDigit()
+                .focused($focused, equals: .budget)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 120)
         }

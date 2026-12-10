@@ -64,21 +64,70 @@ struct RunItemView: View {
         if hasBot {
             Avatar(id: hueId, emoji: bot(item.bot)?.emoji ?? "")
         } else {
-            Image(systemName: "cloud")
-                .font(.system(size: 16, weight: .medium))
+            Image(systemName: "cloud.fill")
+                .symbolRenderingMode(.hierarchical)
+                .font(.body.weight(.medium))
                 .foregroundStyle(.secondary)
                 .frame(width: Avatar.Size.md.side, height: Avatar.Size.md.side)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color(.tertiarySystemFill), in: .forge(Avatar.Size.md.side * 0.3))
+                .accessibilityHidden(true)
         }
     }
 
     private var handoff: some View {
-        Text(RunFormat.handoff(from: name(item.bot), to: name(item.to), text: item.text))
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
+        RunHandoffDivider(from: name(item.bot), fromBot: bot(item.bot), to: name(item.to), toBot: bot(item.to),
+                          note: item.text)
+    }
+}
+
+/// A handoff between bots, as in the chat thread: hairlines either side of "Lead → Coder", with the note under it.
+/// The hairlines grow in from the centre (not under Reduce Motion).
+struct RunHandoffDivider: View {
+    let from: String
+    let fromBot: Bot?
+    let to: String
+    let toBot: Bot?
+    var note: String?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var appeared = false
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            HStack(spacing: 10) {
+                hairline
+                HStack(spacing: 6) {
+                    if let fromBot { Avatar(bot: fromBot, size: .xs) }
+                    Text(from)
+                    Image(systemName: "arrow.right").imageScale(.small)
+                    if let toBot { Avatar(bot: toBot, size: .xs) }
+                    Text(to)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .layoutPriority(1)
+                hairline
+            }
+            if let note, !note.isEmpty {
+                Text(note.prefix(160))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Space.xs)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(from) handed over to \(to)" + ((note ?? "").isEmpty ? "" : ": \(note ?? "")"))
+        .onAppear { withMotion(Motion.smooth) { appeared = true } }
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(Color(.separator))
+            .frame(height: 0.5)
+            .scaleEffect(x: appeared || reduce ? 1 : 0, anchor: .center)
     }
 }
 
