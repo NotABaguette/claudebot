@@ -1,120 +1,191 @@
 import SwiftUI
 import ForgeCore
 
-/// What the team still owes you in this chat (GET /chats/:id/todos), under the header: collapsed to one line,
-/// opened to close, drop or add items.
-struct OpenWorkPanel: View {
-    @Environment(AppModel.self) private var app
-    let chatId: String
-    @Binding var open: Bool
-    @State private var todos = Remote<[Todo]>()
-    @State private var newTitle = ""
+// What the team still owes you in this chat (GET /chats/:id/todos): a compact capsule under the nav bar
+// ("3 open · 1 waiting on you ›", hidden when nothing is open) that opens a sheet to close, drop or add items.
+
+/// The capsule under the nav bar. The screen hides it when nothing is open.
+struct OpenWorkCapsule: View {
+    let todos: [Todo]
+    let open: () -> Void
 
     var body: some View {
-        let items = todos.value ?? []
-        Group {
-            if !items.isEmpty || open {
-                VStack(alignment: .leading, spacing: 10) {
-                    header(items)
-                    if open { content(items) }
+        let waiting = todos.filter(\.waitingOnYou).count
+        Button(action: open) {
+            HStack(spacing: 6) {
+                Image(systemName: "checklist").foregroundStyle(Color.emberText)
+                Text("\(todos.count) open")
+                    .contentTransition(.numericText(value: Double(todos.count)))
+                if waiting > 0 {
+                    Text("·").foregroundStyle(.secondary)
+                    Text("\(waiting) waiting on you")
+                        .foregroundStyle(Color.warn)
+                        .contentTransition(.numericText(value: Double(waiting)))
                 }
-                .padding(12)
-                .background(.bar)
-                .overlay(alignment: .bottom) { Divider() }
+                Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.secondary)
             }
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .floatingGlass(in: Capsule(), interactive: true)
+            .padding(.vertical, 4)
+            .contentShape(Capsule())
         }
-        .task(id: app.stamp(.todos)) { await load() }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(todos.count) open" + (waiting > 0 ? ", \(waiting) waiting on you" : ""))
+        .accessibilityHint("Shows what the team still owes you")
+    }
+}
+
+/// The sheet: one row per open item, done and drop as swipes and in the context menu, the add field at the bottom.
+/// Opens at 320 pt so the thread stays usable above it.
+struct OpenWorkSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let chatId: String
+    let todos: Remote<[Todo]>
+    @State private var newTitle = ""
+    @State private var adding = false
+    @State private var done = 0
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                let items = todos.value ?? []
+                if items.isEmpty, todos.value != nil {
+                    Section {
+                        EmptyState(icon: "checklist", title: "Nothing open",
+                                   text: "When a bot starts background work or promises a follow-up, it shows up here until the result has reached you.")
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                ForEach(items) { t in row(t) }
+                if let error = todos.error, todos.value == nil {
+                    InlineErrorRow(message: error) { await todos.retry() }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("What's open")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .forgeBar(.bottom) { addField.barPadding() }
+            .sensoryFeedback(.success, trigger: done)
+        }
+        .presentationDetents([.height(320), .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: .height(320)))
+        .presentationDragIndicator(.visible)
     }
 
-    private func load() async {
+    private func reload() async {
         await todos.load(app) { try await app.api.todos(chatId: chatId) }
     }
 
-    private func header(_ items: [Todo]) -> some View {
-        let waiting = items.filter(\.waitingOnYou).count
-        return Button {
-            withAnimation(.snappy) { open.toggle() }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "checklist")
-                Text(items.isEmpty ? "Nothing open" : "\(items.count) open").font(.subheadline.weight(.semibold))
-                if !open {
-                    Text(items.map(\.title).joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                    if waiting > 0 { Pill("⏳ \(waiting) waiting on you", tone: .warn) }
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(.secondary)
+    private var addField: some View {
+        HStack(spacing: Space.s) {
+            TextField("Add something the team should not forget", text: $newTitle)
+                .focused($fieldFocused)
+                .submitLabel(.done)
+                .onSubmit(add)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Color.surface, in: Capsule())
+                .onChange(of: newTitle) { _, v in if v.count > 160 { newTitle = String(v.prefix(160)) } }
+            Button(action: add) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.onEmber, Color.emberFill)
+                    .frame(width: 44, height: 44)
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .disabled(newTitle.trimmed.count < 3 || adding)
+            .opacity(newTitle.trimmed.count < 3 ? 0.4 : 1)
+            .accessibilityLabel("Add")
         }
-        .buttonStyle(.plain)
     }
 
-    @ViewBuilder private func content(_ items: [Todo]) -> some View {
-        if items.isEmpty {
-            Text("Nothing is owed right now. When a bot starts background work or promises a follow-up, it shows up here until the result has reached you.")
-                .font(.footnote).foregroundStyle(.secondary)
-        }
-        ForEach(items) { t in row(t) }
-        HStack {
-            TextField("Add something the team should not forget", text: $newTitle)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: newTitle) { _, v in if v.count > 160 { newTitle = String(v.prefix(160)) } }
-            ActButton {
-                try await app.api.addTodo(chatId: chatId, title: newTitle.trimmed)
+    private func add() {
+        let title = newTitle.trimmed
+        guard title.count >= 3, !adding else { return }
+        adding = true
+        Task {
+            let ok = await app.perform { try await app.api.addTodo(chatId: chatId, title: title) }
+            if ok {
                 newTitle = ""
-                await load()
-            } label: {
-                Label("Add", systemImage: "plus")
+                await reload()
             }
-            .disabled(newTitle.trimmed.count < 3)
+            adding = false
+        }
+    }
+
+    private func set(_ t: Todo, _ status: String, note: String) {
+        Task {
+            let ok = await app.perform { try await app.api.setTodo(chatId: chatId, n: t.n, status: status, note: note) }
+            if ok {
+                if status == "done" { done += 1 }
+                await reload()
+            }
         }
     }
 
     private func row(_ t: Todo) -> some View {
         let owner = app.bot(t.owner)
-        return HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("#\(t.n) \(t.title)").font(.subheadline)
-                HStack(spacing: 4) {
-                    if let owner {
-                        Avatar(bot: owner, size: .xs)
-                        Text(owner.name)
-                    } else {
-                        Text("Added by you")
-                    }
-                    if let note = t.note, !note.isEmpty { Text("· \(note)").lineLimit(1) }
-                    if let runId = t.runId {
-                        NavigationLink(value: Route.run(runId)) { Text("· open run") }
-                    }
-                }
-                .font(.caption).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text("#\(t.n)").foregroundStyle(.secondary).monospacedDigit()
+                Text(t.title).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                state(t)
             }
-            Spacer(minLength: 4)
-            state(t)
-            ActButton {
-                try await app.api.setTodo(chatId: chatId, n: t.n, status: "done", note: "closed by you")
-                await load()
-            } label: { Image(systemName: "checkmark") }
-                .accessibilityLabel("Done: its result has reached me")
-            ActButton {
-                try await app.api.setTodo(chatId: chatId, n: t.n, status: "dropped", note: "dropped by you")
-                await load()
-            } label: { Image(systemName: "xmark") }
-                .accessibilityLabel("Drop it: I no longer want this")
+            .font(.subheadline)
+            HStack(spacing: 4) {
+                if let owner {
+                    Avatar(bot: owner, size: .xs)
+                    Text(owner.name)
+                } else {
+                    Text("Added by you")
+                }
+                if let note = t.note, !note.isEmpty { Text("· \(note)").lineLimit(1) }
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
-        .buttonStyle(.borderless)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .swipeActions(edge: .leading) {
+            Button { set(t, "done", note: "closed by you") } label: { Label("Done", systemImage: "checkmark") }
+                .tint(Color.ok)
+        }
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { set(t, "dropped", note: "dropped by you") } label: { Label("Drop", systemImage: "xmark") }
+                .tint(Color.bad)
+        }
+        .contextMenu {
+            Button { set(t, "done", note: "closed by you") } label: { Label("Done: it reached me", systemImage: "checkmark") }
+            if let runId = t.runId {
+                Button {
+                    dismiss()
+                    app.go(Route.run(runId))
+                } label: { Label("Open run", systemImage: "cloud") }
+            }
+            Button(role: .destructive) { set(t, "dropped", note: "dropped by you") } label: {
+                Label("Drop it", systemImage: "xmark")
+            }
+        }
     }
 
     @ViewBuilder private func state(_ t: Todo) -> some View {
         if t.status == "waiting" {
             Pill("Waiting on you", tone: .warn)
         } else if t.runStatus == "running" {
-            Pill("Running", tone: .ember)
+            Pill("Running", icon: "circle.fill", tone: .ember)
         } else if t.runStatus == "queued" {
             Pill("Queued")
         } else if t.runStatus == "waiting" {
-            Pill("Needs your approval", tone: .warn)
+            Pill("Needs your OK", tone: .warn)
         } else {
             Pill("Open")
         }
