@@ -87,6 +87,28 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     /// nil (older saves) means `.askRisky`.
     public var machine: CommandPolicy?
     public var machinePolicy: CommandPolicy { machine ?? .askRisky }
+    /// When the server last saved it.
+    public var updatedAt: String?
+
+    enum CodingKeys: String, CodingKey { case id, name, emoji, role, instructions, mode, webSearch, voice, learning, machine, updatedAt }
+
+    /// The server's bots leave out what is at its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Bot"
+        emoji = (try? c.decodeIfPresent(String.self, forKey: .emoji)) ?? "🤖"
+        role = (try? c.decodeIfPresent(String.self, forKey: .role)) ?? ""
+        instructions = (try? c.decodeIfPresent(String.self, forKey: .instructions)) ?? ""
+        mode = (try? c.decodeIfPresent(Mode.self, forKey: .mode)) ?? .build
+        webSearch = (try? c.decodeIfPresent(Bool.self, forKey: .webSearch)) ?? true
+        voice = try? c.decodeIfPresent(String.self, forKey: .voice)
+        let l = try? c.decodeIfPresent(JSONValue.self, forKey: .learning)
+        learning = BotLearning(memory: l?["memory"]?.string.flatMap(LearningPolicy.init(rawValue:)) ?? .auto,
+                               skills: l?["skills"]?.string.flatMap(LearningPolicy.init(rawValue:)) ?? .ask)
+        machine = try? c.decodeIfPresent(CommandPolicy.self, forKey: .machine)
+        updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
+    }
 
     public init(id: String = UUID().uuidString.lowercased(), name: String, emoji: String = "🤖", role: String, instructions: String = "",
                 mode: Mode = .build, webSearch: Bool = true, voice: String? = nil, learning: BotLearning = BotLearning(), machine: CommandPolicy? = nil) {

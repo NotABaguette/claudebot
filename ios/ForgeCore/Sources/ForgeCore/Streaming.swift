@@ -4,8 +4,22 @@ import Foundation
 public struct SSEParser {
     private var event: String?
     private var data: [String] = []
+    /// The last `id:` seen; it carries over to later events, as in EventSource.
+    public private(set) var lastEventId: String?
 
     public init() {}
+
+    /// One event with its id, for streams that are resumed with Last-Event-ID.
+    public struct Message: Equatable, Sendable {
+        public var id: String?
+        public var event: String?
+        public var data: String
+    }
+
+    /// Like `feed`, with the event's id.
+    public mutating func message(_ rawLine: String) -> Message? {
+        feed(rawLine).map { Message(id: lastEventId, event: $0.event, data: $0.data) }
+    }
 
     /// Feed one line (without the newline). Returns a complete event when a blank line ends one.
     public mutating func feed(_ rawLine: String) -> (event: String?, data: String)? {
@@ -19,6 +33,7 @@ public struct SSEParser {
         switch field {
         case "event": event = value
         case "data": data.append(value)
+        case "id": if !value.contains("\u{0}") { lastEventId = value }
         default: break
         }
         return nil
