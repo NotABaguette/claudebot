@@ -246,6 +246,9 @@ function RunLink({ runId, children = "Open run" }: { runId?: string; children?: 
 /** A run's note already carries a cloud icon, so the cloud its text starts with (for Telegram) is left out. */
 const plain = (text: string) => text.replace(/^☁️\s*/, "");
 
+/** A bot's reply that holds nothing to show: no words, no steps, no approval, no question. */
+export const isEmptyReply = (item: Item) => item.entry.kind === "bot" && !item.system && !item.entry.text && !item.steps?.length && !item.entry.steps?.length && !item.approvals?.length && !item.entry.ask;
+
 /** A background run that ended: the line saying how, and its report, which stays in the chat after a reload. */
 function RunEnded({ entry: e }: { entry: Entry }) {
   const long = (e.report?.length ?? 0) > 900;
@@ -388,6 +391,8 @@ export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: It
   }
   // a bot's turn (one that may stay silent takes no room until it says or does something)
   if (item.quiet && item.live && !e.text && !item.steps?.length && !item.approvals?.length) return null;
+  // (and a finished reply with nothing in it is not a message)
+  if (!item.live && isEmptyReply(item)) return null;
   const bot = (e.botId ? bots.get(e.botId) : undefined) ?? (item.bot ? { ...item.bot } : undefined);
   const steps: LiveStep[] = item.steps?.length ? item.steps : (e.steps ?? []).map((s) => (s.label.startsWith("$") ? { label: s.label, exit: s.exit, command: true } : { label: toolLabel(s.label), tool: s.label, exit: s.exit }));
   return (

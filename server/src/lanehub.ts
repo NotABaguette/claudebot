@@ -360,7 +360,8 @@ async function runTurn(ctx: Ctx, chatId: string, l: ChatLane, turnId: string, us
     }, abort.signal);
     await appendThread(ctx, chatId, added);
     await Promise.all(skillPosts);
-    publish(ctx, chatId, { type: "done", turnId, added: [...added0, ...added].map((e) => publicEntry(e)), aborted: false });
+    // (a bot that stayed silent has nothing to show: clients are never handed its empty reply)
+    publish(ctx, chatId, { type: "done", turnId, added: [...added0, ...added].filter((e) => !e.silent).map((e) => publicEntry(e)), aborted: false });
   } catch (e) {
     const aborted = abort.signal.aborted;
     publish(ctx, chatId, { type: "done", turnId, added: [], aborted, error: aborted ? undefined : ((e as Error).message ?? String(e)) });

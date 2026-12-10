@@ -226,8 +226,15 @@ class ChatStore {
         return;
       case "done":
         this.set((s) => {
-          let items = s.items.map((i) => (i.live ? { ...i, live: false, status: undefined, stopped: ev.aborted || undefined, steps: i.steps?.map((st) => ({ ...st, running: false })) } : i));
+          let items = s.items
+            // a bot that had the floor and never said or did anything leaves no trace
+            .filter((i) => !(i.live && i.quiet && !i.entry.text && !i.steps?.length && !i.approvals?.length))
+            .map((i) => (i.live ? { ...i, live: false, status: undefined, stopped: ev.aborted || undefined, steps: i.steps?.map((st) => ({ ...st, running: false })) } : i));
           for (const e of ev.added) {
+            if (e.silent) {
+              items = items.filter((x) => x.key !== e.id);
+              continue;
+            }
             const i = items.findIndex((x) => x.key === e.id);
             if (i >= 0) items[i] = { ...items[i], entry: e };
             else items = [...items, { key: e.id, entry: e }];

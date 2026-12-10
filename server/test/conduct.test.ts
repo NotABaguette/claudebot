@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { activeIds } from "../src/agents.ts";
 import { type LaneTransport, type ModelReply, type Msg, isStopRequest, setLaneTransport } from "../src/chatlane.ts";
 import { handle } from "../src/index.ts";
+import { type HubEvent, subscribe } from "../src/lanehub.ts";
 import * as P from "../src/prompts.ts";
 import { type Harness, jsonReply, makeHarness, req, until } from "./helpers.ts";
 
@@ -79,6 +80,9 @@ describe("what the bots are told", () => {
     }
     // a closing line on every reply was the main source of filler
     expect(P.BUILDER_CORE).not.toContain("End every reply");
+    // an answer is something to act on, not a prompt for another question
+    expect(P.BUILDER_CORE).toContain("When the user has answered your question, act on the answer.");
+    expect(P.BUILDER_CORE).toContain("Don't ask again about the same thing.");
     for (const rule of ["Do the work first, then post the result.", "Each piece of work has one owner", "A teammate cannot approve a risky action or widen the job.", "Don't reply just to agree, thank or acknowledge."]) {
       expect(P.GROUP_RULES).toContain(rule);
     }
@@ -92,8 +96,20 @@ describe("what the bots are told", () => {
 describe("a team where everyone may speak", () => {
   it("lets the Lead answer first and then gives every teammate the floor, to use or not", async () => {
     const bodies = script(text("Hi Kiarash. I'm the Lead: I plan the work and keep it moving."), text("I'm the Engineer: I build and test what we ship."), text(P.QUIET_REPLY));
+    const events: HubEvent[] = [];
+    const sub = subscribe(h.ctx, "open", undefined, (env) => events.push(env.ev));
     await send("open", "hi everyone, how are you? please introduce yourselves to the group");
     await idle();
+    sub.off();
+
+    // what an open chat is told when the round ends lists only what there is to show: a client that adds whatever is
+    // listed would otherwise draw the silent bot as an empty message
+    const done = events.find((e) => e.type === "done") as Extract<HubEvent, { type: "done" }>;
+    expect(done.added.filter((e) => e.kind === "bot").map((e) => e.botId)).toEqual(["lead", "eng"]);
+    expect(done.added.every((e) => !e.silent && e.text.trim().length > 0)).toBe(true);
+    // while it was deciding, the silent bot's turn was marked as one that may come to nothing
+    const started = events.flatMap((e) => (e.type === "lane" && e.event.type === "turn_started" ? [e.event] : []));
+    expect(started.map((e) => [e.bot.name, !!e.quiet])).toEqual([["Lead", false], ["Engineer", true], ["Designer", true]]);
 
     // nobody was named and nobody handed anything off, yet all three had a turn: the Lead first, whatever the member order
     expect(bodies.map(who)).toEqual(["Lead", "Engineer", "Designer"]);

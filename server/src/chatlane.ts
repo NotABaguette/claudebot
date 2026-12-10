@@ -348,7 +348,7 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
   out.push(
     clientTool(
       "ask_user",
-      "Put one question to the user that they can answer with a tap. Use it only when you cannot go on without them: a wrong guess would send, spend, delete or publish something; the ambiguity would change the result; or only they know the answer. In every other case decide, carry on, and say what you assumed. " +
+      "Put one question to the user that they can answer with a tap. A question you need answered goes through this tool, never into the text of your reply: asked here, it stops the team and waits for the user; asked in prose, the work and your teammates carry on past it. Use it only when you cannot go on without them: a wrong guess would send, spend, delete or publish something; the ambiguity would change the result; or only they know the answer. In every other case decide, carry on, and say what you assumed. " +
         "Give two to four real options, each written as the answer the user would give (not 'Option A'), and never one that hands the work back to them. The question appears with the options as buttons and ends your reply: their answer arrives as their next message, so do not ask it again in words and do not carry on with a guess.",
       {
         question: { type: "string", description: "one question, in one sentence" },

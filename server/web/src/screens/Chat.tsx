@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
 import { OpenWork } from "../chat/OpenWork.tsx";
-import { ItemView, type RedoCtl } from "../chat/parts.tsx";
+import { ItemView, type RedoCtl, isEmptyReply } from "../chat/parts.tsx";
 import { useChat } from "../lane/store.ts";
 import { botMap, qc, setOpenChat, useBots } from "../queries.ts";
 import type { Bot, Chat as ChatT } from "../types.ts";
@@ -49,7 +49,7 @@ export function ChatScreen({ id }: { id: string }) {
   const running = !!state.running || state.items.some((i) => i.live);
   const redo = useMemo(() => {
     const busy = running || state.queued > 0;
-    const real = (it: (typeof state.items)[number]) => !it.system && !it.pending && !it.failed;
+    const real = (it: (typeof state.items)[number]) => !it.system && !it.pending && !it.failed && !isEmptyReply(it);
     let lastUser = -1;
     let lastBot = -1;
     state.items.forEach((it, i) => {
