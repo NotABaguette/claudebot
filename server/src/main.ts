@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { Approvals } from "./approvals.ts";
+import { review } from "./reviewer.ts";
 import { Brain, rebuildSkillIndex } from "./brain.ts";
 import { seedSkills } from "./improve.ts";
 import { type Ctx, newBus } from "./context.ts";
@@ -175,6 +176,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     },
   };
   await ctx.approvals.expireStale();
+  // with Auto review on, a flagged action is looked at by the reviewer before you are asked (reviewer.ts)
+  ctx.approvals.reviewer = (req) => review(ctx, req);
   // also moves skills from before they were folders; a failure here must not keep the server from starting
   await rebuildSkillIndex(ctx.brain).catch((e) => console.warn("skills index not rebuilt", e));
   const seeded = await seedSkills(ctx.brain).catch((e) => (console.warn("starter skills not installed", e), [] as string[]));

@@ -20,7 +20,12 @@ export interface ApprovalRequest {
   tool: string; // bash | write_file | ...
   command: string;
   reason: string;
+  /** The user chose to be asked about this themselves: no reviewer answers for them. */
+  always?: boolean;
 }
+
+/** A second opinion before the user is asked (reviewer.ts). Null: no opinion. */
+export type Reviewer = (req: ApprovalRequest) => Promise<{ verdict: "allow" | "ask"; reason: string; warned?: boolean } | null>;
 
 export interface ApprovalRow {
   id: string;
@@ -33,6 +38,8 @@ export interface ApprovalRow {
   status: "pending" | "allowed" | "denied" | "expired";
   created_at: string;
   decided_at: string | null;
+  /** user | reviewer */
+  decided_by?: string | null;
 }
 
 export class Approvals {
@@ -41,6 +48,8 @@ export class Approvals {
   private env: Env;
   private bus: EventEmitter;
   private timeoutMs: number;
+  /** Set when Auto review can be turned on (main.ts): asked before the user is. */
+  reviewer?: Reviewer;
   constructor(db: Db, env: Env, bus: EventEmitter, timeoutMs = APPROVAL_TIMEOUT_MS) {
     this.db = db;
     this.env = env;
@@ -58,6 +67,29 @@ export class Approvals {
    * Resolves true only on an explicit Allow.
    */
   async request(req: ApprovalRequest, onCreated?: (id: string) => void, signal?: AbortSignal): Promise<boolean> {
+    return (await this.requestReviewed(req, onCreated, signal)).allowed;
+  }
+
+  /** The same, saying who answered: the reviewer may let a flagged action through before the user is asked at all. */
+  async requestReviewed(req: ApprovalRequest, onCreated?: (id: string) => void, signal?: AbortSignal): Promise<{ allowed: boolean; by: "user" | "reviewer" }> {
+    const opinion = this.reviewer && !req.always ? await this.reviewer(req).catch(() => null) : null;
+    if (opinion?.verdict === "allow") {
+      // on the record like any approval, so the history shows what ran without a tap, and why
+      const id = newId("apr");
+      const at = nowIso();
+      const reason = `${req.reason}. Reviewer: ${opinion.reason}`.slice(0, 600);
+      await this.db
+        .prepare("INSERT INTO approvals (id, chat_id, run_id, bot_id, tool, command, reason, status, created_at, decided_at, decided_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'allowed', ?, ?, 'reviewer')")
+        .bind(id, req.chatId, req.runId ?? null, req.botId ?? null, req.tool, req.command.slice(0, 4000), reason, at, at)
+        .run();
+      await addFeed(this.db, req.chatId, "notice", { title: `The reviewer let ${req.botName ?? "a bot"} go ahead`, body: `${req.command.replace(/\s+/g, " ").slice(0, 200)}\n${opinion.reason}`, runId: req.runId, quiet: true });
+      return { allowed: true, by: "reviewer" };
+    }
+    if (opinion) req = { ...req, reason: `${req.reason}. ${opinion.warned ? "The reviewer advises against it" : "Reviewer"}: ${opinion.reason}`.slice(0, 600) };
+    return { allowed: await this.ask(req, onCreated, signal), by: "user" };
+  }
+
+  private async ask(req: ApprovalRequest, onCreated?: (id: string) => void, signal?: AbortSignal): Promise<boolean> {
     const id = newId("apr");
     const row: ApprovalRow = { id, chat_id: req.chatId, run_id: req.runId ?? null, bot_id: req.botId ?? null, tool: req.tool, command: req.command.slice(0, 4000), reason: req.reason, status: "pending", created_at: nowIso(), decided_at: null };
     await this.db
@@ -98,7 +130,7 @@ export class Approvals {
   private async finish(id: string, status: ApprovalRow["status"]): Promise<void> {
     if (!this.waiting.has(id)) return;
     this.waiting.delete(id);
-    await this.db.prepare("UPDATE approvals SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'").bind(status, nowIso(), id).run();
+    await this.db.prepare("UPDATE approvals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'").bind(status, nowIso(), status === "expired" ? null : "user", id).run();
     const row = await this.get(id);
     this.bus.emit("approval", row);
     await addFeed(this.db, row.chat_id, "box_approval", { id, runId: row.run_id, botId: row.bot_id, tool: row.tool, command: row.command, reason: row.reason, status });

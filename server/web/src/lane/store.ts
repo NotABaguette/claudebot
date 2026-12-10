@@ -71,6 +71,7 @@ const TOOL_LABEL: Record<string, string> = {
   call_tool: "Used a connected tool",
   memory: "Used the team's memory",
   background_tasks: "Checked on background work",
+  todo: "Updated the list of open work",
 };
 export const toolLabel = (name: string) => TOOL_LABEL[name] ?? name;
 

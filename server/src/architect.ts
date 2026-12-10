@@ -232,7 +232,7 @@ export async function teamRecord(ctx: Ctx, chat: ChatRecord, bots: BotRecord[], 
   const home = chat.botIds.length > 1 ? await ensureStore(ctx.brain, "team", chat.id) : await ensureStore(ctx.brain, "bot", chat.botIds[0]);
   const charter = (await readFile(ctx.brain, home.id, TEAM_CHARTER))?.content.trim();
   out.push("", charter ? `Working agreement now (charter.md):\n${charter.slice(0, 2500)}` : "It has no working agreement yet.");
-  const files = (await listFiles(ctx.brain, home.id, "/")).filter((f) => f.path !== TEAM_CHARTER && !f.path.startsWith("/skill-drafts/"));
+  const files = (await listFiles(ctx.brain, home.id, "/")).filter((f) => f.path !== TEAM_CHARTER && !f.path.startsWith("/skill-drafts/") && !f.path.startsWith("/log/"));
   if (files.length) out.push("", `Files in its shared memory: ${files.slice(0, 20).map((f) => `${f.path.slice(1)} (${Buffer.byteLength(f.content)} bytes)`).join(", ")}`);
 
   // the last two weeks of the conversation: who did the work, and what the user made of it

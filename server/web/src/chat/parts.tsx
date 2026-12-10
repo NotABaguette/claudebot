@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, RotateCcw, FileText, Globe, Info, Network, Newspaper, Paperclip, Pencil, Plug, Repeat2, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, ChevronDown, ChevronRight, Cloud, Copy, FilePen, FileText, Globe, Info, ListTodo, Network, Newspaper, Paperclip, Pencil, Plug, Repeat2, RotateCcw, ShieldAlert, Sparkles, SquareTerminal, ThumbsDown, ThumbsUp, TriangleAlert, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { enc, post } from "../api.ts";
@@ -26,6 +26,7 @@ const TOOL_ICON: Record<string, ReactNode> = {
   call_tool: <Plug />,
   memory: <Brain />,
   background_tasks: <Cloud />,
+  todo: <ListTodo />,
 };
 
 function stepIcon(step: LiveStep): ReactNode {

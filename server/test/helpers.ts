@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Approvals } from "../src/approvals.ts";
+import { review } from "../src/reviewer.ts";
 import { Brain } from "../src/brain.ts";
 import { type Ctx, newBus } from "../src/context.ts";
 import { openDb } from "../src/db.ts";
@@ -64,6 +65,8 @@ export function makeHarness(opts: { approvalTimeoutMs?: number } = {}): Harness 
     internalUrl: "http://127.0.0.1:9",
     defer: (p) => void pending.push(p),
   };
+  // as the server does: with Auto review on, the reviewer is consulted before the user is asked
+  ctx.approvals.reviewer = (r) => review(ctx, r);
   return {
     ctx,
     dataDir,

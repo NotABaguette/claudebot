@@ -8,6 +8,7 @@ import type { Health, Learning, SpendView } from "../types.ts";
 import { Avatar } from "../ui/Avatar.tsx";
 import { Act, Empty, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, toastError, usd } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
+import { ApprovalSettings } from "./Approvals.tsx";
 import { Connections } from "./Connections.tsx";
 
 export function More() {
@@ -356,6 +357,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
   return (
     <Page title="Settings" back="/more" heading={<div className="page-head"><h1>Settings</h1></div>}>
       {health.isLoading || !health.data ? <Loading error={health.error} /> : <Safety h={health.data} refresh={() => health.refetch()} />}
+      <ApprovalSettings />
       <Provider />
       <Connections />
       <Telegram />

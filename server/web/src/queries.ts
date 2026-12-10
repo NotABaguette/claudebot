@@ -59,6 +59,7 @@ function connect() {
       if (ev.kind === "box_approval") void qc.invalidateQueries({ queryKey: ["approvals"] });
       if (ev.kind === "status" || ev.kind === "loop") void qc.invalidateQueries({ queryKey: ["runs"] });
       if (ev.kind === "learning") void qc.invalidateQueries({ queryKey: ["learning"] });
+      if (ev.kind === "todo") void qc.invalidateQueries({ queryKey: ["todos"] });
       if (ev.kind === "goal" || ev.kind === "notice") void qc.invalidateQueries({ queryKey: ["goals"] });
       if (ev.chatId && ev.chatId !== openChat && ev.kind === "message") {
         unread = new Set(unread).add(ev.chatId);

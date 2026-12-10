@@ -705,7 +705,7 @@ export async function buildDigest(brain: Brain, botId?: string, chatId?: string)
   const more: Digest["more"] = [];
   let used = index.length;
   for (const s of stores) {
-    const files = (await listFiles(brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
+    const files = (await listFiles(brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/") && !f.path.startsWith("/log/"));
     files.sort((a, b) => Number(b.path === TEAM_CHARTER) - Number(a.path === TEAM_CHARTER) || a.path.localeCompare(b.path));
     for (const f of files) {
       if (used + f.content.length > DIGEST_BUDGET) {

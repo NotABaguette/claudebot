@@ -255,6 +255,26 @@ describe("telegram transport", () => {
     expect(lastText(-100)).toContain("No such file");
   });
 
+  it("shows and changes a chat's open work with /todo", async () => {
+    setup();
+    await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");
+    await handleUpdate(h.ctx, msg("/use Engineer"));
+    await handleUpdate(h.ctx, msg("/todo"));
+    expect(lastText()).toContain("Nothing is open");
+    await handleUpdate(h.ctx, msg("/todo add Renew the domain"));
+    expect(lastText()).toContain("Added #1");
+    await handleUpdate(h.ctx, msg("/todo add Send the invoice"));
+    await handleUpdate(h.ctx, msg("/todo"));
+    expect(lastText()).toContain("#1 Renew the domain <i>(open)</i>");
+    expect(lastText()).toContain("#2 Send the invoice");
+    await handleUpdate(h.ctx, msg("/todo done 1 renewed until 2028"));
+    expect(lastText()).toContain("✔️ Done: #1 Renew the domain");
+    await handleUpdate(h.ctx, msg("/todo drop #2"));
+    expect(lastText()).toContain("✖️ Dropped: #2 Send the invoice");
+    await handleUpdate(h.ctx, msg("/todo"));
+    expect(lastText()).toContain("Nothing is open");
+  });
+
   it("splits long replies and falls back to plain text when Telegram rejects the HTML", async () => {
     setup();
     await putBot("bot_eng", "Engineer", "🛠", "Backend engineer");

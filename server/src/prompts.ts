@@ -92,7 +92,7 @@ export const QUIET_REPLY = "NOTHING_TO_ADD";
 
 /** Added to the task of a run that a chat bot started: who reads the result, and the shape it must have. */
 export function runReportNote(name: string): string {
-  return `You were started from the team's chat by ${name}, who is not watching while you work and cannot answer questions: decide what you reasonably can, and list what you could not. Your last message is what ${name} gets back. Start it with "STATUS: done", "STATUS: partial" or "STATUS: blocked" on a line of its own, then what you did, what you checked and saw, where the outputs are, and what is left.`;
+  return `You were started from the team's chat by ${name}, who is not watching while you work and cannot answer questions: decide what you reasonably can, and list what you could not. Stop when the task's "Done when" is met, when the next step needs the user (a sign-in, a payment, a confirmation), or when the same step has failed three different ways: do not keep trying variations. If the job turns out bigger than the brief, finish the part inside it and report the rest. Your last message is what ${name} gets back. Start it with "STATUS: done", "STATUS: partial" or "STATUS: blocked" on a line of its own, then what you did, what you checked and saw, where the outputs are, and what is left.`;
 }
 
 /** Why a bot has this turn when no user wrote: a background run it started has ended. */

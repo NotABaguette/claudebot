@@ -43,6 +43,8 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** Default dollar cap per cloud run, e.g. "2". */
   RUN_BUDGET_USD?: string;
+  /** Most steps (model turns) one background run may take. Default 300. */
+  RUN_MAX_TURNS?: string;
   /** Public https URL of this server (used in preview links). */
   PUBLIC_URL?: string;
   /** Host name that serves bot previews (e.g. preview.forge.example.com), kept apart from the app's origin. */
@@ -106,6 +108,7 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     APNS_SANDBOX: e.APNS_SANDBOX,
     GITHUB_TOKEN: e.GITHUB_TOKEN,
     RUN_BUDGET_USD: e.RUN_BUDGET_USD,
+    RUN_MAX_TURNS: e.RUN_MAX_TURNS,
     PUBLIC_URL: e.FORGE_PUBLIC_URL,
     PREVIEW_HOST: e.FORGE_PREVIEW_HOST || undefined,
     WEB_DIR: e.FORGE_WEB_DIR || undefined,

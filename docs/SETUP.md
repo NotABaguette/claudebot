@@ -339,6 +339,8 @@ Each team has three places it remembers things. All three carry over between con
 | Each bot's own notebook | `mine/` | only that bot, on every team it is on | only that bot, and you | lessons about its own job, its drafts and working notes |
 | What is known about you | `user/` | every bot on every team | every bot, and you | your preferences and standards |
 
+- **One writer per shared file.** When the team's layout names who keeps a shared file (the architect sets this), only that member can change it in chat; anyone else is refused and told who to hand the change to. This stops two bots overwriting each other. A file nobody was given can be written by any member. (Background runs write memory as files, so this guard covers chat only.)
+- **Search.** The memory tool's `search` looks through every file in the three places for words, including the [work log](#open-work-what-a-chat-still-owes-you).
 - **The `memory` tool.** In chat, a bot lists, reads, writes, edits and deletes these files with one tool. A file can hold 16 KB; larger state is split across files. The same checks apply as for anything a bot learns: secrets are refused, and every change is a version you can undo in **Learning**.
 - **What a bot sees without asking.** The shared files come first, the working agreement first of all. When there is more than fits, the rest are listed by name and size and the bot opens the ones it needs.
 - **The working agreement** (`shared/charter.md`) says how work moves through this team: who does what, what must be written down and in which file, who checks it, what "done" means. The [team architect](#the-team-architect) writes the first one; the team and you can change it. Background runs get it in their instructions too.
@@ -572,6 +574,7 @@ For another provider, use `PUT /settings/provider` (see [Model provider](#model-
 | Work | `/run <task>`, `/loop <goal> [loops 10] [$5]`, `/runs`, `/stop`, `/status`, `/retry` (answer your last message again), `/edit <text>` (replace your last message) |
 | Always on | `/heartbeat [off\|30m\|1h\|4h] [8-22]`, `/checklist`, `/schedule <when> \| <task>`, `/schedules`, `/trigger <name> [github] \| <task>`, `/triggers`, `/goals`, `/newgoal` |
 | Learning | `/learning`, `/memory`, `/wrapup`, `/teach`, `/clear` |
+| Open work | `/todo`, `/todo add <text>`, `/todo done <n>`, `/todo drop <n>` |
 | Library and machine | `/pages`, `/page <title>`, `/sh <command>`, `/files [path]`, `/cat <path>`, `/preview <port>`, `/restart` |
 | Safety | `/spend`, `/limits`, `/stopall`, `/resume`, `/audit` (sends a CSV), `/provider` |
 
@@ -625,6 +628,20 @@ You don't have to open **Background run** yourself. When you ask for something t
 - In a group chat the bot hands the task to the whole team under its Lead, or takes it on alone.
 - These runs use the same queue, budget and spend caps as runs you start yourself. One bot can have at most 3 running at a time.
 
+**The brief a worker gets.** A background run sees none of the chat and cannot ask anything, so the bot has to hand over a brief the run can finish by itself. The server composes it from what the bot fills in and refuses to start a run without the second part:
+
+| Part | What it is |
+|---|---|
+| The task | the goal in a sentence or two, and anything the worker must know |
+| Done when | a result the worker can check for itself. Required: without it the tool call is refused and the bot is told why. |
+| Inputs | exact file paths, links, names and numbers |
+| Leave alone | what it must not touch or do |
+
+The run is also told when to stop: when "Done when" is met, when the next step needs you (a sign-in, a payment, a confirmation), or when the same step has failed three different ways. If the job turns out bigger than the brief, it finishes the part inside it and reports the rest.
+
+- **A cap on steps.** A run stops after 300 model turns (`RUN_MAX_TURNS` in `forge.env`) and ends as "reached its limit", whatever each step costs. This matters with free or cheap models, where the money cap never bites.
+- **One call stops everything.** When you say stop, the bot's `background_tasks` tool has `stop_all`, which ends every run in the chat at once.
+
 **The bots know what became of their work.**
 
 - **When a run ends,** a note is added to the conversation itself, not only to your screen: how it ended (finished, failed, hit its budget, stopped), what it cost, and the run's own report (or the error it died with). You see the report under the note, every bot on the team reads it, and it is still in the chat after a reload. A run is asked to open its report with `STATUS: done`, `partial` or `blocked`.
@@ -635,6 +652,17 @@ You don't have to open **Background run** yourself. When you ask for something t
   - Limits, in code: one wake per run; none if the bot already spoke after the result arrived; at most 3 wakes in a row without a message from you; a wake reply gets at most 8 tool rounds; none while the kill switch is on; none for runs you started or stopped yourself.
   - To turn it off for a team: the chat's **⋯ → Team settings → Wake the bot when its background work ends**. With it off, the result still lands in the chat and the bot sees it the next time you write.
 - **In Telegram** the result note and the bot's wake reply are posted to the linked chat the same way.
+
+## Open work: what a chat still owes you
+
+A bot that hands work to a background run ends its reply, and nothing in a conversation keeps a promise for it. So the server keeps the promises: each chat has a list of open work, and an item stays on it until its result has reached you.
+
+- **What goes on it.** Every background task a bot starts is put on the list by the server, whether or not the bot thought of it. Bots add the rest with their `todo` tool: a follow-up they promised, a job for a later message, something waiting on you. You can add items too.
+- **The bots can't lose track of it.** The open items are shown to a bot at the start of every turn: whose each one is, whether its run is still going, whether it waits on you. A woken bot is told which item its finished run was for.
+- **When an item closes.** An item the server opened for one run closes when that run finishes cleanly, because its report is then in the chat. If the run was partial, blocked or failed, or if the bot opened the item itself for a larger job, it stays open and says how the run ended, until the bot delivers and closes it or you drop it. Runs you stop take their items with them.
+- **Where you see it.** A bar at the top of the chat shows how many items are open and how many wait on you. Open it to close or drop items, or add one (also **⋯ → Open work**). In Telegram: `/todo`, `/todo add <text>`, `/todo done 3`, `/todo drop 3`.
+- **Limits.** At most 12 items can be open in one chat.
+- **The work log.** Every closed item and every finished run leaves a dated line in `log/` in the team's memory (in a chat with one bot, in that bot's own). The server writes it, so it records what happened rather than what a bot says happened. It is not loaded into every turn; bots search it with the memory tool's `search`, for example before redoing something that may already have been done. Days older than 120 days are removed.
 
 ## Automations: schedules, heartbeat, triggers
 
@@ -677,6 +705,18 @@ Open **Automations** from the menu on the chat list.
 - Runs on your Claude subscription are shown separately at API prices and don't count toward the caps.
 - With another provider the prices are Claude's, so treat them as estimates.
 - Defaults can also be set in `forge.env`: `FORGE_DAILY_SPEND_USD`, `FORGE_HOURLY_SPEND_USD`, `FORGE_MAX_CONCURRENT_RUNS`.
+
+**Your rules.** In **Settings → Approvals** you can add rules that apply to every bot, in chat and in background runs, from the next command on.
+- **Block** refuses the action outright. **Ask first** always waits for your tap.
+- A command rule matches when the command contains the text, or matches a `/regex/`. A tool rule matches a tool's name, with `*` as a wildcard (for example `*send_email*`).
+
+**Auto review (optional, off by default).** Normally every risky action waits for your tap, including the ones you asked for a moment ago in so many words. With Auto review on, a flagged action is first shown to a reviewer: a separate, small call to your Build model that answers one question, "do the user's own words already ask for this?"
+- **What it sees.** The action, why it was flagged, your rules, and your own recent messages in that chat (plus the task of a background run you started yourself). It never sees what a bot, a web page, a file or a tool said, so none of those can talk it into anything.
+- **What it can do.** Let the action run without asking you, or pass it to you with its reason. It cannot refuse an action: when it advises against one, you are still asked, with the warning shown.
+- **What it is never asked about.** Anything the policy or a block rule refuses; your "ask first" rules; a bot set to ask before every command; and code nobody can read off the command (downloaded, encoded or generated code).
+- **If it fails,** is slow (20 seconds), or answers anything unexpected, you are asked as before.
+- **On the record.** Each verdict is in the audit log, an action it let through is in the approvals history as the reviewer's decision with its reason, and a note appears in the chat.
+- **Cost and caution.** One extra model call per flagged action. It is only as careful as your Build model, so leave it off with a weak or free model.
 
 **The queue.** At most 3 background runs and loops work at once (Settings → Safety → Runs at once). The rest wait as "queued". What you start beats triggered work, which beats scheduled work.
 

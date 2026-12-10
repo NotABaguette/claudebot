@@ -196,6 +196,8 @@ function hub(ctx: Ctx): Hub {
     hubs.set(ctx, h);
     const me = h;
     me.unsubscribeFeed = onFeed(ctx.db, (chatId, kind, data) => publish(ctx, chatId, { type: "feed", kind, data }));
+    // the list of open work changed (todos.ts): clients showing it fetch it again
+    ctx.bus.on("todo", (chatId: string) => publish(ctx, chatId, { type: "feed", kind: "todo", data: {} }));
   }
   return h;
 }

@@ -7,7 +7,7 @@ import { buildDigest, ensureStore, findSkill, normPath, readFile, readSkillFile,
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
 import type { BotRecord, ChatRecord } from "./db.ts";
-import { getBot } from "./db.ts";
+import { getBot, getChat } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
@@ -21,6 +21,9 @@ import { type ImproveSettings, type Problem, getImprove, listProblems, setImprov
 import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
 import { practice } from "./outcomes.ts";
 import { type ViewScope, deleteMemoryFile, memoryView, readMemoryFile, writeMemoryFile } from "./memoryview.ts";
+import { type TodoStatus, addTodo, listTodos, updateTodo } from "./todos.ts";
+import { getReview, setReview } from "./reviewer.ts";
+import { addRule, deleteRule, listRules } from "./rules.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, removeSkill, runRetro, skillsView, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
@@ -486,6 +489,38 @@ route("POST", "/learning/:id/:action", async ({ ctx, params }) => {
   }
 });
 
+// ---- your rules (rules.ts): commands and tools that are always blocked, or that always ask you first ----
+route("GET", "/rules", async ({ ctx }) => json(await listRules(ctx.db)));
+route("POST", "/rules", async ({ req, ctx }) => {
+  const rule = await addRule(ctx.db, await readJson<{ kind?: string; pattern?: string; action?: string; botId?: string | null; note?: string }>(req));
+  await audit(ctx.db, { actor: "app", action: "rule.add", target: `${rule.action} ${rule.kind} ${rule.pattern}`.slice(0, 300) });
+  return json(rule, 201);
+});
+route("DELETE", "/rules/:id", async ({ ctx, params }) => {
+  if (!(await deleteRule(ctx.db, params.id))) notFound("no such rule");
+  await audit(ctx.db, { actor: "app", action: "rule.delete", target: params.id });
+  return json({ ok: true });
+});
+
+// ---- Auto review (reviewer.ts): a second opinion before you are asked to approve a flagged action ----
+route("GET", "/settings/review", async ({ ctx }) => json(await getReview(ctx.db)));
+route("PUT", "/settings/review", async ({ req, ctx }) => json(await setReview(ctx.db, await readJson<{ mode?: "off" | "on" }>(req))));
+
+// ---- a chat's open work (todos.ts): what was asked for and has not been delivered yet ----
+route("GET", "/chats/:id/todos", async ({ ctx, params, url }) => {
+  if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+  return json(await listTodos(ctx, params.id, { closed: url.searchParams.get("all") ? 30 : 0 }));
+});
+route("POST", "/chats/:id/todos", async ({ req, ctx, params }) => {
+  if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+  const b = await readJson<{ title: string }>(req);
+  return json(await addTodo(ctx, params.id, { title: b.title, by: "user" }), 201);
+});
+route("PATCH", "/chats/:id/todos/:n", async ({ req, ctx, params }) => {
+  const b = await readJson<{ status?: TodoStatus; note?: string; title?: string }>(req);
+  return json(await updateTodo(ctx, params.id, Number(params.n), { status: b.status, note: b.note, title: b.title, by: "app" }));
+});
+
 // ---- a team's memory: what it shares, what each bot keeps, what the user prefers (memoryview.ts) ----
 route("GET", "/chats/:id/memory", async ({ ctx, params }) => json(await memoryView(ctx, params.id)));
 route("GET", "/chats/:id/memory/file", async ({ ctx, params, url }) =>
@@ -553,7 +588,7 @@ route("POST", "/chats/:id/machine/exec", async ({ req, ctx, params }) => {
         }
         if (decision.action === "ask") {
           const allowed = await ctx.approvals.request(
-            { chatId: params.id, botId: body.botId, botName: name, tool: "bash", command, reason: decision.reason },
+            { chatId: params.id, botId: body.botId, botName: name, tool: "bash", command, reason: decision.reason, always: decision.always },
             (id) => send({ type: "approval", id, command, reason: decision.reason }),
             abort.signal,
           );
@@ -594,7 +629,7 @@ route("POST", "/chats/:id/machine/files/:op", async ({ req, ctx, params }) => {
   const decision = target.memoryStore?.endsWith(":ro") ? { action: "deny" as const, reason: "the skills library is read-only" } : decideWrite(policy, virtual);
   if (decision.action === "deny") bad(decision.reason);
   if (decision.action === "ask") {
-    const ok = await ctx.approvals.request({ chatId: params.id, botId: body.botId, botName: name, tool: params.op === "write" ? "write_file" : "edit_file", command: virtual, reason: decision.reason }, undefined, req.signal);
+    const ok = await ctx.approvals.request({ chatId: params.id, botId: body.botId, botName: name, tool: params.op === "write" ? "write_file" : "edit_file", command: virtual, reason: decision.reason, always: decision.always }, undefined, req.signal);
     if (!ok) throw new HttpError(403, "the user did not approve this change");
   }
   await audit(ctx.db, { actor: `bot:${name}`, action: "file_write", target: virtual, detail: { chat: params.id, op: params.op } });

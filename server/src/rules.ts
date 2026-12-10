@@ -104,5 +104,6 @@ export async function withRules(db: Db, decision: Decision, kind: RuleKind, subj
   const r = await matchRule(db, kind, subject, botId);
   if (!r) return decision;
   if (r.action === "block") return { action: "deny", reason: `blocked by your rule "${r.pattern}"${r.note ? ` (${r.note})` : ""}` };
-  return decision.action === "ask" ? decision : { action: "ask", reason: `your rule "${r.pattern}" asks first${r.note ? ` (${r.note})` : ""}` };
+  // (a rule that says ask is the user saying "ask me": it also takes an already-flagged action away from any reviewer)
+  return decision.action === "ask" ? { ...decision, always: true } : { action: "ask", reason: `your rule "${r.pattern}" asks first${r.note ? ` (${r.note})` : ""}`, always: true };
 }

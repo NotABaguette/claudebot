@@ -201,6 +201,7 @@ Reply to a ☁️ message to steer that run.
 /schedule <i>when</i> | <i>task</i> · /schedules
 /trigger <i>name</i> [github] | <i>task</i> · /triggers
 /goals · /newgoal <i>title</i> | <i>metric</i> | <i>target</i> [| lower]
+/todo: what this chat still owes you · /todo add <i>text</i> · /todo done <i>3</i> · /todo drop <i>3</i>
 
 <b>Learning</b>
 /learning · /memory · /wrapup
@@ -586,6 +587,24 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
       if (!r.runId) return void (await io.reply(`Not started: ${esc(r.skipped ?? "nothing to learn from yet")}.`));
       const e = r.evidence;
       await io.reply(`🏋️ Practice session started${e ? `: looking back over ${e.runs} run${e.runs === 1 ? "" : "s"}, ${e.replies} repl${e.replies === 1 ? "y" : "ies"}${e.signals ? ` (${e.signals} you corrected or rated down)` : ""}${e.problems ? ` and ${e.problems} reported problem${e.problems === 1 ? "" : "s"}` : ""}` : ""}. Its report will arrive here.`);
+      return;
+    }
+    case "todo": {
+      const link = await need(io);
+      if (!link) return;
+      const base = `/chats/${encodeURIComponent(link.chat_id)}/todos`;
+      const [verb, ...rest] = args.trim().split(/\s+/);
+      if (verb === "add" && rest.length) {
+        const t = (await call("POST", base, { title: rest.join(" ") })) as { n: number };
+        return void (await io.reply(`📋 Added #${t.n}. The bots see it at the start of every turn.`));
+      }
+      if ((verb === "done" || verb === "drop") && /^#?\d+$/.test(rest[0] ?? "")) {
+        const t = (await call("PATCH", `${base}/${rest[0].replace("#", "")}`, { status: verb === "done" ? "done" : "dropped", note: rest.slice(1).join(" ") || (verb === "done" ? "closed by you" : "dropped by you") })) as { n: number; title: string };
+        return void (await io.reply(`${verb === "done" ? "✔️ Done" : "✖️ Dropped"}: #${t.n} ${esc(t.title)}`));
+      }
+      const open = (await call("GET", base)) as { n: number; title: string; status: string; note: string | null; runStatus?: string }[];
+      if (!open.length) return void (await io.reply("Nothing is open. When a bot starts background work or promises a follow-up, it is listed here until the result has reached you.\nAdd one: /todo add <i>text</i>"));
+      await io.reply(`📋 <b>Open work</b>\n${open.map((t) => `#${t.n} ${esc(t.title)} <i>(${t.status === "waiting" ? "waiting on you" : t.runStatus ? `run ${t.runStatus}` : "open"}${t.note ? `; ${esc(t.note)}` : ""})</i>`).join("\n")}\n\n/todo done <i>3</i> · /todo drop <i>3</i> · /todo add <i>text</i>`);
       return;
     }
     case "problems": {

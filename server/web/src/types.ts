@@ -86,6 +86,27 @@ export interface ArchitectTurn {
   message?: string;
 }
 
+/** One item of a chat's open work. */
+export interface Todo {
+  n: number;
+  title: string;
+  status: "open" | "waiting" | "done" | "dropped";
+  owner: string | null;
+  runId: string | null;
+  note: string | null;
+  createdBy: "bot" | "user" | "auto";
+  /** Where the run working on it stands, while it is still going. */
+  runStatus?: string;
+}
+/** A rule of yours: a command or tool that is always blocked, or always asks you first. */
+export interface Rule {
+  id: string;
+  kind: "command" | "tool" | "host";
+  pattern: string;
+  action: "block" | "ask";
+  note: string | null;
+}
+
 export interface MemoryScope {
   scope: "shared" | "bot" | "user";
   botId?: string;

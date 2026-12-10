@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Brain, Brush, Cloud, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
+import { BookOpen, Brain, Brush, Cloud, ListTodo, MoreHorizontal, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
+import { OpenWork } from "../chat/OpenWork.tsx";
 import { ItemView, type RedoCtl } from "../chat/parts.tsx";
 import { useChat } from "../lane/store.ts";
 import { botMap, qc, setOpenChat, useBots } from "../queries.ts";
@@ -19,6 +20,7 @@ export function ChatScreen({ id }: { id: string }) {
   const bots = useBots();
   const [state, store] = useChat(id);
   const [menu, setMenu] = useState(false);
+  const [work, setWork] = useState(false);
   const [, nav] = useLocation();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -115,6 +117,9 @@ export function ChatScreen({ id }: { id: string }) {
               <Link href={`/chats/${id}/settings`}>
                 <Settings2 /> Team settings
               </Link>
+              <button onClick={() => setWork(true)}>
+                <ListTodo /> Open work
+              </button>
               <div className="narrow-only">
                 {tools.map((t) => (
                   <Link key={t.href} href={t.href}>
@@ -150,6 +155,7 @@ export function ChatScreen({ id }: { id: string }) {
           )}
         </div>
       </Bar>
+      <OpenWork chatId={id} bots={map} open={work} onToggle={() => setWork(!work)} />
       <div
         className="thread"
         ref={scroller}

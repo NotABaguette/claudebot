@@ -42,7 +42,7 @@ const last = (b: Body) => JSON.stringify(b.messages.at(-1));
 const all = (b: Body) => JSON.stringify(b.messages);
 /** Things a test left waiting, let go when it ends whatever happened. */
 const cleanup: (() => void)[] = [];
-const startTask = (task: string) => tool("start_background_task", { task, deliverable: false, who: "me" });
+const startTask = (task: string, more: Record<string, unknown> = {}) => tool("start_background_task", { task, done_when: "every price has a dated source", inputs: "", out_of_scope: "", item: "", deliverable: false, who: "me", ...more });
 
 function model(next: (body: Body, n: number) => ModelReply): Body[] {
   const bodies: Body[] = [];

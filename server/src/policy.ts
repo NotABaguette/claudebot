@@ -231,7 +231,8 @@ export function classify(command: string): Risk {
   return { risky: false };
 }
 
-export type Decision = { action: "allow" } | { action: "ask"; reason: string } | { action: "deny"; reason: string };
+/** `always`: the user chose to be asked (this bot asks every time, or a rule of theirs says ask), so nobody answers for them. */
+export type Decision = { action: "allow" } | { action: "ask"; reason: string; always?: true } | { action: "deny"; reason: string };
 
 export function decideCommand(policy: CommandPolicy | undefined, command: string): Decision {
   switch (policy ?? "askRisky") {
@@ -240,7 +241,7 @@ export function decideCommand(policy: CommandPolicy | undefined, command: string
     case "free":
       return { action: "allow" };
     case "askAlways":
-      return { action: "ask", reason: "this bot asks before every command" };
+      return { action: "ask", reason: "this bot asks before every command", always: true };
     default: {
       const r = classify(command);
       return r.risky ? { action: "ask", reason: r.reason ?? "risky command" } : { action: "allow" };
@@ -253,6 +254,6 @@ export function decideWrite(policy: CommandPolicy | undefined, path: string): De
   if ((policy ?? "askRisky") === "off") return { action: "deny", reason: "machine access is off for this bot" };
   if (path === "/mnt/memory/skills" || path.startsWith("/mnt/memory/skills/")) return { action: "deny", reason: "the skills library is read-only; draft skills in your bot folder's skill-drafts/" };
   if (policy === "free") return { action: "allow" };
-  if (policy === "askAlways") return { action: "ask", reason: "this bot asks before every change" };
+  if (policy === "askAlways") return { action: "ask", reason: "this bot asks before every change", always: true };
   return isSafeWritePath(path) ? { action: "allow" } : { action: "ask", reason: `writes to ${path} outside the workspace` };
 }

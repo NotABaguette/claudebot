@@ -622,7 +622,7 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
   const botMem: string[] = [];
   for (const b of bots) {
     const store = await ensureStore(ctx.brain, "bot", b.id);
-    const files = await listFiles(ctx.brain, store.id, "/");
+    const files = (await listFiles(ctx.brain, store.id, "/")).filter((f) => !f.path.startsWith("/log/")); // the work log is the server's record, not a memory to rewrite
     botMem.push(`### ${b.name} (${b.role})\n` + (files.filter((f) => !f.path.startsWith("/skill-drafts/")).map((f) => `#### ${f.path}\n${f.content}`).join("\n") || "(empty)"));
   }
   let transcript = input.transcript;
@@ -735,7 +735,7 @@ export async function consolidateAll(ctx: Ctx, maxStores = 10): Promise<number> 
     .filter((s) => s.name !== "skills");
   let changed = 0;
   for (const s of stores.slice(0, maxStores)) {
-    const files = (await listFiles(ctx.brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
+    const files = (await listFiles(ctx.brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/") && !f.path.startsWith("/log/"));
     const size = files.reduce((n, f) => n + f.content.length, 0);
     if (files.length < 3 && size < 3000) continue;
     const res = await ctx.client.messages.create({

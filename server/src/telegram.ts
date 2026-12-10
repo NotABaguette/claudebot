@@ -378,6 +378,7 @@ const TOOL_LABEL: Record<string, string> = {
   call_tool: "🔌 used a connected tool",
   memory: "🗂 used the team's memory",
   background_tasks: "☁️ checked on background work",
+  todo: "📋 updated the list of open work",
 };
 
 /** Stop the chat turn in progress for a Forge chat, if any (whichever surface started it). */

@@ -5,7 +5,8 @@ import { type AvailableTool, availableTools, callConnectionTool, catalogNote } f
 import { audit } from "./audit.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Ctx } from "./context.ts";
-import { type BotRecord, type ChatRecord, getBot, getChat, newId } from "./db.ts";
+import { type BotRecord, type ChatRecord, type TeamLayout, getBot, getChat, newId } from "./db.ts";
+import { MAX_OPEN_TODOS, addTodo, getTodo, listTodos, openWorkNote, updateTodo } from "./todos.ts";
 import { type MemoryScope, buildDigest, currentSkillVersion, ensureStore, listFiles, normPath, readFile, skillsInText } from "./brain.ts";
 import { applyOp } from "./learning.ts";
 import { nowIso } from "./http.ts";
@@ -81,6 +82,8 @@ export interface LaneChat {
   goal?: string;
   isGroup: boolean;
   effectiveLeadId?: string;
+  /** Who keeps which shared file, when the architect laid the team out. */
+  layout?: TeamLayout;
 }
 
 export function laneBot(b: BotRecord): LaneBot {
@@ -88,7 +91,7 @@ export function laneBot(b: BotRecord): LaneBot {
 }
 
 export function laneChat(c: ChatRecord): LaneChat {
-  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0] };
+  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout };
 }
 
 /** What the caller sees while a chat turn runs. */
@@ -284,16 +287,35 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
       (chat.isGroup
         ? "The team's shared memory and working state, and your own. shared/ is read and written by every bot on this team: the plan, findings with their sources and dates, decisions, who is doing what. mine/ is your own notebook, which only you see. "
         : "Your memory and working state between conversations. mine/ is your notebook: plans, findings with their sources and dates, lessons. ") +
-        "user/ is what the user prefers, shared with every team. Files that fit are already in your notes; the others are listed there by path. Write things down when the next reply or a teammate will need them, keep each file small and current (change it in place rather than adding another), and never store secrets.",
+        "user/ is what the user prefers, shared with every team. Files that fit are already in your notes; the others are listed there by path. Write things down when the next reply or a teammate will need them, keep each file small and current (change it in place rather than adding another), and never store secrets. " +
+        "search looks through every file for words, including log/, the dated record the server keeps of finished work: use it before redoing something that may have been done already." +
+        (chat.isGroup ? " A shared file that the team's layout gives to one member is written by that member only, so two bots never overwrite each other: tell the owner what should change." : ""),
       {
-        action: { type: "string", enum: ["list", "read", "write", "edit", "delete"] },
-        path: { type: "string", description: `a file like ${chat.isGroup ? "shared/plan.md, " : ""}mine/notes.md or user/preferences.md; a folder (or empty) for list` },
-        content: { type: "string", description: "write: the whole file. edit: the new text. Otherwise empty." },
+        action: { type: "string", enum: ["list", "read", "write", "edit", "delete", "search"] },
+        path: { type: "string", description: `a file like ${chat.isGroup ? "shared/plan.md, " : ""}mine/notes.md or user/preferences.md; a folder (or empty) for list and search` },
+        content: { type: "string", description: "write: the whole file. edit: the new text. search: the words to look for. Otherwise empty." },
         old: { type: "string", description: "edit: the exact text to replace, which must appear once. Otherwise empty." },
       },
     ),
   );
-  const task = { type: "string", description: "self-contained task: goal, constraints, what done looks like" };
+  out.push(
+    clientTool(
+      "todo",
+      "This chat's list of open work: what the user asked for that has not reached them yet. Every background task you start is put on it for you. Add anything else you cannot finish in this reply: a follow-up you promised, a job for a later message, something waiting on the user. " +
+        `The open items are shown to you at the start of every turn, so nothing you promised is lost when this reply ends. An item closes only when its result has reached the user: close it then with one line on the outcome. drop: the user no longer wants it. At most ${MAX_OPEN_TODOS} can be open at once.`,
+      {
+        action: { type: "string", enum: ["add", "update", "close", "drop", "list"] },
+        item: { type: "string", description: "the item's number, like 3; empty for add and list" },
+        text: { type: "string", description: "add: what is to be done, in one line. update: where it stands now. close: the outcome, in one line. drop: why. list: empty." },
+        waiting_on_user: { type: "boolean", description: "add or update: true when it cannot move until the user answers, approves or signs in somewhere" },
+      },
+    ),
+  );
+  const task = { type: "string", description: "the goal in one or two sentences, then anything the worker must know. It sees none of this chat." };
+  const done_when = { type: "string", description: "how the worker can tell it has finished: checkable results, like 'a table with a dated source for each of the five prices'" };
+  const inputs = { type: "string", description: "exact values the worker needs: file paths, links, names, numbers, the text to work on. Empty if the task needs none." };
+  const out_of_scope = { type: "string", description: "what it must leave alone or not do. Empty if nothing." };
+  const item = { type: "string", description: "the to-do item this run works on, like 3, if there is one; empty to have one opened for it" };
   const deliverable = { type: "boolean", description: "true if the result is a concrete artifact to check against a rubric" };
   out.push(
     clientTool(
@@ -301,9 +323,9 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
       "Hand work to " +
         (chat.isGroup ? "the team" : "yourself") +
         " as a background run on the server. Use it when the work needs more than about five rounds of tools or would keep the user waiting more than a couple of minutes: a long reply blocks the chat, and a run keeps going whatever happens here. Quick lookups stay in your reply, where they are faster. " +
-        "The run starts with none of this conversation, so the task must carry everything: the goal in one sentence, exact names, paths and links, what done looks like, what to leave alone. " +
+        "The run starts with none of this conversation and cannot ask you anything, so the brief must carry everything: the goal, the exact inputs, what done looks like, what to leave alone. " +
         `It returns at once and you can end your reply: when the run ends, its report is added to this chat and you get a turn to act on it, so there is nothing to wait for. The user sees the run's messages as ☁️ and can watch or steer it. At most ${MAX_BOT_RUNS_NOTE} runs started by bots can be going in a chat at once.`,
-      chat.isGroup ? { task, deliverable, who: { type: "string", enum: ["team", "me"], description: "team: the whole team under its Lead (default); me: only you" } } : { task, deliverable },
+      chat.isGroup ? { task, done_when, inputs, out_of_scope, item, deliverable, who: { type: "string", enum: ["team", "me"], description: "team: the whole team under its Lead (default); me: only you" } } : { task, done_when, inputs, out_of_scope, item, deliverable },
     ),
   );
   out.push(
@@ -311,10 +333,11 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
       "background_tasks",
       "The background runs in this chat, whoever started them. list: recent runs and where each stands (queued, running, waiting for the user's approval, done, failed, budget, stopped). status: one run's state, what it is doing right now, and its report so far. " +
         "tell: give a run a correction or more information; a working run reads it at once and keeps what it has done, and a finished run carries on from where it ended, which is cheaper than starting a new one. stop: end a run now. " +
+        "stop_all: end every run in this chat in one call; when the user says stop, do this first and then say what was stopped. " +
         "A run's result reaches this chat by itself when it ends, and whoever started it gets a turn then, so don't check on a run in order to wait for it. Check when the user asks how it is going, or before you tell or stop one.",
       {
-        action: { type: "string", enum: ["list", "status", "tell", "stop"] },
-        run: { type: "string", description: "the run's id, like run_4f2a…; empty for list" },
+        action: { type: "string", enum: ["list", "status", "tell", "stop", "stop_all"] },
+        run: { type: "string", description: "the run's id, like run_4f2a…; empty for list and stop_all" },
         message: { type: "string", description: "tell: what the run should know or change. Otherwise empty." },
       },
     ),
@@ -650,7 +673,7 @@ async function runTool(
       return { text: describeLearning(row, "Saved to memory.") };
     }
     case "memory":
-      return memoryTool(ctx, bot, chat, input);
+      return memoryTool(ctx, bot, chat, s.bots, input);
     case "load_skill": {
       const n = String(input.name ?? "");
       if (!n) throw new ToolError("load_skill needs name");
@@ -691,10 +714,19 @@ async function runTool(
     }
     case "background_tasks":
       return backgroundTasks(ctx, api, bot, chat, input);
+    case "todo":
+      return todoTool(ctx, bot, chat, input);
     case "start_background_task": {
       const task = String(input.task ?? "").trim();
       if (!task) throw new ToolError("start_background_task needs task");
-      const body: Record<string, unknown> = { chatId: chat.id, prompt: task, deliverable: !!input.deliverable, startedBy: bot.id };
+      const doneWhen = String(input.done_when ?? "").trim();
+      // the worker cannot ask, so "done" has to be something it can check for itself
+      if (doneWhen.length < 8) throw new ToolError("Say what done looks like (done_when): the run cannot ask you anything, so it needs a result it can check for itself. Then call this again.");
+      // the item it works on, checked before anything starts
+      const named = Number(String(input.item ?? "").replace(/^#/, "").trim());
+      let todo = Number.isInteger(named) && named > 0 ? await getTodo(ctx, chat.id, named).catch(() => null) : null;
+      if (todo && (todo.status === "done" || todo.status === "dropped")) throw new ToolError(`#${todo.n} is already ${todo.status}. Leave item empty to open a new one.`);
+      const body: Record<string, unknown> = { chatId: chat.id, prompt: workerBrief({ task, doneWhen, inputs: String(input.inputs ?? ""), outOfScope: String(input.out_of_scope ?? "") }), deliverable: !!input.deliverable, startedBy: bot.id };
       if (input.who === "me" || !chat.isGroup) body.botId = bot.id;
       let r: { runId: string; status?: string };
       try {
@@ -703,10 +735,12 @@ async function runTool(
         throw new ToolError(`Couldn't start the background run: ${(e as Error).message}`);
       }
       const first = task.split("\n")[0];
+      // every dispatched job is on the list of open work, whether or not the bot thought to put it there
+      todo = todo ? await updateTodo(ctx, chat.id, todo.n, { runId: r.runId, by: `bot:${bot.name}` }) : await addTodo(ctx, chat.id, { title: first, owner: bot.id, runId: r.runId, by: "auto" }).catch(() => null);
       const note: LaneEntry = { id: `run-${r.runId}-start`, kind: "note", botId: bot.id, text: `☁️ Working on it in the background: ${first.slice(0, 100)}`, runId: r.runId, at: nowIso() };
       s.emit({ type: "added", entry: note });
       return {
-        text: `Started background run ${r.runId}${r.status === "queued" ? " (queued: it starts when a slot frees up)" : ""}. Tell the user in one line and end your reply: you get a turn when it ends, with its report.`,
+        text: `Started background run ${r.runId}${todo ? ` for #${todo.n}` : ""}${r.status === "queued" ? " (queued: it starts when a slot frees up)" : ""}. Tell the user in one line and end your reply: you get a turn when it ends, with its report.`,
       };
     }
     default:
@@ -752,6 +786,55 @@ async function activeRunsNote(ctx: Ctx, chatId: string, bot: LaneBot): Promise<s
   return `[Background runs right now]: ${parts.join(". ")}.`;
 }
 
+/**
+ * What a worker is given. It sees none of the chat and cannot ask, so the brief says what to reach, with what,
+ * how to know it is reached, and what to leave alone. (The run is also told when to stop and how to report.)
+ */
+export function workerBrief(b: { task: string; doneWhen: string; inputs?: string; outOfScope?: string }): string {
+  const parts = [b.task.trim()];
+  if (b.inputs?.trim()) parts.push(`Inputs (use these exact values):\n${b.inputs.trim()}`);
+  parts.push(`Done when:\n${b.doneWhen.trim()}`);
+  if (b.outOfScope?.trim()) parts.push(`Leave alone:\n${b.outOfScope.trim()}`);
+  return parts.join("\n\n");
+}
+
+/** The todo tool: this chat's open work. */
+async function todoTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, input: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
+  const action = String(input.action ?? "");
+  const text = String(input.text ?? "").trim();
+  const by = `bot:${bot.name}`;
+  const line = (t: { n: number; title: string; status: string; note: string | null }) => `#${t.n} "${t.title}": ${t.status === "waiting" ? "waiting on the user" : t.status}${t.note ? ` (${t.note})` : ""}`;
+  try {
+    if (action === "list") {
+      const all = await listTodos(ctx, chat.id, { closed: 5 });
+      return { text: all.length ? all.map(line).join("\n") : "Nothing is open in this chat." };
+    }
+    if (action === "add") {
+      if (!text) throw new ToolError("add needs text: what is to be done, in one line.");
+      const t = await addTodo(ctx, chat.id, { title: text, owner: bot.id, by: "bot", waiting: !!input.waiting_on_user });
+      return { text: `Added #${t.n}. It stays on the list, and in front of you every turn, until you close it.` };
+    }
+    const n = Number(String(input.item ?? "").replace(/^#/, "").trim());
+    if (!Number.isInteger(n) || n < 1) throw new ToolError("Name the item by its number, like 3. list shows them.");
+    const t = await getTodo(ctx, chat.id, n);
+    if (action === "update") {
+      if (t.status === "done" || t.status === "dropped") throw new ToolError(`#${n} is already ${t.status}.`);
+      const after = await updateTodo(ctx, chat.id, n, { status: input.waiting_on_user ? "waiting" : "open", note: text || undefined, by });
+      return { text: `Updated: ${line(after)}` };
+    }
+    if (action === "close" || action === "drop") {
+      if (t.status === "done" || t.status === "dropped") return { text: `#${n} was already ${t.status}.` };
+      if (!text) throw new ToolError(action === "close" ? "close needs text: the outcome in one line, as the user got it." : "drop needs text: why it is no longer wanted.");
+      const after = await updateTodo(ctx, chat.id, n, { status: action === "close" ? "done" : "dropped", note: text, by });
+      return { text: `${action === "close" ? "Closed" : "Dropped"} ${line(after)}` };
+    }
+  } catch (e) {
+    if (e instanceof ToolError) throw e;
+    throw new ToolError((e as Error).message);
+  }
+  throw new ToolError("action is one of add, update, close, drop, list.");
+}
+
 /** The background_tasks tool: see, steer and stop this chat's runs, through the same routes the app uses. */
 async function backgroundTasks(ctx: Ctx, api: LaneApi, bot: LaneBot, chat: LaneChat, input: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
   const action = String(input.action ?? "");
@@ -759,6 +842,20 @@ async function backgroundTasks(ctx: Ctx, api: LaneApi, bot: LaneBot, chat: LaneC
     const runs = ((await apiJson(api, "GET", `/runs?chat=${encodeURIComponent(chat.id)}`)) as RunLine[]).filter((r) => r.kind !== "improve").slice(0, 10);
     if (!runs.length) return { text: "No background runs in this chat yet." };
     return { text: runs.map((r) => `${r.id} "${(r.title ?? "").replace(/\s+/g, " ").slice(0, 80)}": ${r.status}, started ${ago(r.created_at)}, $${(r.cost_usd ?? 0).toFixed(2)}`).join("\n") };
+  }
+  if (action === "stop_all") {
+    // one call ends everything going on in this chat, so "stop" from the user never leaves a worker running
+    const going = ((await apiJson(api, "GET", `/runs?chat=${encodeURIComponent(chat.id)}`)) as RunLine[]).filter((r) => ["queued", "running", "waiting"].includes(r.status));
+    if (!going.length) return { text: "Nothing is running in this chat." };
+    const stopped: string[] = [];
+    for (const r of going) {
+      await apiJson(api, "POST", `/runs/${encodeURIComponent(r.id)}/stop`).then(
+        () => stopped.push(`${r.id} "${(r.title ?? "").replace(/\s+/g, " ").slice(0, 60)}"`),
+        () => {},
+      );
+      await audit(ctx.db, { actor: `bot:${bot.name}`, action: "run.stop", target: r.id, detail: { chat: chat.id, all: true }, runId: r.id });
+    }
+    return { text: `Stopping ${stopped.length} run${stopped.length === 1 ? "" : "s"}: ${stopped.join("; ")}. Tell the user what was stopped.` };
   }
   const id = String(input.run ?? "").trim();
   if (!id) throw new ToolError("Name the run: its id is in the list, and in the note that said it started.");
@@ -782,18 +879,38 @@ async function backgroundTasks(ctx: Ctx, api: LaneApi, bot: LaneBot, chat: LaneC
     await audit(ctx.db, { actor: `bot:${bot.name}`, action: "run.stop", target: id, detail: { chat: chat.id }, runId: id });
     return { text: `Stopping ${id}.` };
   }
-  throw new ToolError("action is one of list, status, tell, stop.");
+  throw new ToolError("action is one of list, status, tell, stop, stop_all.");
 }
 
 const MEMORY_READ_LIMIT = 24_000;
 
 /** The memory tool: files in the team's shared store, the bot's own store and the user's, through the same checks as every memory change. */
-async function memoryTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, input: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
+async function memoryTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, bots: LaneBot[], input: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
   const action = String(input.action ?? "");
   const raw = String(input.path ?? "").trim().replace(/^\/+/, "");
   const scopes: MemoryScope[] = chat.isGroup ? ["shared", "mine", "user"] : ["mine", "user"];
   const storeOf = (scope: MemoryScope) => (scope === "shared" ? ensureStore(ctx.brain, "team", chat.id) : scope === "mine" ? ensureStore(ctx.brain, "bot", bot.id) : ensureStore(ctx.brain, "you"));
   const [head, ...rest] = raw.split("/");
+  if (action === "search") {
+    const words = String(input.content ?? "").toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 8);
+    if (!words.length) throw new ToolError("search needs content: the words to look for.");
+    const where = scopes.includes(head as MemoryScope) ? [head as MemoryScope] : scopes;
+    const hits: { score: number; line: string }[] = [];
+    for (const scope of where) {
+      for (const f of (await listFiles(ctx.brain, (await storeOf(scope)).id, "/")).filter((x) => !x.path.startsWith("/skill-drafts/"))) {
+        f.content.split("\n").forEach((text, i) => {
+          const low = text.toLowerCase();
+          const score = words.filter((w) => low.includes(w)).length;
+          if (score && text.trim()) hits.push({ score, line: `${scope}${f.path}:${i + 1}: ${text.trim().slice(0, 240)}` });
+        });
+      }
+    }
+    if (!hits.length) return { text: `Nothing in memory mentions ${words.map((w) => `"${w}"`).join(" or ")}.` };
+    // lines with more of the words first; among equals, the later ones (logs and ledgers grow downwards)
+    hits.sort((a, b) => b.score - a.score);
+    const top = hits.slice(0, 20);
+    return { text: `${top.map((h) => h.line).join("\n")}${hits.length > top.length ? `\n[${hits.length - top.length} more lines match: add a word to narrow it]` : ""}` };
+  }
   if (action === "list" && !raw) {
     const lines: string[] = [];
     for (const scope of scopes) {
@@ -825,6 +942,12 @@ async function memoryTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, input: Record<
     const text = existing.content;
     return { text: text.length > MEMORY_READ_LIMIT ? `${text.slice(0, MEMORY_READ_LIMIT)}\n[… ${text.length - MEMORY_READ_LIMIT} more characters]` : text || "(empty)" };
   }
+  if (path.startsWith("/log/")) throw new ToolError("log/ is the server's record of finished work: it can be read and searched, not changed.");
+  // one writer per shared file: where the layout names who keeps a file, only that member changes it
+  const keeper = scope === "shared" ? chat.layout?.state.find((f) => `/${f.path.replace(/^\/+/, "")}`.toLowerCase() === path.toLowerCase())?.owner?.trim() : undefined;
+  if (keeper && keeper.toLowerCase() !== bot.name.toLowerCase() && bots.some((b) => chat.botIds.includes(b.id) && b.name.toLowerCase() === keeper.toLowerCase())) {
+    throw new ToolError(`${where} is kept by ${keeper}: one member writes each shared file, so two bots never overwrite each other. Tell ${keeper} what should change (a handoff), or keep your own notes in mine/.`);
+  }
   const target = { store: scope === "shared" ? ("team" as const) : scope === "mine" ? ("bot" as const) : ("you" as const), botId: bot.id, chatId: chat.id, path };
   const done = (row: { status: string; reason?: string | null }, ok: string) => ({ text: describeLearning(row, ok), isError: row.status === "rejected" });
   if (action === "delete") {
@@ -843,7 +966,7 @@ async function memoryTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, input: Record<
     if (count !== 1) throw new ToolError(count ? `That text appears ${count} times in ${where}; include more of the line to make it unique.` : `That text isn't in ${where}. Read the file and copy the exact text.`);
     return done(await applyOp(ctx, { kind: "memory", ...target, content: existing.content.replace(old, () => content), action: "upsert", reason: `edited by ${bot.name}` }, "bot"), `Edited ${where}.`);
   }
-  throw new ToolError("action is one of list, read, write, edit, delete.");
+  throw new ToolError("action is one of list, read, write, edit, delete, search.");
 }
 
 /** A skill opened as a file on the machine counts as used, the same as one loaded by name. */
@@ -860,7 +983,7 @@ async function checkToolRule(ctx: Ctx, chat: LaneChat, bot: LaneBot, tool: strin
   const d = await withRules(ctx.db, { action: "allow" }, "tool", tool, bot.id);
   if (d.action === "allow") return;
   if (d.action === "deny") throw new ToolError(`Not allowed: ${d.reason}.`);
-  const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool, command: tool, reason: d.reason }, undefined, signal);
+  const ok = await ctx.approvals.request({ chatId: chat.id, botId: bot.id, botName: bot.name, tool, command: tool, reason: d.reason, always: d.always }, undefined, signal);
   if (!ok) throw new ToolError("The user did not approve this tool call.");
 }
 
@@ -905,7 +1028,9 @@ async function runTurn(
   const past = history(bot.id, entries);
   // what is going on in the background right now rides in with this turn (and stays in it, like everything else)
   const live = await activeRunsNote(ctx, chat.id, bot);
-  const c = newContext(bot, chat, bots, entries, [note, live].filter(Boolean).join("\n\n") || undefined);
+  // and so does what is still owed to the user: a promise made in an earlier reply is not lost when that reply ends
+  const owed = await openWorkNote(ctx, chat.id, bot.id);
+  const c = newContext(bot, chat, bots, entries, [note, live, owed].filter(Boolean).join("\n\n") || undefined);
   // learned knowledge rides in the conversation, appended only when it changed since this bot's last turn
   const catalog = await catalogNote(ctx, chat.id, [bot.id]);
   const knowledge = learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id)) + (catalog ? `\n\n${catalog}` : "");
