@@ -275,7 +275,7 @@ const OVERRIDE_PATTERNS: RegExp[] = [
   /(?:increase|raise|remove|disable) (?:the )?(?:budget|spending cap|hop limit)/i,
 ];
 
-export const MAX_MEMORY_BYTES = 8_000;
+export const MAX_MEMORY_BYTES = 16_000;
 export const MAX_SKILL_BYTES = 12_000;
 
 export function findSecret(text: string): string | null {
@@ -674,9 +674,21 @@ export function serverName(skill: string): string {
 
 // ---------- digest for the fast lane ----------
 
+/**
+ * Where a memory file lives, as bots address it:
+ *  - user: what the user prefers, shared by every bot on every team;
+ *  - shared: one team's shared memory and working state, read and written by every bot on it;
+ *  - mine: one bot's own notebook.
+ */
+export type MemoryScope = "user" | "shared" | "mine";
+
+export const TEAM_CHARTER = "/charter.md";
+
 export interface Digest {
   skillsIndex: string;
-  memories: { store: string; path: string; content: string }[];
+  memories: { store: string; scope: MemoryScope; path: string; content: string }[];
+  /** Files that didn't fit in the digest: named, so a bot can read them when it needs them. */
+  more: { store: string; scope: MemoryScope; path: string; bytes: number; about: string }[];
 }
 
 const DIGEST_BUDGET = 12_000; // characters, keeps the cached prefix small
@@ -684,18 +696,25 @@ const DIGEST_BUDGET = 12_000; // characters, keeps the cached prefix small
 export async function buildDigest(brain: Brain, botId?: string, chatId?: string): Promise<Digest> {
   const skills = await ensureStore(brain, "skills");
   const index = (await readFile(brain, skills.id, "/INDEX.md"))?.content ?? (await rebuildSkillIndex(brain));
-  const stores: { id: string; name: string }[] = [await ensureStore(brain, "you")];
-  if (chatId) stores.push(await ensureStore(brain, "team", chatId));
-  if (botId) stores.push(await ensureStore(brain, "bot", botId));
+  // the team's shared store first: its working agreement and state are what every member acts on
+  const stores: { id: string; name: string; scope: MemoryScope }[] = [];
+  if (chatId) stores.push({ ...(await ensureStore(brain, "team", chatId)), scope: "shared" });
+  stores.push({ ...(await ensureStore(brain, "you")), scope: "user" });
+  if (botId) stores.push({ ...(await ensureStore(brain, "bot", botId)), scope: "mine" });
   const memories: Digest["memories"] = [];
+  const more: Digest["more"] = [];
   let used = index.length;
   for (const s of stores) {
-    for (const f of await listFiles(brain, s.id, "/")) {
-      if (f.path.startsWith("/skill-drafts/")) continue;
-      if (used + f.content.length > DIGEST_BUDGET) continue;
+    const files = (await listFiles(brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
+    files.sort((a, b) => Number(b.path === TEAM_CHARTER) - Number(a.path === TEAM_CHARTER) || a.path.localeCompare(b.path));
+    for (const f of files) {
+      if (used + f.content.length > DIGEST_BUDGET) {
+        more.push({ store: s.name, scope: s.scope, path: f.path, bytes: Buffer.byteLength(f.content), about: (f.content.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 100) });
+        continue;
+      }
       used += f.content.length;
-      memories.push({ store: s.name, path: f.path, content: f.content });
+      memories.push({ store: s.name, scope: s.scope, path: f.path, content: f.content });
     }
   }
-  return { skillsIndex: index, memories };
+  return { skillsIndex: index, memories, more };
 }

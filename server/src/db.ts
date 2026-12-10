@@ -131,6 +131,29 @@ export interface ChatRecord {
   leadId?: string;
   goal?: string;
   repo?: { url: string; branch?: string };
+  /** How the team is laid out (architect.ts): kept so it can be shown, and redesigned later. */
+  layout?: TeamLayout;
+}
+
+/** A team's layout: how its work is split, checked, written down and scheduled. */
+export interface TeamLayout {
+  shape: "one_bot" | "lead_and_specialists" | "pipeline" | "parallel_then_merge" | "maker_and_checker" | "custom";
+  /** The layout in a few plain words. */
+  shapeName: string;
+  why: string;
+  /** One typical piece of work, step by step. */
+  flow: { who: string; does: string; then: string }[];
+  /** Where finished work is checked, and by whom. */
+  checks: { what: string; by: string; when: string }[];
+  /** The files the team keeps in its shared memory. */
+  state: { path: string; purpose: string; startsAs: string }[];
+  heartbeat: "off" | "30m" | "1h" | "4h";
+  heartbeatWhy: string;
+  schedules: { title: string; cron: string; task: string }[];
+  risks: { risk: string; guard: string }[];
+  alternatives: { option: string; tradeoff: string }[];
+  cost: "light" | "moderate" | "heavy";
+  costWhy: string;
 }
 
 export interface BotRow {

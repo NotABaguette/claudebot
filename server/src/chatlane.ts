@@ -6,7 +6,8 @@ import { audit } from "./audit.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, getBot, getChat, newId } from "./db.ts";
-import { buildDigest, currentSkillVersion, skillsInText } from "./brain.ts";
+import { type MemoryScope, buildDigest, currentSkillVersion, ensureStore, listFiles, normPath, readFile, skillsInText } from "./brain.ts";
+import { applyOp } from "./learning.ts";
 import { nowIso } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
 import { MODES, modeOf } from "./models.ts";
@@ -263,6 +264,21 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
       store: { type: "string", enum: chat.isGroup ? ["you", "team", "bot"] : ["you", "bot"] },
       note: { type: "string", description: "one short fact; never secrets" },
     }),
+  );
+  out.push(
+    clientTool(
+      "memory",
+      (chat.isGroup
+        ? "The team's shared memory and working state, and your own. shared/ is read and written by every bot on this team: the plan, findings with their sources and dates, decisions, who is doing what. mine/ is your own notebook, which only you see. "
+        : "Your memory and working state between conversations. mine/ is your notebook: plans, findings with their sources and dates, lessons. ") +
+        "user/ is what the user prefers, shared with every team. Files that fit are already in your notes; the others are listed there by path. Write things down when the next reply or a teammate will need them, keep each file small and current (change it in place rather than adding another), and never store secrets.",
+      {
+        action: { type: "string", enum: ["list", "read", "write", "edit", "delete"] },
+        path: { type: "string", description: `a file like ${chat.isGroup ? "shared/plan.md, " : ""}mine/notes.md or user/preferences.md; a folder (or empty) for list` },
+        content: { type: "string", description: "write: the whole file. edit: the new text. Otherwise empty." },
+        old: { type: "string", description: "edit: the exact text to replace, which must appear once. Otherwise empty." },
+      },
+    ),
   );
   const task = { type: "string", description: "self-contained task: goal, constraints, what done looks like" };
   const deliverable = { type: "boolean", description: "true if the result is a concrete artifact to check against a rubric" };
@@ -605,6 +621,8 @@ async function runTool(
       const row = await apiJson(api, "POST", "/brain/ops", { op: "remember", botId: bot.id, chatId: chat.id, store: input.store, note: input.note });
       return { text: describeLearning(row, "Saved to memory.") };
     }
+    case "memory":
+      return memoryTool(ctx, bot, chat, input);
     case "load_skill": {
       const n = String(input.name ?? "");
       if (!n) throw new ToolError("load_skill needs name");
@@ -664,6 +682,67 @@ async function runTool(
     default:
       throw new ToolError(`unknown tool ${name}`);
   }
+}
+
+const MEMORY_READ_LIMIT = 24_000;
+
+/** The memory tool: files in the team's shared store, the bot's own store and the user's, through the same checks as every memory change. */
+async function memoryTool(ctx: Ctx, bot: LaneBot, chat: LaneChat, input: Record<string, any>): Promise<{ text: string; isError?: boolean }> {
+  const action = String(input.action ?? "");
+  const raw = String(input.path ?? "").trim().replace(/^\/+/, "");
+  const scopes: MemoryScope[] = chat.isGroup ? ["shared", "mine", "user"] : ["mine", "user"];
+  const storeOf = (scope: MemoryScope) => (scope === "shared" ? ensureStore(ctx.brain, "team", chat.id) : scope === "mine" ? ensureStore(ctx.brain, "bot", bot.id) : ensureStore(ctx.brain, "you"));
+  const [head, ...rest] = raw.split("/");
+  if (action === "list" && !raw) {
+    const lines: string[] = [];
+    for (const scope of scopes) {
+      const files = (await listFiles(ctx.brain, (await storeOf(scope)).id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/"));
+      lines.push(`${scope}/ (${files.length} file${files.length === 1 ? "" : "s"})`, ...files.map((f) => `  ${scope}${f.path} (${Buffer.byteLength(f.content)} bytes)`));
+    }
+    return { text: lines.join("\n") };
+  }
+  if (!scopes.includes(head as MemoryScope)) throw new ToolError(`Paths start with ${scopes.map((s) => `${s}/`).join(", ")}${chat.isGroup ? "" : " (this chat has one bot, so there is no shared/)"}.`);
+  const scope = head as MemoryScope;
+  const store = await storeOf(scope);
+  if (action === "list") {
+    const prefix = rest.length && rest.join("/") ? `/${rest.join("/").replace(/\/+$/, "")}/` : "/";
+    const files = (await listFiles(ctx.brain, store.id, prefix)).filter((f) => !f.path.startsWith("/skill-drafts/"));
+    return { text: files.length ? files.map((f) => `${scope}${f.path} (${Buffer.byteLength(f.content)} bytes)`).join("\n") : `Nothing under ${scope}${prefix} yet.` };
+  }
+  if (!rest.join("/")) throw new ToolError("Name a file, like mine/notes.md.");
+  let path: string;
+  try {
+    path = normPath(`/${rest.join("/")}`);
+  } catch (e) {
+    throw new ToolError((e as Error).message);
+  }
+  if (path.startsWith("/skill-drafts/")) throw new ToolError("That folder is for skill drafts. Use another name.");
+  const existing = await readFile(ctx.brain, store.id, path);
+  const where = `${scope}${path}`;
+  if (action === "read") {
+    if (!existing) throw new ToolError(`There is no ${where}. Use list to see what exists.`);
+    const text = existing.content;
+    return { text: text.length > MEMORY_READ_LIMIT ? `${text.slice(0, MEMORY_READ_LIMIT)}\n[… ${text.length - MEMORY_READ_LIMIT} more characters]` : text || "(empty)" };
+  }
+  const target = { store: scope === "shared" ? ("team" as const) : scope === "mine" ? ("bot" as const) : ("you" as const), botId: bot.id, chatId: chat.id, path };
+  const done = (row: { status: string; reason?: string | null }, ok: string) => ({ text: describeLearning(row, ok), isError: row.status === "rejected" });
+  if (action === "delete") {
+    if (!existing) throw new ToolError(`There is no ${where}.`);
+    return done(await applyOp(ctx, { kind: "memory", ...target, action: "delete", reason: `removed by ${bot.name}` }, "bot"), `Deleted ${where}.`);
+  }
+  const content = String(input.content ?? "");
+  if (action === "write") {
+    if (!content.trim()) throw new ToolError("write needs content (the whole file).");
+    return done(await applyOp(ctx, { kind: "memory", ...target, content, action: "upsert", reason: `${existing ? "updated" : "written"} by ${bot.name}` }, "bot"), `${existing ? "Updated" : "Created"} ${where}.`);
+  }
+  if (action === "edit") {
+    if (!existing) throw new ToolError(`There is no ${where} to edit. Use write to create it.`);
+    const old = String(input.old ?? "");
+    const count = old ? existing.content.split(old).length - 1 : 0;
+    if (count !== 1) throw new ToolError(count ? `That text appears ${count} times in ${where}; include more of the line to make it unique.` : `That text isn't in ${where}. Read the file and copy the exact text.`);
+    return done(await applyOp(ctx, { kind: "memory", ...target, content: existing.content.replace(old, () => content), action: "upsert", reason: `edited by ${bot.name}` }, "bot"), `Edited ${where}.`);
+  }
+  throw new ToolError("action is one of list, read, write, edit, delete.");
 }
 
 /** A skill opened as a file on the machine counts as used, the same as one loaded by name. */
@@ -890,7 +969,7 @@ export async function cutThread(ctx: Ctx, chatId: string, fromSeq: number): Prom
 }
 
 /** Tools whose effects outlive a discarded reply (files, memory, pages, runs). */
-const LASTING_TOOLS = new Set(["bash", "write_file", "edit_file", "remember", "save_page", "start_background_task", "propose_skill"]);
+const LASTING_TOOLS = new Set(["bash", "write_file", "edit_file", "remember", "memory", "save_page", "start_background_task", "propose_skill"]);
 export function hadLastingEffects(entries: LaneEntry[]): boolean {
   return entries.some((e) =>
     e.turn?.messages.some((m) => m.role === "assistant" && Array.isArray(m.content) && (m.content as { type: string; name?: string }[]).some((b) => b.type === "tool_use" && LASTING_TOOLS.has(b.name ?? ""))),

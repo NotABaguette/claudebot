@@ -11,6 +11,7 @@ import { getBot } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
+import { type ApplyInput, type ArchitectInput, applyDesign, architect } from "./architect.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
 import { type Envelope, type PublicEntry, abort as abortTurn, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
@@ -19,6 +20,7 @@ import { serveWeb } from "./webapp.ts";
 import { type ImproveSettings, type Problem, getImprove, listProblems, setImprove, setProblemStatus } from "./improve.ts";
 import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
 import { practice } from "./outcomes.ts";
+import { type ViewScope, deleteMemoryFile, memoryView, readMemoryFile, writeMemoryFile } from "./memoryview.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, removeSkill, runRetro, skillsView, undo } from "./learning.ts";
 import { type GoalInput, createGoal, getGoal, goalView, listGoals, updateGoal } from "./goals.ts";
 import { type OutcomeResult, setOutcome } from "./outcomes.ts";
@@ -480,6 +482,17 @@ route("POST", "/learning/:id/:action", async ({ ctx, params }) => {
   }
 });
 
+// ---- a team's memory: what it shares, what each bot keeps, what the user prefers (memoryview.ts) ----
+route("GET", "/chats/:id/memory", async ({ ctx, params }) => json(await memoryView(ctx, params.id)));
+route("GET", "/chats/:id/memory/file", async ({ ctx, params, url }) =>
+  json(await readMemoryFile(ctx, params.id, (url.searchParams.get("scope") ?? "") as ViewScope, url.searchParams.get("bot") ?? undefined, url.searchParams.get("path") ?? "")),
+);
+route("PUT", "/chats/:id/memory/file", async ({ req, ctx, params }) => json(await writeMemoryFile(ctx, params.id, await readJson<{ scope: ViewScope; botId?: string; path: string; content: string }>(req))));
+route("DELETE", "/chats/:id/memory/file", async ({ ctx, params, url }) => {
+  await deleteMemoryFile(ctx, params.id, (url.searchParams.get("scope") ?? "") as ViewScope, url.searchParams.get("bot") ?? undefined, url.searchParams.get("path") ?? "");
+  return json({ ok: true });
+});
+
 // ---- skill packs: skills installed from a repository ----
 route("GET", "/packs", async ({ ctx }) => json(await listPacks(ctx)));
 route("POST", "/packs/preview", async ({ req, ctx }) => json(await previewPack(ctx, (await readJson<{ url: string }>(req)).url)));
@@ -734,6 +747,12 @@ route("POST", "/builder/plan", async ({ req, ctx }) => {
   return json(await planTeam(ctx, await readJson<{ need: string; goal?: string }>(req)));
 });
 route("POST", "/builder/apply", async ({ req, ctx }) => json(await applyTeam(ctx, await readJson(req))));
+// the team architect (architect.ts): a conversation that ends in a team layout; nothing is saved until it is applied
+route("POST", "/architect", async ({ req, ctx }) => {
+  if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No model API key on your server yet. Add one in Settings → Model provider.");
+  return json(await architect(ctx, await readJson<ArchitectInput>(req, 400_000)));
+});
+route("POST", "/architect/apply", async ({ req, ctx }) => json(await applyDesign(ctx, await readJson<ApplyInput>(req, 400_000)), 201));
 
 // ---- a chat's conversation (the same thread Telegram uses), live ----
 route("GET", "/chats/:id/thread", async ({ ctx, params, url }) => {

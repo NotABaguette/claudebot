@@ -48,7 +48,10 @@ export interface Ctx {
   brain: Brain;
 }
 
-export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback" | "edit" | "outcome" | "dream" | "practice";
+export type Source = "bot" | "coach" | "cloud" | "consolidate" | "rollback" | "edit" | "outcome" | "dream" | "practice" | "user" | "builder";
+
+/** Changes that aren't a bot learning something: the user's own edits, a team's setup, maintenance. They apply whatever the bot's setting. */
+const DIRECT: Source[] = ["consolidate", "rollback", "user", "builder"];
 export type Policy = "auto" | "ask" | "off";
 
 export interface MemoryOp {
@@ -243,8 +246,8 @@ export async function applyOp(ctx: Ctx, op: LearningOp, source: Source): Promise
       const problem = validateLearnedText(op.content ?? "", MAX_MEMORY_BYTES);
       if (problem) return reject(ctx, row, problem);
     }
-    if (policy === "off" && source !== "consolidate" && source !== "rollback") return reject(ctx, row, "learning is off for this bot");
-    if (policy === "ask" && source !== "consolidate" && source !== "rollback") {
+    if (policy === "off" && !DIRECT.includes(source)) return reject(ctx, row, "learning is off for this bot");
+    if (policy === "ask" && !DIRECT.includes(source)) {
       await insertRow(ctx.db, row);
       await notify(ctx, row);
       return row;

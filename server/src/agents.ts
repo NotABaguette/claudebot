@@ -1,5 +1,5 @@
 import { connectionsFor, recordToolCall, toolModeFor } from "./mcphub.ts";
-import { currentSkillVersion, skillsInText } from "./brain.ts";
+import { TEAM_CHARTER, currentSkillVersion, ensureStore, readFile, skillsInText } from "./brain.ts";
 import { practiceEnded } from "./improve.ts";
 import { type AgentDefinition, type CanUseTool, type Options, type Query, type SDKMessage, query } from "@anthropic-ai/claude-agent-sdk";
 import { pushAll } from "./apns.ts";
@@ -52,6 +52,11 @@ export async function upsertChat(ctx: Ctx, chat: ChatRecord): Promise<{ ok: true
   if (chat.botIds.length > MAX_GROUP_BOTS) bad(`a group can have at most ${MAX_GROUP_BOTS} bots`);
   if (chat.leadId && !chat.botIds.includes(chat.leadId)) bad("lead must be a member");
   for (const id of chat.botIds) if (!(await getBot(ctx.db, id))) bad(`bot ${id} is not synced`);
+  // a client that edits the team's name or members doesn't send the layout back: it stays
+  if (chat.layout === undefined) {
+    const before = (await getChat(ctx.db, chat.id))?.chat.layout;
+    if (before) chat = { ...chat, layout: before };
+  }
   await ctx.db
     .prepare(`INSERT INTO chats (id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`)
     .bind(chat.id, JSON.stringify(chat), nowIso())
@@ -70,6 +75,8 @@ export interface RunSetup {
   storeNames: string[];
   /** The chat's standing goals, for the run's instructions. */
   goals?: string;
+  /** The team's working agreement (charter.md in its shared memory): how this team is laid out and works. */
+  charter?: string;
 }
 
 export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promise<RunSetup> {
@@ -92,7 +99,9 @@ export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promis
   }
   const botIds = isGroup ? chat.botIds : [primaryId];
   const storeNames = ["you", "skills", ...(chat.botIds.length > 1 ? [`team-${slug(chat.id)}`] : []), ...botIds.map((id) => `bot-${slug(id)}`)];
-  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames, goals: (await goalsNote(ctx, chat.id)) || undefined };
+  const home = chat.botIds.length > 1 ? await ensureStore(ctx.brain, "team", chat.id) : await ensureStore(ctx.brain, "bot", primaryId);
+  const charter = (await readFile(ctx.brain, home.id, TEAM_CHARTER))?.content.trim().slice(0, 6000);
+  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames, goals: (await goalsNote(ctx, chat.id)) || undefined, charter: charter || undefined };
 }
 
 function memoryNote(bot: BotRecord, chat: ChatRecord): string {
@@ -112,6 +121,7 @@ export function leadPrompt(s: RunSetup): string {
     s.isGroup ? `Your team (delegate with the Agent tool, using the name as subagent_type):\n${s.members.map((m) => `- ${agentKey(m)}: ${m.name}, ${m.role}`).join("\n")}` : "",
     s.chat.goal ? `The team's locked goal: ${s.chat.goal}\nEvery step must advance it; flag and park anything off-goal.` : "",
     s.goals ?? "",
+    s.charter ? `How this team works (its working agreement, kept as charter.md in the team's memory; when it stops matching how the team works best, change it):\n${s.charter}` : "",
     s.chat.repo?.url ? REPO_NOTE : "",
     RUN_OUTPUTS_NOTE,
     automationNote(),

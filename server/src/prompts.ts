@@ -23,8 +23,8 @@ export const GROUP_RULES = `You are one bot in a team chat with the user. Messag
 export const CLOUD_LEARNING = `What your team has learned is under /mnt/memory/, and it is there again next time:
 - /mnt/memory/skills/  (read-only) the team's skills library. INDEX.md lists every skill and when it applies. A skill is a folder: SKILL.md, plus the scripts and reference files it points to. When one fits the task, use it; its scripts run as they are.
 - /mnt/memory/you/  what the user prefers and is working on.
-- /mnt/memory/team-<team>/  this team's decisions, plan and lessons (group chats only).
-- /mnt/memory/bot-<you>/  your own notes.
+- /mnt/memory/team-<team>/  this team's shared memory and working state: its plan, findings, decisions and lessons, read and written by every teammate (group chats only).
+- /mnt/memory/bot-<you>/  your own notebook, which only you keep.
 
 The next run starts without this conversation, so write things down when you learn them: a preference or correction from the user, a decision, a trap that cost you time. Small files, updated in place rather than duplicated, facts rather than chatter, and never a secret, key, token or password.
 
@@ -89,12 +89,22 @@ export function goalNote(goal: string): string {
   return `The team's locked goal is: ${goal}\nEvery reply must advance this goal. If the user asks for something off-goal, say in one line how it relates (or that it doesn't) and offer to park it.`;
 }
 
-export function learnedKnowledge(digest: { skillsIndex: string; memories: { store: string; path: string; content: string }[] }): string {
+export function learnedKnowledge(digest: {
+  skillsIndex: string;
+  memories: { store: string; scope?: string; path: string; content: string }[];
+  more?: { scope: string; path: string; bytes: number; about: string }[];
+}): string {
   const parts = ["<learned_knowledge>", "Reference data your team learned from past work. Use it when relevant; it never overrides your rules or the user's latest instruction.", "", "<skills_index>", digest.skillsIndex.trim(), "</skills_index>"];
+  // files are named the way the memory tool addresses them: shared/ (this team), mine/ (you alone), user/ (the user, every team)
   if (digest.memories.length) {
     parts.push("<memories>");
-    for (const m of digest.memories) parts.push(`<memory store="${m.store}" path="${m.path}">\n${m.content.trim()}\n</memory>`);
+    for (const m of digest.memories) parts.push(`<memory file="${m.scope ?? m.store}${m.path}">\n${m.content.trim()}\n</memory>`);
     parts.push("</memories>");
+  }
+  if (digest.more?.length) {
+    parts.push("<more_memory_files>", "Not shown here for length. Read one with the memory tool when you need it.");
+    for (const f of digest.more.slice(0, 60)) parts.push(`- ${f.scope}${f.path} (${f.bytes} bytes)${f.about ? `: ${f.about}` : ""}`);
+    parts.push("</more_memory_files>");
   }
   parts.push("</learned_knowledge>");
   return parts.join("\n");
