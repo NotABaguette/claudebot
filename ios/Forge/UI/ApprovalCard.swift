@@ -23,7 +23,6 @@ struct ApprovalCard<Footer: View>: View {
     @ViewBuilder var footer: () -> Footer
 
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var expanded = false
 
     init(title: String, detail: String? = nil, context: String? = nil, command: String? = nil,
          decision: Decision, framed: Bool = true,
@@ -82,25 +81,48 @@ struct ApprovalCard<Footer: View>: View {
         }
     }
 
+    /// The whole command, always: what you approve is exactly what you can read. A long one scrolls inside its box
+    /// instead of being cut off, and characters that could hide or reorder text are shown as visible escapes.
     private func commandBox(_ command: String) -> some View {
-        let long = command.count > 140 || command.filter { $0 == "\n" }.count > 2
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            Text(command)
-                .font(.footnote.monospaced())
-                .lineLimit(expanded ? nil : 3)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let shown = Self.visible(command)
+        let long = shown.count > 600 || shown.split(whereSeparator: \.isNewline).count > 12
+        return Group {
             if long {
-                Button(expanded ? "Show less" : "Show all") {
-                    withMotion(Motion.snappy) { expanded.toggle() }
+                ScrollView {
+                    commandText(shown)
                 }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.borderless)
-                .tint(Color.emberText)
+                .frame(maxHeight: 240)
+                .scrollIndicators(.visible)
+            } else {
+                commandText(shown)
             }
         }
         .padding(10)
         .background(Color.surfaceSunk, in: .forge(Radius.field))
+        .accessibilityLabel("Command")
+        .accessibilityValue(shown)
+    }
+
+    private func commandText(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.footnote.monospaced())
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Control characters, bidirectional overrides, zero-width and line/paragraph separators made visible as
+    /// `\u{…}`, so nothing in a command can be hidden from you or shown out of order. Newlines and tabs stay.
+    static func visible(_ s: String) -> String {
+        var out = ""
+        for u in s.unicodeScalars {
+            let v = u.value
+            let hidden = (v < 0x20 && u != "\n" && u != "\t") || v == 0x7F || (0x80...0x9F).contains(v)
+                || (0x200B...0x200F).contains(v) || (0x2028...0x202E).contains(v) || (0x2060...0x2069).contains(v)
+                || v == 0xFEFF
+            if hidden { out += "\\u{" + String(v, radix: 16, uppercase: true) + "}" } else { out.unicodeScalars.append(u) }
+        }
+        return out
     }
 
     // MARK: decided
@@ -111,7 +133,7 @@ struct ApprovalCard<Footer: View>: View {
             Image(systemName: allowed ? "checkmark.circle.fill" : "xmark.circle.fill")
                 .foregroundStyle(allowed ? Color.ok : Color.bad)
             (Text(allowed ? "Allowed" : "Denied").fontWeight(.semibold)
-             + Text(command.map { " · " + $0 } ?? ""))
+             + Text(verbatim: command.map { " · " + Self.visible($0) } ?? ""))
                 .font(.subheadline)
                 .lineLimit(1)
                 .truncationMode(.tail)

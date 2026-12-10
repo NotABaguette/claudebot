@@ -8,3 +8,5 @@ DerivedData/
 xcuserdata/
 .DS_Store
 .claude/worktrees/
+ios/Forge/Resources/Info.plist
+ios/Forge/Resources/Forge.entitlements
