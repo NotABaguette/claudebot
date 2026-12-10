@@ -247,6 +247,10 @@ describe("workers", () => {
       ],
     };
     expect(displayText(turn as never)).toBe("Starting it now.\n\nIt's running: I'll report when it ends.");
+    // said again after the tool call, or said again and continued: it is shown once
+    const again = (a: string, b: string) => ({ messages: [{ role: "assistant", content: [{ type: "text", text: a }, { type: "tool_use", id: "t1", name: "x", input: {} }] }, { role: "user", content: [] }, { role: "assistant", content: [{ type: "text", text: b }] }] });
+    expect(displayText(again("Stopped the run.", "Stopped the run.") as never)).toBe("Stopped the run.");
+    expect(displayText(again("Stopped the run.", "Stopped the run. Nothing else is going.") as never)).toBe("Stopped the run. Nothing else is going.");
   });
 
   it("get a brief that says what done is", () => {

@@ -169,6 +169,14 @@ export function displayText(turn: Turn | undefined): string {
     )
     // (the "nothing to add" token is never something to show, wherever a bot put it)
     .filter((t) => t && t !== QUIET_REPLY)
+    // a bot that says the same thing again after a tool call has still said it once
+    .reduce<string[]>((kept, t) => {
+      const before = kept.at(-1);
+      if (before === t) return kept;
+      if (before && t.startsWith(before)) kept.pop();
+      kept.push(t);
+      return kept;
+    }, [])
     .join("\n\n");
 }
 
