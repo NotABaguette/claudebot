@@ -12,7 +12,7 @@ struct GoalsScreen: View {
     @State private var openHistory: String?
 
     var body: some View {
-        RemoteContent(goals) { list in
+        RemoteContent(goals, placeholder: { GoalsSkeleton() }) { list in
             if list.isEmpty {
                 empty
             } else {
@@ -49,6 +49,7 @@ struct GoalsScreen: View {
                 Label("Set a goal", systemImage: "plus")
             }
             .emberProminent()
+            .controlSize(.large)
         }
     }
 
@@ -61,99 +62,178 @@ struct GoalsScreen: View {
     }
 
     private func historyBinding(_ id: String) -> Binding<Bool> {
-        Binding(get: { openHistory == id }, set: { openHistory = $0 ? id : nil })
+        Binding(get: { openHistory == id }, set: { open in withMotion(Motion.smooth) { openHistory = open ? id : nil } })
+    }
+}
+
+/// Two goal cards while the list first loads.
+private struct GoalsSkeleton: View {
+    var body: some View {
+        List {
+            ForEach(0..<2, id: \.self) { _ in
+                Section {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        HStack { Text("Grow newsletter signups").font(.headline); Spacer(); Pill("Active") }
+                        Capsule().frame(height: 6)
+                        Text("weekly signups: 140 signups (target ≥ 200)").font(.subheadline)
+                    }
+                    .padding(.vertical, Space.xs)
+                    Text("History (4)").font(.subheadline)
+                }
+            }
+        }
     }
 }
 
 // MARK: - One goal
 
-/// The web app's goal card: title and status, the meter, the metric line, why it matters, the actions and the
-/// measurements so far.
+/// The web app's goal card: title, status and a menu of what you can do with it, the meter, the metric line, why it
+/// matters and the measurements so far. Swipe to archive.
 private struct GoalCardSection: View {
     let goal: Goal
     @Binding var historyOpen: Bool
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var archiving = false
+    @State private var archived = 0
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 header
                 if let fraction = goal.progress {
-                    GoalMeterBar(fraction: fraction, met: goal.status == .met)
+                    GoalMeter(fraction: fraction, met: goal.status == .met)
                 }
-                valueLine.font(.subheadline)
+                valueLine
+                    .font(.subheadline)
+                    .contentTransition(.numericText(value: goal.value ?? 0))
+                    .motion(Motion.smooth, value: goal.value)
                 if let outcome = goal.outcome, !outcome.isEmpty {
                     Text(outcome).font(.footnote).foregroundStyle(.secondary)
                 }
-                actions
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, Space.xs)
+            .swipeActions(edge: .trailing) {
+                Button(role: .destructive) { archiving = true } label: { Label("Archive", systemImage: "archivebox") }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button { review() } label: { Label("Review now", systemImage: "arrow.clockwise") }
+                    .tint(Color.emberFill)
+            }
+            .contextMenu { actions }
             DisclosureGroup(isExpanded: $historyOpen) {
                 ForEach(Array(goal.history.enumerated()), id: \.offset) { _, measurement in
                     GoalHistoryLine(measurement: measurement)
                 }
             } label: {
-                Text("History (\(goal.history.count))").font(.subheadline)
+                Text("History (\(goal.history.count))")
+                    .font(.subheadline)
+                    .contentTransition(.numericText(value: Double(goal.history.count)))
+            }
+        }
+        .confirmDestructive("Archive \"\(goal.title)\"?", isPresented: $archiving, actionLabel: "Archive goal",
+                            message: "The team stops reviewing it. Its history is kept.") { archive() }
+        .sensoryFeedback(.destructive, trigger: archived)
+    }
+
+    private var header: some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                              : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+        return layout {
+            Text(goal.title).font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            if !type.isAccessibilitySize { Spacer(minLength: Space.s) }
+            HStack(spacing: Space.xs) {
+                StatusPill(status: goal.status.rawValue)
+                Menu {
+                    actions
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.title3)
+                        .foregroundStyle(Color.emberText)
+                        .hitTarget()
+                }
+                .accessibilityLabel("Goal actions")
             }
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(goal.title).font(.headline)
-            Spacer(minLength: 8)
-            StatusPill(status: goal.status.rawValue)
+    @ViewBuilder private var actions: some View {
+        Button { review() } label: { Label("Review now", systemImage: "arrow.clockwise") }
+        Button { setPaused(goal.status != .paused) } label: {
+            Label(goal.status == .paused ? "Resume" : "Pause", systemImage: goal.status == .paused ? "play.circle" : "pause.circle")
         }
+        Divider()
+        Button(role: .destructive) { archiving = true } label: { Label("Archive", systemImage: "archivebox") }
     }
 
     /// "weekly signups: **140** signups (target ≥ 200 signups)", the target muted.
     private var valueLine: Text {
-        var line: Text = Text(verbatim: "\(goal.metric): ") + Text(verbatim: goal.valueText).bold() + Text(verbatim: goal.unitSuffix)
+        var line: Text = Text(verbatim: "\(goal.metric): ") + Text(verbatim: goal.valueText).bold().monospacedDigit() + Text(verbatim: goal.unitSuffix)
         if let target = goal.targetText {
             line = line + Text(verbatim: " \(target)").foregroundStyle(Color.secondary)
         }
         return line
     }
 
-    private var actions: some View {
-        HStack(spacing: 8) {
-            ActButton("Review now") {
+    private func review() {
+        Task {
+            await app.perform {
                 try await app.api.reviewGoal(id: goal.id)
                 app.show("Review started", kind: .success)
             }
-            ActButton(goal.status == .paused ? "Resume" : "Pause") {
-                try await app.api.updateGoal(id: goal.id, GoalPatch(status: goal.status == .paused ? .active : .paused))
+        }
+    }
+
+    private func setPaused(_ paused: Bool) {
+        Task {
+            await app.perform {
+                try await app.api.updateGoal(id: goal.id, GoalPatch(status: paused ? .paused : .active))
                 app.touch(.goals)
+                app.show(paused ? "Paused" : "Resumed", kind: .success)
             }
-            ActButton("Archive", role: .destructive, confirm: "Archive this goal?", confirmLabel: "Archive") {
+        }
+    }
+
+    private func archive() {
+        Task {
+            let ok = await app.perform {
                 try await app.api.updateGoal(id: goal.id, GoalPatch(status: .archived))
                 app.touch(.goals)
             }
+            if ok { archived += 1 }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
     }
 }
 
-/// How far the goal is from its first measurement to the target: ember while working, plain once met.
-private struct GoalMeterBar: View {
+/// How far the goal is from its first measurement to the target: ember while working, green once met. The fill
+/// glides to a new value.
+private struct GoalMeter: View {
     let fraction: Double
     let met: Bool
 
     var body: some View {
-        let label = "\(Int((fraction * 100).rounded()))% of the way to the target"
-        ProgressView(value: fraction)
-            .tint(met ? Color.primary : Color.ember)
-            .accessibilityLabel(label)
+        Gauge(value: fraction) {
+            EmptyView()
+        }
+        .gaugeStyle(.linearCapacity)
+        .tint(met ? Color.ok : Color.ember)
+        .motion(Motion.smooth, value: fraction)
+        .motion(Motion.smooth, value: met)
+        .accessibilityLabel("Progress to the target")
+        .accessibilityValue(met ? "Met" : "\(Int((fraction * 100).rounded())) percent")
     }
 }
 
 /// One measurement: when, the value, and the evidence the bot gave.
 private struct GoalHistoryLine: View {
     let measurement: GoalValue
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                              : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
             Text(Format.ago(measurement.at))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -165,6 +245,7 @@ private struct GoalHistoryLine: View {
                 .font(.footnote)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -184,28 +265,43 @@ private struct NewGoalSheet: View {
     @State private var cadence = "0 9 * * 1"
     @State private var busy = false
     @State private var error: String?
+    @State private var discarding = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case title, outcome, metric, unit, target, cadence }
+
+    private var dirty: Bool { !title.isEmpty || !outcome.isEmpty || !metric.isEmpty || !unit.isEmpty || !target.isEmpty }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Goal") {
                     TextField("Grow newsletter signups", text: $title)
+                        .focused($focus, equals: .title)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .outcome }
                 }
                 Section("Why it matters (optional)") {
-                    TextField("", text: $outcome, axis: .vertical)
+                    TextField("So the launch has an audience", text: $outcome, axis: .vertical)
+                        .focused($focus, equals: .outcome)
                 }
                 metricSection
                 targetSection
                 cadenceSection
                 if let error {
-                    Section { Text(error).foregroundStyle(Color.bad) }
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(Color.bad)
+                    }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("New goal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if dirty { discarding = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy {
@@ -214,17 +310,33 @@ private struct NewGoalSheet: View {
                         Button("Create") { create() }.disabled(!canCreate)
                     }
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    if focus == .target {
+                        Spacer()
+                        Button("Done") { focus = nil }
+                    }
+                }
             }
+            .confirmDestructive("Discard this goal?", isPresented: $discarding, actionLabel: "Discard") { dismiss() }
+            .onAppear { focus = .title }
         }
+        .interactiveDismissDisabled(dirty)
     }
 
     private var metricSection: some View {
         Section("Metric") {
             TextField("weekly signups", text: $metric)
+                .focused($focus, equals: .metric)
+                .submitLabel(.next)
+                .onSubmit { focus = .unit }
+                .accessibilityLabel("Metric")
             LabeledContent("Unit") {
-                TextField("", text: $unit)
+                TextField("signups", text: $unit)
                     .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.never)
+                    .focused($focus, equals: .unit)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .target }
             }
         }
     }
@@ -238,19 +350,24 @@ private struct NewGoalSheet: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             LabeledContent("Target") {
-                TextField("", text: $target)
+                TextField("200", text: $target)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .focused($focus, equals: .target)
             }
         }
     }
 
     private var cadenceSection: some View {
         Section {
-            TextField("", text: $cadence)
+            TextField("0 9 * * 1", text: $cadence)
                 .font(.body.monospaced())
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .cadence)
+                .submitLabel(.done)
+                .accessibilityLabel("Review cadence, as a cron line")
         } header: {
             Text("Review cadence (cron)")
         } footer: {
@@ -263,15 +380,17 @@ private struct NewGoalSheet: View {
     private func create() {
         let goal = NewGoal.fromForm(chatId: chatId, title: title, outcome: outcome, metric: metric, unit: unit, target: target,
                                     direction: direction, cadence: cadence, timezone: currentTimeZone())
+        focus = nil
         busy = true
         error = nil
         Task {
             do {
                 _ = try await app.api.createGoal(goal)
                 app.touch(.goals)
+                app.show("Goal set", kind: .success)
                 dismiss()
             } catch {
-                self.error = app.message(error)
+                withMotion(Motion.smooth) { self.error = app.message(error) }
                 app.fail(error, quiet: true)
             }
             busy = false

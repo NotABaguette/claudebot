@@ -27,9 +27,9 @@ struct TeamEditorScreen: View {
 
     @ViewBuilder private var content: some View {
         if !botsReady && app.bots.isEmpty {
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            TeamEditorSkeleton().skeleton()
         } else if let chatId {
-            RemoteContent(chat) { c in
+            RemoteContent(chat, placeholder: { TeamEditorSkeleton() }) { c in
                 TeamEditorForm(chat: c, draft: TeamDraft(chat: c)).id(chatId)
             }
         } else {
@@ -38,24 +38,57 @@ struct TeamEditorScreen: View {
     }
 }
 
+/// The form's shape while the bots and the chat load: a name and a few bot rows, redacted.
+private struct TeamEditorSkeleton: View {
+    var body: some View {
+        Form {
+            Section("Name") { Text("Launch team") }
+            Section("Bots") {
+                ForEach(0..<3, id: \.self) { i in
+                    HStack(spacing: Space.m) {
+                        Image(systemName: "circle").font(.title2)
+                        RoundedRectangle.forge(8).frame(width: 26, height: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(["Researcher", "Writer", "Engineer"][i]).font(.body.weight(.medium))
+                            Text("Finds and checks facts with sources").font(.footnote)
+                        }
+                    }
+                    .padding(.vertical, Space.xxs)
+                }
+            }
+            Section { Text("Wake the bot when its background work ends") }
+        }
+    }
+}
+
 /// The form itself: what you pick is kept while the chat reloads underneath (its layout card follows the server).
 private struct TeamEditorForm: View {
     @Environment(AppModel.self) private var app
     let chat: Chat?
+    /// What the form started from, so Save stays off until something changed.
+    private let initial: TeamDraft
     @State private var draft: TeamDraft
     @State private var saving = false
+    @State private var askingYolo = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case name, goal, repo, branch }
 
     init(chat: Chat?, draft: TeamDraft) {
         self.chat = chat
+        self.initial = draft
         _draft = State(initialValue: draft)
     }
 
+    private var dirty: Bool { draft != initial }
+    private var canSave: Bool { !saving && !draft.botIds.isEmpty && (draft.isNew || dirty) }
+
     var body: some View {
-        Form {
+        let form = Form {
             if let chat {
                 layoutSection(chat)
             } else {
-                pickHeading
+                pickSection
             }
             nameSection
             botsSection
@@ -68,41 +101,81 @@ private struct TeamEditorForm: View {
                 yoloSection
             }
             wakeSection
-            saveSection
         }
         .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(saveTitle) { save() }
-                    .disabled(saving || draft.botIds.isEmpty)
+        .motion(Motion.smooth, value: draft.repo.isEmpty)
+        .alert("Turn on YOLO mode for this chat?", isPresented: $askingYolo) {
+            Button("Turn on", role: .destructive) { withMotion(Motion.snappy) { draft.yolo = true } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The bots will run commands, change files and use connected services without asking you first, and won't stop to ask questions. Your rules, tools you turned off, the spend caps and Stop everything still apply.")
+        }
+
+        // The saving rule: a new chat starts from one full-width button at the bottom; settings save from the
+        // toolbar, and only once something changed.
+        if draft.isNew {
+            form.forgeBar(.bottom) { startBar }
+        } else {
+            form.toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save") { save() }
+                            .disabled(!canSave)
+                    }
+                }
             }
         }
     }
 
-    private var saveTitle: String { draft.isNew ? "Start chat" : "Save" }
+    private var startBar: some View {
+        Button {
+            save()
+        } label: {
+            Text(draft.botIds.isEmpty ? "Pick at least one bot" : "Start chat")
+                .opacity(saving ? 0 : 1)
+                .overlay { if saving { ProgressView().tint(Color.onEmber) } }
+                .contentTransition(.opacity)
+        }
+        .buttonStyle(.forge(.primary, fullWidth: true))
+        .disabled(!canSave)
+        .motion(Motion.snappy, value: draft.botIds.isEmpty)
+        .barPadding()
+    }
 
     // MARK: sections
 
-    private var pickHeading: some View {
+    private var pickSection: some View {
         Section {
             NavigationLink(value: Route.build(team: nil)) {
-                Label("Let Forge pick", systemImage: "hammer")
+                HStack(spacing: Space.m) {
+                    Image(systemName: "wand.and.stars")
+                        .font(.title3)
+                        .foregroundStyle(Color.ember)
+                        .frame(width: 40, height: 40)
+                        .background(Color.emberSoft, in: .forge(12))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        Text("Let Forge pick the bots").font(.headline)
+                        Text("Describe the work; Forge designs the team.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, Space.xxs)
             }
-        } header: {
-            Text("Pick the bots")
-                .font(.title2.bold())
-                .foregroundStyle(.primary)
-                .textCase(nil)
         }
     }
 
     private func layoutSection(_ chat: Chat) -> some View {
         Section {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: Space.m) {
                 Image(systemName: "square.grid.2x2")
                     .font(.title3)
                     .foregroundStyle(Color.ember)
-                VStack(alignment: .leading, spacing: 4) {
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(chat.layout?.shapeName ?? "This team has no designed layout yet").bold()
                     Text(chat.layout?.why ?? "The architect can design one from how the team has actually been working: how work is split, where it is checked and what gets written down.")
                         .font(.footnote)
@@ -110,7 +183,8 @@ private struct TeamEditorForm: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, Space.xxs)
+            .accessibilityElement(children: .combine)
             NavigationLink(value: Route.memory(chat.id)) {
                 Label("Working agreement and memory", systemImage: "book.closed")
             }
@@ -125,6 +199,8 @@ private struct TeamEditorForm: View {
         Section("Name") {
             TextField(draft.titlePlaceholder, text: $draft.title)
                 .textInputAutocapitalization(.words)
+                .focused($focus, equals: .name)
+                .submitLabel(.done)
         }
     }
 
@@ -137,7 +213,7 @@ private struct TeamEditorForm: View {
                 }
             } else {
                 ForEach(app.bots) { b in
-                    TeamEditorBotRow(bot: b, draft: $draft)
+                    TeamEditorBotRow(bot: b, draft: $draft, onEdit: { app.go(.bot(b.id)) })
                 }
                 NavigationLink(value: Route.bot(nil)) {
                     Label("New bot", systemImage: "plus")
@@ -145,9 +221,17 @@ private struct TeamEditorForm: View {
             }
         } header: {
             HStack {
-                Label("Bots", systemImage: "person.2")
+                Text("Bots")
                 Spacer()
-                Text(draft.pickedText).textCase(nil)
+                Text(draft.pickedText)
+                    .textCase(nil)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(draft.botIds.count)))
+                    .motion(Motion.snappy, value: draft.botIds.count)
+            }
+        } footer: {
+            if draft.isTeam {
+                Text("Swipe or touch and hold a bot to make it the Lead.")
             }
         }
     }
@@ -159,12 +243,14 @@ private struct TeamEditorForm: View {
                     Text(t.label).tag(t)
                 }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.inline)
             .labelsHidden()
         } header: {
             Text("Who answers when you write to the team")
         } footer: {
             Text(draft.talk.hint)
+                .contentTransition(.opacity)
+                .motion(Motion.fade, value: draft.talk)
         }
     }
 
@@ -172,6 +258,7 @@ private struct TeamEditorForm: View {
         Section {
             TextField("Team goal", text: $draft.goal, axis: .vertical)
                 .lineLimit(3...10)
+                .focused($focus, equals: .goal)
         } header: {
             Text("Team goal")
         } footer: {
@@ -186,11 +273,17 @@ private struct TeamEditorForm: View {
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .repo)
+                .submitLabel(draft.repo.isEmpty ? .done : .next)
+                .onSubmit { if !draft.repo.isEmpty { focus = .branch } }
+                .accessibilityLabel("Repository URL")
             if !draft.repo.isEmpty {
                 TeamField("Branch") {
                     TextField("main", text: $draft.branch)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($focus, equals: .branch)
+                        .submitLabel(.done)
                 }
             }
         } header: {
@@ -200,64 +293,44 @@ private struct TeamEditorForm: View {
         }
     }
 
+    /// Turning YOLO on asks first, as the chat menu does; turning it off doesn't.
+    private var yolo: Binding<Bool> {
+        Binding(get: { draft.yolo }, set: { on in
+            if on { askingYolo = true } else { withMotion(Motion.snappy) { draft.yolo = false } }
+        })
+    }
+
     private var yoloSection: some View {
         Section {
-            Toggle(isOn: $draft.yolo) {
+            Toggle(isOn: yolo) {
                 Label {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         Text("YOLO mode").bold()
-                        Text("The bots here act without asking you first: they run commands, change files and use connected services with no approval step, and they don't stop to ask you questions. Use it when you'd rather look at the result than answer prompts.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Text("Still in force: your block and ask-first rules, tools you turned off, bots with no machine access, the spend caps and Stop everything. You can turn it off at any moment, and it stops applying at the bots' very next step.")
+                        Text("Bots act without asking you first.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: "flame")
+                    Image(systemName: draft.yolo ? "flame.fill" : "flame")
                         .foregroundStyle(Color.ember)
+                        .contentTransition(.symbolEffect(.replace))
                 }
             }
             .tint(Color.ember)
-            .listRowBackground(draft.yolo ? Color.ember.opacity(0.12) : nil)
+            .listRowBackground(draft.yolo ? Color.emberSoft : nil)
+        } footer: {
+            Text("They run commands, change files and use connected services with no approval step. Still in force: your block and ask-first rules, tools you turned off, the spend caps and Stop everything.")
         }
     }
 
     private var wakeSection: some View {
         Section {
             Toggle(isOn: $draft.wake) {
-                Label {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Wake the bot when its background work ends").bold()
-                        Text("The bot that started a background task gets a turn when it finishes, to tell you the result and carry on. Each wake is one more reply from that bot. With this off, the result still lands in the chat and the bot sees it the next time you write.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "bell.badge")
-                }
+                Label("Wake the bot when its background work ends", systemImage: "bell.badge")
             }
-        }
-    }
-
-    private var saveSection: some View {
-        Section {
-            Button {
-                save()
-            } label: {
-                HStack {
-                    Spacer()
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Text(saveTitle).bold()
-                    }
-                    Spacer()
-                }
-            }
-            .disabled(saving || draft.botIds.isEmpty)
+            .tint(Color.ember)
+        } footer: {
+            Text("It gets a turn to tell you the result and carry on; each wake is one more reply. Off, the result still lands in the chat.")
         }
     }
 
@@ -265,6 +338,8 @@ private struct TeamEditorForm: View {
 
     /// PUT /chats/:id, then the chat: a new one opens, settings go back to it.
     private func save() {
+        guard canSave else { return }
+        focus = nil
         saving = true
         Task {
             await app.perform {
@@ -273,6 +348,7 @@ private struct TeamEditorForm: View {
                 if draft.isNew {
                     app.openChat(id)
                 } else {
+                    app.show("Saved", kind: .success)
                     app.teamsShow(.chat(id))
                 }
             }
@@ -281,51 +357,74 @@ private struct TeamEditorForm: View {
     }
 }
 
-/// One bot you can put on the team: a switch, its avatar, name and role, the Lead pill and a way to edit it.
+/// One bot you can put on the team: the whole row picks it (or leaves it out). The Lead shows a pill; making a
+/// bot the Lead and editing it are in the swipe actions and the context menu.
 private struct TeamEditorBotRow: View {
-    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduce
     let bot: Bot
     @Binding var draft: TeamDraft
+    let onEdit: () -> Void
+
+    private var included: Bool { draft.includes(bot.id) }
+    private var isLead: Bool { draft.isTeam && draft.lead == bot.id }
+    private var canLead: Bool { draft.isTeam && included && !isLead }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Avatar(bot: bot, size: .sm)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(bot.name).font(.body.weight(.medium))
-                if !bot.role.isEmpty {
-                    Text(bot.role).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Button {
+            withMotion(Motion.smooth) { draft.toggle(bot.id) }
+        } label: {
+            HStack(spacing: Space.m) {
+                Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(included ? Color.emberFill : Color(.tertiaryLabel))
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
+                Avatar(bot: bot, size: .sm)
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(bot.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    if !bot.role.isEmpty {
+                        Text(bot.role).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                Spacer(minLength: Space.s)
+                if isLead {
+                    Pill("Lead", icon: "crown.fill", tone: .ember)
+                        .transition(.pop(reduce: reduce))
                 }
             }
-            Spacer(minLength: 6)
-            if draft.isTeam && draft.includes(bot.id) {
-                leadButton
+            .padding(.vertical, Space.xxs)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: included)
+        .sensoryFeedback(.selection, trigger: isLead) { _, now in now }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(isLead ? "\(bot.name), Lead" : bot.name)
+        .accessibilityValue(included ? "On the team" : "Not on the team")
+        .accessibilityAddTraits(included ? .isSelected : [])
+        .accessibilityHint(included ? "Leaves it out" : "Puts it on the team")
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if canLead {
+                Button { makeLead() } label: { Label("Make lead", systemImage: "crown.fill") }
+                    .tint(Color.emberFill)
             }
-            Button {
-                app.go(.bot(bot.id))
-            } label: {
-                Image(systemName: "pencil")
+        }
+        .swipeActions(edge: .trailing) {
+            Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
+        }
+        .contextMenu {
+            if canLead {
+                Button { makeLead() } label: { Label("Make lead", systemImage: "crown") }
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Edit \(bot.name)")
-            Toggle("Include \(bot.name)", isOn: included)
-                .labelsHidden()
-                .tint(Color.ember)
+            Button(action: onEdit) { Label("Edit bot", systemImage: "pencil") }
+        }
+        .accessibilityActions {
+            if canLead { Button("Make lead") { makeLead() } }
+            Button("Edit bot", action: onEdit)
         }
     }
 
-    private var included: Binding<Bool> {
-        Binding(get: { draft.includes(bot.id) }, set: { draft.set(bot.id, included: $0) })
-    }
-
-    private var isLead: Bool { draft.lead == bot.id }
-
-    private var leadButton: some View {
-        Button {
-            draft.leadId = bot.id
-        } label: {
-            Pill(isLead ? "Lead" : "Make lead", icon: "crown", tone: isLead ? .ember : .neutral)
-        }
-        .buttonStyle(.borderless)
-        .accessibilityAddTraits(isLead ? .isSelected : [])
+    private func makeLead() {
+        withMotion(Motion.snappy) { draft.leadId = bot.id }
     }
 }

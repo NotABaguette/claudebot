@@ -7,6 +7,7 @@ struct AutomationHeartbeatSection: View {
     let remote: Remote<Heartbeat>
     let onChecklist: () -> Void
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var type
     @State private var saving = false
 
     var body: some View {
@@ -14,34 +15,68 @@ struct AutomationHeartbeatSection: View {
             if let h = remote.value {
                 card(h)
             } else if let error = remote.error {
-                AutomationNote(text: error, tint: .bad)
+                InlineErrorRow(message: error) { await remote.retry() }
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                skeleton
             }
         } header: {
-            AutomationSectionHeader(title: "Heartbeat", icon: "waveform.path.ecg")
+            Text("Heartbeat")
+        } footer: {
+            Text("The team checks in on its own, works through its checklist, and stays quiet when nothing needs doing.")
         }
     }
 
     @ViewBuilder
     private func card(_ h: Heartbeat) -> some View {
-        AutomationNote(text: "The team checks in on its own, works through its checklist, and stays quiet when nothing needs doing.")
-        Picker("Heartbeat", selection: everyBinding(h)) {
-            ForEach(HeartbeatEvery.allCases) { every in
-                Text(every.short).tag(every)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .disabled(saving)
+        every(h)
         if h.every != .off {
             Toggle("Only 8:00–22:00", isOn: daytimeBinding(h))
+                .tint(Color.ember)
                 .disabled(saving)
+                .transition(.opacity)
         }
-        Button("Edit checklist", action: onChecklist)
+        Button(action: onChecklist) {
+            Label("Edit checklist", systemImage: "checklist")
+        }
+        .tint(Color.emberText)
         if h.every != .off && !h.statusLine().isEmpty {
             AutomationNote(text: h.statusLine())
+                .contentTransition(.opacity)
+                .transition(.opacity)
         }
+    }
+
+    /// Segmented with short labels; a menu with the long ones at accessibility sizes, where the segments truncate.
+    @ViewBuilder
+    private func every(_ h: Heartbeat) -> some View {
+        if type.isAccessibilitySize {
+            Picker("Check in", selection: everyBinding(h)) {
+                ForEach(HeartbeatEvery.allCases) { every in
+                    Text(every.label).tag(every)
+                }
+            }
+            .pickerStyle(.menu)
+            .disabled(saving)
+        } else {
+            Picker("Check in", selection: everyBinding(h)) {
+                ForEach(HeartbeatEvery.allCases) { every in
+                    Text(every.short).tag(every)
+                        .accessibilityLabel(every.label)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(saving)
+        }
+    }
+
+    private var skeleton: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Capsule().frame(height: 32)
+            Text("Only 8:00–22:00")
+        }
+        .padding(.vertical, Space.xxs)
+        .skeleton()
     }
 
     private func everyBinding(_ h: Heartbeat) -> Binding<HeartbeatEvery> {
@@ -65,16 +100,17 @@ struct AutomationHeartbeatSection: View {
     /// old settings back if it fails.
     private func save(_ request: Heartbeat, shown: Heartbeat) {
         let before = remote.value
-        remote.value = shown
+        withMotion(Motion.smooth) { remote.value = shown }
         saving = true
         Task {
             let ok = await app.perform {
-                remote.value = try await app.api.setHeartbeat(chatId: chatId, request)
+                let saved = try await app.api.setHeartbeat(chatId: chatId, request)
+                withMotion(Motion.smooth) { remote.value = saved }
             }
             if ok {
                 app.touch(.automations)
             } else {
-                remote.value = before
+                withMotion(Motion.smooth) { remote.value = before }
             }
             saving = false
         }
@@ -87,29 +123,40 @@ struct HeartbeatChecklistSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var original = ""
     @State private var loaded = false
     @State private var loadError: String?
+    @State private var retrying = false
     @State private var saving = false
     @State private var error: String?
+    @State private var discarding = false
+
+    private var dirty: Bool { loaded && text != original }
 
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("HEARTBEAT.md")
+                .navigationTitle("Heartbeat checklist")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        Button("Cancel") { if dirty { discarding = true } else { dismiss() } }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if saving {
                             ProgressView()
                         } else {
-                            Button("Save") { save() }.disabled(!loaded)
+                            Button("Save") { save() }.disabled(!dirty)
                         }
                     }
                 }
+                .confirmDestructive("Discard your changes?", isPresented: $discarding, actionLabel: "Discard changes") {
+                    dismiss()
+                }
         }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(dirty)
         .task { await load() }
     }
 
@@ -118,29 +165,56 @@ struct HeartbeatChecklistSheet: View {
         if loaded {
             VStack(alignment: .leading, spacing: 0) {
                 if let error {
-                    Text(error)
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(Color.bad)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, Space.s)
+                        .transition(.opacity)
                 }
                 TextEditor(text: $text)
                     .font(.system(.footnote, design: .monospaced))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Space.m)
+                    .scrollDismissesKeyboard(.interactively)
+                    .accessibilityLabel("Checklist")
+                Text("Saved as HEARTBEAT.md. Every check-in reads it.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, Space.l)
+                    .padding(.vertical, Space.s)
             }
+            .transition(.opacity)
         } else if let loadError {
-            ContentUnavailableView("Couldn't load this", systemImage: "exclamationmark.triangle", description: Text(loadError))
+            LoadErrorView(message: loadError, retrying: retrying) {
+                retrying = true
+                await load()
+                retrying = false
+            }
         } else {
-            ProgressView()
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("# Every check-in")
+                Text("- Look at what changed since the last check-in")
+                Text("- Anything waiting on you?")
+                Text("- Anything overdue?")
+            }
+            .font(.system(.footnote, design: .monospaced))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(Space.l)
+            .skeleton()
         }
     }
 
     private func load() async {
         do {
-            text = try await app.api.heartbeatChecklist(chatId: chatId)
-            loaded = true
+            let t = try await app.api.heartbeatChecklist(chatId: chatId)
+            withMotion(Motion.fade) {
+                text = t
+                original = t
+                loadError = nil
+                loaded = true
+            }
         } catch {
             loadError = app.message(error)
             app.fail(error, quiet: true)
@@ -157,7 +231,7 @@ struct HeartbeatChecklistSheet: View {
                 app.show("Saved", kind: .success)
                 dismiss()
             } catch {
-                self.error = app.message(error)
+                withMotion(Motion.smooth) { self.error = app.message(error) }
                 app.fail(error, quiet: true)
             }
             saving = false

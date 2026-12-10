@@ -5,7 +5,6 @@ import ForgeCore
 struct AutomationTriggersSection: View {
     let chatId: String
     let remote: Remote<[TriggerRow]>
-    let onAdd: () -> Void
     let onSecret: (TriggerSecret) -> Void
 
     /// GET /triggers lists every chat's: this chat's only.
@@ -15,84 +14,128 @@ struct AutomationTriggersSection: View {
         Section {
             if let list = mine {
                 if list.isEmpty {
-                    AutomationNote(text: "A trigger is a web address that starts a run when something calls it: GitHub, a form, a script.")
+                    AutomationNote(text: "A trigger is a web address that starts a run when something calls it: GitHub, a form, a script. Tap + to make one.")
                 } else {
                     ForEach(list) { trigger in
                         TriggerItemRow(trigger: trigger, onSecret: onSecret)
                     }
                 }
             } else if let error = remote.error {
-                AutomationNote(text: error, tint: .bad)
+                InlineErrorRow(message: error) { await remote.retry() }
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                AutomationSkeletonRow()
             }
         } header: {
-            AutomationSectionHeader(title: "Triggers", icon: "link", onAdd: onAdd)
+            Text("Triggers")
+        } footer: {
+            if let list = mine, !list.isEmpty {
+                Text("Tap one to copy its address. Touch and hold for more.")
+            }
         }
     }
 }
 
-/// One trigger: its name, address and activity, and Test / Pause / New secret / Delete.
+/// One trigger: its name, address and activity. Tapping it copies the address; Test, Pause, New secret and Delete
+/// are in the context menu, Test and Delete also as swipes.
 private struct TriggerItemRow: View {
     let trigger: TriggerRow
     let onSecret: (TriggerSecret) -> Void
     @Environment(AppModel.self) private var app
+    @State private var deleting = false
+    @State private var rotating = false
+    @State private var deleted = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(trigger.name).font(.body.weight(.medium))
-                if !trigger.isEnabled { Pill("Paused") }
-            }
-            Text(trigger.url)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .contextMenu {
-                    Button {
-                        Clipboard.copy(trigger.url, app)
-                    } label: {
-                        Label("Copy URL", systemImage: "doc.on.doc")
-                    }
+        Button {
+            Clipboard.copy(trigger.url, app)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: 6) {
+                    Text(trigger.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    if !trigger.isEnabled { Pill("Paused", icon: "pause.fill") }
                 }
-            AutomationNote(text: trigger.activityLine)
-            actions
+                Text(trigger.url)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                AutomationNote(text: trigger.activityLine)
+            }
+            .padding(.vertical, Space.xxs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 2)
+        .buttonStyle(.plain)
+        .accessibilityHint("Copies its address")
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button { test() } label: { Label("Test", systemImage: "bolt.fill") }
+                .tint(Color.emberFill)
+        }
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { deleting = true } label: { Label("Delete", systemImage: "trash") }
+        }
+        .contextMenu {
+            Button { Clipboard.copy(trigger.url, app) } label: { Label("Copy URL", systemImage: "doc.on.doc") }
+            Button { test() } label: { Label("Send a test event", systemImage: "bolt.fill") }
+            Button { setEnabled(!trigger.isEnabled) } label: {
+                Label(trigger.isEnabled ? "Pause" : "Resume", systemImage: trigger.isEnabled ? "pause.circle" : "play.circle")
+            }
+            Button { rotating = true } label: { Label("New secret", systemImage: "arrow.clockwise") }
+            Button(role: .destructive) { deleting = true } label: { Label("Delete", systemImage: "trash") }
+        }
+        .accessibilityActions {
+            Button("Send a test event") { test() }
+            Button(trigger.isEnabled ? "Pause" : "Resume") { setEnabled(!trigger.isEnabled) }
+            Button("New secret") { rotating = true }
+            Button("Delete") { deleting = true }
+        }
+        .alert("Make a new secret?", isPresented: $rotating) {
+            Button("New secret") { rotate() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The old one stops working.")
+        }
+        .confirmDestructive("Delete \"\(trigger.name)\"?", isPresented: $deleting, actionLabel: "Delete trigger",
+                            message: "Its address stops working.") { delete() }
+        .sensoryFeedback(.destructive, trigger: deleted)
     }
 
-    private var actions: some View {
-        HStack(spacing: 8) {
-            ActButton(action: {
+    private func test() {
+        Task {
+            await app.perform {
                 try await app.api.testTrigger(id: trigger.id)
                 app.show("Test event sent", kind: .success)
-            }) {
-                Label("Test", systemImage: "bolt.fill")
             }
-            ActButton(action: {
-                try await app.api.setTrigger(id: trigger.id, enabled: !trigger.isEnabled)
+        }
+    }
+
+    private func setEnabled(_ on: Bool) {
+        Task {
+            await app.perform {
+                try await app.api.setTrigger(id: trigger.id, enabled: on)
                 app.touch(.automations)
-            }) {
-                Image(systemName: trigger.isEnabled ? "pause" : "play")
+                app.show(on ? "Resumed" : "Paused", kind: .success)
             }
-            .accessibilityLabel(trigger.isEnabled ? "Pause" : "Resume")
-            ActButton(confirm: "Make a new secret? The old one stops working.", confirmLabel: "New secret", action: {
+        }
+    }
+
+    private func rotate() {
+        Task {
+            await app.perform {
                 let secret = try await app.api.rotateTrigger(id: trigger.id)
                 onSecret(TriggerSecret(url: trigger.url, secret: secret))
-            }) {
-                Image(systemName: "arrow.clockwise")
             }
-            .accessibilityLabel("New secret")
-            ActButton(role: .destructive, confirm: "Delete \"\(trigger.name)\"?", confirmLabel: "Delete", action: {
+        }
+    }
+
+    private func delete() {
+        Task {
+            let ok = await app.perform {
                 try await app.api.deleteTrigger(id: trigger.id)
                 app.touch(.automations)
-            }) {
-                Image(systemName: "trash")
             }
-            .accessibilityLabel("Delete")
+            if ok { deleted += 1 }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
     }
 }
 
@@ -101,6 +144,7 @@ struct NewTriggerSheet: View {
     let chatId: String
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var name = ""
     @State private var kind = "generic"
     @State private var prompt = ""
@@ -108,23 +152,37 @@ struct NewTriggerSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var created: TriggerSecret?
+    @State private var discarding = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case name, prompt, events }
+
+    private var dirty: Bool { !name.isEmpty || !prompt.isEmpty || !events.isEmpty }
 
     var body: some View {
-        if let created {
-            TriggerSecretSheet(secret: created)
-        } else {
-            form
+        Group {
+            if let created {
+                TriggerSecretSheet(secret: created)
+                    .transition(.swap(reduce: reduce))
+            } else {
+                form
+                    .transition(.swap(reduce: reduce))
+            }
         }
+        .motion(Motion.smooth, value: created != nil)
     }
 
     private var form: some View {
         NavigationStack {
             Form {
                 Section("Name") {
-                    TextField("", text: $name)
+                    TextField("New pull requests", text: $name)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .prompt }
                 }
                 Section {
-                    Picker("Kind", selection: $kind) {
+                    Picker("Kind", selection: $kind.animation(Motion.smooth)) {
                         Text("Any service").tag("generic")
                         Text("GitHub").tag("github")
                     }
@@ -134,23 +192,35 @@ struct NewTriggerSheet: View {
                 Section("What should the team do when it fires?") {
                     TextField("Review the new pull request and comment on risks.", text: $prompt, axis: .vertical)
                         .lineLimit(4...12)
+                        .focused($focus, equals: .prompt)
                 }
                 if kind == "github" {
-                    Section("Events (comma separated, empty for all)") {
+                    Section {
                         TextField("pull_request, issues", text: $events)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
+                            .focused($focus, equals: .events)
+                            .submitLabel(.done)
+                    } header: {
+                        Text("Events")
+                    } footer: {
+                        Text("Comma separated; leave it empty for all.")
                     }
                 }
                 if let error {
-                    Section { Text(error).foregroundStyle(Color.bad) }
+                    Section {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(Color.bad)
+                    }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("New trigger")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if dirty { discarding = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy {
@@ -160,7 +230,10 @@ struct NewTriggerSheet: View {
                     }
                 }
             }
+            .confirmDestructive("Discard this trigger?", isPresented: $discarding, actionLabel: "Discard") { dismiss() }
+            .onAppear { focus = .name }
         }
+        .interactiveDismissDisabled(dirty)
     }
 
     private var canCreate: Bool { !name.trimmed.isEmpty && !prompt.trimmed.isEmpty }
@@ -168,6 +241,7 @@ struct NewTriggerSheet: View {
     private func create() {
         let trigger = NewTrigger(chatId: chatId, name: name.trimmed, kind: kind, prompt: prompt.trimmed,
                                  events: kind == "github" ? NewTrigger.parseEvents(events) : nil)
+        focus = nil
         busy = true
         error = nil
         Task {
@@ -176,7 +250,7 @@ struct NewTriggerSheet: View {
                 app.touch(.automations)
                 created = TriggerSecret(url: made.trigger.url, secret: made.secret)
             } catch {
-                self.error = app.message(error)
+                withMotion(Motion.smooth) { self.error = app.message(error) }
                 app.fail(error, quiet: true)
             }
             busy = false
@@ -195,21 +269,22 @@ struct TriggerSecretSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("The secret is shown once. Send it as the `X-Forge-Key` header, or use it as the GitHub webhook secret.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Section("URL") {
                     Text(secret.url)
                         .font(.callout.monospaced())
                         .textSelection(.enabled)
                     copyButton("Copy URL", value: secret.url, key: "url")
+                } header: {
+                    Text("URL")
                 }
-                Section("Secret") {
+                Section {
                     Text(secret.secret)
                         .font(.callout.monospaced())
                         .textSelection(.enabled)
                     copyButton("Copy secret", value: secret.secret, key: "secret")
+                } header: {
+                    Text("Secret")
+                } footer: {
+                    Text("Shown only once. Send it as the X-Forge-Key header, or use it as the GitHub webhook secret.")
                 }
             }
             .navigationTitle("Copy this now")
@@ -220,16 +295,25 @@ struct TriggerSecretSheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
     }
 
-    /// Copies, and says so on the button (a toast would be hidden under the sheet).
+    /// Copies (the toast and its haptic confirm it), and says so on the button for a moment.
     private func copyButton(_ title: String, value: String, key: String) -> some View {
-        Button {
+        let done = copied == key
+        return Button {
             Clipboard.copy(value, app)
-            copied = key
+            withMotion(Motion.snappy) { copied = key }
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                if copied == key { withMotion(Motion.snappy) { copied = nil } }
+            }
         } label: {
-            Label(copied == key ? "Copied" : title, systemImage: copied == key ? "checkmark" : "doc.on.doc")
+            Label(done ? "Copied" : title, systemImage: done ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
         }
+        .tint(done ? Color.ok : Color.emberText)
     }
 }
