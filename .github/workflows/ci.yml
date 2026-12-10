@@ -112,6 +112,7 @@ jobs:
             -project Forge.xcodeproj -scheme Forge -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Forge.xcarchive" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee build.log | grep -E "error:|ARCHIVE" || true
           grep -q "ARCHIVE SUCCEEDED" build.log
       - name: Package Forge.ipa
