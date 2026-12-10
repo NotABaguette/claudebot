@@ -2,52 +2,94 @@ import SwiftUI
 import ForgeCore
 
 // Settings → Connections (the web app's Connections.tsx): MCP servers the bots can use, at a URL or on a team's
-// machine. Each connection is its own group: status, tools (each Allow / Ask / Off), where bots can use it, and
-// sign in / restart / refresh, turn off and remove.
+// machine. The page lists them (swipe to turn off or remove); each pushes its own page with its status, tools (each
+// Allow / Ask / Off), where bots can use it, and sign in / restart / refresh, turn off and remove.
 
-struct ConnectionsSection: View {
+struct ConnectionsPage: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     let data: SettingsData
+    @State private var removing: Connection?
 
     var body: some View {
-        Section {
-            Text(verbatim: "MCP servers your bots can use, in chat and in background runs: a service at a URL, or a server that runs on a team's machine. Keys and sign-ins stay on your server; each call is logged. Tools that only read run on their own; the rest ask you first until you say otherwise.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        List {
             if let signIn = data.signIn {
-                signInBanner(signIn)
-            }
-            if let list = data.connections.value {
-                if list.isEmpty {
-                    Text(verbatim: "Nothing connected yet. Add a server by its URL (for example https://mcp.example.com/mcp).")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                Section {
+                    signInBanner(signIn)
                 }
-            } else {
-                SettingsLoadingRow(error: data.connections.error)
+                .transition(.opacity)
             }
-        } header: {
-            HStack {
-                Label("Connections", systemImage: "powerplug")
-                Spacer()
-                Button {
-                    data.sheet = .addConnection
-                } label: {
-                    Label("Add", systemImage: "plus")
+            Section {
+                if let list = data.connections.value {
+                    if list.isEmpty {
+                        Button { data.sheet = .addConnection } label: {
+                            Label("Connect your first server", systemImage: "plus.circle.fill")
+                        }
+                        .tint(Color.emberText)
+                    }
+                    ForEach(list) { c in
+                        row(c)
+                    }
+                } else {
+                    ConnectionHeadline(connection: nil, chatTitle: nil).skeleton()
+                    SettingsPending(remote: data.connections, sample: "github")
                 }
+            } footer: {
+                Text("MCP servers your bots can use, in chat and in background runs. Keys and sign-ins stay on your server; tools that only read run on their own, the rest ask you first.")
             }
         }
-        ForEach(data.connections.value ?? []) { c in
-            ConnectionCard(connection: c, data: data)
+        .navigationTitle("Connections")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { data.sheet = .addConnection } label: { Label("Connect a server", systemImage: "plus") }
+            }
+        }
+        .refreshable { await data.loadConnections(app) }
+        .motion(Motion.smooth, value: data.signIn)
+        .settingsSheets(data)
+        .confirmDestructive(item: $removing, title: { "Remove \($0.name)?" }, actionLabel: "Remove",
+                            message: { _ in "Its key or sign-in is deleted, and bots can't use its tools any more." }) { c in
+            Task { await ConnectionActions.remove(c, data: data, app: app) }
+        }
+    }
+
+    private func row(_ c: Connection) -> some View {
+        NavigationLink {
+            ConnectionDetailPage(id: c.id, data: data)
+        } label: {
+            ConnectionHeadline(connection: c, chatTitle: app.chat(c.chatId)?.title)
+        }
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { removing = c } label: { Label("Remove", systemImage: "trash") }
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                Task { await ConnectionActions.toggle(c, data: data, app: app) }
+            } label: {
+                Label(c.toggleLabel, systemImage: c.enabled ? "pause.circle" : "play.circle")
+            }
+            .tint(c.enabled ? .gray : Color.ok)
+        }
+        .contextMenu {
+            Button {
+                Task { await ConnectionActions.toggle(c, data: data, app: app) }
+            } label: {
+                Label(c.toggleLabel, systemImage: c.enabled ? "pause.circle" : "play.circle")
+            }
+            Button(role: .destructive) { removing = c } label: { Label("Remove", systemImage: "trash") }
         }
     }
 
     /// Shown after adding or refreshing a connection that needs you to sign in; it goes away after the tap.
     private func signInBanner(_ s: ConnectionSignIn) -> some View {
-        HStack(spacing: 10) {
-            Text(verbatim: "Sign in to \(s.name) to finish connecting.")
-                .font(.subheadline)
-            Spacer(minLength: 6)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Label {
+                Text(verbatim: "Sign in to \(s.name) to finish connecting.")
+            } icon: {
+                Image(systemName: "person.badge.key.fill").foregroundStyle(Color.emberText)
+            }
+            .font(.subheadline.weight(.semibold))
             Button {
                 openURL(s.url)
                 Task {
@@ -55,137 +97,185 @@ struct ConnectionsSection: View {
                     if data.signIn == s { data.signIn = nil }
                 }
             } label: {
-                Label("Sign in", systemImage: "arrow.up.right.square")
+                Label("Sign in", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity)
             }
             .emberProminent()
-            .controlSize(.small)
+            .controlSize(.large)
         }
-        .listRowBackground(Color.ember.opacity(0.1))
+        .padding(.vertical, Space.xs)
+        .listRowBackground(Color.emberSoft)
     }
 }
 
-/// One connection, as its own group of rows.
-struct ConnectionCard: View {
-    @Environment(AppModel.self) private var app
-    let connection: Connection
-    let data: SettingsData
-    @State private var open = false
-
-    private var c: Connection { connection }
-
-    var body: some View {
-        Section {
-            summaryRow
-            if let error = c.errorLine {
-                Text(verbatim: error)
-                    .font(.footnote)
-                    .foregroundStyle(Color.bad)
-            }
-            if c.needsReview > 0 {
-                reviewRow
-            }
-            if open {
-                ForEach(c.tools) { tool in
-                    ConnectionToolRow(connection: c, tool: tool, data: data)
-                }
-                ConnectionScopePicker(connection: c, data: data)
-            }
-            actionsRow
+/// What a connection's swipes, context menu and page share.
+@MainActor
+enum ConnectionActions {
+    static func toggle(_ c: Connection, data: SettingsData, app: AppModel) async {
+        let ok = await app.perform {
+            try await app.api.setConnection(id: c.id, enabled: !c.enabled)
         }
+        if ok { app.show(c.enabled ? "Turned off" : "Turned on", kind: .success) }
+        await data.loadConnections(app)
     }
 
-    private var summaryRow: some View {
-        Button {
-            withAnimation { open.toggle() }
-        } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: open ? "chevron.down" : "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 14)
-                    .padding(.top, 4)
-                ConnectionHeadline(connection: c, chatTitle: app.chat(c.chatId)?.title)
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
+    static func remove(_ c: Connection, data: SettingsData, app: AppModel) async {
+        let ok = await app.perform {
+            try await app.api.removeConnection(id: c.id)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text(verbatim: open ? "Hide tools" : "Show tools"))
-    }
-
-    private var reviewRow: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text(verbatim: c.reviewText).font(.footnote)
-            Spacer(minLength: 6)
-            ActButton("Approve") {
-                try await app.api.approveConnectionTools(id: c.id)
-                await data.loadConnections(app)
-            }
-            .buttonStyle(.borderless)
-        }
-        .listRowBackground(Color.warn.opacity(0.12))
-    }
-
-    private var actionsRow: some View {
-        HStack(spacing: 18) {
-            ActButton {
-                try await reconnect()
-            } label: {
-                Label(c.refreshLabel, systemImage: "arrow.clockwise")
-            }
-            ActButton(c.toggleLabel) {
-                try await app.api.setConnection(id: c.id, enabled: !c.enabled)
-                await data.loadConnections(app)
-            }
-            Spacer()
-            ActButton("Remove", role: .destructive, confirm: c.removeQuestion, confirmLabel: "Remove") {
-                try await app.api.removeConnection(id: c.id)
-                await data.loadConnections(app)
-            }
-        }
-        .font(.subheadline)
-        .buttonStyle(.borderless)
-    }
-
-    private func reconnect() async throws {
-        let r = try await app.api.refreshConnection(id: c.id)
-        if let u = r.authorizeUrl, let url = URL(string: u) {
-            data.signIn = ConnectionSignIn(name: c.name, url: url)
-        } else {
-            app.show(r.toast)
+        if ok {
+            withMotion(Motion.smooth) { data.connections.value?.removeAll { $0.id == c.id } }
+            app.show("Removed \(c.name)", kind: .success)
         }
         await data.loadConnections(app)
     }
 }
 
-/// Name, status, where it runs, and "3 tools · every chat · signed in".
+/// One connection's page: what it is, what needs your attention, its tools, where bots can use it, and actions.
+struct ConnectionDetailPage: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let id: String
+    let data: SettingsData
+    @State private var removing = false
+    @State private var removed = 0
+
+    private var connection: Connection? { data.connections.value?.first { $0.id == id } }
+
+    var body: some View {
+        Group {
+            if let c = connection {
+                form(c)
+            } else if data.connections.value != nil {
+                ContentUnavailableView("This connection is gone", systemImage: "powerplug",
+                                       description: Text("It was removed."))
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(connection?.name ?? "Connection")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await data.loadConnections(app) }
+        .sensoryFeedback(.destructive, trigger: removed)
+    }
+
+    private func form(_ c: Connection) -> some View {
+        Form {
+            Section {
+                ConnectionHeadline(connection: c, chatTitle: app.chat(c.chatId)?.title)
+                if let error = c.errorLine {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Color.bad)
+                }
+            }
+            if c.needsReview > 0 {
+                Section {
+                    Text(verbatim: c.reviewText).font(.subheadline)
+                    ActButton {
+                        try await app.api.approveConnectionTools(id: c.id)
+                        app.show("Approved", kind: .success)
+                        await data.loadConnections(app)
+                    } label: {
+                        Label("Approve the new tools", systemImage: "checkmark.seal.fill").frame(maxWidth: .infinity)
+                    }
+                    .emberProminent()
+                    .controlSize(.large)
+                }
+                .listRowBackground(Color.warnSoft)
+                .transition(.opacity)
+            }
+            if !c.tools.isEmpty {
+                Section {
+                    ForEach(c.tools) { tool in
+                        ConnectionToolRow(connection: c, tool: tool, data: data)
+                    }
+                } header: {
+                    Text(Connection.toolCount(c.tools.count))
+                } footer: {
+                    Text("Allow runs it on its own; Ask waits for your tap; Off hides it from the bots.")
+                }
+            }
+            Section {
+                ConnectionScopePicker(connection: c, data: data)
+            }
+            Section {
+                ActButton {
+                    try await reconnect(c)
+                } label: {
+                    Label(c.refreshLabel, systemImage: c.status == "needs_auth" ? "person.badge.key" : "arrow.clockwise")
+                }
+                .tint(Color.emberText)
+                ActButton {
+                    try await app.api.setConnection(id: c.id, enabled: !c.enabled)
+                    app.show(c.enabled ? "Turned off" : "Turned on", kind: .success)
+                    await data.loadConnections(app)
+                } label: {
+                    Label(c.toggleLabel, systemImage: c.enabled ? "pause.circle" : "play.circle")
+                }
+                .tint(Color.emberText)
+            }
+            Section {
+                Button(role: .destructive) { removing = true } label: {
+                    Label("Remove connection", systemImage: "trash")
+                }
+            }
+        }
+        .motion(Motion.smooth, value: c.needsReview)
+        .confirmDestructive("Remove \(c.name)?", isPresented: $removing, actionLabel: "Remove",
+                            message: "Its key or sign-in is deleted, and bots can't use its tools any more.") {
+            Task {
+                await ConnectionActions.remove(c, data: data, app: app)
+                removed += 1
+                dismiss()
+            }
+        }
+    }
+
+    private func reconnect(_ c: Connection) async throws {
+        let r = try await app.api.refreshConnection(id: c.id)
+        if let u = r.authorizeUrl, let url = URL(string: u) {
+            data.signIn = ConnectionSignIn(name: c.name, url: url)
+            dismiss()
+        } else {
+            app.show(r.toast, kind: .success)
+        }
+        await data.loadConnections(app)
+    }
+}
+
+/// Name, status, where it runs, and "3 tools · every chat · signed in". A nil connection is the loading skeleton.
 struct ConnectionHeadline: View {
-    let connection: Connection
+    let connection: Connection?
     let chatTitle: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(verbatim: connection.name).bold()
-                Pill(connection.statusLabel, tone: Tone(connection.statusTone))
-                if connection.fromSkill {
-                    Pill("from a skill")
+        VStack(alignment: .leading, spacing: Space.xs) {
+            FlowLayout(spacing: Space.s, lineSpacing: Space.xs) {
+                Text(verbatim: connection?.name ?? "github").font(.body.weight(.semibold))
+                Pill(connection?.statusLabel ?? "Connected", tone: connection.map { Tone($0.statusTone) } ?? .ok)
+                    .contentTransition(.opacity)
+                if connection?.fromSkill == true {
+                    Pill("From a skill")
                 }
             }
-            Text(verbatim: connection.location)
-                .font(.caption.monospaced())
+            Text(verbatim: connection?.location ?? "https://mcp.example.com/mcp")
+                .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
-            Text(verbatim: connection.summary(chatTitle: chatTitle))
-                .font(.caption)
+                .truncationMode(.middle)
+            Text(verbatim: connection?.summary(chatTitle: chatTitle) ?? "3 tools · every chat")
+                .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+        .padding(.vertical, Space.xxs)
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// One tool: its name, what it does, and Allow / Ask / Off.
 struct ConnectionToolRow: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
     let connection: Connection
     let tool: ConnectionTool
     let data: SettingsData
@@ -193,25 +283,37 @@ struct ConnectionToolRow: View {
     @State private var picked: ConnectionToolMode?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(verbatim: tool.name).font(.footnote.monospaced())
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Text(verbatim: tool.name).font(.footnote.monospaced().weight(.medium))
                 if !tool.approved {
-                    Pill("not approved", tone: .warn)
+                    Pill("Not approved", tone: .warn)
                 }
             }
-            Text(verbatim: tool.description.isEmpty ? "No description." : tool.description)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Picker("Mode", selection: mode) {
-                ForEach(ConnectionToolMode.allCases) { m in
-                    Text(m.label).tag(m)
-                }
+            if !tool.description.isEmpty {
+                Text(verbatim: tool.description)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            if typeSize.isAccessibilitySize {
+                picker.pickerStyle(.menu)
+            } else {
+                picker.pickerStyle(.segmented)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.xs)
+        .sensoryFeedback(.selection, trigger: picked) { _, new in new != nil }
+    }
+
+    /// Segmented, or a menu at accessibility sizes where three labels don't fit.
+    private var picker: some View {
+        Picker("Mode for \(tool.name)", selection: mode) {
+            ForEach(ConnectionToolMode.allCases) { m in
+                Text(m.label).tag(m)
+            }
+        }
+        .labelsHidden()
     }
 
     private var mode: Binding<ConnectionToolMode> {
@@ -281,6 +383,10 @@ struct AddConnectionForm: View {
     @State private var url = ""
     @State private var auth: ConnectionAuth = .oauth
     @State private var token = ""
+    @State private var discarding = false
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case name, command, url, token }
 
     /// The team whose machine starts a command: the one picked, or the first chat.
     private var teamId: String? { team ?? app.chats.first?.id }
@@ -293,11 +399,12 @@ struct AddConnectionForm: View {
         }
     }
 
+    private var dirty: Bool { !name.isEmpty || !command.isEmpty || !url.isEmpty || !token.isEmpty }
+
     var body: some View {
         NavigationStack {
             Form {
-                nameSection
-                Section("Where it runs") {
+                Section {
                     Picker("Where it runs", selection: $place) {
                         ForEach(ConnectionPlace.allCases) { p in
                             Text(p.label).tag(p)
@@ -305,25 +412,34 @@ struct AddConnectionForm: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
+                nameSection
                 if place == .stdio {
                     machineSections
                 } else {
                     remoteSections
                 }
             }
-            .navigationTitle("Connect an MCP server")
+            .navigationTitle("Connect a server")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
+            .motion(Motion.snappy, value: place)
+            .motion(Motion.snappy, value: auth)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if dirty { discarding = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    ActButton("Connect") { try await connect() }
+                    ActButton { try await connect() } label: { Text("Connect").bold() }
                         .disabled(!canConnect)
                 }
             }
+            .confirmDestructive("Discard this connection?", isPresented: $discarding, actionLabel: "Discard") { dismiss() }
         }
+        .interactiveDismissDisabled(dirty)
+        .onAppear { focus = .name }
     }
 
     private var nameSection: some View {
@@ -332,6 +448,9 @@ struct AddConnectionForm: View {
                 .font(.body.monospaced())
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .name)
+                .submitLabel(.next)
+                .onSubmit { focus = place == .stdio ? .command : .url }
                 .onChange(of: name) { _, v in
                     let clean = Connection.cleanName(v)
                     if clean != v { name = clean }
@@ -346,10 +465,11 @@ struct AddConnectionForm: View {
     @ViewBuilder
     private var machineSections: some View {
         Section {
-            TextField("npx -y @modelcontextprotocol/server-memory", text: $command)
+            TextField("npx -y @modelcontextprotocol/server-memory", text: $command, axis: .vertical)
                 .font(.body.monospaced())
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .command)
         } header: {
             Text("Command")
         } footer: {
@@ -374,6 +494,9 @@ struct AddConnectionForm: View {
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .url)
+                .submitLabel(auth == .bearer ? .next : .done)
+                .onSubmit { if auth == .bearer { focus = .token } }
         }
         Section("How it signs in") {
             Picker("How it signs in", selection: $auth) {
@@ -388,6 +511,8 @@ struct AddConnectionForm: View {
             Section {
                 SecureField("Key", text: $token)
                     .font(.body.monospaced())
+                    .focused($focus, equals: .token)
+                    .submitLabel(.done)
             } header: {
                 Text("Key")
             } footer: {
@@ -409,7 +534,7 @@ struct AddConnectionForm: View {
         case .remote:
             added = try await app.api.addConnection(name: name, url: url, auth: auth, token: token)
         }
-        if let toast = added.toast { app.show(toast) }
+        app.show(added.toast ?? "Connected \(added.connection.name)", kind: .success)
         if let u = added.authorizeUrl, let link = URL(string: u) {
             data.signIn = ConnectionSignIn(name: added.connection.name, url: link)
         }

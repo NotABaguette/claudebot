@@ -8,54 +8,80 @@ struct MemoryScreen: View {
     @Environment(AppModel.self) private var app
     @State private var overview = Remote<MemoryOverview>()
     @State private var open: MemoryOpenFile?
+    @State private var removing: MemoryOpenFile?
+    @State private var query = ""
+
+    private var fileCount: Int { overview.value?.scopes.reduce(0) { $0 + $1.files.count } ?? 0 }
 
     var body: some View {
         List {
             Section {
-                Text(lead)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 NavigationLink(value: Route.learning) {
                     Label("Learning", systemImage: "brain")
                 }
+            } footer: {
+                Text(lead)
             }
             scopes
         }
         .navigationTitle("Memory")
+        .modifier(SearchableWhen(enabled: fileCount > 10, query: $query, prompt: "Search memory files"))
         .task(id: app.stamp(.memory)) { await load() }
         .refreshable { await load() }
         .sheet(item: $open) { file in
             MemoryFileSheet(chatId: chatId, open: file)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .confirmDestructive(item: $removing, title: { "Remove \(MemoryFileInfo.name($0.path ?? ""))?" },
+                            actionLabel: "Remove", message: { _ in "You can bring it back from Learning." }) { file in
+            remove(file)
         }
     }
 
     private var lead: String {
-        let who = overview.value?.isTeam == true ? "this team" : "this bot"
-        return "What \(who) keeps between conversations. The bots read these files at the start of every reply and write to them as they work. You can read, correct or remove any of them; every change can be undone in Learning."
+        let who = overview.value?.isTeam == false ? "this bot" : "this team"
+        return "What \(who) keeps between conversations. The bots read these files at the start of every reply and write to them as they work; every change can be undone in Learning."
     }
 
     @ViewBuilder
     private var scopes: some View {
         if let value = overview.value {
             ForEach(value.scopes) { scope in
-                MemoryScopeSection(scope: scope) { path in
+                MemoryScopeSection(scope: scope, query: query) { path in
                     open = MemoryOpenFile(scope: scope, path: path)
+                } onRemove: { path in
+                    removing = MemoryOpenFile(scope: scope, path: path)
                 }
             }
         } else if let error = overview.error {
             Section {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.bad)
+                InlineErrorRow(message: error) { await overview.retry() }
             }
         } else {
-            Section {
-                ProgressView().frame(maxWidth: .infinity)
-            }
+            MemoryScopeSection(scope: MemoryScreen.sample, query: "", onOpen: { _ in }, onRemove: { _ in })
+                .skeleton()
         }
     }
 
+    private static let sample = MemoryScope(scope: "shared", title: "Shared by the team", about: "",
+                                            files: [MemoryFileInfo(path: "/charter.md", bytes: 1200),
+                                                    MemoryFileInfo(path: "/decisions.md", bytes: 3400),
+                                                    MemoryFileInfo(path: "/plan.md", bytes: 800)])
+
     private func load() async {
         await overview.load(app) { try await app.api.memory(chatId: chatId) }
+    }
+
+    private func remove(_ file: MemoryOpenFile) {
+        guard let path = file.path else { return }
+        Task {
+            let ok = await app.perform {
+                try await app.api.deleteMemoryFile(chatId: chatId, scope: file.scope, path: path)
+            }
+            if ok { app.show("Removed", kind: .success) }
+            app.touch(.memory)
+        }
     }
 }
 
@@ -66,58 +92,62 @@ private struct MemoryOpenFile: Identifiable {
     var id: String { scope.id + "|" + (path ?? "") }
 }
 
-/// One scope: its title, what it is, its files and "Add a file".
+/// One scope: its files (tap to read, swipe to remove), "Add a file", and what it is in the footer.
 private struct MemoryScopeSection: View {
     let scope: MemoryScope
+    let query: String
     /// A file's path, or nil for a new file.
     let onOpen: (String?) -> Void
+    let onRemove: (String) -> Void
     @Environment(AppModel.self) private var app
 
+    private var files: [MemoryFileInfo] {
+        let q = query.trimmed
+        return q.isEmpty ? scope.files : scope.files.filter { $0.name.localizedCaseInsensitiveContains(q) }
+    }
+
     var body: some View {
-        Section {
-            Text(scope.about)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if scope.files.isEmpty {
-                Text(scope.emptyText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                ForEach(scope.files) { file in
+        if query.trimmed.isEmpty || !files.isEmpty {
+            Section {
+                if scope.files.isEmpty {
+                    Text(scope.emptyText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(files) { file in
                     Button {
                         onOpen(file.path)
                     } label: {
                         MemoryFileRow(file: file, workingAgreement: scope.isWorkingAgreement(file))
                     }
-                    .buttonStyle(.plain)
+                    .tint(.primary)
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) { onRemove(file.path) } label: {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    }
+                    .contextMenu {
+                        Button { onOpen(file.path) } label: { Label("Open", systemImage: "doc.text") }
+                        Button(role: .destructive) { onRemove(file.path) } label: {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    }
+                }
+                if query.trimmed.isEmpty {
+                    Button {
+                        onOpen(nil)
+                    } label: {
+                        Label("Add a file", systemImage: "plus")
+                    }
+                    .tint(Color.emberText)
+                }
+            } header: {
+                Text(scope.title)
+            } footer: {
+                if !scope.about.isEmpty {
+                    Text(scope.about)
                 }
             }
-            Button {
-                onOpen(nil)
-            } label: {
-                Label("Add a file", systemImage: "plus")
-            }
-        } header: {
-            HStack(spacing: 6) {
-                icon
-                Text(scope.title)
-            }
-            .textCase(nil)
-        }
-    }
-
-    @ViewBuilder
-    private var icon: some View {
-        if scope.isShared {
-            Image(systemName: "person.3")
-        } else if scope.isUser {
-            Image(systemName: "person")
-        } else if let bot = app.bot(scope.botId) {
-            Avatar(bot: bot, size: .xs)
-        } else {
-            Image(systemName: "person.crop.square")
         }
     }
 }
@@ -127,23 +157,34 @@ private struct MemoryFileRow: View {
     let workingAgreement: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.m) {
             Image(systemName: file.isCharter ? "scroll" : "doc.text")
                 .foregroundStyle(.secondary)
                 .frame(width: 22)
-            Text(file.name)
-                .font(.subheadline.monospaced())
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if workingAgreement {
-                Pill("Working agreement", tone: .ember)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(file.name)
+                    .font(.subheadline.monospaced())
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                HStack(spacing: Space.s) {
+                    Text(file.sizeLabel)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if workingAgreement {
+                        Pill("Working agreement", tone: .ember)
+                    }
+                }
             }
-            Spacer(minLength: 8)
-            Text(file.sizeLabel)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Spacer(minLength: Space.s)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
+        .padding(.vertical, Space.xxs)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -158,6 +199,12 @@ private struct MemoryFileSheet: View {
     @State private var name = ""
     /// What you typed; nil until you change the contents.
     @State private var text: String?
+    @State private var removing = false
+    @State private var discarding = false
+    @State private var removed = 0
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case name, contents }
 
     init(chatId: String, open: MemoryOpenFile) {
         self.chatId = chatId
@@ -165,16 +212,26 @@ private struct MemoryFileSheet: View {
         _editing = State(initialValue: open.path == nil)
     }
 
+    private var dirty: Bool { text != nil || !name.isEmpty }
+
     var body: some View {
         NavigationStack {
             content
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { sheetToolbar }
+                .motion(Motion.smooth, value: editing)
+                .confirmDestructive("Discard your changes?", isPresented: $discarding, actionLabel: "Discard changes") {
+                    discard()
+                }
         }
         // what you typed isn't lost to a stray swipe
-        .interactiveDismissDisabled(text != nil || !name.isEmpty)
+        .interactiveDismissDisabled(dirty)
+        .sensoryFeedback(.destructive, trigger: removed)
         .task {
-            guard let path = open.path else { return }
+            guard let path = open.path else {
+                focus = .name
+                return
+            }
             await file.load(app) { try await app.api.memoryFile(chatId: chatId, scope: open.scope, path: path) }
         }
     }
@@ -189,11 +246,11 @@ private struct MemoryFileSheet: View {
         if open.path == nil {
             editor
         } else {
-            RemoteContent(file) { loaded in
+            RemoteContent(file, placeholder: { reader("# A memory file\n\nWhat the bots keep, a few lines long.\n\n- One thing\n- Another") }) { _ in
                 if editing {
-                    editor
+                    editor.transition(.opacity)
                 } else {
-                    reader(loaded.content)
+                    reader(file.value?.content ?? "").transition(.opacity)
                 }
             }
         }
@@ -209,7 +266,7 @@ private struct MemoryFileSheet: View {
         }
         ToolbarItem(placement: .cancellationAction) {
             if editing {
-                Button("Cancel") { cancel() }
+                Button("Cancel") { if dirty { discarding = true } else { discard() } }
             } else {
                 Button("Close") { dismiss() }
             }
@@ -217,6 +274,7 @@ private struct MemoryFileSheet: View {
         ToolbarItem(placement: .confirmationAction) {
             if editing {
                 ActButton(action: save) { Text("Save").bold() }
+                    .disabled(open.path == nil ? name.trimmed.isEmpty : text == nil)
             }
         }
     }
@@ -226,25 +284,36 @@ private struct MemoryFileSheet: View {
     private func reader(_ markdown: String) -> some View {
         ScrollView {
             MarkdownText(text: markdown)
-                .padding()
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.m)
         }
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                ActButton(role: .destructive, confirm: "Remove \(MemoryFileInfo.name(open.path ?? ""))?\n\nYou can bring it back from Learning.", confirmLabel: "Remove", action: remove) {
+        .forgeBar(.bottom) {
+            HStack(spacing: Space.m) {
+                Button(role: .destructive) { removing = true } label: {
                     Label("Remove", systemImage: "trash")
                 }
-                Spacer()
+                .buttonStyle(.forgeDestructive)
+                Spacer(minLength: Space.s)
                 Button {
                     editing = true
+                    Task {
+                        // once the editor is on screen
+                        try? await Task.sleep(for: .milliseconds(350))
+                        focus = .contents
+                    }
                 } label: {
                     Label("Edit", systemImage: "pencil")
                 }
-                .emberProminent()
+                .buttonStyle(.forgePrimary)
             }
-            .buttonStyle(.bordered)
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(.bar)
+            .barPadding()
+            .disabled(file.value == nil)
+        }
+        .confirmDestructive("Remove \(MemoryFileInfo.name(open.path ?? ""))?", isPresented: $removing,
+                            actionLabel: "Remove", message: "You can bring it back from Learning.") {
+            Task { _ = await app.perform { try await remove() } }
         }
     }
 
@@ -265,6 +334,9 @@ private struct MemoryFileSheet: View {
                         .font(.body.monospaced())
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .contents }
                         .onChange(of: name) { _, value in
                             if value.count > 80 { name = String(value.prefix(80)) }
                         }
@@ -279,6 +351,7 @@ private struct MemoryFileSheet: View {
                     .font(.callout.monospaced())
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($focus, equals: .contents)
                     .frame(minHeight: 320)
             } header: {
                 Text("Contents")
@@ -286,12 +359,14 @@ private struct MemoryFileSheet: View {
                 Text("Plain text or Markdown. The bots read this as written.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
-    private func cancel() {
+    private func discard() {
         if open.path == nil {
             dismiss()
         } else {
+            focus = nil
             editing = false
             text = nil
         }
@@ -310,7 +385,9 @@ private struct MemoryFileSheet: View {
     private func remove() async throws {
         guard let path = open.path else { return }
         try await app.api.deleteMemoryFile(chatId: chatId, scope: open.scope, path: path)
+        removed += 1
         app.touch(.memory)
+        app.show("Removed", kind: .success)
         dismiss()
     }
 }
