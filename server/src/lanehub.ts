@@ -39,6 +39,8 @@ export interface PublicEntry {
   wake?: true;
   /** A wake with nothing to add: clients take the placeholder away. */
   silent?: true;
+  /** A finished background run's report, shown under its note. */
+  report?: string;
   steps?: PublicStep[];
   attachments?: PublicAttachment[];
 }
@@ -86,6 +88,7 @@ export function publicEntry(e: LaneEntry, seq?: number): PublicEntry {
   if (e.runId) out.runId = e.runId;
   if (e.wake) out.wake = true;
   if (e.silent) out.silent = true;
+  if (e.report) out.report = e.report;
   const steps = stepsOf(e);
   if (steps) out.steps = steps;
   if (e.attachments?.length) out.attachments = e.attachments.map(attachmentView);

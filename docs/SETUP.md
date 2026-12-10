@@ -627,7 +627,7 @@ You don't have to open **Background run** yourself. When you ask for something t
 
 **The bots know what became of their work.**
 
-- **When a run ends,** a note is added to the conversation itself, not only to your screen: how it ended (finished, failed, hit its budget, stopped), how long it took, what it cost, and the run's own report. Every bot on the team reads it, and it is still in the chat after a reload. A run is asked to open its report with `STATUS: done`, `partial` or `blocked`.
+- **When a run ends,** a note is added to the conversation itself, not only to your screen: how it ended (finished, failed, hit its budget, stopped), what it cost, and the run's own report (or the error it died with). You see the report under the note, every bot on the team reads it, and it is still in the chat after a reload. A run is asked to open its report with `STATUS: done`, `partial` or `blocked`.
 - **While a run is working,** each bot's turn starts with a line on what is running right now, its last step, and anything waiting for your approval.
 - **`background_tasks` tool.** A bot can list this chat's runs, read one run's status and steps, send it a message to steer it, or stop it. It is told not to poll: it will hear when the run ends.
 - **The wake.** The bot that started a run is given a turn when the run ends, so it can tell you what matters and carry on with the next step without you asking. If the report already says everything, it stays silent and nothing is posted.

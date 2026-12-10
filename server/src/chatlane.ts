@@ -54,6 +54,8 @@ export interface LaneEntry {
   at: string;
   /** More for the bots than the line people see (a finished run's report). Never sent to clients. */
   detail?: string;
+  /** A finished run's own report, as people see it under the note. */
+  report?: string;
   /** A turn the bot was given because a background run ended, not because someone wrote. */
   wake?: true;
   /** A wake the bot had nothing to add to: kept so its history stays whole, shown to nobody. */

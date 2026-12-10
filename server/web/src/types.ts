@@ -120,6 +120,8 @@ export interface Entry {
   wake?: boolean;
   /** A wake the bot had nothing to add to: not shown. */
   silent?: boolean;
+  /** A finished background run's report, shown under its note. */
+  report?: string;
 }
 
 export interface BotTag {

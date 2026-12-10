@@ -290,9 +290,13 @@ class ChatStore {
         }
         this.update(e.entry.id, (it) => ({ ...it, entry: { ...e.entry, steps: e.entry.steps }, bot: e.bot, live: false, status: undefined, steps: it.steps?.map((s) => ({ ...s, running: false })) }));
         return;
-      case "added":
-        this.set((s) => ({ items: this.upsert(s.items, { key: e.entry.id, entry: e.entry }) }));
+      case "added": {
+        const { runId, report } = e.entry;
+        const same = (text: string) => text.trim().slice(0, 300) === report?.trim().slice(0, 300);
+        // a run's report is in its end note; the copy that streamed in while the run was working would say it twice
+        this.set((s) => ({ items: this.upsert(runId && report ? s.items.filter((i) => !(i.system?.tone === "cloud" && i.system.runId === runId && same(i.entry.text))) : s.items, { key: e.entry.id, entry: e.entry }) }));
         return;
+      }
     }
   }
 

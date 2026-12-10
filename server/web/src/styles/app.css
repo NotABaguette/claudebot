@@ -496,3 +496,8 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
   .revise form { flex-wrap: wrap !important; }
   .revise form .btn { flex: 1; }
 }
+
+/* a background run that ended: its report stays in the chat */
+.run-ended { align-self: center; display: grid; gap: 8px; justify-items: center; width: min(100%, 640px); }
+.run-report { width: 100%; border: 1px solid var(--line); border-left: 2px solid var(--ember-line); border-radius: 12px; background: var(--raise); padding: 10px 16px; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.run-report.clipped { max-height: 190px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 60%, transparent); }

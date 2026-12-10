@@ -239,6 +239,33 @@ function RunLink({ runId, children = "Open run" }: { runId?: string; children?: 
   return runId ? <Link href={`/runs/${runId}`}>{children}</Link> : null;
 }
 
+/** A run's note already carries a cloud icon, so the cloud its text starts with (for Telegram) is left out. */
+const plain = (text: string) => text.replace(/^☁️\s*/, "");
+
+/** A background run that ended: the line saying how, and its report, which stays in the chat after a reload. */
+function RunEnded({ entry: e }: { entry: Entry }) {
+  const long = (e.report?.length ?? 0) > 900;
+  const [open, setOpen] = useState(!long);
+  return (
+    <div className="run-ended">
+      <div className="notice">
+        <Cloud />
+        <span>
+          {plain(e.text)} · <RunLink runId={e.runId!} />
+        </span>
+      </div>
+      <div className={`run-report${open ? "" : " clipped"}`}>
+        <Markdown text={e.report!} />
+      </div>
+      {long && (
+        <button className="btn ghost sm" onClick={() => setOpen(!open)}>
+          {open ? "Show less" : "Show the whole report"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: Item; bots: Map<string, Bot>; ctl?: RedoCtl }) {
   const e = item.entry;
   if (item.system) {
@@ -338,12 +365,13 @@ export function ItemView({ chatId, item, bots, ctl }: { chatId: string; item: It
       </div>
     );
   }
+  if (e.kind === "note" && e.runId && e.report) return <RunEnded entry={e} />;
   if (e.kind === "note" || e.kind === "goal") {
     return (
       <div className="notice">
         {e.kind === "goal" ? <Sparkles /> : e.runId ? <Cloud /> : <Info />}
         <span>
-          {e.text}
+          {e.runId ? plain(e.text) : e.text}
           {e.runId && (
             <>
               {" · "}
