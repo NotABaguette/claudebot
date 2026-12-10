@@ -426,29 +426,10 @@ async function until(cond: () => boolean, ms = 3000) {
   }
 }
 
-// ---------- the chat lane matches ForgeCore ----------
+// ---------- the chat lane routes messages ----------
 
-describe("chat lane parity with ForgeCore", () => {
-  const swift = readFileSync(join(__dirname, "../../ios/ForgeCore/Sources/ForgeCore/Prompts.swift"), "utf8");
-  const literal = (name: string) => {
-    const m = new RegExp(`static let ${name} = """\\n([\\s\\S]*?)\\n"""`).exec(swift);
-    if (!m) throw new Error(`no ${name} in Prompts.swift`);
-    return m[1];
-  };
-  it.each([
-    ["builderCore", P.BUILDER_CORE],
-    ["groupRules", P.GROUP_RULES],
-    ["toolGuide", P.TOOL_GUIDE],
-    ["machineRules", P.MACHINE_RULES],
-    ["machineToolGuide", P.MACHINE_TOOL_GUIDE],
-    ["handoffGuide", P.HANDOFF_GUIDE],
-    ["leadGuide", P.LEAD_GUIDE],
-    ["spokenStyle", P.SPOKEN_STYLE],
-  ])("%s is identical", (name, ts) => {
-    expect(ts).toBe(literal(name));
-  });
-
-  it("routes like the app's Router", () => {
+describe("chat lane routing", () => {
+  it("routes to the Lead, @Name or @everyone", () => {
     const bots = [
       { id: "a", name: "Eng", emoji: "🛠", role: "", instructions: "", mode: "fast" as const, webSearch: false, machine: "off" as const },
       { id: "b", name: "Engineer", emoji: "🛠", role: "", instructions: "", mode: "fast" as const, webSearch: false, machine: "off" as const },

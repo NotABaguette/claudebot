@@ -29,15 +29,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        await model?.syncFeed()
-        return [.banner, .sound]
+        [.banner, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let chatId = response.notification.request.content.userInfo["chatId"] as? String
-        await model?.syncFeed()
+        let info = response.notification.request.content.userInfo
+        let chatId = info["chatId"] as? String
+        let runId = info["runId"] as? String
         await MainActor.run {
-            if let chatId { self.model?.openChatId = chatId }
+            guard let model = self.model else { return }
+            if let chatId { model.openChat(chatId) }
+            if let runId, chatId == nil {
+                model.tab = .activity
+                model.activityPath = [.run(runId)]
+            }
         }
     }
 }

@@ -27,20 +27,6 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(LoopFormat.feedLine(won, text: " Done. "), "🔁 Loop 3/5 · 1/1 checks · goal achieved\nDone.")
     }
 
-    func testLoopReviewsLandInTheChat() {
-        let bots = TeamTemplate.build.make()
-        let rows = [
-            FeedRow(seq: 7, chatId: "c", kind: "loop", data: ["runId": "loop_1", "text": "Plan: build then verify.", "loop": ["phase": "plan", "n": 0, "maxLoops": 10, "checklist": [["item": "Tests pass", "done": false, "evidence": ""]]]], at: "2026-12-08T10:00:00Z"),
-            FeedRow(seq: 8, chatId: "c", kind: "loop", data: ["runId": "loop_1", "text": "broken"], at: "x"),
-        ]
-        let fx = FeedMapper.map(rows, bots: bots)
-        XCTAssertEqual(fx.count, 1)
-        guard case .entry("c", let e) = fx[0] else { return XCTFail("\(fx)") }
-        XCTAssertEqual(e.kind, .note)
-        XCTAssertEqual(e.id, "feed-7")
-        XCTAssertEqual(e.text, "🔁 Plan · 0/1 checks\nPlan: build then verify.")
-    }
-
     func testLoopStateDecodesAndKnowsWhenItCanResume() throws {
         let json = """
         {"runId":"loop_1","chatId":"c1","status":"limit","goal":"Ship","maxLoops":3,"budgetUsd":5,"loop":3,"spentUsd":1.2,

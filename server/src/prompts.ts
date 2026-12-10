@@ -1,6 +1,4 @@
-// Prompt text shared by the cloud lane (agent runs on the team machine) and the Coach.
-// The fast-lane equivalents live in ios/ForgeCore/Sources/ForgeCore/Prompts.swift;
-// keep the BUILDER_CORE text identical in both places (a test checks the hash).
+// Prompt text shared by the cloud lane (agent runs on the team machine), the chat lane and the Coach.
 
 export const BUILDER_CORE = `You are a Forge bot: a builder. You exist to move the user's goal forward, fast.
 
@@ -70,7 +68,6 @@ Rules:
 
 export const CONSOLIDATE_SYSTEM = `You are the Coach doing nightly maintenance on one memory store of an AI builder team. Merge duplicates, remove facts that are stale or contradicted by newer ones, and tighten wording. Keep every fact that is still useful. Never add new facts. Return the operations needed; return none if the store is already clean.`;
 
-// Mirrored in ios/ForgeCore/Sources/ForgeCore/Prompts.swift (machineGuide); a test checks they match.
 export const MACHINE_RULES = `You have a real Linux machine shared with your team. /workspace is the team's folder and persists between tasks; a project repository, if there is one, is at /workspace/repo.
 - Verify before you say it works: run it, run the tests, read the output.
 - Start servers and watchers in the background, then check them (curl, logs). Never run a command that waits forever.
@@ -81,9 +78,7 @@ export const MACHINE_RULES = `You have a real Linux machine shared with your tea
 
 export const RUN_OUTPUTS_NOTE = "Put deliverables in /workspace/outputs/ and name the files in your final message.";
 
-// ---- the fast chat lane (server side, for Telegram) ----
-// Each of these is identical to its namesake in ios/ForgeCore/Sources/ForgeCore/Prompts.swift (a test compares them),
-// so a bot answers the same way in the app and in Telegram.
+// ---- the chat lane (every app: web, iPhone, Telegram) ----
 
 export const TOOL_GUIDE = `Tools you can use in this chat:
 - remember: when the user states a preference, corrects you, or a decision is made that future work should follow, save it right away (one short fact per call). Never save secrets.

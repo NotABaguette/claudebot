@@ -10,7 +10,6 @@ let package = Package(
         .testTarget(
             name: "ForgeCoreTests",
             dependencies: ["ForgeCore"],
-            resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

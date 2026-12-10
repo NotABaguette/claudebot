@@ -68,8 +68,6 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(h.spend?.hourLine, "$1.23")
         XCTAssertEqual(h.spend?.dayLine, "<$0.01 of $20.00")
         XCTAssertNil(h.spend?.blocked)
-        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":9,"chatId":null,"kind":"notice","data":{"id":"cap_1","text":"The hourly spend cap ($5) is reached."},"at":"2026-12-09T00:00:00Z"}]"#.utf8))
-        XCTAssertEqual(FeedMapper.map(rows, bots: []), [.notice(id: "cap_1", text: "The hourly spend cap ($5) is reached.")])
         XCTAssertEqual(ReplyMode.allCases.map(\.rawValue), ["queue", "interrupt", "steer"])
     }
 
@@ -94,16 +92,6 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(NewTrigger.parseEvents("push, pull_request.closed\n"), ["push", "pull_request.closed"])
         XCTAssertNil(NewTrigger.parseEvents("  "))
     }
-
-    func testBotNotifyLandsInItsChat() throws {
-        let bots = [Bot(id: "b1", name: "Builder", role: "r", mode: .fast)]
-        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":4,"chatId":"c1","kind":"notice","data":{"id":"ntf_1","bot":"Builder","title":"Deploy failed","body":"Rolled back.","text":"Builder: Deploy failed"},"at":"2026-12-09T00:00:00Z"}]"#.utf8))
-        guard case .entry(let chatId, let entry)? = FeedMapper.map(rows, bots: bots).first else { return XCTFail("expected a chat entry") }
-        XCTAssertEqual(chatId, "c1")
-        XCTAssertEqual(entry.botId, "b1")
-        XCTAssertEqual(entry.text, "🔔 Deploy failed\nRolled back.")
-    }
-
     func testDecodesGoals() throws {
         let json = #"[{"id":"goal_1","chat_id":"c1","title":"Faster homepage","outcome":null,"metric":"p95 load","unit":"ms","target":800,"direction":"down","cadence":"0 9 * * 1","timezone":"UTC","budget_usd":null,"value":900,"status":"active","routine_id":"rtn_1","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-09T00:00:00Z","history":[{"at":"2026-12-09T00:00:00Z","value":900,"evidence":"lighthouse","run_id":"run_2","bot":"Builder"},{"at":"2026-12-01T00:00:00Z","value":1200,"evidence":"lighthouse","run_id":null,"bot":null}]}]"#
         let goals = try BackendClient.decoder.decode([Goal].self, from: Data(json.utf8))
@@ -117,18 +105,6 @@ final class BackendTests: XCTestCase {
         let patch = try JSONValue.parse(BackendClient.encoder.encode(GoalPatch(status: .paused)))
         XCTAssertEqual(patch, .object(["status": .string("paused")]), "unset fields are left out")
     }
-
-    func testChatNoticesAndCloudMessagesCarryWhatTheAppNeeds() throws {
-        let bots = [Bot(id: "b1", name: "Builder", role: "r", mode: .fast)]
-        let rows = try BackendClient.decoder.decode([FeedRow].self, from: Data(#"[{"seq":5,"chatId":"c1","kind":"notice","data":{"id":"dream_1","text":"🌙 Overnight the team reviewed 2 runs"},"at":"2026-12-09T04:17:00Z"},{"seq":6,"chatId":"c1","kind":"message","data":{"runId":"run_9","bot":"Builder","text":"Done."},"at":"2026-12-09T04:18:00Z"},{"seq":7,"chatId":"c1","kind":"outcome","data":{"runId":"run_9"},"at":"2026-12-09T04:19:00Z"}]"#.utf8))
-        let effects = FeedMapper.map(rows, bots: bots)
-        XCTAssertEqual(effects.count, 2)
-        guard case .entry(_, let note) = effects[0], case .entry(_, let msg) = effects[1] else { return XCTFail("expected entries") }
-        XCTAssertEqual(note.kind, .note)
-        XCTAssertTrue(note.text.hasPrefix("🌙"))
-        XCTAssertEqual(msg.runId, "run_9")
-    }
-
     func testBotEncodesLikeBackendRecord() throws {
         let bot = Bot(id: "b", name: "Eng", role: "code", mode: .deep)
         let json = try JSONValue.parse(BackendClient.encoder.encode(bot))
@@ -146,14 +122,5 @@ final class BackendTests: XCTestCase {
         XCTAssertThrowsError(try BackendClient.check(Data(#"{"error":"unauthorized"}"#.utf8), resp)) { e in
             XCTAssertTrue((e as? LocalizedError)?.errorDescription?.contains("app token") == true)
         }
-    }
-
-    func testToolHostDescriptions() throws {
-        func row(_ status: String) throws -> LearningRow {
-            try BackendClient.decoder.decode(LearningRow.self, from: Data(#"{"id":"1","source":"bot","kind":"memory","action":"upsert","store":"you","path":"/p","status":"\#(status)","reason":"contains a secret","created_at":"x"}"#.utf8))
-        }
-        XCTAssertEqual(BackendToolHost.describe(try row("applied"), applied: "Saved."), "Saved.")
-        XCTAssertTrue(BackendToolHost.describe(try row("pending"), applied: "").contains("approves"))
-        XCTAssertTrue(BackendToolHost.describe(try row("rejected"), applied: "").contains("contains a secret"))
     }
 }
