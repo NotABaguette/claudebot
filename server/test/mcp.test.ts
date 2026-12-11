@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { z } from "zod";
 import { type LaneTransport, type ModelReply, type Msg, setLaneTransport } from "../src/chatlane.ts";
 import { handle } from "../src/index.ts";
+import { embeddedV4, lanAllowed, privateAnyForm } from "../src/addresses.ts";
 import { proxyMcp, setMcpTestOptions, toolModeFor } from "../src/mcphub.ts";
 import { type Harness, makeHarness, req, until } from "./helpers.ts";
 
@@ -153,7 +154,7 @@ describe("connections", () => {
     expect(viaProxy.status).toBe(200);
 
     // link-local and cloud metadata stay refused even with the flag
-    for (const url of ["http://169.254.169.254/latest/meta-data/", "http://169.254.10.1/mcp", "http://[fd00:ec2::254]/", "http://[fd00:ec2:0:0:0:0:0:254]/", "http://[fe80::1]/mcp", "http://[::ffff:169.254.169.254]/", "http://100.100.100.200/", "http://metadata.google.internal/"]) {
+    for (const url of ["http://169.254.169.254/latest/meta-data/", "http://169.254.10.1/mcp", "http://[fd00:ec2::254]/", "http://[fd20:ce::254]/", "http://[64:ff9b::a9fe:a9fe]/", "http://[2002:a9fe:a9fe::]/", "http://[::169.254.169.254]/","http://[fd00:ec2:0:0:0:0:0:254]/", "http://[fe80::1]/mcp", "http://[::ffff:169.254.169.254]/", "http://100.100.100.200/", "http://metadata.google.internal/"]) {
       const r = await call("POST", "/connections", { name: "meta", url });
       expect(r.status, url).toBe(400);
     }
@@ -165,6 +166,46 @@ describe("connections", () => {
 
     // public https behaviour unchanged: an unresolvable host is still refused
     expect((await call("POST", "/connections", { name: "far", url: "https://example.invalid/mcp" })).status).toBe(400);
+  });
+
+  it("with FORGE_ALLOW_PRIVATE_MCP, a name that rebinds to cloud metadata is refused when connecting, not only when checked", async () => {
+    // a rebinding DNS answer: a LAN address while the URL is checked, then the metadata service when connecting
+    let goodAnswers = 2; // adding checks the URL twice (on add, and again before connecting)
+    const seen: string[] = [];
+    setMcpTestOptions({
+      resolve: async () => {
+        const a = goodAnswers-- > 0 ? "10.1.2.3" : "169.254.169.254";
+        seen.push(a);
+        return [a];
+      },
+    });
+    h.ctx.env.ALLOW_PRIVATE_MCP = "1";
+    const added = await call("POST", "/connections", { name: "desk", url: "http://desk.example/mcp", token: "k" });
+    expect(seen).toEqual(["10.1.2.3", "10.1.2.3", "169.254.169.254"]);
+    expect(added.body.connection.status).toBe("error");
+    expect(added.body.connection.lastError).toContain("resolved to 169.254.169.254");
+    goodAnswers = 1; // the proxy checks once, then connects
+
+    // the run proxy too: checked fine, refused at connect, nothing reaches the metadata address
+    const id = added.body.connection.id;
+    await h.ctx.db.prepare("UPDATE connections SET enabled = 1 WHERE id = ?").bind(id).run();
+    const token = h.ctx.runTokens.issue("run_x", "chat_1");
+    const res = await proxyMcp(h.ctx, new Request(`http://internal/mcp/${id}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" }), id);
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(await res.json())).toContain("resolved to 169.254.169.254");
+  });
+
+  it("judges an IPv4 address hidden in IPv6 as IPv4, and allows only LAN ranges beyond public ones", () => {
+    // 169.254.169.254 in every IPv6 spelling
+    for (const ip of ["::ffff:169.254.169.254", "::ffff:a9fe:a9fe", "::169.254.169.254", "::a9fe:a9fe", "64:ff9b::a9fe:a9fe", "64:ff9b::169.254.169.254", "64:ff9b:1::a9fe:a9fe", "2002:a9fe:a9fe::1", "2001:0:4136:e378:8000:63bf:5601:5601"]) {
+      expect(lanAllowed(ip), ip).toBe(false);
+      expect(privateAnyForm(ip), ip).toBe(true);
+    }
+    for (const ip of ["fd20:ce::254", "fd00:ec2::254", "fd00:ec2:0:0:0:0:0:254", "fe80::1", "ff02::1", "::", "169.254.0.1", "0.0.0.0", "224.0.0.1", "100.100.100.200"]) expect(lanAllowed(ip), ip).toBe(false);
+    for (const ip of ["10.0.0.5", "172.16.4.4", "192.168.1.10", "100.64.0.1", "127.0.0.1", "::1", "fd12:3456::1", "fc00::1", "::ffff:10.0.0.5", "93.184.215.14", "2606:4700::1111"]) expect(lanAllowed(ip), ip).toBe(true);
+    expect(privateAnyForm("2606:4700::1111")).toBe(false);
+    expect(embeddedV4("64:ff9b::a9fe:a9fe")).toBe("169.254.169.254");
+    expect(embeddedV4("2606:4700::1111")).toBeNull();
   });
 
   it("keeps new or changed upstream tools off until the user approves them", async () => {

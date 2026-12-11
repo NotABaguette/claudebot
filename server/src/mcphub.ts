@@ -8,7 +8,8 @@ import { ReadBuffer, serializeMessage } from "@modelcontextprotocol/sdk/shared/s
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import type { ChildProcess } from "node:child_process";
-import { checkPublicUrl } from "./addresses.ts";
+import { type Resolver, checkPublicUrl, lanAllowed, privateAnyForm } from "./addresses.ts";
+import { pinnedFetch } from "./pinnedfetch.ts";
 import { audit } from "./audit.ts";
 import type { Ctx } from "./context.ts";
 import { newId } from "./db.ts";
@@ -86,7 +87,10 @@ const MAX_RESULT = 40_000;
 
 /** Tests reach fake servers on 127.0.0.1. */
 let allowPrivate = false;
-export function setMcpTestOptions(o: { allowPrivate?: boolean } | null): void {
+/** Tests stand in for DNS (a name that answers differently each time). */
+let testResolve: Resolver | undefined;
+export function setMcpTestOptions(o: { allowPrivate?: boolean; resolve?: Resolver } | null): void {
+  testResolve = o?.resolve;
   allowPrivate = !!o?.allowPrivate;
   for (const c of clients.values()) void c.client.close().catch(() => undefined);
   clients.clear();
@@ -189,13 +193,22 @@ export async function getConnection(ctx: Ctx, id: string): Promise<ConnectionVie
  */
 async function mcpUrl(ctx: Ctx, raw: string): Promise<URL> {
   if (allowPrivate) return checkPublicUrl(raw, { allowPrivate });
-  if (ctx.env.ALLOW_PRIVATE_MCP === "1") return checkPublicUrl(raw, { allowLan: true });
+  if (ctx.env.ALLOW_PRIVATE_MCP === "1") return checkPublicUrl(raw, { allowLan: true, resolve: testResolve });
   try {
-    return await checkPublicUrl(raw);
+    return await checkPublicUrl(raw, { resolve: testResolve });
   } catch (e) {
     const m = (e as Error).message;
     throw new Error(/private or local|local address/.test(m) ? `${m} To connect a server on your own network, set FORGE_ALLOW_PRIVATE_MCP=1 in the server config.` : m);
   }
+}
+
+/**
+ * The fetch every request to a connection goes through (the SDK's transports, OAuth, the run proxy): the same
+ * address rule as mcpUrl, checked again on each address actually connected to, and no redirects followed.
+ */
+function mcpFetch(ctx: Ctx): (url: string | URL, init?: RequestInit) => Promise<Response> {
+  if (allowPrivate) return (url, init) => fetch(url, { ...init, redirect: "manual" });
+  return pinnedFetch(ctx.env.ALLOW_PRIVATE_MCP === "1" ? lanAllowed : (ip) => !privateAnyForm(ip), testResolve);
 }
 
 async function checkUrl(ctx: Ctx, raw: string): Promise<URL> {
@@ -394,7 +407,7 @@ export async function finishOAuth(ctx: Ctx, state: string, code: string): Promis
   const r = await row(ctx, s.connection_id);
   await checkUrl(ctx, r.url);
   const provider = oauthOf(ctx, r);
-  await auth(provider, { serverUrl: r.url, authorizationCode: code });
+  await auth(provider, { serverUrl: r.url, authorizationCode: code, fetchFn: mcpFetch(ctx) });
   await audit(ctx.db, { actor: "app", action: "connection.signed_in", target: r.name });
   await refreshConnection(ctx, r.id, { approveAll: !r.approved_json });
   return getConnection(ctx, r.id);
@@ -566,7 +579,7 @@ async function open(ctx: Ctx, r: Row, chatId?: string): Promise<Client> {
   const client = new Client({ name: "forge", version: "1.0.0" });
   try {
     // servers that only speak the older SSE transport usually live at .../sse
-    const transport = url.pathname.replace(/\/+$/, "").endsWith("/sse") ? new SSEClientTransport(url, { requestInit, authProvider: provider }) : new StreamableHTTPClientTransport(url, { requestInit, authProvider: provider });
+    const transport = url.pathname.replace(/\/+$/, "").endsWith("/sse") ? new SSEClientTransport(url, { requestInit, authProvider: provider, fetch: mcpFetch(ctx) }) : new StreamableHTTPClientTransport(url, { requestInit, authProvider: provider, fetch: mcpFetch(ctx) });
     await client.connect(transport, { timeout: 30_000 });
   } catch (e) {
     if (e instanceof UnauthorizedError || /\b401\b|unauthorized/i.test(String((e as Error).message))) throw new NeedsSignIn(provider?.authorizeUrl);
@@ -760,14 +773,19 @@ export async function proxyMcp(ctx: Ctx, req: Request, id: string): Promise<Resp
       const access = oauthOf(ctx, r).tokens()?.access_token;
       if (access) h.set("authorization", `Bearer ${access}`);
     }
-    return fetch(url, { method: req.method, headers: h, body, redirect: "manual", signal: req.signal });
+    return mcpFetch(ctx)(url, { method: req.method, headers: h, body, redirect: "manual", signal: req.signal });
   };
-  let res = await send();
+  let res: Response;
+  try {
+    res = await send();
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 502 });
+  }
   if (res.status === 401 && r.auth === "oauth") {
     // the access token expired: refresh it once
     try {
       const fresh = await ctx.db.prepare("SELECT * FROM connections WHERE id = ?").bind(id).first<Row>();
-      if ((await auth(oauthOf(ctx, fresh!), { serverUrl: r.url })) === "AUTHORIZED") {
+      if ((await auth(oauthOf(ctx, fresh!), { serverUrl: r.url, fetchFn: mcpFetch(ctx) })) === "AUTHORIZED") {
         Object.assign(r, await ctx.db.prepare("SELECT * FROM connections WHERE id = ?").bind(id).first<Row>());
         res = await send();
       }
