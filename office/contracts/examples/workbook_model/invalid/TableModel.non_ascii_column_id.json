@@ -1,0 +1,86 @@
+{
+  "id": "suppliers",
+  "name": "tblSuppliers",
+  "sheet": "Suppliers",
+  "range": "A1:E41",
+  "header_rows": [
+    1
+  ],
+  "first_data_row": 2,
+  "last_data_row": 41,
+  "table_object": "tblSuppliers",
+  "source": "table_object",
+  "row_count": 40,
+  "columns": [
+    {
+      "id": "code",
+      "header": "Code",
+      "letter": "A",
+      "type": "identifier",
+      "role": "input",
+      "required": true,
+      "identifier_scheme": "other",
+      "non_empty": 40,
+      "distinct": 40
+    },
+    {
+      "id": "نام",
+      "header": "نام تأمین‌کننده",
+      "letter": "B",
+      "type": "text",
+      "role": "input",
+      "required": true,
+      "non_empty": 40,
+      "distinct": 40
+    },
+    {
+      "id": "name_en",
+      "header": "Supplier name",
+      "letter": "C",
+      "type": "text",
+      "role": "input",
+      "non_empty": 38,
+      "distinct": 38
+    },
+    {
+      "id": "currency",
+      "header": "Currency",
+      "letter": "D",
+      "type": "status",
+      "role": "input",
+      "required": true,
+      "non_empty": 40,
+      "distinct": 3
+    },
+    {
+      "id": "iban",
+      "header": "IBAN",
+      "letter": "E",
+      "type": "identifier",
+      "role": "input",
+      "identifier_scheme": "iban",
+      "non_empty": 40,
+      "distinct": 40
+    }
+  ],
+  "keys": [
+    {
+      "id": "k_code",
+      "columns": [
+        "code"
+      ],
+      "kind": "primary",
+      "unique_ratio": 1.0,
+      "stable_across_versions": true
+    }
+  ],
+  "review": {
+    "status": "confirmed",
+    "by": {
+      "kind": "person",
+      "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+      "display_name": "سارا احمدی"
+    },
+    "at": "2026-03-15T09:12:00+04:00"
+  }
+}

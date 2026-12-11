@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_1",
+  "from_file_version": "fv_purchases_4",
+  "to_file_version": "fv_purchases_5",
+  "classification": "minor"
+}

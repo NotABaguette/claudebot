@@ -1,0 +1,28 @@
+{
+  "kind": "required",
+  "id": "rul_payments_required_5b10",
+  "file_ids": [
+    "fil_purchases"
+  ],
+  "status": "inferred",
+  "support": {
+    "held": 300,
+    "tested": 300
+  },
+  "source": {
+    "kind": "data_fit"
+  },
+  "template": {
+    "key": "rule.required",
+    "params": {
+      "columns": "Date, Supplier",
+      "when": "Amount present"
+    }
+  },
+  "table_id": "payments",
+  "columns": [
+    "date",
+    "supplier_code"
+  ],
+  "when": "present(amount)"
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "cit_inv1043_total",
+  "document": {
+    "sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+    "file_id": "fil_inv88213",
+    "version_id": "fv_inv88213_1",
+    "name": "INV-88213.pdf",
+    "pages": 2
+  },
+  "page": 1,
+  "box": {
+    "x0": 0.62,
+    "y0": 0.81,
+    "x1": 0.91,
+    "y1": 0.845
+  },
+  "text_as_written": "۵۷٬۱۰۰٫۰۰ درهم",
+  "normalized": "57100.00",
+  "method": "reader_consensus",
+  "readers": [
+    {
+      "engine": "paddleocr_vl",
+      "version": "1.5.0",
+      "family": "paddle"
+    },
+    {
+      "engine": "qwen_vl",
+      "version": "3.0",
+      "family": "qwen"
+    }
+  ],
+  "crop_sha256": "b530e48868a9816ef22295a3042df7dae6c375c4eb595d19da6639489479ae60",
+  "created_at": "2026-03-15T09:12:00+04:00"
+}

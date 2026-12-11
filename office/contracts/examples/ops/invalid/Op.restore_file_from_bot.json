@@ -1,0 +1,6 @@
+{
+  "op": "restore_file",
+  "file_id": "fil_purchases",
+  "pre_image_sha256": "107661134f21fc7c02223d50ab9eb3600bc3ffc3712423a1e47bb1f9a9dbf55f",
+  "reverts": "cs_01HV8M2K"
+}

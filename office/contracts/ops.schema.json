@@ -1,0 +1,1542 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/ops.schema.json",
+  "title": "Op",
+  "description": "An operation a bot may propose. Not available: inserting or deleting rows mid-sheet, formulas, restructuring, deleting anything.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Op",
+    "ChangeOp",
+    "RestoreFileOp",
+    "ResolvedOp",
+    "OpResolution",
+    "ProposedValue"
+  ],
+  "$ref": "#/$defs/Op",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "AddFileOp": {
+      "additionalProperties": false,
+      "description": "Add a new file (reports are new files; existing files are never overwritten by this op).",
+      "properties": {
+        "op": {
+          "const": "add_file",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "folder": {
+          "$ref": "#/$defs/FolderPath",
+          "description": "Destination folder."
+        },
+        "name": {
+          "description": "File name.",
+          "maxLength": 255,
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+$",
+          "type": "string"
+        },
+        "content": {
+          "$ref": "#/$defs/FileContent",
+          "description": "Content."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "folder",
+        "name",
+        "content"
+      ],
+      "title": "AddFileOp",
+      "type": "object"
+    },
+    "AppendRowOp": {
+      "additionalProperties": false,
+      "description": "Patcher input: append one row at a sheet row index, copying styles and filling formulas down.",
+      "properties": {
+        "kind": {
+          "const": "append_row",
+          "description": "Resolved op kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet."
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "table_object": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Excel table object to extend, if any."
+        },
+        "row": {
+          "description": "Sheet row number of the new row.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "style_from_row": {
+          "description": "Row whose styles the new row copies.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "cells": {
+          "description": "Input cells of the row.",
+          "items": {
+            "$ref": "#/$defs/ResolvedCell"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "formula_cells": {
+          "description": "Cells of calculated columns to fill down in relative form.",
+          "items": {
+            "$ref": "#/$defs/CellRef"
+          },
+          "type": "array"
+        },
+        "op_index": {
+          "description": "Source operation index.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "row_offset": {
+          "description": "Index of the row within the append_rows operation.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "file_id",
+        "sheet",
+        "table_id",
+        "row",
+        "style_from_row",
+        "cells",
+        "op_index",
+        "row_offset"
+      ],
+      "title": "AppendRowOp",
+      "type": "object"
+    },
+    "AppendRowsOp": {
+      "additionalProperties": false,
+      "description": "Append rows to a table; the engine extends it and fills calculated columns down.",
+      "properties": {
+        "op": {
+          "const": "append_rows",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "table": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table id from the workbook model."
+        },
+        "rows": {
+          "description": "Rows, each by input column id.",
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ProposedValue"
+            },
+            "propertyNames": {
+              "$ref": "#/$defs/Slug"
+            },
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "table",
+        "rows"
+      ],
+      "title": "AppendRowsOp",
+      "type": "object"
+    },
+    "BoolValue": {
+      "additionalProperties": false,
+      "description": "A boolean cell value.",
+      "properties": {
+        "type": {
+          "const": "bool",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The boolean.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "BoolValue",
+      "type": "object"
+    },
+    "CellAddress": {
+      "additionalProperties": false,
+      "description": "One cell. file_id is absent when the workbook is clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "A1 reference of the cell."
+        }
+      },
+      "required": [
+        "sheet",
+        "cell"
+      ],
+      "title": "CellAddress",
+      "type": "object"
+    },
+    "CellRef": {
+      "pattern": "^\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}$",
+      "type": "string",
+      "description": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
+      "title": "CellRef"
+    },
+    "CellValue": {
+      "discriminator": {
+        "mapping": {
+          "bool": "#/$defs/BoolValue",
+          "date": "#/$defs/DateCellValue",
+          "empty": "#/$defs/EmptyValue",
+          "error": "#/$defs/ErrorValue",
+          "number": "#/$defs/NumberValue",
+          "text": "#/$defs/TextValue"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EmptyValue"
+        },
+        {
+          "$ref": "#/$defs/NumberValue"
+        },
+        {
+          "$ref": "#/$defs/TextValue"
+        },
+        {
+          "$ref": "#/$defs/BoolValue"
+        },
+        {
+          "$ref": "#/$defs/DateCellValue"
+        },
+        {
+          "$ref": "#/$defs/ErrorValue"
+        }
+      ],
+      "description": "A typed cell value: empty, number, text, bool, date or error.",
+      "title": "CellValue"
+    },
+    "ChangeOp": {
+      "discriminator": {
+        "mapping": {
+          "add_file": "#/$defs/AddFileOp",
+          "append_rows": "#/$defs/AppendRowsOp",
+          "move": "#/$defs/MoveOp",
+          "rename": "#/$defs/RenameOp",
+          "restore_file": "#/$defs/RestoreFileOp",
+          "set_cell": "#/$defs/SetCellOp",
+          "tag": "#/$defs/TagOp",
+          "update_row": "#/$defs/UpdateRowOp"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/UpdateRowOp"
+        },
+        {
+          "$ref": "#/$defs/SetCellOp"
+        },
+        {
+          "$ref": "#/$defs/AppendRowsOp"
+        },
+        {
+          "$ref": "#/$defs/AddFileOp"
+        },
+        {
+          "$ref": "#/$defs/MoveOp"
+        },
+        {
+          "$ref": "#/$defs/RenameOp"
+        },
+        {
+          "$ref": "#/$defs/TagOp"
+        },
+        {
+          "$ref": "#/$defs/RestoreFileOp"
+        }
+      ],
+      "description": "Any operation stored in a change set: a bot Op or a service-only restore_file.",
+      "title": "ChangeOp"
+    },
+    "ChangeSetId": {
+      "pattern": "^cs_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Change set identifier (prefix cs_).",
+      "title": "ChangeSetId"
+    },
+    "CitationEvidence": {
+      "additionalProperties": false,
+      "description": "The value comes from a document region.",
+      "properties": {
+        "kind": {
+          "const": "citation",
+          "description": "Evidence kind.",
+          "type": "string"
+        },
+        "citation_id": {
+          "$ref": "#/$defs/CitationId",
+          "description": "Citation from get_extraction."
+        }
+      },
+      "required": [
+        "kind",
+        "citation_id"
+      ],
+      "title": "CitationEvidence",
+      "type": "object"
+    },
+    "CitationId": {
+      "pattern": "^cit_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Citation identifier (prefix cit_).",
+      "title": "CitationId"
+    },
+    "DateCellValue": {
+      "additionalProperties": false,
+      "description": "A date or date-time cell (a serial number with a date format in the file).",
+      "properties": {
+        "type": {
+          "const": "date",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "ISO Gregorian date (YYYY-MM-DD) or local date-time (YYYY-MM-DDTHH:MM:SS).",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?)?$",
+          "type": "string"
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Excel serial number as stored (1900 date system), if known."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "DateCellValue",
+      "type": "object"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "EmptyValue": {
+      "additionalProperties": false,
+      "description": "An empty cell.",
+      "properties": {
+        "type": {
+          "const": "empty",
+          "description": "Value type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "EmptyValue",
+      "type": "object"
+    },
+    "ErrorValue": {
+      "additionalProperties": false,
+      "description": "An Excel error value.",
+      "properties": {
+        "type": {
+          "const": "error",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ExcelError",
+          "description": "The error code."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ErrorValue",
+      "type": "object"
+    },
+    "EvidenceContent": {
+      "additionalProperties": false,
+      "description": "File content already in the evidence store (e.g. a document being filed).",
+      "properties": {
+        "kind": {
+          "const": "evidence",
+          "description": "Content kind.",
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Evidence-store hash."
+        },
+        "media_type": {
+          "description": "Media type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "sha256",
+        "media_type"
+      ],
+      "title": "EvidenceContent",
+      "type": "object"
+    },
+    "EvidenceRef": {
+      "discriminator": {
+        "mapping": {
+          "citation": "#/$defs/CitationEvidence",
+          "instruction": "#/$defs/InstructionEvidence",
+          "workbook": "#/$defs/WorkbookEvidence"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CitationEvidence"
+        },
+        {
+          "$ref": "#/$defs/InstructionEvidence"
+        },
+        {
+          "$ref": "#/$defs/WorkbookEvidence"
+        }
+      ],
+      "description": "Where a proposed value comes from: a citation, a person's instruction or a workbook cell.",
+      "title": "EvidenceRef"
+    },
+    "ExcelError": {
+      "description": "Excel error values.",
+      "enum": [
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+        "#GETTING_DATA",
+        "#SPILL!",
+        "#CALC!",
+        "#FIELD!",
+        "#BLOCKED!",
+        "#CONNECT!",
+        "#BUSY!",
+        "#UNKNOWN!"
+      ],
+      "title": "ExcelError",
+      "type": "string"
+    },
+    "FileContent": {
+      "discriminator": {
+        "mapping": {
+          "evidence": "#/$defs/EvidenceContent",
+          "inline_base64": "#/$defs/InlineContent"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/InlineContent"
+        },
+        {
+          "$ref": "#/$defs/EvidenceContent"
+        }
+      ],
+      "description": "Content of a new file: inline base64 or an evidence-store hash.",
+      "title": "FileContent"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "FileVersionRef": {
+      "additionalProperties": false,
+      "description": "One exact version of a library file.",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Library file."
+        },
+        "version_id": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "Version of that file."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the version's bytes."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name at that version, for display."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library path at that version, for display."
+        }
+      },
+      "required": [
+        "file_id",
+        "version_id",
+        "sha256"
+      ],
+      "title": "FileVersionRef",
+      "type": "object"
+    },
+    "FolderId": {
+      "pattern": "^fld_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Attached-folder identifier (prefix fld_).",
+      "title": "FolderId"
+    },
+    "FolderPath": {
+      "additionalProperties": false,
+      "description": "A folder inside one of the desk's attached folders.",
+      "properties": {
+        "folder_id": {
+          "$ref": "#/$defs/FolderId",
+          "description": "Attached folder."
+        },
+        "path": {
+          "description": "Relative path inside it: '' for its root, '/'-separated segments, no leading or trailing '/', no '.' or '..' segment.",
+          "maxLength": 1024,
+          "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))(?:[^/]+(?:/[^/]+)*)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder_id",
+        "path"
+      ],
+      "title": "FolderPath",
+      "type": "object"
+    },
+    "InlineContent": {
+      "additionalProperties": false,
+      "description": "File content sent inline (small generated reports).",
+      "properties": {
+        "kind": {
+          "const": "inline_base64",
+          "description": "Content kind.",
+          "type": "string"
+        },
+        "media_type": {
+          "description": "Media type, e.g. text/csv.",
+          "type": "string"
+        },
+        "data": {
+          "description": "Base64 bytes, at most 10 MiB decoded.",
+          "maxLength": 14000000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "media_type",
+        "data"
+      ],
+      "title": "InlineContent",
+      "type": "object"
+    },
+    "InstructionEvidence": {
+      "additionalProperties": false,
+      "description": "The value was given by a person.",
+      "properties": {
+        "kind": {
+          "const": "instruction",
+          "description": "Evidence kind.",
+          "type": "string"
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Decision (ask_human answer) that gave it."
+        },
+        "by": {
+          "$ref": "#/$defs/Actor",
+          "description": "The person."
+        },
+        "quote": {
+          "description": "The instruction as given, verbatim.",
+          "maxLength": 4000,
+          "type": "string"
+        },
+        "at": {
+          "description": "When it was given.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "by",
+        "quote",
+        "at"
+      ],
+      "title": "InstructionEvidence",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "MoveOp": {
+      "additionalProperties": false,
+      "description": "Move a file to another folder of the desk.",
+      "properties": {
+        "op": {
+          "const": "move",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "File."
+        },
+        "to": {
+          "$ref": "#/$defs/FolderPath",
+          "description": "Destination folder."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "to"
+      ],
+      "title": "MoveOp",
+      "type": "object"
+    },
+    "NumberValue": {
+      "additionalProperties": false,
+      "description": "A numeric cell value.",
+      "properties": {
+        "type": {
+          "const": "number",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/DecimalStr",
+          "description": "The number, exact, as a decimal string."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "NumberValue",
+      "type": "object"
+    },
+    "Op": {
+      "discriminator": {
+        "mapping": {
+          "add_file": "#/$defs/AddFileOp",
+          "append_rows": "#/$defs/AppendRowsOp",
+          "move": "#/$defs/MoveOp",
+          "rename": "#/$defs/RenameOp",
+          "set_cell": "#/$defs/SetCellOp",
+          "tag": "#/$defs/TagOp",
+          "update_row": "#/$defs/UpdateRowOp"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/UpdateRowOp"
+        },
+        {
+          "$ref": "#/$defs/SetCellOp"
+        },
+        {
+          "$ref": "#/$defs/AppendRowsOp"
+        },
+        {
+          "$ref": "#/$defs/AddFileOp"
+        },
+        {
+          "$ref": "#/$defs/MoveOp"
+        },
+        {
+          "$ref": "#/$defs/RenameOp"
+        },
+        {
+          "$ref": "#/$defs/TagOp"
+        }
+      ],
+      "description": "An operation a bot may propose. Not available: inserting or deleting rows mid-sheet, formulas, restructuring, deleting anything.",
+      "title": "Op"
+    },
+    "OpResolution": {
+      "additionalProperties": false,
+      "description": "Result of resolving operations (X6 resolve): either resolved ops or issues, never both.",
+      "properties": {
+        "resolved": {
+          "description": "Resolved operations, when there are no issues.",
+          "items": {
+            "$ref": "#/$defs/ResolvedOp"
+          },
+          "type": "array"
+        },
+        "issues": {
+          "description": "Issues (OpIssue); non-empty means nothing was resolved.",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        }
+      },
+      "title": "OpResolution",
+      "type": "object"
+    },
+    "ProposedValue": {
+      "additionalProperties": false,
+      "description": "A value a bot proposes for one column or cell, with its evidence. The resolver parses it per the\ncolumn's type and locale (N1-N3); unparseable or mismatching values become issues, never guesses.",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value. Numbers as decimal strings (\"1250.75\") or integers, dates as ISO (2026-03-01) or as written with the column's calendar, text as it should be stored. null clears an input cell."
+        },
+        "as_written": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The value as it appears in the source, if different."
+        },
+        "evidence": {
+          "description": "Evidence; the evidence check rejects a new value without any.",
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "title": "ProposedValue",
+      "type": "object"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "description": "A machine-readable reason with optional location. Also used as the op issue shape (OpIssue).",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReasonCode",
+          "description": "Reason code."
+        },
+        "message": {
+          "description": "Short English explanation for logs and bots; the app translates by code.",
+          "maxLength": 2000,
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Values the message refers to, e.g. threshold and actual.",
+          "type": "object"
+        },
+        "op_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the operation in the change set this concerns, if any."
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the row within an append_rows operation, if any."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column of the workbook model this concerns, if any."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cell this concerns, if any."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reason. Used for op issues, check failures, tier reasons, rejections and holds.\nThe Desk app translates each code; adding a code is an additive contract change.",
+      "enum": [
+        "unknown_file",
+        "file_not_in_desk",
+        "base_version_mismatch",
+        "workbook_not_onboarded",
+        "workbook_read_only_for_ai",
+        "model_not_confirmed",
+        "table_held_for_drift",
+        "unknown_table",
+        "unknown_column",
+        "unknown_key",
+        "duplicate_key",
+        "key_columns_missing",
+        "calculated_column",
+        "not_input_cell",
+        "formula_cell",
+        "merged_non_anchor",
+        "missing_sheet",
+        "type_mismatch",
+        "unparseable_value",
+        "calendar_mismatch",
+        "ambiguous_calendar",
+        "unit_mismatch",
+        "currency_mismatch",
+        "digit_set_mismatch",
+        "required_missing",
+        "op_not_allowed",
+        "folder_outside_desk",
+        "name_conflict",
+        "file_too_large",
+        "unsupported_media_type",
+        "patch_failed",
+        "proof_extra_cell",
+        "proof_missing_cell",
+        "proof_formula_changed",
+        "proof_style_changed",
+        "proof_part_changed",
+        "proof_count_changed",
+        "proof_value_mismatch",
+        "confirmed_rule_violated",
+        "unconfirmed_rule_warning",
+        "new_error_value",
+        "formula_replaced",
+        "uniformity_broken",
+        "aggregation_not_covering",
+        "reference_to_empty",
+        "unresolved_reached",
+        "engine_disagreement",
+        "uncomputed_cell",
+        "recalc_failed",
+        "linked_file_missing",
+        "protection_changed",
+        "new_external_link",
+        "new_macro",
+        "new_volatile_function",
+        "data_leaking_function",
+        "defined_names_changed",
+        "missing_evidence",
+        "citation_not_found",
+        "citation_value_mismatch",
+        "evidence_outside_desk",
+        "checker_disagrees",
+        "checker_cannot_tell",
+        "checker_failed",
+        "above_m1",
+        "above_m2",
+        "closed_period",
+        "bulk_above_n",
+        "shadow_workbook",
+        "autonomy_level",
+        "file_operation",
+        "file_changed_since_base",
+        "file_locked",
+        "file_open_in_editor",
+        "rebased",
+        "apply_failed",
+        "proof_failed_after_apply",
+        "employee_stopped",
+        "rate_limited",
+        "max_resubmissions",
+        "superseded",
+        "cancelled_by_person",
+        "lookalike_characters",
+        "digits_as_text",
+        "model_drift",
+        "after_the_fact_error",
+        "unreplayed_change",
+        "insufficient_evidence"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "RenameOp": {
+      "additionalProperties": false,
+      "description": "Rename a file in place.",
+      "properties": {
+        "op": {
+          "const": "rename",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "File."
+        },
+        "new_name": {
+          "description": "New file name.",
+          "maxLength": 255,
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+$",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "new_name"
+      ],
+      "title": "RenameOp",
+      "type": "object"
+    },
+    "ResolvedCell": {
+      "additionalProperties": false,
+      "description": "One cell of an appended row.",
+      "properties": {
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "Cell in the appended row."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Model column."
+        },
+        "value": {
+          "$ref": "#/$defs/CellValue",
+          "description": "Value to write."
+        }
+      },
+      "required": [
+        "cell",
+        "column_id",
+        "value"
+      ],
+      "title": "ResolvedCell",
+      "type": "object"
+    },
+    "ResolvedOp": {
+      "discriminator": {
+        "mapping": {
+          "append_row": "#/$defs/AppendRowOp",
+          "write_cell": "#/$defs/WriteCellOp"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/WriteCellOp"
+        },
+        {
+          "$ref": "#/$defs/AppendRowOp"
+        }
+      ],
+      "description": "Cell-level operation consumed by the surgical patcher (X2), produced by the resolver (X6).",
+      "title": "ResolvedOp"
+    },
+    "RestoreFileOp": {
+      "additionalProperties": false,
+      "description": "Service-only: restore a file to a pre-image (revert). Never accepted from a bot.",
+      "properties": {
+        "op": {
+          "const": "restore_file",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "File."
+        },
+        "pre_image_sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Evidence-store hash of the bytes to restore."
+        },
+        "reverts": {
+          "$ref": "#/$defs/ChangeSetId",
+          "description": "Change set being reverted."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "pre_image_sha256",
+        "reverts"
+      ],
+      "title": "RestoreFileOp",
+      "type": "object"
+    },
+    "RowKey": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      },
+      "type": "object",
+      "description": "Identifies one row of a table: key column id to the key value as written. Values are matched with N3 match keys (Persian/Arabic letters and digit sets folded), stored values are never changed.",
+      "title": "RowKey"
+    },
+    "SetCellOp": {
+      "additionalProperties": false,
+      "description": "Set one input cell outside any table (e.g. a parameter cell).",
+      "properties": {
+        "op": {
+          "const": "set_cell",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "Cell; must be an input cell."
+        },
+        "value": {
+          "$ref": "#/$defs/ProposedValue",
+          "description": "New value."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "sheet",
+        "cell",
+        "value"
+      ],
+      "title": "SetCellOp",
+      "type": "object"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "SheetName": {
+      "maxLength": 31,
+      "minLength": 1,
+      "type": "string",
+      "description": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
+      "title": "SheetName"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "TagOp": {
+      "additionalProperties": false,
+      "description": "Add or remove collaborative tags on a file.",
+      "properties": {
+        "op": {
+          "const": "tag",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "File."
+        },
+        "add": {
+          "description": "Tags to add.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "remove": {
+          "description": "Tags to remove.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id"
+      ],
+      "title": "TagOp",
+      "type": "object"
+    },
+    "TextValue": {
+      "additionalProperties": false,
+      "description": "A text cell value, exactly as stored (digits and letters untouched).",
+      "properties": {
+        "type": {
+          "const": "text",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The text as stored.",
+          "maxLength": 32767,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "TextValue",
+      "type": "object"
+    },
+    "UpdateRowOp": {
+      "additionalProperties": false,
+      "description": "Change input columns of one row, addressed by table and key.",
+      "properties": {
+        "op": {
+          "const": "update_row",
+          "description": "Operation kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "table": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table id from the workbook model."
+        },
+        "key": {
+          "$ref": "#/$defs/RowKey",
+          "description": "Key of the row (primary key columns)."
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ProposedValue"
+          },
+          "description": "New values by input column id.",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "object"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why, in a sentence."
+        }
+      },
+      "required": [
+        "op",
+        "file_id",
+        "table",
+        "key",
+        "values"
+      ],
+      "title": "UpdateRowOp",
+      "type": "object"
+    },
+    "WorkbookEvidence": {
+      "additionalProperties": false,
+      "description": "The value is copied from another workbook cell.",
+      "properties": {
+        "kind": {
+          "const": "workbook",
+          "description": "Evidence kind.",
+          "type": "string"
+        },
+        "file": {
+          "$ref": "#/$defs/FileVersionRef",
+          "description": "Source workbook version."
+        },
+        "address": {
+          "$ref": "#/$defs/CellAddress",
+          "description": "Source cell."
+        }
+      },
+      "required": [
+        "kind",
+        "file",
+        "address"
+      ],
+      "title": "WorkbookEvidence",
+      "type": "object"
+    },
+    "WriteCellOp": {
+      "additionalProperties": false,
+      "description": "Patcher input: write one input cell.",
+      "properties": {
+        "kind": {
+          "const": "write_cell",
+          "description": "Resolved op kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "Cell."
+        },
+        "value": {
+          "$ref": "#/$defs/CellValue",
+          "description": "Value to write."
+        },
+        "op_index": {
+          "description": "Source operation index in the change set.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table, if any."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row key, if any."
+        }
+      },
+      "required": [
+        "kind",
+        "file_id",
+        "sheet",
+        "cell",
+        "value",
+        "op_index"
+      ],
+      "title": "WriteCellOp",
+      "type": "object"
+    }
+  }
+}

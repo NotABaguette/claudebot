@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "fnd_01HV90",
+  "desk_id": "dsk_purchasing",
+  "key": "rule:rul_po_supplier_exists_a771:po_lines:PO-0977|ITM-0031",
+  "source": "rule_exception",
+  "rule_id": "rul_po_supplier_exists_a771",
+  "model_version_id": "mv_purchases_2",
+  "severity": "critical",
+  "status": "open",
+  "title": {
+    "key": "finding.orphan_code",
+    "params": {
+      "value": "SUP-0999",
+      "column": "Supplier",
+      "target": "Suppliers"
+    }
+  },
+  "subject": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "table_id": "po_lines",
+    "row_key": {
+      "po_number": "PO-0977",
+      "item_code": "ITM-0031"
+    },
+    "cells": [
+      {
+        "sheet": "PO_Lines",
+        "cell": "I979"
+      }
+    ]
+  },
+  "amount": {
+    "value": "18300.00",
+    "currency": "AED"
+  },
+  "opened_by": {
+    "kind": "service",
+    "id": "desk.pipeline.changeset"
+  },
+  "opened_at": "2026-03-15T09:12:00+04:00",
+  "last_seen_at": "2026-03-15T10:02:11+04:00",
+  "run_count": 3
+}

@@ -1,0 +1,8 @@
+{
+  "op": "delete_row",
+  "file_id": "fil_purchases",
+  "table": "po",
+  "key": {
+    "po_number": "PO-1043"
+  }
+}

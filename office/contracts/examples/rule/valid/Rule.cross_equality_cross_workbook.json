@@ -1,0 +1,42 @@
+{
+  "kind": "cross_equality",
+  "id": "rul_supplier_total_vs_logistics_0d4e",
+  "file_ids": [
+    "fil_purchases",
+    "fil_logistics"
+  ],
+  "status": "inferred",
+  "support": {
+    "held": 38,
+    "tested": 38
+  },
+  "source": {
+    "kind": "formula",
+    "detail": "='[Purchases.xlsx]Summary'!C5"
+  },
+  "template": {
+    "key": "rule.cross_equality",
+    "params": {
+      "left": "Summary total",
+      "right": "Logistics landed cost basis"
+    }
+  },
+  "left": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_id": "amount_aed",
+    "function": "sum",
+    "group_by": "supplier_code"
+  },
+  "right": {
+    "kind": "column",
+    "file_id": "fil_logistics",
+    "table_id": "landed_cost",
+    "column_id": "purchases_aed",
+    "key_column": "supplier_code"
+  },
+  "tolerance": {
+    "absolute": "0.01"
+  }
+}

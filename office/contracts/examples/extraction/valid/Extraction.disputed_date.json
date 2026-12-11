@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "ext_inv88213",
+  "desk_id": "dsk_purchasing",
+  "document": {
+    "sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+    "file_id": "fil_inv88213",
+    "version_id": "fv_inv88213_1",
+    "name": "INV-88213.pdf",
+    "pages": 2
+  },
+  "doc_type": "invoice",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "status": "disputed",
+  "fields": [
+    {
+      "name": "invoice_number",
+      "status": "accepted",
+      "value": {
+        "kind": "identifier",
+        "scheme": "invoice_number",
+        "raw": "INV-88213",
+        "normalized": "INV-88213"
+      },
+      "citation_id": "cit_inv1043_number"
+    },
+    {
+      "name": "total",
+      "status": "accepted",
+      "value": {
+        "kind": "amount",
+        "amount": {
+          "raw": "۵۷٬۱۰۰٫۰۰ درهم",
+          "value": "57100.00",
+          "currency": "AED",
+          "unit": "درهم",
+          "flags": [
+            "persian_digits"
+          ]
+        }
+      },
+      "citation_id": "cit_inv1043_total",
+      "reads": [
+        {
+          "reader": {
+            "engine": "paddleocr_vl",
+            "version": "1.5.0",
+            "family": "paddle"
+          },
+          "raw": "۵۷٬۱۰۰٫۰۰",
+          "normalized": "57100.00",
+          "agrees": true
+        },
+        {
+          "reader": {
+            "engine": "qwen_vl",
+            "version": "3.0",
+            "family": "qwen"
+          },
+          "raw": "57,100.00",
+          "normalized": "57100.00",
+          "agrees": true
+        }
+      ]
+    },
+    {
+      "name": "issue_date",
+      "status": "disputed",
+      "reads": [
+        {
+          "reader": {
+            "engine": "paddleocr_vl",
+            "version": "1.5.0",
+            "family": "paddle"
+          },
+          "raw": "۱۴۰۴/۱۲/۲۱",
+          "normalized": "1404-12-21"
+        },
+        {
+          "reader": {
+            "engine": "qwen_vl",
+            "version": "3.0",
+            "family": "qwen"
+          },
+          "raw": "۱۴۰۴/۱۲/۲۷",
+          "normalized": "1404-12-27"
+        },
+        {
+          "reader": {
+            "engine": "abbyy",
+            "version": "12.6",
+            "family": "abbyy"
+          },
+          "raw": "1404/12/2?",
+          "normalized": null
+        }
+      ],
+      "flags": [
+        "persian_digits"
+      ],
+      "decision_id": "dec_01HV95"
+    }
+  ],
+  "rows": [
+    {
+      "section": "lines",
+      "index": 0,
+      "fields": [
+        {
+          "name": "qty",
+          "status": "accepted",
+          "value": {
+            "kind": "number",
+            "raw": "۱۲",
+            "value": "12",
+            "flags": [
+              "persian_digits"
+            ]
+          },
+          "citation_id": "cit_inv1043_l1_qty"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "check": "line_sum",
+      "ok": true
+    },
+    {
+      "check": "vat",
+      "ok": true
+    },
+    {
+      "check": "bilingual_match",
+      "ok": true
+    }
+  ],
+  "citations": [
+    {
+      "schema_version": 1,
+      "id": "cit_inv1043_total",
+      "document": {
+        "sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+        "file_id": "fil_inv88213",
+        "version_id": "fv_inv88213_1",
+        "name": "INV-88213.pdf",
+        "pages": 2
+      },
+      "page": 1,
+      "box": {
+        "x0": 0.62,
+        "y0": 0.81,
+        "x1": 0.91,
+        "y1": 0.845
+      },
+      "text_as_written": "۵۷٬۱۰۰٫۰۰ درهم",
+      "normalized": "57100.00",
+      "method": "reader_consensus",
+      "readers": [
+        {
+          "engine": "paddleocr_vl",
+          "version": "1.5.0",
+          "family": "paddle"
+        },
+        {
+          "engine": "qwen_vl",
+          "version": "3.0",
+          "family": "qwen"
+        }
+      ],
+      "crop_sha256": "b530e48868a9816ef22295a3042df7dae6c375c4eb595d19da6639489479ae60",
+      "created_at": "2026-03-15T09:12:00+04:00"
+    }
+  ],
+  "pipeline_version": "extract-0.1.0",
+  "created_at": "2026-03-15T09:12:00+04:00"
+}

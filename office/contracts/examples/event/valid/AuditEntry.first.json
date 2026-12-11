@@ -1,0 +1,24 @@
+{
+  "seq": 1,
+  "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "hash": "41d6bc4381c6f5c0a5c2ee32d178f3a9935e0aaf84a61fa22debc9370b94486c",
+  "event": {
+    "schema_version": 1,
+    "id": "evt_01HV00",
+    "seq": 1,
+    "type": "desk.changed",
+    "at": "2026-03-15T10:02:11+04:00",
+    "desk_id": "dsk_purchasing",
+    "actor": {
+      "kind": "service",
+      "id": "desk.pipeline.changeset"
+    },
+    "subject": {
+      "kind": "desk",
+      "id": "dsk_purchasing"
+    },
+    "data": {
+      "change": "created"
+    }
+  }
+}

@@ -1,0 +1,610 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/shadow_comparison.schema.json",
+  "title": "ShadowComparison",
+  "description": "A shadow proposal compared with what a person actually entered (V2).",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "ShadowComparison"
+  ],
+  "$ref": "#/$defs/ShadowComparison",
+  "$defs": {
+    "BoolValue": {
+      "additionalProperties": false,
+      "description": "A boolean cell value.",
+      "properties": {
+        "type": {
+          "const": "bool",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The boolean.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "BoolValue",
+      "type": "object"
+    },
+    "CellAddress": {
+      "additionalProperties": false,
+      "description": "One cell. file_id is absent when the workbook is clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "A1 reference of the cell."
+        }
+      },
+      "required": [
+        "sheet",
+        "cell"
+      ],
+      "title": "CellAddress",
+      "type": "object"
+    },
+    "CellRef": {
+      "pattern": "^\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}$",
+      "type": "string",
+      "description": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
+      "title": "CellRef"
+    },
+    "CellValue": {
+      "discriminator": {
+        "mapping": {
+          "bool": "#/$defs/BoolValue",
+          "date": "#/$defs/DateCellValue",
+          "empty": "#/$defs/EmptyValue",
+          "error": "#/$defs/ErrorValue",
+          "number": "#/$defs/NumberValue",
+          "text": "#/$defs/TextValue"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EmptyValue"
+        },
+        {
+          "$ref": "#/$defs/NumberValue"
+        },
+        {
+          "$ref": "#/$defs/TextValue"
+        },
+        {
+          "$ref": "#/$defs/BoolValue"
+        },
+        {
+          "$ref": "#/$defs/DateCellValue"
+        },
+        {
+          "$ref": "#/$defs/ErrorValue"
+        }
+      ],
+      "description": "A typed cell value: empty, number, text, bool, date or error.",
+      "title": "CellValue"
+    },
+    "ChangeSetId": {
+      "pattern": "^cs_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Change set identifier (prefix cs_).",
+      "title": "ChangeSetId"
+    },
+    "DateCellValue": {
+      "additionalProperties": false,
+      "description": "A date or date-time cell (a serial number with a date format in the file).",
+      "properties": {
+        "type": {
+          "const": "date",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "ISO Gregorian date (YYYY-MM-DD) or local date-time (YYYY-MM-DDTHH:MM:SS).",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?)?$",
+          "type": "string"
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Excel serial number as stored (1900 date system), if known."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "DateCellValue",
+      "type": "object"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "EmptyValue": {
+      "additionalProperties": false,
+      "description": "An empty cell.",
+      "properties": {
+        "type": {
+          "const": "empty",
+          "description": "Value type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "EmptyValue",
+      "type": "object"
+    },
+    "ErrorValue": {
+      "additionalProperties": false,
+      "description": "An Excel error value.",
+      "properties": {
+        "type": {
+          "const": "error",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ExcelError",
+          "description": "The error code."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ErrorValue",
+      "type": "object"
+    },
+    "ExcelError": {
+      "description": "Excel error values.",
+      "enum": [
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+        "#GETTING_DATA",
+        "#SPILL!",
+        "#CALC!",
+        "#FIELD!",
+        "#BLOCKED!",
+        "#CONNECT!",
+        "#BUSY!",
+        "#UNKNOWN!"
+      ],
+      "title": "ExcelError",
+      "type": "string"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "HumanChangeId": {
+      "pattern": "^hch_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Human change identifier (prefix hch_).",
+      "title": "HumanChangeId"
+    },
+    "ModelAlias": {
+      "description": "Model gateway alias (LiteLLM), by function.",
+      "enum": [
+        "fast",
+        "build",
+        "deep",
+        "check",
+        "vlm",
+        "embed",
+        "rerank"
+      ],
+      "title": "ModelAlias",
+      "type": "string"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "description": "Which model produced something. Pinned so replay can compare like with like.",
+      "properties": {
+        "alias": {
+          "$ref": "#/$defs/ModelAlias",
+          "description": "Gateway alias the call went through."
+        },
+        "model": {
+          "description": "Served model name, e.g. GLM-5.3-Flash.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "family": {
+          "description": "Model family used for the checker-family rule, e.g. glm, qwen, deepseek, kimi, gemma.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "type": "string"
+        },
+        "weights_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hash of the served weights, when known."
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Version tag of the prompt or step definition used."
+        }
+      },
+      "required": [
+        "alias",
+        "model",
+        "family"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "NumberValue": {
+      "additionalProperties": false,
+      "description": "A numeric cell value.",
+      "properties": {
+        "type": {
+          "const": "number",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/DecimalStr",
+          "description": "The number, exact, as a decimal string."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "NumberValue",
+      "type": "object"
+    },
+    "RowKey": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      },
+      "type": "object",
+      "description": "Identifies one row of a table: key column id to the key value as written. Values are matched with N3 match keys (Persian/Arabic letters and digit sets folded), stored values are never changed.",
+      "title": "RowKey"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "ShadowCell": {
+      "additionalProperties": false,
+      "description": "One compared cell.",
+      "properties": {
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Column."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cell the person wrote."
+        },
+        "ai_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "AI's proposed value."
+        },
+        "human_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Person's value."
+        },
+        "equal": {
+          "description": "Equal after normalisation.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "column_id",
+        "equal"
+      ],
+      "title": "ShadowCell",
+      "type": "object"
+    },
+    "ShadowComparison": {
+      "additionalProperties": false,
+      "description": "A shadow proposal compared with what a person actually entered (V2).",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/ShadowComparisonId",
+          "description": "Id."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "task_type": {
+          "$ref": "#/$defs/TaskType",
+          "description": "Task type."
+        },
+        "match": {
+          "description": "Whether both sides exist for this document and row.",
+          "enum": [
+            "matched",
+            "ai_only",
+            "human_only"
+          ],
+          "type": "string"
+        },
+        "change_set_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSetId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shadow change set."
+        },
+        "human_change_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HumanChangeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Human change."
+        },
+        "document_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source document."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row."
+        },
+        "cells": {
+          "description": "Compared cells.",
+          "items": {
+            "$ref": "#/$defs/ShadowCell"
+          },
+          "type": "array"
+        },
+        "compared": {
+          "description": "Cells compared.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "agreed": {
+          "description": "Cells equal.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "candidate": {
+          "default": false,
+          "description": "From a candidate model running beside the incumbent.",
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model of the proposal."
+        },
+        "question_decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional disagreement question."
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desk_id",
+        "file_id",
+        "task_type",
+        "match",
+        "compared",
+        "agreed",
+        "created_at"
+      ],
+      "title": "ShadowComparison",
+      "type": "object"
+    },
+    "ShadowComparisonId": {
+      "pattern": "^shc_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Shadow comparison identifier (prefix shc_).",
+      "title": "ShadowComparisonId"
+    },
+    "SheetName": {
+      "maxLength": 31,
+      "minLength": 1,
+      "type": "string",
+      "description": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
+      "title": "SheetName"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "TaskType": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Kind of work, used for autonomy per workbook and task type, e.g. invoice_entry, filing.",
+      "title": "TaskType"
+    },
+    "TextValue": {
+      "additionalProperties": false,
+      "description": "A text cell value, exactly as stored (digits and letters untouched).",
+      "properties": {
+        "type": {
+          "const": "text",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The text as stored.",
+          "maxLength": 32767,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "TextValue",
+      "type": "object"
+    }
+  }
+}

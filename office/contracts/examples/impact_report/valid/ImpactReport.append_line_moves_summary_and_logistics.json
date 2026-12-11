@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "id": "imp_01HV9A",
+  "desk_id": "dsk_purchasing",
+  "change_set_id": "cs_01HV9A",
+  "created_at": "2026-03-15T09:14:30+04:00",
+  "base_files": [
+    {
+      "file_id": "fil_purchases",
+      "version_id": "fv_purchases_6",
+      "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+      "name": "Purchases.xlsx",
+      "path": "Books/Purchases.xlsx"
+    }
+  ],
+  "linked_files": [
+    {
+      "file_id": "fil_logistics",
+      "version_id": "fv_logistics_3",
+      "sha256": "4b96f47f5dbd1d7ef6dc18e31bd22d532bb6720815bae0a5893839e2fa69db5c",
+      "name": "Logistics.xlsx",
+      "path": "Books/Logistics.xlsx"
+    }
+  ],
+  "model_versions": [
+    "mv_purchases_2"
+  ],
+  "engines": {
+    "libreoffice": "24.8.4",
+    "aspose": "25.3"
+  },
+  "direct": [
+    {
+      "address": {
+        "file_id": "fil_purchases",
+        "sheet": "PO_Lines",
+        "cell": "C1203"
+      },
+      "before": {
+        "type": "empty"
+      },
+      "after": {
+        "type": "number",
+        "value": "12"
+      },
+      "op_index": 0,
+      "table_id": "po_lines",
+      "column_id": "qty",
+      "row_key": {
+        "po_number": "PO-1043",
+        "item_code": "ITM-0217"
+      }
+    },
+    {
+      "address": {
+        "file_id": "fil_purchases",
+        "sheet": "PO_Lines",
+        "cell": "D1203"
+      },
+      "before": {
+        "type": "empty"
+      },
+      "after": {
+        "type": "number",
+        "value": "4250.00"
+      },
+      "op_index": 0,
+      "table_id": "po_lines",
+      "column_id": "unit_price",
+      "row_key": {
+        "po_number": "PO-1043",
+        "item_code": "ITM-0217"
+      }
+    }
+  ],
+  "dependents": [
+    {
+      "file_id": "fil_purchases",
+      "workbook_name": "Purchases.xlsx",
+      "sheet": "Summary",
+      "count": 2,
+      "cells": [
+        {
+          "cell": "C12",
+          "formula": "=SUMIFS(tblPOLines[Amount AED],tblPOLines[Supplier],A12)",
+          "values": [
+            {
+              "source": "cached",
+              "before": {
+                "type": "number",
+                "value": "1820400.00"
+              }
+            },
+            {
+              "source": "libreoffice",
+              "before": {
+                "type": "number",
+                "value": "1820400.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "1871400.00"
+              }
+            },
+            {
+              "source": "aspose",
+              "before": {
+                "type": "number",
+                "value": "1820400.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "1871400.00"
+              }
+            }
+          ],
+          "moved": true,
+          "engines_agree": true
+        },
+        {
+          "cell": "C45",
+          "formula": "=SUM(C2:C44)",
+          "values": [
+            {
+              "source": "libreoffice",
+              "before": {
+                "type": "number",
+                "value": "9120330.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "9171330.00"
+              }
+            },
+            {
+              "source": "aspose",
+              "before": {
+                "type": "number",
+                "value": "9120330.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "9171330.00"
+              }
+            }
+          ],
+          "moved": true,
+          "engines_agree": true
+        }
+      ]
+    },
+    {
+      "file_id": "fil_logistics",
+      "workbook_name": "Logistics.xlsx",
+      "sheet": "Landed cost",
+      "count": 1,
+      "cells": [
+        {
+          "cell": "D7",
+          "formula": "='[Purchases.xlsx]Summary'!C12",
+          "values": [
+            {
+              "source": "libreoffice",
+              "before": {
+                "type": "number",
+                "value": "1820400.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "1871400.00"
+              }
+            },
+            {
+              "source": "aspose",
+              "before": {
+                "type": "number",
+                "value": "1820400.00"
+              },
+              "after": {
+                "type": "number",
+                "value": "1871400.00"
+              }
+            }
+          ],
+          "moved": true,
+          "engines_agree": true
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "held": [
+      {
+        "rule_id": "rul_po_supplier_exists_a771",
+        "kind": "referential",
+        "status": "confirmed",
+        "file_ids": [
+          "fil_purchases"
+        ],
+        "template": {
+          "key": "rule.referential",
+          "params": {
+            "column": "Supplier"
+          }
+        },
+        "support_before": {
+          "held": 1209,
+          "tested": 1210
+        },
+        "support_after": {
+          "held": 1210,
+          "tested": 1211
+        },
+        "effect": "none"
+      }
+    ],
+    "pre_existing": [
+      {
+        "rule_id": "rul_po_lines_amount_3f9a",
+        "kind": "row_arithmetic",
+        "status": "confirmed",
+        "file_ids": [
+          "fil_purchases"
+        ],
+        "template": {
+          "key": "rule.row_arithmetic",
+          "params": {
+            "target": "Amount",
+            "expression": "Qty × Unit price",
+            "table": "PO_Lines"
+          }
+        },
+        "support_before": {
+          "held": 1204,
+          "tested": 1210
+        },
+        "support_after": {
+          "held": 1205,
+          "tested": 1211
+        },
+        "violations": [
+          {
+            "table_id": "po_lines",
+            "row_key": {
+              "line_id": "L-0388"
+            },
+            "row": 390,
+            "cells": [
+              {
+                "sheet": "PO_Lines",
+                "cell": "F390"
+              }
+            ],
+            "expected": {
+              "type": "number",
+              "value": "51000.00"
+            },
+            "actual": {
+              "type": "number",
+              "value": "510000.00"
+            }
+          }
+        ],
+        "effect": "none"
+      }
+    ]
+  },
+  "formula_integrity": [
+    {
+      "check": "no_formula_replaced",
+      "ok": true
+    },
+    {
+      "check": "uniformity_kept",
+      "ok": true
+    },
+    {
+      "check": "aggregation_covers_rows",
+      "ok": true
+    },
+    {
+      "check": "no_reference_to_empty",
+      "ok": true
+    },
+    {
+      "check": "no_new_error_value",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "direct_cells": 2,
+    "dependent_cells": 3,
+    "moved_cells": 3,
+    "files_affected": 2,
+    "rules_checked": 2,
+    "newly_violated": 0,
+    "unresolved": 0,
+    "engine_disagreements": 0
+  },
+  "blocking": false
+}

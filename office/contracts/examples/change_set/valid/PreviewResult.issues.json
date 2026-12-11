@@ -1,0 +1,9 @@
+{
+  "issues": [
+    {
+      "code": "table_held_for_drift",
+      "message": "Table shipments is held until the new model is accepted.",
+      "op_index": 0
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "op": "move",
+  "file_id": "fil_inv88213",
+  "to": {
+    "folder_id": "fld_purchasing",
+    "path": "Documents/2026/03"
+  },
+  "note": "File the processed invoice."
+}

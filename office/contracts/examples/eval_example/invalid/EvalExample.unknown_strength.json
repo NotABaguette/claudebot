@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "id": "evx_01HV9E",
+  "desk_id": "dsk_purchasing",
+  "data_kind": "production",
+  "source": "cell_correction",
+  "strength": "medium",
+  "task": "book_value",
+  "inputs": {
+    "document_sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+    "page": 1,
+    "box": {
+      "x0": 0.55,
+      "y0": 0.4,
+      "x1": 0.7,
+      "y1": 0.43
+    },
+    "file": {
+      "file_id": "fil_purchases",
+      "version_id": "fv_purchases_6",
+      "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+      "name": "Purchases.xlsx",
+      "path": "Books/Purchases.xlsx"
+    },
+    "model_version_id": "mv_purchases_2",
+    "change_set_id": "cs_01HV9A",
+    "selection": {
+      "op_index": 0,
+      "row_offset": 0,
+      "column_id": "unit_price"
+    },
+    "decision_id": "dec_01HV9C"
+  },
+  "produced": {
+    "value": "42500.00",
+    "model": {
+      "alias": "build",
+      "model": "GLM-5.3-Flash",
+      "family": "glm",
+      "prompt_version": "bookkeeper-2026.03.1"
+    }
+  },
+  "label": {
+    "value": "4250.00",
+    "by": {
+      "kind": "person",
+      "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+      "display_name": "سارا احمدی"
+    },
+    "at": "2026-03-15T10:02:11+04:00"
+  },
+  "ai_was_correct": false,
+  "versions": {
+    "models": [
+      {
+        "alias": "build",
+        "model": "GLM-5.3-Flash",
+        "family": "glm",
+        "prompt_version": "bookkeeper-2026.03.1"
+      },
+      {
+        "alias": "check",
+        "model": "Qwen3.8-27B",
+        "family": "qwen",
+        "prompt_version": "checker-2026.03.0"
+      }
+    ],
+    "readers": [
+      {
+        "engine": "paddleocr_vl",
+        "version": "1.5.0",
+        "family": "paddle"
+      },
+      {
+        "engine": "qwen_vl",
+        "version": "3.0",
+        "family": "qwen"
+      }
+    ],
+    "prompt_version": "bookkeeper-2026.03.1"
+  },
+  "created_at": "2026-03-15T10:02:11+04:00"
+}

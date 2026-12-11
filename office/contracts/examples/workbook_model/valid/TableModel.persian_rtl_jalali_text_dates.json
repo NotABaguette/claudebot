@@ -1,0 +1,95 @@
+{
+  "id": "kharid",
+  "name": "خرید!A3:E90",
+  "sheet": "خرید",
+  "range": "A3:E90",
+  "header_rows": [
+    3
+  ],
+  "first_data_row": 4,
+  "last_data_row": 90,
+  "source": "inferred",
+  "row_count": 87,
+  "columns": [
+    {
+      "id": "col_a",
+      "header": "شماره سفارش",
+      "letter": "A",
+      "type": "identifier",
+      "role": "input",
+      "required": true,
+      "locale": {
+        "digit_set": "persian"
+      },
+      "non_empty": 87,
+      "distinct": 87
+    },
+    {
+      "id": "col_b",
+      "header": "تاریخ",
+      "letter": "B",
+      "type": "date",
+      "role": "input",
+      "locale": {
+        "digit_set": "persian",
+        "calendar": "jalali",
+        "date_storage": "text",
+        "date_order": "ymd"
+      },
+      "non_empty": 87,
+      "distinct": 60
+    },
+    {
+      "id": "col_c",
+      "header": "تعداد",
+      "letter": "C",
+      "type": "integer",
+      "role": "input",
+      "non_empty": 87,
+      "distinct": 30
+    },
+    {
+      "id": "col_d",
+      "header": "قیمت واحد (هزار ریال)",
+      "letter": "D",
+      "type": "amount",
+      "role": "input",
+      "locale": {
+        "currency": "IRR",
+        "unit": "rial",
+        "multiplier": "1000"
+      },
+      "non_empty": 87,
+      "distinct": 70
+    },
+    {
+      "id": "col_e",
+      "header": "مبلغ",
+      "letter": "E",
+      "type": "amount",
+      "role": "calculated",
+      "formula_r1c1": "=RC[-2]*RC[-1]",
+      "locale": {
+        "currency": "IRR",
+        "multiplier": "1000"
+      },
+      "non_empty": 87,
+      "distinct": 85
+    }
+  ],
+  "keys": [
+    {
+      "id": "k_col_a",
+      "columns": [
+        "col_a"
+      ],
+      "kind": "primary",
+      "unique_ratio": 1.0
+    }
+  ],
+  "display_name": {
+    "fa": "خرید",
+    "en": "Purchases"
+  },
+  "confidence": 0.88
+}

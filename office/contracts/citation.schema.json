@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/citation.schema.json",
+  "title": "Citation",
+  "description": "Where a value came from: document, page, box and the text as written.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Citation"
+  ],
+  "$ref": "#/$defs/Citation",
+  "$defs": {
+    "Box": {
+      "additionalProperties": false,
+      "description": "A rectangle on a page in normalised coordinates: fractions of page width and height, origin at the\ntop-left of the page as displayed (after the page's rotation).",
+      "properties": {
+        "x0": {
+          "description": "Left edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y0": {
+          "description": "Top edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "x1": {
+          "description": "Right edge, 0..1, greater than x0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y1": {
+          "description": "Bottom edge, 0..1, greater than y0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "description": "Where a value came from: document, page, box and the text as written.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/CitationId",
+          "description": "Citation id."
+        },
+        "document": {
+          "$ref": "#/$defs/DocumentRef",
+          "description": "The source document."
+        },
+        "page": {
+          "description": "1-based page number.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "box": {
+          "$ref": "#/$defs/Box",
+          "description": "Region of the value on the page."
+        },
+        "text_as_written": {
+          "description": "The value's text exactly as it appears, any script.",
+          "type": "string"
+        },
+        "normalized": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Normalised text (ASCII digits, folded separators), if different."
+        },
+        "method": {
+          "description": "How the value was established: trusted text layer, two readers agreeing, a classic reader re-reading the crop, or a person resolving a dispute.",
+          "enum": [
+            "text_layer",
+            "reader_consensus",
+            "classic_reread",
+            "person"
+          ],
+          "type": "string"
+        },
+        "readers": {
+          "description": "Readers whose reading supports this value.",
+          "items": {
+            "$ref": "#/$defs/ReaderInfo"
+          },
+          "type": "array"
+        },
+        "crop_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence-store hash of the cropped region image, if stored."
+        },
+        "created_at": {
+          "description": "When the citation was recorded.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "document",
+        "page",
+        "box",
+        "text_as_written",
+        "method",
+        "created_at"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "CitationId": {
+      "pattern": "^cit_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Citation identifier (prefix cit_).",
+      "title": "CitationId"
+    },
+    "DocumentRef": {
+      "additionalProperties": false,
+      "description": "A source document (PDF or image) identified by content.",
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the document bytes; the primary identity of a document."
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library file it came from, if any."
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library version it came from, if any."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name for display."
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Number of pages."
+        }
+      },
+      "required": [
+        "sha256"
+      ],
+      "title": "DocumentRef",
+      "type": "object"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "ReaderEngine": {
+      "description": "Document reader: the PDF text layer, reader A (PaddleOCR-VL), reader B (Qwen-VL), reader C (ABBYY\nFineReader Engine), reader D (Tesseract), or a person who resolved a dispute.",
+      "enum": [
+        "text_layer",
+        "paddleocr_vl",
+        "qwen_vl",
+        "abbyy",
+        "tesseract",
+        "person"
+      ],
+      "title": "ReaderEngine",
+      "type": "string"
+    },
+    "ReaderInfo": {
+      "additionalProperties": false,
+      "description": "Which document reader produced a reading.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/ReaderEngine",
+          "description": "Reader engine."
+        },
+        "version": {
+          "description": "Engine or model version string.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "family": {
+          "description": "Independence family; two readers of one family do not count as independent.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "version",
+        "family"
+      ],
+      "title": "ReaderInfo",
+      "type": "object"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    }
+  }
+}

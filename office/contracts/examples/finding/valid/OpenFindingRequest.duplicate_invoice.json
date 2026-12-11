@@ -1,0 +1,19 @@
+{
+  "title": "Invoice number INV-77102 appears twice",
+  "detail": "Rows 211 and 845 of Invoices carry INV-77102.",
+  "severity": "high",
+  "subject": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "cells": [
+      {
+        "sheet": "Invoices",
+        "cell": "B211"
+      },
+      {
+        "sheet": "Invoices",
+        "cell": "B845"
+      }
+    ]
+  }
+}

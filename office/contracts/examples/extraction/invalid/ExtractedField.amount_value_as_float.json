@@ -1,0 +1,12 @@
+{
+  "name": "total",
+  "status": "accepted",
+  "value": {
+    "kind": "amount",
+    "amount": {
+      "raw": "57,100.00",
+      "value": 57100.0,
+      "currency": "AED"
+    }
+  }
+}

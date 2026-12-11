@@ -1,0 +1,1016 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/decision.schema.json",
+  "title": "Decision",
+  "description": "Something waiting for a person. Canary status is never part of this shape.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Decision",
+    "DecisionAction"
+  ],
+  "$ref": "#/$defs/Decision",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "Approval": {
+      "additionalProperties": false,
+      "description": "One person's action on an approval decision.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/Principal",
+          "description": "Approver (a user)."
+        },
+        "at": {
+          "description": "When.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "verdict": {
+          "description": "partial: some cells rejected; the set narrows and re-validates.",
+          "enum": [
+            "approve",
+            "reject",
+            "partial"
+          ],
+          "type": "string"
+        },
+        "typed_figure_ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Typed figure matched (T3)."
+        },
+        "cell_verdicts": {
+          "description": "Per-cell verdicts.",
+          "items": {
+            "$ref": "#/$defs/CellVerdict"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Comment."
+        },
+        "delegated_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Principal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Approver who delegated to this one."
+        },
+        "single_approver_mode": {
+          "default": false,
+          "description": "Recorded under single-approver mode.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "by",
+        "at",
+        "verdict"
+      ],
+      "title": "Approval",
+      "type": "object"
+    },
+    "ApprovalPolicy": {
+      "additionalProperties": false,
+      "description": "Who must approve (DK1 approval_policy).",
+      "properties": {
+        "approvals_required": {
+          "description": "Distinct approvals needed (2 for T3, 1 in single-approver mode).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "second_approver_required": {
+          "default": false,
+          "description": "One approval must come from a second approver.",
+          "type": "boolean"
+        },
+        "requires_typed_figure": {
+          "default": false,
+          "description": "Approver must type the key figure.",
+          "type": "boolean"
+        },
+        "key_figure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeyFigure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key figure spec."
+        },
+        "eligible": {
+          "description": "Who may approve.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "excluded_user_ids": {
+          "description": "Never eligible: maker's principal and on-behalf-of user.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "single_approver_mode": {
+          "default": false,
+          "description": "Desk runs in single-approver mode.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "approvals_required"
+      ],
+      "title": "ApprovalPolicy",
+      "type": "object"
+    },
+    "CellSelection": {
+      "additionalProperties": false,
+      "description": "Part of a change set: an operation, a row of it, or one column of it.",
+      "properties": {
+        "op_index": {
+          "description": "Operation.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row within append_rows; None for all rows."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column; None for all columns."
+        }
+      },
+      "required": [
+        "op_index"
+      ],
+      "title": "CellSelection",
+      "type": "object"
+    },
+    "CellVerdict": {
+      "additionalProperties": false,
+      "description": "Per-cell accept or reject, optionally with a correction.",
+      "properties": {
+        "selection": {
+          "$ref": "#/$defs/CellSelection",
+          "description": "Part of the change set."
+        },
+        "verdict": {
+          "description": "Verdict.",
+          "enum": [
+            "accept",
+            "reject"
+          ],
+          "type": "string"
+        },
+        "corrected_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Correct value, when the person supplies it (a strong label)."
+        }
+      },
+      "required": [
+        "selection",
+        "verdict"
+      ],
+      "title": "CellVerdict",
+      "type": "object"
+    },
+    "ChangeSetId": {
+      "pattern": "^cs_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Change set identifier (prefix cs_).",
+      "title": "ChangeSetId"
+    },
+    "Currency": {
+      "pattern": "^[A-Z]{3}$",
+      "type": "string",
+      "description": "ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.",
+      "title": "Currency"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "description": "Something waiting for a person. Canary status is never part of this shape.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/DecisionId",
+          "description": "Decision id."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "kind": {
+          "$ref": "#/$defs/DecisionKind",
+          "description": "Kind."
+        },
+        "status": {
+          "description": "Status.",
+          "enum": [
+            "open",
+            "decided",
+            "cancelled"
+          ],
+          "type": "string"
+        },
+        "optional": {
+          "default": false,
+          "description": "May be ignored without consequence (shadow disagreements).",
+          "type": "boolean"
+        },
+        "title": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Title."
+        },
+        "tier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tier"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Tier, for change approvals."
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Largest amount involved, for ranking."
+        },
+        "refs": {
+          "$ref": "#/$defs/DecisionRefs",
+          "description": "What it is about."
+        },
+        "question": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Question text, for kind question."
+        },
+        "options": {
+          "description": "Choices offered.",
+          "items": {
+            "$ref": "#/$defs/DecisionOption"
+          },
+          "type": "array"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApprovalPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Approval policy, for change approvals."
+        },
+        "approvals": {
+          "description": "Approvals so far.",
+          "items": {
+            "$ref": "#/$defs/Approval"
+          },
+          "type": "array"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionResolution"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Answer, for non-approval kinds."
+        },
+        "assigned_to": {
+          "description": "Who it is routed to.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "delegated_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Principal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Delegate."
+        },
+        "escalation": {
+          "$ref": "#/$defs/Escalation",
+          "description": "Escalation."
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Decided or cancelled."
+        }
+      },
+      "required": [
+        "id",
+        "desk_id",
+        "kind",
+        "status",
+        "title",
+        "refs",
+        "created_at"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "DecisionAction": {
+      "additionalProperties": false,
+      "description": "An action a person takes on a decision (API).",
+      "properties": {
+        "action": {
+          "description": "Action.",
+          "enum": [
+            "approve",
+            "reject",
+            "partial",
+            "resolve",
+            "delegate",
+            "cancel"
+          ],
+          "type": "string"
+        },
+        "typed_figure": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Typed key figure (T3)."
+        },
+        "cell_verdicts": {
+          "description": "Per-cell verdicts (partial).",
+          "items": {
+            "$ref": "#/$defs/CellVerdict"
+          },
+          "type": "array"
+        },
+        "option_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Chosen option (resolve)."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free value (resolve)."
+        },
+        "delegate_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Principal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Delegate (delegate)."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Comment."
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "DecisionAction",
+      "type": "object"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "DecisionKind": {
+      "description": "Kinds of things waiting for a person.",
+      "enum": [
+        "change_approval",
+        "disputed_reading",
+        "finding_ruling",
+        "model_confirmation",
+        "model_drift",
+        "filing_ambiguity",
+        "question",
+        "shadow_disagreement"
+      ],
+      "title": "DecisionKind",
+      "type": "string"
+    },
+    "DecisionOption": {
+      "additionalProperties": false,
+      "description": "A choice offered to the person.",
+      "properties": {
+        "id": {
+          "description": "Option id.",
+          "pattern": "^[a-z0-9_]{1,64}$",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Label."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value the option stands for (e.g. a reader's reading)."
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "DecisionOption",
+      "type": "object"
+    },
+    "DecisionRefs": {
+      "additionalProperties": false,
+      "description": "What a decision is about; which fields are set depends on the kind.",
+      "properties": {
+        "change_set_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSetId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "change_approval."
+        },
+        "extraction_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtractionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "disputed_reading."
+        },
+        "field_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "disputed_reading: field, or section.index.field for rows."
+        },
+        "finding_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "finding_ruling."
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "model_confirmation, model_drift, filing_ambiguity."
+        },
+        "model_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "model_confirmation, model_drift (new version)."
+        },
+        "from_model_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "model_drift: version in force."
+        },
+        "shadow_comparison_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShadowComparisonId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "shadow_disagreement."
+        },
+        "work_item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkItemId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "question: the item the bot was working on."
+        },
+        "employee_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmployeeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "question: the asking employee."
+        }
+      },
+      "title": "DecisionRefs",
+      "type": "object"
+    },
+    "DecisionResolution": {
+      "additionalProperties": false,
+      "description": "Answer to a non-approval decision.",
+      "properties": {
+        "option_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Chosen option."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free value (e.g. the correct reading)."
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Note."
+        },
+        "by": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who."
+        },
+        "at": {
+          "description": "When.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "at"
+      ],
+      "title": "DecisionResolution",
+      "type": "object"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "EmployeeId": {
+      "pattern": "^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "AI employee identifier (prefix emp_).",
+      "title": "EmployeeId"
+    },
+    "Escalation": {
+      "additionalProperties": false,
+      "description": "Escalation state; decisions never expire silently.",
+      "properties": {
+        "level": {
+          "default": 0,
+          "description": "0 until escalated, then 1, 2 ...",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "escalate_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Next escalation time."
+        },
+        "escalated_to": {
+          "description": "Who it was escalated to.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        }
+      },
+      "title": "Escalation",
+      "type": "object"
+    },
+    "ExtractionId": {
+      "pattern": "^ext_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Extraction identifier (prefix ext_).",
+      "title": "ExtractionId"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FindingId": {
+      "pattern": "^fnd_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Finding identifier (prefix fnd_).",
+      "title": "FindingId"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "KeyFigure": {
+      "additionalProperties": false,
+      "description": "The figure a T3 approver must type; the expected value is never sent to the client.",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "What to type, e.g. the invoice total."
+        },
+        "selection": {
+          "$ref": "#/$defs/CellSelection",
+          "description": "Where the figure is in the change set."
+        }
+      },
+      "required": [
+        "label",
+        "selection"
+      ],
+      "title": "KeyFigure",
+      "type": "object"
+    },
+    "MessageTemplate": {
+      "additionalProperties": false,
+      "description": "A translatable message: a template key from the Desk app's catalogue plus parameters.\nThe app renders it in the user's language using the workbook's own header names in params.",
+      "properties": {
+        "key": {
+          "description": "Dotted template key, e.g. rule.row_arithmetic or finding.orphan_code.",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Template parameters. Header names and values are given as written in the source.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "MessageTemplate",
+      "type": "object"
+    },
+    "ModelVersionId": {
+      "pattern": "^mv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one workbook model version (prefix mv_).",
+      "title": "ModelVersionId"
+    },
+    "Money": {
+      "additionalProperties": false,
+      "description": "An exact amount of money in a currency.",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/DecimalStr",
+          "description": "Amount in the currency's base unit."
+        },
+        "currency": {
+          "$ref": "#/$defs/Currency",
+          "description": "ISO 4217 currency."
+        }
+      },
+      "required": [
+        "value",
+        "currency"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "Principal": {
+      "additionalProperties": false,
+      "description": "A person or a directory group, as known to Keycloak.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PrincipalKind",
+          "description": "User or group."
+        },
+        "id": {
+          "description": "Keycloak subject id for a user; group path or name for a group.",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Principal",
+      "type": "object"
+    },
+    "PrincipalKind": {
+      "description": "A single user or a directory group (Active Directory through Keycloak).",
+      "enum": [
+        "user",
+        "group"
+      ],
+      "title": "PrincipalKind",
+      "type": "string"
+    },
+    "ShadowComparisonId": {
+      "pattern": "^shc_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Shadow comparison identifier (prefix shc_).",
+      "title": "ShadowComparisonId"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "Tier": {
+      "description": "Risk tier of a change set. T0: applied then sampled; T1: batch review; T2: one approver;\nT3: two approvers and a typed key figure.",
+      "enum": [
+        "T0",
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "title": "Tier",
+      "type": "string"
+    },
+    "WorkItemId": {
+      "pattern": "^itm_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Work item identifier (prefix itm_).",
+      "title": "WorkItemId"
+    }
+  }
+}

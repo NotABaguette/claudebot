@@ -1,0 +1,58 @@
+{
+  "kind": "append_row",
+  "file_id": "fil_purchases",
+  "sheet": "PO_Lines",
+  "table_id": "po_lines",
+  "table_object": "tblPOLines",
+  "row": 1203,
+  "style_from_row": 1202,
+  "cells": [
+    {
+      "cell": "A1203",
+      "column_id": "po_number",
+      "value": {
+        "type": "text",
+        "value": "PO-1043"
+      }
+    },
+    {
+      "cell": "B1203",
+      "column_id": "item_code",
+      "value": {
+        "type": "text",
+        "value": "ITM-0217"
+      }
+    },
+    {
+      "cell": "C1203",
+      "column_id": "qty",
+      "value": {
+        "type": "number",
+        "value": "12"
+      }
+    },
+    {
+      "cell": "D1203",
+      "column_id": "unit_price",
+      "value": {
+        "type": "number",
+        "value": "4250.00"
+      }
+    },
+    {
+      "cell": "E1203",
+      "column_id": "currency",
+      "value": {
+        "type": "text",
+        "value": "AED"
+      }
+    }
+  ],
+  "formula_cells": [
+    "F1203",
+    "G1203",
+    "H1203"
+  ],
+  "op_index": 0,
+  "row_offset": 0
+}

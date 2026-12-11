@@ -1,0 +1,15 @@
+{
+  "action": "partial",
+  "cell_verdicts": [
+    {
+      "selection": {
+        "op_index": 0,
+        "row_offset": 0,
+        "column_id": "unit_price"
+      },
+      "verdict": "reject",
+      "corrected_value": "4250.00"
+    }
+  ],
+  "note": "Unit price misread; ٤٢٥٠ not ٤٢٥٠٠."
+}

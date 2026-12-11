@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "chk_01HV9A2",
+  "change_set_id": "cs_01HV9A",
+  "check": "checker",
+  "status": "ok",
+  "started_at": "2026-03-15T09:14:30+04:00",
+  "finished_at": "2026-03-15T10:02:11+04:00",
+  "reasons": [
+    {
+      "code": "checker_disagrees",
+      "message": "Checker read 4250.00 for unit_price.",
+      "op_index": 0,
+      "row_offset": 0,
+      "column_id": "unit_price"
+    }
+  ],
+  "checker": {
+    "model": {
+      "alias": "check",
+      "model": "Qwen3.8-27B",
+      "family": "qwen",
+      "prompt_version": "checker-2026.03.0"
+    },
+    "maker_family": "glm",
+    "verdicts": [
+      {
+        "op_index": 0,
+        "row_offset": 0,
+        "column_id": "qty",
+        "proposed": "12",
+        "verdict": "agree"
+      },
+      {
+        "op_index": 0,
+        "row_offset": 0,
+        "column_id": "unit_price",
+        "proposed": "42500.00",
+        "verdict": "disagree",
+        "checker_value": "4250.00",
+        "note": "Line 1 shows ٤٬٢٥٠٫٠٠."
+      }
+    ]
+  }
+}

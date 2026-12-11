@@ -1,0 +1,11 @@
+{
+  "op": "update_row",
+  "file_id": "fil_purchases",
+  "table": "po",
+  "key": {},
+  "values": {
+    "status": {
+      "value": "Shipped"
+    }
+  }
+}

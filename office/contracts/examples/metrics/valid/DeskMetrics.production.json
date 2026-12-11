@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "desk_id": "dsk_purchasing",
+  "data_kind": "production",
+  "period_start": "2026-03-01T00:00:00+04:00",
+  "period_end": "2026-03-15T00:00:00+04:00",
+  "generated_at": "2026-03-15T10:02:11+04:00",
+  "metrics": [
+    {
+      "name": "shadow_agreement",
+      "value": 0.94,
+      "numerator": 47,
+      "denominator": 50,
+      "data_kind": "production",
+      "file_id": "fil_purchases",
+      "task_type": "invoice_entry"
+    },
+    {
+      "name": "canary_catch_rate",
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "data_kind": "production"
+    }
+  ]
+}

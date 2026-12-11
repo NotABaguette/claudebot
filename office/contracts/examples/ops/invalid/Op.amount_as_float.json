@@ -1,0 +1,18 @@
+{
+  "op": "append_rows",
+  "file_id": "fil_purchases",
+  "table": "po_lines",
+  "rows": [
+    {
+      "unit_price": {
+        "value": 4250.5,
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_total"
+          }
+        ]
+      }
+    }
+  ]
+}

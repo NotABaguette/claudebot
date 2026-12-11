@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/model_diff.schema.json",
+  "title": "ModelDiff",
+  "description": "Difference between two model versions of one workbook (W7).",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "ModelDiff"
+  ],
+  "$ref": "#/$defs/ModelDiff",
+  "$defs": {
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "MessageTemplate": {
+      "additionalProperties": false,
+      "description": "A translatable message: a template key from the Desk app's catalogue plus parameters.\nThe app renders it in the user's language using the workbook's own header names in params.",
+      "properties": {
+        "key": {
+          "description": "Dotted template key, e.g. rule.row_arithmetic or finding.orphan_code.",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Template parameters. Header names and values are given as written in the source.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "MessageTemplate",
+      "type": "object"
+    },
+    "ModelChange": {
+      "additionalProperties": false,
+      "description": "One added, removed or changed item between two model versions.",
+      "properties": {
+        "entity": {
+          "description": "Kind of item.",
+          "enum": [
+            "sheet",
+            "table",
+            "column",
+            "key",
+            "link",
+            "region",
+            "rule",
+            "unresolved",
+            "defined_name"
+          ],
+          "type": "string"
+        },
+        "change": {
+          "description": "What happened.",
+          "enum": [
+            "added",
+            "removed",
+            "changed"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Item id (slug, rule id or sheet name).",
+          "type": "string"
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table the item belongs to."
+        },
+        "fields_changed": {
+          "description": "Changed fields for 'changed'.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Item before (its JSON), None when added."
+        },
+        "after": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Item after (its JSON), None when removed."
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plain-language summary."
+        }
+      },
+      "required": [
+        "entity",
+        "change",
+        "id"
+      ],
+      "title": "ModelChange",
+      "type": "object"
+    },
+    "ModelDiff": {
+      "additionalProperties": false,
+      "description": "Difference between two model versions of one workbook (W7).",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "from_model": {
+          "$ref": "#/$defs/ModelVersionId",
+          "description": "Older model version."
+        },
+        "to_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Newer model version; None for a candidate not yet saved."
+        },
+        "from_file_version": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "File version of the older model."
+        },
+        "to_file_version": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "File version compared."
+        },
+        "classification": {
+          "description": "rows_only: only rows added or changed (no new model version); additive: new columns, sheets, rules or links; structural: anything moved, removed or changed. additive and structural raise a drift decision.",
+          "enum": [
+            "rows_only",
+            "additive",
+            "structural"
+          ],
+          "type": "string"
+        },
+        "changes": {
+          "description": "Item changes.",
+          "items": {
+            "$ref": "#/$defs/ModelChange"
+          },
+          "type": "array"
+        },
+        "support_changes": {
+          "description": "Rule support changes.",
+          "items": {
+            "$ref": "#/$defs/SupportChange"
+          },
+          "type": "array"
+        },
+        "affected_tables": {
+          "description": "Tables whose AI writes are held until the diff is accepted.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file_id",
+        "from_model",
+        "from_file_version",
+        "to_file_version",
+        "classification"
+      ],
+      "title": "ModelDiff",
+      "type": "object"
+    },
+    "ModelVersionId": {
+      "pattern": "^mv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one workbook model version (prefix mv_).",
+      "title": "ModelVersionId"
+    },
+    "RuleId": {
+      "pattern": "^rul_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Rule identifier (prefix rul_), derived from the rule's content so it survives re-discovery.",
+      "title": "RuleId"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "Support": {
+      "additionalProperties": false,
+      "description": "How often a rule or link holds: rows (or cells) where it held out of those tested.",
+      "properties": {
+        "held": {
+          "description": "Number of tested rows where it held.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tested": {
+          "description": "Number of rows tested.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "held",
+        "tested"
+      ],
+      "title": "Support",
+      "type": "object"
+    },
+    "SupportChange": {
+      "additionalProperties": false,
+      "description": "Change of a rule's support between versions.",
+      "properties": {
+        "rule_id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule."
+        },
+        "before": {
+          "$ref": "#/$defs/Support",
+          "description": "Support before."
+        },
+        "after": {
+          "$ref": "#/$defs/Support",
+          "description": "Support after."
+        }
+      },
+      "required": [
+        "rule_id",
+        "before",
+        "after"
+      ],
+      "title": "SupportChange",
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "write_cell",
+  "file_id": "fil_purchases",
+  "sheet": "PO",
+  "cell": "E44",
+  "value": {
+    "type": "text",
+    "value": "Shipped"
+  },
+  "op_index": 0,
+  "table_id": "po",
+  "column_id": "status",
+  "row_key": {
+    "po_number": "PO-1043"
+  }
+}

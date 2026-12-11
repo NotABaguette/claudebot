@@ -1,0 +1,4560 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/workbook_model.schema.json",
+  "title": "WorkbookModel",
+  "description": "The discovered and confirmed definition of one workbook version: tables, columns, keys, links,\ndependency graph summary, rules, unresolved items, self-test and compatibility. Immutable per version.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "WorkbookModel",
+    "TableModel",
+    "Link",
+    "Fingerprint",
+    "EngineSelfTest"
+  ],
+  "$ref": "#/$defs/WorkbookModel",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "AggregateQuantity": {
+      "additionalProperties": false,
+      "description": "An aggregate of a column, optionally grouped by a column.",
+      "properties": {
+        "kind": {
+          "const": "aggregate",
+          "description": "Quantity kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Aggregated column."
+        },
+        "function": {
+          "description": "Aggregation.",
+          "enum": [
+            "sum",
+            "count",
+            "min",
+            "max"
+          ],
+          "type": "string"
+        },
+        "group_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Grouping column; groups are matched to the other side's key."
+        },
+        "where": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row filter."
+        }
+      },
+      "required": [
+        "kind",
+        "file_id",
+        "table_id",
+        "column_id",
+        "function"
+      ],
+      "title": "AggregateQuantity",
+      "type": "object"
+    },
+    "AiAccess": {
+      "additionalProperties": false,
+      "description": "Whether AI employees may propose writes to this workbook.",
+      "properties": {
+        "level": {
+          "description": "read_only blocks every change set on the workbook.",
+          "enum": [
+            "read_write",
+            "read_only"
+          ],
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Why read-only.",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "title": "AiAccess",
+      "type": "object"
+    },
+    "BoolValue": {
+      "additionalProperties": false,
+      "description": "A boolean cell value.",
+      "properties": {
+        "type": {
+          "const": "bool",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The boolean.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "BoolValue",
+      "type": "object"
+    },
+    "Calendar": {
+      "description": "Calendar of a date as written. hijri means Umm al-Qura. unknown: could not be decided (never guessed).",
+      "enum": [
+        "gregorian",
+        "jalali",
+        "hijri",
+        "unknown"
+      ],
+      "title": "Calendar",
+      "type": "string"
+    },
+    "CellAddress": {
+      "additionalProperties": false,
+      "description": "One cell. file_id is absent when the workbook is clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "A1 reference of the cell."
+        }
+      },
+      "required": [
+        "sheet",
+        "cell"
+      ],
+      "title": "CellAddress",
+      "type": "object"
+    },
+    "CellQuantity": {
+      "additionalProperties": false,
+      "description": "A single cell as one side of an equality.",
+      "properties": {
+        "kind": {
+          "const": "cell",
+          "description": "Quantity kind.",
+          "type": "string"
+        },
+        "address": {
+          "$ref": "#/$defs/CellAddress",
+          "description": "The cell (file_id set when cross-workbook)."
+        }
+      },
+      "required": [
+        "kind",
+        "address"
+      ],
+      "title": "CellQuantity",
+      "type": "object"
+    },
+    "CellRef": {
+      "pattern": "^\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}$",
+      "type": "string",
+      "description": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
+      "title": "CellRef"
+    },
+    "CellValue": {
+      "discriminator": {
+        "mapping": {
+          "bool": "#/$defs/BoolValue",
+          "date": "#/$defs/DateCellValue",
+          "empty": "#/$defs/EmptyValue",
+          "error": "#/$defs/ErrorValue",
+          "number": "#/$defs/NumberValue",
+          "text": "#/$defs/TextValue"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EmptyValue"
+        },
+        {
+          "$ref": "#/$defs/NumberValue"
+        },
+        {
+          "$ref": "#/$defs/TextValue"
+        },
+        {
+          "$ref": "#/$defs/BoolValue"
+        },
+        {
+          "$ref": "#/$defs/DateCellValue"
+        },
+        {
+          "$ref": "#/$defs/ErrorValue"
+        }
+      ],
+      "description": "A typed cell value: empty, number, text, bool, date or error.",
+      "title": "CellValue"
+    },
+    "CheckCellRule": {
+      "additionalProperties": false,
+      "description": "A check cell must hold its expected value (usually 0 or TRUE).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "check_cell",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "cell": {
+          "$ref": "#/$defs/CellAddress",
+          "description": "The check cell."
+        },
+        "expected": {
+          "$ref": "#/$defs/CellValue",
+          "description": "Expected value."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Tolerance",
+          "description": "Numeric tolerance."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "cell",
+        "expected"
+      ],
+      "title": "CheckCellRule",
+      "type": "object"
+    },
+    "ColumnLocale": {
+      "additionalProperties": false,
+      "description": "How values of a column are written.",
+      "properties": {
+        "digit_set": {
+          "$ref": "#/$defs/DigitSet",
+          "default": "ascii",
+          "description": "Digits used where numbers or dates are stored as text."
+        },
+        "calendar": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calendar"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Calendar of date values; None for non-date columns."
+        },
+        "date_storage": {
+          "anyOf": [
+            {
+              "enum": [
+                "serial",
+                "text"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dates stored as Excel serials or as text; None for non-date columns."
+        },
+        "date_order": {
+          "anyOf": [
+            {
+              "enum": [
+                "dmy",
+                "mdy",
+                "ymd"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Field order of text dates."
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Currency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fixed currency of an amount column."
+        },
+        "currency_column": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column that gives the currency per row."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Display unit of amounts, e.g. rial or toman."
+        },
+        "multiplier": {
+          "$ref": "#/$defs/DecimalStr",
+          "default": "1",
+          "description": "Header multiplier, e.g. 1000 for 'in thousands'."
+        },
+        "number_format": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dominant number format code."
+        }
+      },
+      "title": "ColumnLocale",
+      "type": "object"
+    },
+    "ColumnModel": {
+      "additionalProperties": false,
+      "description": "One column of a table.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Column id, stable across versions."
+        },
+        "header": {
+          "description": "Header text as written; multi-row headers joined with ' / '.",
+          "type": "string"
+        },
+        "header_cells": {
+          "description": "Header text of each header row, top to bottom.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "letter": {
+          "description": "Column letter in the sheet.",
+          "pattern": "^[A-Z]{1,3}$",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ColumnType",
+          "description": "Value type."
+        },
+        "role": {
+          "description": "input: typed values; calculated: one relative formula; mixed: formulas with typed-over cells (an exception of formula_uniformity).",
+          "enum": [
+            "input",
+            "calculated",
+            "mixed"
+          ],
+          "type": "string"
+        },
+        "formula_r1c1": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The column's relative formula (R1C1), for calculated columns."
+        },
+        "required": {
+          "default": false,
+          "description": "Whether rows normally have a value.",
+          "type": "boolean"
+        },
+        "identifier_scheme": {
+          "anyOf": [
+            {
+              "enum": [
+                "iban",
+                "card",
+                "ir_national_id",
+                "uae_trn",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Identifier scheme of an identifier column."
+        },
+        "locale": {
+          "$ref": "#/$defs/ColumnLocale",
+          "description": "How values are written."
+        },
+        "non_empty": {
+          "default": 0,
+          "description": "Number of non-empty data cells.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "distinct": {
+          "default": 0,
+          "description": "Number of distinct values.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written name in the users' languages."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Discovery confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        }
+      },
+      "required": [
+        "id",
+        "header",
+        "letter",
+        "type",
+        "role"
+      ],
+      "title": "ColumnModel",
+      "type": "object"
+    },
+    "ColumnQuantity": {
+      "additionalProperties": false,
+      "description": "Per-row values of a column, keyed by a key column (the other side must be grouped).",
+      "properties": {
+        "kind": {
+          "const": "column",
+          "description": "Quantity kind.",
+          "type": "string"
+        },
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Value column."
+        },
+        "key_column": {
+          "$ref": "#/$defs/Slug",
+          "description": "Column matched against the other side's groups."
+        }
+      },
+      "required": [
+        "kind",
+        "file_id",
+        "table_id",
+        "column_id",
+        "key_column"
+      ],
+      "title": "ColumnQuantity",
+      "type": "object"
+    },
+    "ColumnType": {
+      "description": "Value type of a column.",
+      "enum": [
+        "text",
+        "integer",
+        "decimal",
+        "amount",
+        "percent",
+        "date",
+        "datetime",
+        "identifier",
+        "status",
+        "boolean",
+        "mixed",
+        "empty"
+      ],
+      "title": "ColumnType",
+      "type": "string"
+    },
+    "CompatibilityFeature": {
+      "additionalProperties": false,
+      "description": "A workbook feature and how well the browser editor supports it.",
+      "properties": {
+        "feature": {
+          "description": "Feature slug, e.g. pivot, slicer, macro, jalali_format, rtl_sheet, external_link, dynamic_array.",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "type": "string"
+        },
+        "count": {
+          "description": "How many times it occurs.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "support": {
+          "description": "Editor support.",
+          "enum": [
+            "supported",
+            "partial",
+            "unsupported",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the user should know."
+        }
+      },
+      "required": [
+        "feature",
+        "count",
+        "support"
+      ],
+      "title": "CompatibilityFeature",
+      "type": "object"
+    },
+    "CompatibilityNote": {
+      "additionalProperties": false,
+      "description": "Editor compatibility note: when to use desktop Excel instead of the browser editor.",
+      "properties": {
+        "editor": {
+          "description": "Browser editor, e.g. onlyoffice.",
+          "type": "string"
+        },
+        "editor_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Editor version the note was built for."
+        },
+        "verdict": {
+          "description": "Overall advice.",
+          "enum": [
+            "browser_ok",
+            "browser_with_care",
+            "desktop_excel_recommended"
+          ],
+          "type": "string"
+        },
+        "features": {
+          "description": "Features found.",
+          "items": {
+            "$ref": "#/$defs/CompatibilityFeature"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "editor",
+        "verdict"
+      ],
+      "title": "CompatibilityNote",
+      "type": "object"
+    },
+    "Condition": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string",
+      "description": "Row condition in the rule grammar documented on Rule.",
+      "title": "Condition"
+    },
+    "CrossEqualityRule": {
+      "additionalProperties": false,
+      "description": "Two quantities in different sheets or workbooks are equal (per group when grouped).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "cross_equality",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/Quantity",
+          "description": "Left side."
+        },
+        "right": {
+          "$ref": "#/$defs/Quantity",
+          "description": "Right side."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Tolerance",
+          "description": "Numeric tolerance."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "left",
+        "right"
+      ],
+      "title": "CrossEqualityRule",
+      "type": "object"
+    },
+    "Currency": {
+      "pattern": "^[A-Z]{3}$",
+      "type": "string",
+      "description": "ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.",
+      "title": "Currency"
+    },
+    "DateCellValue": {
+      "additionalProperties": false,
+      "description": "A date or date-time cell (a serial number with a date format in the file).",
+      "properties": {
+        "type": {
+          "const": "date",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "ISO Gregorian date (YYYY-MM-DD) or local date-time (YYYY-MM-DDTHH:MM:SS).",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?)?$",
+          "type": "string"
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Excel serial number as stored (1900 date system), if known."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "DateCellValue",
+      "type": "object"
+    },
+    "DateOrderRule": {
+      "additionalProperties": false,
+      "description": "Dates in the listed columns are in order within each row (e.g. order <= ship <= delivery).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "date_order",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "columns": {
+          "description": "Date columns in their required order.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "allow_equal": {
+          "default": true,
+          "description": "Whether equal dates are allowed.",
+          "type": "boolean"
+        },
+        "skip_empty": {
+          "default": true,
+          "description": "Whether empty dates are skipped instead of failing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "columns"
+      ],
+      "title": "DateOrderRule",
+      "type": "object"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "DefinedName": {
+      "additionalProperties": false,
+      "description": "A defined name of the workbook.",
+      "properties": {
+        "name": {
+          "description": "Name as defined.",
+          "type": "string"
+        },
+        "refers_to": {
+          "description": "Formula or reference it stands for, as stored.",
+          "type": "string"
+        },
+        "scope_sheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sheet scope; None for workbook scope."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Hidden name.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "refers_to"
+      ],
+      "title": "DefinedName",
+      "type": "object"
+    },
+    "DependencySummary": {
+      "additionalProperties": false,
+      "description": "Summary of the formula dependency graph (W3 to_summary).",
+      "properties": {
+        "formula_cells": {
+          "description": "Formula cells in the workbook.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "region_count": {
+          "description": "Formula regions.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_ranges": {
+          "description": "Input ranges (graph leaves).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edges": {
+          "description": "Edges between nodes.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cross_sheet_edges": {
+          "description": "Edges between sheets.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cross_workbook_edges": {
+          "description": "Edges to other workbooks.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "regions": {
+          "description": "Formula regions.",
+          "items": {
+            "$ref": "#/$defs/FormulaRegion"
+          },
+          "type": "array"
+        },
+        "external_workbooks": {
+          "description": "External links.",
+          "items": {
+            "$ref": "#/$defs/ExternalWorkbook"
+          },
+          "type": "array"
+        },
+        "verification": {
+          "description": "Engine verifications.",
+          "items": {
+            "$ref": "#/$defs/GraphVerification"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "formula_cells",
+        "region_count",
+        "input_ranges",
+        "edges",
+        "cross_sheet_edges",
+        "cross_workbook_edges"
+      ],
+      "title": "DependencySummary",
+      "type": "object"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "DigitSet": {
+      "description": "Digits used in stored text: ASCII, Persian (U+06F0-06F9), Arabic-Indic (U+0660-0669), mixed or none.",
+      "enum": [
+        "ascii",
+        "persian",
+        "arabic_indic",
+        "mixed",
+        "none"
+      ],
+      "title": "DigitSet",
+      "type": "string"
+    },
+    "DiscoveryInfo": {
+      "additionalProperties": false,
+      "description": "How a model version was discovered.",
+      "properties": {
+        "started_at": {
+          "description": "Discovery start.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "finished_at": {
+          "description": "Discovery end.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "component_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Versions of discovery components and engines.",
+          "type": "object"
+        },
+        "history_versions_used": {
+          "default": 0,
+          "description": "Past file versions mined for rules.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linked_file_ids": {
+          "description": "Linked workbooks read during discovery.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "started_at",
+        "finished_at"
+      ],
+      "title": "DiscoveryInfo",
+      "type": "object"
+    },
+    "EmptyValue": {
+      "additionalProperties": false,
+      "description": "An empty cell.",
+      "properties": {
+        "type": {
+          "const": "empty",
+          "description": "Value type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "EmptyValue",
+      "type": "object"
+    },
+    "Engine": {
+      "description": "Calculation engine: LibreOffice headless (UNO) or Aspose.Cells.",
+      "enum": [
+        "libreoffice",
+        "aspose"
+      ],
+      "title": "Engine",
+      "type": "string"
+    },
+    "EngineCheck": {
+      "additionalProperties": false,
+      "description": "Whether an engine could open and recalculate the workbook.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/Engine",
+          "description": "Engine."
+        },
+        "version": {
+          "description": "Engine version.",
+          "type": "string"
+        },
+        "opened": {
+          "description": "Opened the copy.",
+          "type": "boolean"
+        },
+        "recalculated": {
+          "description": "Recalculated it.",
+          "type": "boolean"
+        },
+        "uncomputed_cells": {
+          "default": 0,
+          "description": "Formula cells it could not compute.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "disagreements": {
+          "default": 0,
+          "description": "Cells where it disagreed with the cached values.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Error, if it failed."
+        }
+      },
+      "required": [
+        "engine",
+        "version",
+        "opened",
+        "recalculated"
+      ],
+      "title": "EngineCheck",
+      "type": "object"
+    },
+    "EngineSelfTest": {
+      "additionalProperties": false,
+      "description": "Engine self-test at onboarding (X5 self_test plus both engines).",
+      "properties": {
+        "ok": {
+          "description": "All steps passed; otherwise the workbook is read-only for AI.",
+          "type": "boolean"
+        },
+        "ran_at": {
+          "description": "When it ran.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "noop_patch": {
+          "$ref": "#/$defs/SelfTestStep",
+          "description": "No-op patch passes the proof."
+        },
+        "reversible_patch": {
+          "$ref": "#/$defs/SelfTestStep",
+          "description": "A patch and its reverse restore identical bytes."
+        },
+        "engines": {
+          "description": "Per-engine results.",
+          "items": {
+            "$ref": "#/$defs/EngineCheck"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ok",
+        "ran_at",
+        "noop_patch",
+        "reversible_patch"
+      ],
+      "title": "EngineSelfTest",
+      "type": "object"
+    },
+    "ErrorValue": {
+      "additionalProperties": false,
+      "description": "An Excel error value.",
+      "properties": {
+        "type": {
+          "const": "error",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ExcelError",
+          "description": "The error code."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ErrorValue",
+      "type": "object"
+    },
+    "ExcelError": {
+      "description": "Excel error values.",
+      "enum": [
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+        "#GETTING_DATA",
+        "#SPILL!",
+        "#CALC!",
+        "#FIELD!",
+        "#BLOCKED!",
+        "#CONNECT!",
+        "#BUSY!",
+        "#UNKNOWN!"
+      ],
+      "title": "ExcelError",
+      "type": "string"
+    },
+    "Expression": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string",
+      "description": "Row expression in the rule grammar documented on Rule, over column ids of the rule's table.",
+      "title": "Expression"
+    },
+    "ExternalWorkbook": {
+      "additionalProperties": false,
+      "description": "An external link of the workbook.",
+      "properties": {
+        "index": {
+          "description": "Number of the externalLink part.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "target": {
+          "description": "Target path as stored in the link.",
+          "type": "string"
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library file the target resolved to."
+        },
+        "resolved": {
+          "description": "Whether the target was found in the library.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "target",
+        "resolved"
+      ],
+      "title": "ExternalWorkbook",
+      "type": "object"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "FileVersionRef": {
+      "additionalProperties": false,
+      "description": "One exact version of a library file.",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Library file."
+        },
+        "version_id": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "Version of that file."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the version's bytes."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name at that version, for display."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library path at that version, for display."
+        }
+      },
+      "required": [
+        "file_id",
+        "version_id",
+        "sha256"
+      ],
+      "title": "FileVersionRef",
+      "type": "object"
+    },
+    "Fingerprint": {
+      "additionalProperties": false,
+      "description": "Fingerprint of a workbook package (X1).",
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the whole file."
+        },
+        "parts": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Sha256"
+          },
+          "description": "Hash of every package part, by part name (e.g. xl/worksheets/sheet1.xml).",
+          "type": "object"
+        },
+        "sheets": {
+          "description": "Counts per sheet.",
+          "items": {
+            "$ref": "#/$defs/SheetCounts"
+          },
+          "type": "array"
+        },
+        "defined_names": {
+          "description": "Number of defined names.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "external_links": {
+          "description": "Number of external links.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "has_macros": {
+          "description": "Has a VBA project part.",
+          "type": "boolean"
+        },
+        "workbook_protected": {
+          "default": false,
+          "description": "Workbook structure protection on.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "sha256",
+        "parts",
+        "sheets",
+        "defined_names",
+        "external_links",
+        "has_macros"
+      ],
+      "title": "Fingerprint",
+      "type": "object"
+    },
+    "FormulaRegion": {
+      "additionalProperties": false,
+      "description": "A run of cells carrying one relative formula (a node of the dependency graph).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Region id."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet."
+        },
+        "range": {
+          "$ref": "#/$defs/RangeRef",
+          "description": "Cells of the region."
+        },
+        "formula_r1c1": {
+          "description": "The shared relative formula.",
+          "type": "string"
+        },
+        "cell_count": {
+          "description": "Number of formula cells.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table the region lies in."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column the region fills."
+        },
+        "reads": {
+          "description": "Ranges it reads (file_id set for other workbooks).",
+          "items": {
+            "$ref": "#/$defs/RangeAddress"
+          },
+          "type": "array"
+        },
+        "functions": {
+          "description": "Functions used, upper case without _xlfn.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "volatile": {
+          "default": false,
+          "description": "Uses volatile functions (NOW, RAND, OFFSET ...).",
+          "type": "boolean"
+        },
+        "dynamic": {
+          "default": false,
+          "description": "Uses INDIRECT, OFFSET or unknown functions; references not resolvable.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "sheet",
+        "range",
+        "formula_r1c1",
+        "cell_count"
+      ],
+      "title": "FormulaRegion",
+      "type": "object"
+    },
+    "FormulaUniformityRule": {
+      "additionalProperties": false,
+      "description": "Every row of a calculated column carries the same relative (R1C1) formula.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "formula_uniformity",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Calculated column."
+        },
+        "formula_r1c1": {
+          "description": "The column's formula in R1C1 form.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "column_id",
+        "formula_r1c1"
+      ],
+      "title": "FormulaUniformityRule",
+      "type": "object"
+    },
+    "GraphVerification": {
+      "additionalProperties": false,
+      "description": "Check of the dependency graph against an engine's own precedent tracing.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/Engine",
+          "description": "Engine used."
+        },
+        "sampled_cells": {
+          "description": "Cells compared.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mismatches": {
+          "description": "Cells whose precedents differed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verified_at": {
+          "description": "When it ran.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "sampled_cells",
+        "mismatches",
+        "verified_at"
+      ],
+      "title": "GraphVerification",
+      "type": "object"
+    },
+    "ItemStatus": {
+      "description": "Review state of a workbook-model item or rule. inferred: discovered, not yet reviewed;\nconfirmed: a person accepted it (enforced, blocks violations); rejected: a person said it is\nwrong (ignored); waived: true but not enforced (kept for information).",
+      "enum": [
+        "inferred",
+        "confirmed",
+        "rejected",
+        "waived"
+      ],
+      "title": "ItemStatus",
+      "type": "string"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "KeyModel": {
+      "additionalProperties": false,
+      "description": "A column combination that identifies a row.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Key id."
+        },
+        "columns": {
+          "description": "Key columns.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "kind": {
+          "description": "primary: used to address rows; candidate: alternative.",
+          "enum": [
+            "primary",
+            "candidate"
+          ],
+          "type": "string"
+        },
+        "unique_ratio": {
+          "$ref": "#/$defs/Ratio",
+          "description": "Share of rows whose key is unique in the base version."
+        },
+        "stable_across_versions": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether keys kept their rows across past versions."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Discovery confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        }
+      },
+      "required": [
+        "id",
+        "columns",
+        "kind",
+        "unique_ratio"
+      ],
+      "title": "KeyModel",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "A relation between tables, within or across workbooks.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Link id."
+        },
+        "kind": {
+          "description": "formula_lookup: from lookup formulas; validation_list: from a data-validation list; value_inclusion: values of one column contained in another table's key.",
+          "enum": [
+            "formula_lookup",
+            "validation_list",
+            "value_inclusion"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/LinkEnd",
+          "description": "Referencing side (e.g. PO_Lines supplier code)."
+        },
+        "target": {
+          "$ref": "#/$defs/LinkEnd",
+          "description": "Referenced side (e.g. Suppliers code)."
+        },
+        "cross_workbook": {
+          "description": "True when source and target are in different workbooks.",
+          "type": "boolean"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lookup function for formula links, e.g. XLOOKUP."
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of source values found in the target."
+        },
+        "exceptions": {
+          "description": "Source values not found (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/LinkException"
+          },
+          "type": "array"
+        },
+        "evidence": {
+          "description": "Sample formulas or ranges supporting the link.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Discovery confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "source",
+        "target",
+        "cross_workbook"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "LinkEnd": {
+      "additionalProperties": false,
+      "description": "One end of a link: a table's columns, or a raw range when not in a table.",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table, if the end lies in one."
+        },
+        "column_ids": {
+          "description": "Columns of the table.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RangeAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Range, when the end is not a table (e.g. a validation list)."
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "title": "LinkEnd",
+      "type": "object"
+    },
+    "LinkException": {
+      "additionalProperties": false,
+      "description": "A value of the source side not found in the target side.",
+      "properties": {
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key of the source row."
+        },
+        "cell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source cell."
+        },
+        "value": {
+          "description": "The value as written.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "orphan: no match; lookalike_mismatch: matches only after folding letters or digits (e.g. ي vs ی).",
+          "enum": [
+            "orphan",
+            "lookalike_mismatch"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "kind"
+      ],
+      "title": "LinkException",
+      "type": "object"
+    },
+    "LocalizedText": {
+      "additionalProperties": false,
+      "description": "Text in one or more of the three interface languages. At least one language is present.",
+      "minProperties": 1,
+      "properties": {
+        "en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "English text."
+        },
+        "fa": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Persian text."
+        },
+        "ar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Arabic text."
+        }
+      },
+      "title": "LocalizedText",
+      "type": "object"
+    },
+    "MessageTemplate": {
+      "additionalProperties": false,
+      "description": "A translatable message: a template key from the Desk app's catalogue plus parameters.\nThe app renders it in the user's language using the workbook's own header names in params.",
+      "properties": {
+        "key": {
+          "description": "Dotted template key, e.g. rule.row_arithmetic or finding.orphan_code.",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Template parameters. Header names and values are given as written in the source.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "MessageTemplate",
+      "type": "object"
+    },
+    "ModelVersionId": {
+      "pattern": "^mv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one workbook model version (prefix mv_).",
+      "title": "ModelVersionId"
+    },
+    "NumberValue": {
+      "additionalProperties": false,
+      "description": "A numeric cell value.",
+      "properties": {
+        "type": {
+          "const": "number",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/DecimalStr",
+          "description": "The number, exact, as a decimal string."
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "NumberValue",
+      "type": "object"
+    },
+    "Quantity": {
+      "discriminator": {
+        "mapping": {
+          "aggregate": "#/$defs/AggregateQuantity",
+          "cell": "#/$defs/CellQuantity",
+          "column": "#/$defs/ColumnQuantity"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/CellQuantity"
+        },
+        {
+          "$ref": "#/$defs/AggregateQuantity"
+        },
+        {
+          "$ref": "#/$defs/ColumnQuantity"
+        }
+      ],
+      "description": "One side of a cross_equality rule: a cell, an aggregate, or keyed column values.",
+      "title": "Quantity"
+    },
+    "RangeAddress": {
+      "additionalProperties": false,
+      "description": "A cell range, whole column or whole row. file_id is absent when clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "range": {
+          "$ref": "#/$defs/RangeRef",
+          "description": "A1 range, e.g. B2:B1201, C:C or 5:5."
+        }
+      },
+      "required": [
+        "sheet",
+        "range"
+      ],
+      "title": "RangeAddress",
+      "type": "object"
+    },
+    "RangeRef": {
+      "pattern": "^(\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}(:\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6})?|\\$?[A-Z]{1,3}:\\$?[A-Z]{1,3}|\\$?[1-9][0-9]{0,6}:\\$?[1-9][0-9]{0,6})$",
+      "type": "string",
+      "description": "A1 cell or range reference, whole column (A:C) or whole row (3:5).",
+      "title": "RangeRef"
+    },
+    "Ratio": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "number",
+      "description": "Fraction in [0, 1].",
+      "title": "Ratio"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "description": "A machine-readable reason with optional location. Also used as the op issue shape (OpIssue).",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReasonCode",
+          "description": "Reason code."
+        },
+        "message": {
+          "description": "Short English explanation for logs and bots; the app translates by code.",
+          "maxLength": 2000,
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Values the message refers to, e.g. threshold and actual.",
+          "type": "object"
+        },
+        "op_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the operation in the change set this concerns, if any."
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the row within an append_rows operation, if any."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column of the workbook model this concerns, if any."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cell this concerns, if any."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reason. Used for op issues, check failures, tier reasons, rejections and holds.\nThe Desk app translates each code; adding a code is an additive contract change.",
+      "enum": [
+        "unknown_file",
+        "file_not_in_desk",
+        "base_version_mismatch",
+        "workbook_not_onboarded",
+        "workbook_read_only_for_ai",
+        "model_not_confirmed",
+        "table_held_for_drift",
+        "unknown_table",
+        "unknown_column",
+        "unknown_key",
+        "duplicate_key",
+        "key_columns_missing",
+        "calculated_column",
+        "not_input_cell",
+        "formula_cell",
+        "merged_non_anchor",
+        "missing_sheet",
+        "type_mismatch",
+        "unparseable_value",
+        "calendar_mismatch",
+        "ambiguous_calendar",
+        "unit_mismatch",
+        "currency_mismatch",
+        "digit_set_mismatch",
+        "required_missing",
+        "op_not_allowed",
+        "folder_outside_desk",
+        "name_conflict",
+        "file_too_large",
+        "unsupported_media_type",
+        "patch_failed",
+        "proof_extra_cell",
+        "proof_missing_cell",
+        "proof_formula_changed",
+        "proof_style_changed",
+        "proof_part_changed",
+        "proof_count_changed",
+        "proof_value_mismatch",
+        "confirmed_rule_violated",
+        "unconfirmed_rule_warning",
+        "new_error_value",
+        "formula_replaced",
+        "uniformity_broken",
+        "aggregation_not_covering",
+        "reference_to_empty",
+        "unresolved_reached",
+        "engine_disagreement",
+        "uncomputed_cell",
+        "recalc_failed",
+        "linked_file_missing",
+        "protection_changed",
+        "new_external_link",
+        "new_macro",
+        "new_volatile_function",
+        "data_leaking_function",
+        "defined_names_changed",
+        "missing_evidence",
+        "citation_not_found",
+        "citation_value_mismatch",
+        "evidence_outside_desk",
+        "checker_disagrees",
+        "checker_cannot_tell",
+        "checker_failed",
+        "above_m1",
+        "above_m2",
+        "closed_period",
+        "bulk_above_n",
+        "shadow_workbook",
+        "autonomy_level",
+        "file_operation",
+        "file_changed_since_base",
+        "file_locked",
+        "file_open_in_editor",
+        "rebased",
+        "apply_failed",
+        "proof_failed_after_apply",
+        "employee_stopped",
+        "rate_limited",
+        "max_resubmissions",
+        "superseded",
+        "cancelled_by_person",
+        "lookalike_characters",
+        "digits_as_text",
+        "model_drift",
+        "after_the_fact_error",
+        "unreplayed_change",
+        "insufficient_evidence"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "ReferentialRule": {
+      "additionalProperties": false,
+      "description": "Every value of the columns exists in the target table's key.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "referential",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Referencing table."
+        },
+        "columns": {
+          "description": "Referencing columns.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "target": {
+          "$ref": "#/$defs/LinkEnd",
+          "description": "Referenced table and key columns (file_id set when cross-workbook)."
+        },
+        "link_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Link of the model this rule was derived from."
+        },
+        "match": {
+          "default": "match_key",
+          "description": "Compare exactly or by folded match key.",
+          "enum": [
+            "exact",
+            "match_key"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "columns",
+        "target"
+      ],
+      "title": "ReferentialRule",
+      "type": "object"
+    },
+    "RequiredRule": {
+      "additionalProperties": false,
+      "description": "Columns must be filled, optionally only when a condition holds.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "required",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "columns": {
+          "description": "Required columns.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Condition under which they are required, e.g. present(amount)."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "columns"
+      ],
+      "title": "RequiredRule",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "description": "A person's review of a model item.",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state after this review."
+        },
+        "by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Actor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who reviewed; absent while inferred."
+        },
+        "at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When it was reviewed."
+        },
+        "edited": {
+          "default": false,
+          "description": "True if the person edited the item before confirming it.",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free-text note by the reviewer."
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "RowArithmeticRule": {
+      "additionalProperties": false,
+      "description": "target column = expression over other columns of the same row, within tolerance.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "row_arithmetic",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "target_column": {
+          "$ref": "#/$defs/Slug",
+          "description": "Column whose value the expression must equal."
+        },
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "Expression over column ids, e.g. qty * unit_price."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Tolerance",
+          "description": "Numeric tolerance."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "target_column",
+        "expression"
+      ],
+      "title": "RowArithmeticRule",
+      "type": "object"
+    },
+    "RowKey": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      },
+      "type": "object",
+      "description": "Identifies one row of a table: key column id to the key value as written. Values are matched with N3 match keys (Persian/Arabic letters and digit sets folded), stored values are never changed.",
+      "title": "RowKey"
+    },
+    "Rule": {
+      "discriminator": {
+        "mapping": {
+          "check_cell": "#/$defs/CheckCellRule",
+          "cross_equality": "#/$defs/CrossEqualityRule",
+          "date_order": "#/$defs/DateOrderRule",
+          "formula_uniformity": "#/$defs/FormulaUniformityRule",
+          "referential": "#/$defs/ReferentialRule",
+          "required": "#/$defs/RequiredRule",
+          "row_arithmetic": "#/$defs/RowArithmeticRule",
+          "running_balance": "#/$defs/RunningBalanceRule",
+          "sequence": "#/$defs/SequenceRule",
+          "status_domain": "#/$defs/StatusDomainRule",
+          "status_transition": "#/$defs/StatusTransitionRule",
+          "total_coverage": "#/$defs/TotalCoverageRule",
+          "unique": "#/$defs/UniqueRule",
+          "unit_consistency": "#/$defs/UnitConsistencyRule"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RowArithmeticRule"
+        },
+        {
+          "$ref": "#/$defs/TotalCoverageRule"
+        },
+        {
+          "$ref": "#/$defs/RunningBalanceRule"
+        },
+        {
+          "$ref": "#/$defs/CrossEqualityRule"
+        },
+        {
+          "$ref": "#/$defs/CheckCellRule"
+        },
+        {
+          "$ref": "#/$defs/FormulaUniformityRule"
+        },
+        {
+          "$ref": "#/$defs/UniqueRule"
+        },
+        {
+          "$ref": "#/$defs/SequenceRule"
+        },
+        {
+          "$ref": "#/$defs/ReferentialRule"
+        },
+        {
+          "$ref": "#/$defs/DateOrderRule"
+        },
+        {
+          "$ref": "#/$defs/StatusDomainRule"
+        },
+        {
+          "$ref": "#/$defs/StatusTransitionRule"
+        },
+        {
+          "$ref": "#/$defs/UnitConsistencyRule"
+        },
+        {
+          "$ref": "#/$defs/RequiredRule"
+        }
+      ],
+      "description": "A machine-checkable invariant of a workbook, discriminated by kind. Expressions and conditions use this grammar (no other syntax is accepted; W2 rejects malformed expressions at load):\n\nexpr      := term ((\"+\" | \"-\") term)*\nterm      := unary ((\"*\" | \"/\") unary)*\nunary     := \"-\" unary | atom\natom      := NUMBER | COLUMN | call | \"(\" expr \")\"\ncall      := FUNC \"(\" [expr (\",\" expr)*] \")\"\nFUNC      := \"round\" | \"abs\" | \"min\" | \"max\" | \"coalesce\" | \"prev\"\ncond      := disj\ndisj      := conj (\"or\" conj)*\nconj      := neg (\"and\" neg)*\nneg       := \"not\" neg | cmp | \"present(\" COLUMN \")\" | \"empty(\" COLUMN \")\" | \"(\" cond \")\"\ncmp       := expr (\"=\" | \"!=\" | \"<\" | \"<=\" | \">\" | \">=\") expr | COLUMN \"in\" \"[\" STRING (\",\" STRING)* \"]\"\nNUMBER    := [0-9]+ (\".\" [0-9]+)?\nCOLUMN    := [a-z][a-z0-9_]*        (a column id of the rule's table)\nSTRING    := '\"' any characters except '\"' '\"'\nprev(c)   is the value of column c in the previous row of the same partition (running_balance only).\nEvaluation is exact decimal arithmetic on normalised values; empty cells are 0 in expr and absent in present().\n",
+      "title": "Rule"
+    },
+    "RuleId": {
+      "pattern": "^rul_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Rule identifier (prefix rul_), derived from the rule's content so it survives re-discovery.",
+      "title": "RuleId"
+    },
+    "RuleSource": {
+      "additionalProperties": false,
+      "description": "Where a rule was mined from.",
+      "properties": {
+        "kind": {
+          "description": "Source kind.",
+          "enum": [
+            "formula",
+            "data_fit",
+            "version_history",
+            "link",
+            "validation_list",
+            "label",
+            "person"
+          ],
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence, e.g. the formula or the label text."
+        },
+        "region_ids": {
+          "description": "Formula regions it was derived from.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "RuleSource",
+      "type": "object"
+    },
+    "RuleViolation": {
+      "additionalProperties": false,
+      "description": "One place where a rule does not hold.",
+      "properties": {
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the row, if row-based."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Key of the row, if the table has one."
+        },
+        "row": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sheet row number (1-based), for display and when there is no key."
+        },
+        "cells": {
+          "description": "Cells involved.",
+          "items": {
+            "$ref": "#/$defs/CellAddress"
+          },
+          "type": "array"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value the rule expects, if it computes one."
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value found."
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explanation, e.g. the transition that is not allowed."
+        }
+      },
+      "title": "RuleViolation",
+      "type": "object"
+    },
+    "RunningBalanceRule": {
+      "additionalProperties": false,
+      "description": "balance = expression of the previous balance and this row's movements, per partition and order.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "running_balance",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "balance_column": {
+          "$ref": "#/$defs/Slug",
+          "description": "Balance column."
+        },
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "Expression using prev(column), e.g. prev(balance) + debit - credit."
+        },
+        "partition_by": {
+          "description": "Columns that separate independent balances, e.g. supplier code.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        },
+        "order_by": {
+          "description": "Columns giving row order; empty means sheet order.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        },
+        "opening_balance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Balance before the first row, if not zero."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Tolerance",
+          "description": "Numeric tolerance."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "balance_column",
+        "expression"
+      ],
+      "title": "RunningBalanceRule",
+      "type": "object"
+    },
+    "SelfTestStep": {
+      "additionalProperties": false,
+      "description": "One step of the engine self-test.",
+      "properties": {
+        "ok": {
+          "description": "Whether it passed.",
+          "type": "boolean"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What failed."
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "title": "SelfTestStep",
+      "type": "object"
+    },
+    "SequenceRule": {
+      "additionalProperties": false,
+      "description": "Values of a column increase in row order, optionally without gaps, optionally with a pattern.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "sequence",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Sequenced column."
+        },
+        "order": {
+          "description": "Required order.",
+          "enum": [
+            "increasing",
+            "strictly_increasing"
+          ],
+          "type": "string"
+        },
+        "gaps_allowed": {
+          "default": true,
+          "description": "Whether numeric gaps are allowed.",
+          "type": "boolean"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pattern with {n} for the number, e.g. PO-{n}."
+        },
+        "partition_by": {
+          "description": "Columns separating independent sequences.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "column_id",
+        "order"
+      ],
+      "title": "SequenceRule",
+      "type": "object"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "SheetCounts": {
+      "additionalProperties": false,
+      "description": "Per-sheet counts of the fingerprint.",
+      "properties": {
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet."
+        },
+        "cells": {
+          "description": "Non-empty cells.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "formulas": {
+          "description": "Formula cells.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "errors": {
+          "description": "Cells holding an error value.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "merges": {
+          "description": "Merged ranges.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "validations": {
+          "description": "Data-validation ranges.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conditional_formats": {
+          "description": "Conditional-format ranges.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tables": {
+          "description": "Table objects.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "charts": {
+          "description": "Charts.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pivots": {
+          "description": "Pivot tables.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "images": {
+          "description": "Images.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comments": {
+          "description": "Comments and notes.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hyperlinks": {
+          "description": "Hyperlinks.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sheet",
+        "cells",
+        "formulas",
+        "errors",
+        "merges",
+        "validations",
+        "conditional_formats",
+        "tables",
+        "charts",
+        "pivots",
+        "images",
+        "comments",
+        "hyperlinks"
+      ],
+      "title": "SheetCounts",
+      "type": "object"
+    },
+    "SheetModel": {
+      "additionalProperties": false,
+      "description": "One worksheet.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet name as in the workbook."
+        },
+        "index": {
+          "description": "0-based position.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "description": "Visibility.",
+          "enum": [
+            "visible",
+            "hidden",
+            "very_hidden"
+          ],
+          "type": "string"
+        },
+        "rtl": {
+          "description": "Right-to-left sheet view; the patcher never changes it.",
+          "type": "boolean"
+        },
+        "used_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RangeRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Used range, None for an empty sheet."
+        },
+        "protected": {
+          "default": false,
+          "description": "Sheet protection on.",
+          "type": "boolean"
+        },
+        "table_ids": {
+          "description": "Tables on this sheet.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "index",
+        "state",
+        "rtl"
+      ],
+      "title": "SheetModel",
+      "type": "object"
+    },
+    "SheetName": {
+      "maxLength": 31,
+      "minLength": 1,
+      "type": "string",
+      "description": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
+      "title": "SheetName"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "StatusDomainRule": {
+      "additionalProperties": false,
+      "description": "A status column takes one of a fixed set of values.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "status_domain",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Status column."
+        },
+        "values": {
+          "description": "Allowed values as written.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "match": {
+          "default": "match_key",
+          "description": "Compare exactly or by folded match key.",
+          "enum": [
+            "exact",
+            "match_key"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "column_id",
+        "values"
+      ],
+      "title": "StatusDomainRule",
+      "type": "object"
+    },
+    "StatusTransition": {
+      "additionalProperties": false,
+      "description": "One allowed status change between consecutive versions.",
+      "properties": {
+        "from_state": {
+          "description": "Status before, as written.",
+          "type": "string"
+        },
+        "to_state": {
+          "description": "Status after, as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_state",
+        "to_state"
+      ],
+      "title": "StatusTransition",
+      "type": "object"
+    },
+    "StatusTransitionRule": {
+      "additionalProperties": false,
+      "description": "A row's status changes only along allowed transitions between workbook versions.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "status_transition",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Status column."
+        },
+        "key_columns": {
+          "description": "Columns identifying the row across versions.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "states": {
+          "description": "States in their natural order.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "allowed": {
+          "description": "Allowed transitions.",
+          "items": {
+            "$ref": "#/$defs/StatusTransition"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "allow_unchanged": {
+          "default": true,
+          "description": "Whether staying in the same state is allowed.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "column_id",
+        "key_columns",
+        "states",
+        "allowed"
+      ],
+      "title": "StatusTransitionRule",
+      "type": "object"
+    },
+    "Support": {
+      "additionalProperties": false,
+      "description": "How often a rule or link holds: rows (or cells) where it held out of those tested.",
+      "properties": {
+        "held": {
+          "description": "Number of tested rows where it held.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tested": {
+          "description": "Number of rows tested.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "held",
+        "tested"
+      ],
+      "title": "Support",
+      "type": "object"
+    },
+    "TableModel": {
+      "additionalProperties": false,
+      "description": "One table region on a sheet.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table id, stable across versions; what bots use to address the table."
+        },
+        "name": {
+          "description": "Table name: the Excel table object name, or the sheet name plus position.",
+          "type": "string"
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Sheet holding the table."
+        },
+        "range": {
+          "$ref": "#/$defs/RangeRef",
+          "description": "Whole table range including headers and totals, in the base version."
+        },
+        "header_rows": {
+          "description": "Sheet row numbers of header rows.",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "first_data_row": {
+          "description": "First data row (sheet row number).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "last_data_row": {
+          "description": "Last data row (sheet row number); first_data_row - 1 when empty.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "totals_rows": {
+          "description": "Sheet row numbers of totals rows.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "table_object": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Excel table object (ListObject) name, if the region is one."
+        },
+        "source": {
+          "description": "Found from a table part or inferred from cells.",
+          "enum": [
+            "table_object",
+            "inferred"
+          ],
+          "type": "string"
+        },
+        "columns": {
+          "description": "Columns left to right.",
+          "items": {
+            "$ref": "#/$defs/ColumnModel"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "keys": {
+          "description": "Keys; at most one primary.",
+          "items": {
+            "$ref": "#/$defs/KeyModel"
+          },
+          "type": "array"
+        },
+        "row_count": {
+          "description": "Number of data rows.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written name in the users' languages."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Discovery confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "sheet",
+        "range",
+        "header_rows",
+        "first_data_row",
+        "last_data_row",
+        "source",
+        "columns",
+        "row_count"
+      ],
+      "title": "TableModel",
+      "type": "object"
+    },
+    "TextValue": {
+      "additionalProperties": false,
+      "description": "A text cell value, exactly as stored (digits and letters untouched).",
+      "properties": {
+        "type": {
+          "const": "text",
+          "description": "Value type.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The text as stored.",
+          "maxLength": 32767,
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "TextValue",
+      "type": "object"
+    },
+    "Tolerance": {
+      "additionalProperties": false,
+      "description": "Numeric tolerance: a comparison holds when |a - b| <= max(absolute, relative * |b|).",
+      "properties": {
+        "absolute": {
+          "$ref": "#/$defs/DecimalStr",
+          "default": "0",
+          "description": "Absolute tolerance."
+        },
+        "relative": {
+          "$ref": "#/$defs/DecimalStr",
+          "default": "0",
+          "description": "Relative tolerance as a fraction, e.g. 0.0001."
+        }
+      },
+      "title": "Tolerance",
+      "type": "object"
+    },
+    "TotalCoverageRule": {
+      "additionalProperties": false,
+      "description": "A total cell aggregates a column and its range covers every data row, including appended rows.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "total_coverage",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "total": {
+          "$ref": "#/$defs/CellAddress",
+          "description": "The total cell."
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Aggregated table."
+        },
+        "column_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Aggregated column."
+        },
+        "function": {
+          "description": "Aggregation function.",
+          "enum": [
+            "sum",
+            "sumifs",
+            "count",
+            "countifs",
+            "subtotal",
+            "average",
+            "aggregate"
+          ],
+          "type": "string"
+        },
+        "criteria_columns": {
+          "description": "Criteria columns for the IFS forms.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "type": "array"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Tolerance",
+          "description": "Numeric tolerance."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "total",
+        "table_id",
+        "column_id",
+        "function"
+      ],
+      "title": "TotalCoverageRule",
+      "type": "object"
+    },
+    "UniqueRule": {
+      "additionalProperties": false,
+      "description": "The column combination is unique across rows.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "unique",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "columns": {
+          "description": "Columns that together must be unique.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "match": {
+          "default": "match_key",
+          "description": "Compare exactly or by folded match key.",
+          "enum": [
+            "exact",
+            "match_key"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "columns"
+      ],
+      "title": "UniqueRule",
+      "type": "object"
+    },
+    "UnitConsistencyRule": {
+      "additionalProperties": false,
+      "description": "Columns use one currency or unit, or a selector column says which.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RuleId",
+          "description": "Rule id, stable while the rule's content is unchanged."
+        },
+        "file_ids": {
+          "description": "Workbooks the rule spans; more than one for cross-workbook rules. The first is the rule's home.",
+          "items": {
+            "$ref": "#/$defs/FileId"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ItemStatus",
+          "description": "Review state; only confirmed rules block changes."
+        },
+        "support": {
+          "$ref": "#/$defs/Support",
+          "description": "Rows where it held out of rows tested, in the model's base version."
+        },
+        "exceptions": {
+          "description": "Places where it does not hold in the base version (at most 200 listed).",
+          "items": {
+            "$ref": "#/$defs/RuleViolation"
+          },
+          "type": "array"
+        },
+        "exception_count": {
+          "default": 0,
+          "description": "Total number of exceptions, including those not listed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/RuleSource",
+          "description": "Where it was mined from."
+        },
+        "template": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Plain-language sentence key and params (header names as written) for RuleSentence rendering."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model-written sentence in the users' languages, display only."
+        },
+        "confidence": {
+          "$ref": "#/$defs/Ratio",
+          "default": 1.0,
+          "description": "Miner's confidence."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest review."
+        },
+        "kind": {
+          "const": "unit_consistency",
+          "description": "Rule kind.",
+          "type": "string"
+        },
+        "table_id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Table."
+        },
+        "column_ids": {
+          "description": "Amount columns.",
+          "items": {
+            "$ref": "#/$defs/Slug"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Currency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected currency, if fixed."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Expected display unit, e.g. rial or toman, if fixed."
+        },
+        "selector_column": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column that selects the currency per row, if any."
+        }
+      },
+      "required": [
+        "id",
+        "file_ids",
+        "status",
+        "support",
+        "source",
+        "template",
+        "kind",
+        "table_id",
+        "column_ids"
+      ],
+      "title": "UnitConsistencyRule",
+      "type": "object"
+    },
+    "UnresolvedItem": {
+      "additionalProperties": false,
+      "description": "Something the model could not resolve. Any change that could reach it goes to T3.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Slug",
+          "description": "Item id."
+        },
+        "kind": {
+          "description": "What could not be resolved.",
+          "enum": [
+            "indirect",
+            "offset",
+            "macro",
+            "addin_function",
+            "unknown_function",
+            "missing_linked_file",
+            "external_data_connection",
+            "pivot_source",
+            "other"
+          ],
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/RangeAddress",
+          "description": "Where it is."
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The formula, if any."
+        },
+        "reach": {
+          "description": "Conservative set of ranges it might read.",
+          "items": {
+            "$ref": "#/$defs/RangeAddress"
+          },
+          "type": "array"
+        },
+        "reaches_everything": {
+          "default": false,
+          "description": "True when its reach cannot be bounded at all.",
+          "type": "boolean"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explanation."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "location"
+      ],
+      "title": "UnresolvedItem",
+      "type": "object"
+    },
+    "WorkbookModel": {
+      "additionalProperties": false,
+      "description": "The discovered and confirmed definition of one workbook version: tables, columns, keys, links,\ndependency graph summary, rules, unresolved items, self-test and compatibility. Immutable per version.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/ModelVersionId",
+          "description": "Model version id."
+        },
+        "version_number": {
+          "description": "1 for the first model of the file, then increasing.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "previous_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model version this one replaces."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "file": {
+          "$ref": "#/$defs/FileVersionRef",
+          "description": "Workbook version the model describes."
+        },
+        "status": {
+          "description": "draft: awaiting the owner's confirmation; confirmed: in force; superseded: replaced by a newer version.",
+          "enum": [
+            "draft",
+            "confirmed",
+            "superseded"
+          ],
+          "type": "string"
+        },
+        "created_at": {
+          "description": "When it was saved.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "discovery": {
+          "$ref": "#/$defs/DiscoveryInfo",
+          "description": "Discovery run."
+        },
+        "sheets": {
+          "description": "Worksheets.",
+          "items": {
+            "$ref": "#/$defs/SheetModel"
+          },
+          "type": "array"
+        },
+        "tables": {
+          "description": "Tables.",
+          "items": {
+            "$ref": "#/$defs/TableModel"
+          },
+          "type": "array"
+        },
+        "links": {
+          "description": "Links between tables and workbooks.",
+          "items": {
+            "$ref": "#/$defs/Link"
+          },
+          "type": "array"
+        },
+        "defined_names": {
+          "description": "Defined names.",
+          "items": {
+            "$ref": "#/$defs/DefinedName"
+          },
+          "type": "array"
+        },
+        "dependency_summary": {
+          "$ref": "#/$defs/DependencySummary",
+          "description": "Formula dependency graph summary."
+        },
+        "rules": {
+          "description": "Rules.",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          },
+          "type": "array"
+        },
+        "unresolved": {
+          "description": "Unresolved items.",
+          "items": {
+            "$ref": "#/$defs/UnresolvedItem"
+          },
+          "type": "array"
+        },
+        "self_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EngineSelfTest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Engine self-test; None before it ran."
+        },
+        "ai_access": {
+          "$ref": "#/$defs/AiAccess",
+          "description": "Whether AI may propose writes."
+        },
+        "compatibility": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompatibilityNote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Browser-editor compatibility note."
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/Fingerprint",
+          "description": "Fingerprint of the described version."
+        }
+      },
+      "required": [
+        "id",
+        "version_number",
+        "desk_id",
+        "file",
+        "status",
+        "created_at",
+        "discovery",
+        "sheets",
+        "dependency_summary",
+        "ai_access",
+        "fingerprint"
+      ],
+      "title": "WorkbookModel",
+      "type": "object"
+    }
+  }
+}

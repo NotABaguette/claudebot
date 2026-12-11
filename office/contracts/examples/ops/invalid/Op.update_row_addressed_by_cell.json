@@ -1,0 +1,14 @@
+{
+  "op": "update_row",
+  "file_id": "fil_purchases",
+  "table": "po",
+  "key": {
+    "po_number": "PO-1043"
+  },
+  "cell": "E44",
+  "values": {
+    "status": {
+      "value": "Shipped"
+    }
+  }
+}

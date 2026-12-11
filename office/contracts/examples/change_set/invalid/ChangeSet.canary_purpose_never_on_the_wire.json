@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "id": "cs_01HV9A",
+  "desk_id": "dsk_purchasing",
+  "state": "waiting_approval",
+  "purpose": "canary",
+  "title": "Add invoice INV-88213 line to PO-1043",
+  "summary": "Supplier invoice INV-88213 (Persian/English) line 1: 12 × ITM-0217 at 4,250.00 AED.",
+  "task_type": "invoice_entry",
+  "maker": {
+    "kind": "ai_employee",
+    "id": "emp_bookkeeper",
+    "display_name": "Bookkeeper"
+  },
+  "maker_model": {
+    "alias": "build",
+    "model": "GLM-5.3-Flash",
+    "family": "glm",
+    "prompt_version": "bookkeeper-2026.03.1"
+  },
+  "on_behalf_of": {
+    "kind": "user",
+    "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+    "display_name": "سارا احمدی"
+  },
+  "work_item_id": "itm_01HV98",
+  "files": [
+    {
+      "base": {
+        "file_id": "fil_purchases",
+        "version_id": "fv_purchases_6",
+        "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+        "name": "Purchases.xlsx",
+        "path": "Books/Purchases.xlsx"
+      },
+      "etag": "\"6650f1a2c3\"",
+      "model_version_id": "mv_purchases_2",
+      "checkout_id": "cko_01HV97"
+    }
+  ],
+  "ops": [
+    {
+      "op": "append_rows",
+      "file_id": "fil_purchases",
+      "table": "po_lines",
+      "rows": [
+        {
+          "po_number": {
+            "value": "PO-1043",
+            "evidence": [
+              {
+                "kind": "citation",
+                "citation_id": "cit_inv1043_po"
+              }
+            ]
+          },
+          "item_code": {
+            "value": "ITM-0217",
+            "evidence": [
+              {
+                "kind": "citation",
+                "citation_id": "cit_inv1043_l1_item"
+              }
+            ]
+          },
+          "qty": {
+            "value": 12,
+            "as_written": "۱۲",
+            "evidence": [
+              {
+                "kind": "citation",
+                "citation_id": "cit_inv1043_l1_qty"
+              }
+            ]
+          },
+          "unit_price": {
+            "value": "4250.00",
+            "as_written": "٤٬٢٥٠٫٠٠",
+            "evidence": [
+              {
+                "kind": "citation",
+                "citation_id": "cit_inv1043_l1_price"
+              }
+            ]
+          },
+          "currency": {
+            "value": "AED",
+            "evidence": [
+              {
+                "kind": "citation",
+                "citation_id": "cit_inv1043_currency"
+              }
+            ]
+          }
+        }
+      ],
+      "note": "Line 1 of supplier invoice INV-88213."
+    }
+  ],
+  "resolved_ops": [
+    {
+      "kind": "append_row",
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "table_id": "po_lines",
+      "table_object": "tblPOLines",
+      "row": 1203,
+      "style_from_row": 1202,
+      "cells": [
+        {
+          "cell": "A1203",
+          "column_id": "po_number",
+          "value": {
+            "type": "text",
+            "value": "PO-1043"
+          }
+        },
+        {
+          "cell": "B1203",
+          "column_id": "item_code",
+          "value": {
+            "type": "text",
+            "value": "ITM-0217"
+          }
+        },
+        {
+          "cell": "C1203",
+          "column_id": "qty",
+          "value": {
+            "type": "number",
+            "value": "12"
+          }
+        },
+        {
+          "cell": "D1203",
+          "column_id": "unit_price",
+          "value": {
+            "type": "number",
+            "value": "4250.00"
+          }
+        },
+        {
+          "cell": "E1203",
+          "column_id": "currency",
+          "value": {
+            "type": "text",
+            "value": "AED"
+          }
+        }
+      ],
+      "formula_cells": [
+        "F1203",
+        "G1203",
+        "H1203"
+      ],
+      "op_index": 0,
+      "row_offset": 0
+    }
+  ],
+  "tier": "T2",
+  "tier_reasons": [
+    {
+      "code": "autonomy_level",
+      "message": "Workbook is at level assisted."
+    }
+  ],
+  "impact_report_id": "imp_01HV9A",
+  "check_result_ids": [
+    "chk_01HV9A1",
+    "chk_01HV9A2"
+  ],
+  "decision_ids": [
+    "dec_01HV9C"
+  ],
+  "history": [
+    {
+      "to_state": "draft",
+      "at": "2026-03-15T09:14:30+04:00",
+      "by": {
+        "kind": "ai_employee",
+        "id": "emp_bookkeeper",
+        "display_name": "Bookkeeper"
+      }
+    },
+    {
+      "from_state": "draft",
+      "to_state": "validating",
+      "at": "2026-03-15T09:14:30+04:00",
+      "by": {
+        "kind": "service",
+        "id": "desk.pipeline.changeset"
+      }
+    },
+    {
+      "from_state": "validating",
+      "to_state": "waiting_approval",
+      "at": "2026-03-15T10:02:11+04:00",
+      "by": {
+        "kind": "service",
+        "id": "desk.pipeline.changeset"
+      }
+    }
+  ],
+  "created_at": "2026-03-15T09:14:30+04:00",
+  "updated_at": "2026-03-15T10:02:11+04:00"
+}

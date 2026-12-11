@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/metrics.schema.json",
+  "title": "DeskMetrics",
+  "description": "Programme metrics of a desk for a period (Q1).",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "DeskMetrics",
+    "MetricValue"
+  ],
+  "$ref": "#/$defs/DeskMetrics",
+  "$defs": {
+    "DataKind": {
+      "description": "Kind of data a figure was computed on. Only production figures may be called accuracy.",
+      "enum": [
+        "production",
+        "synthetic",
+        "public"
+      ],
+      "title": "DataKind",
+      "type": "string"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "DeskMetrics": {
+      "additionalProperties": false,
+      "description": "Programme metrics of a desk for a period (Q1).",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "data_kind": {
+          "$ref": "#/$defs/DataKind",
+          "description": "Data kind of every figure in this document."
+        },
+        "period_start": {
+          "description": "Period start.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "period_end": {
+          "description": "Period end.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "generated_at": {
+          "description": "When computed.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "metrics": {
+          "description": "Figures.",
+          "items": {
+            "$ref": "#/$defs/MetricValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "desk_id",
+        "data_kind",
+        "period_start",
+        "period_end",
+        "generated_at",
+        "metrics"
+      ],
+      "title": "DeskMetrics",
+      "type": "object"
+    },
+    "EmployeeId": {
+      "pattern": "^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "AI employee identifier (prefix emp_).",
+      "title": "EmployeeId"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "MetricValue": {
+      "additionalProperties": false,
+      "description": "One measured figure, always labelled with its data kind.",
+      "properties": {
+        "name": {
+          "description": "Metric.",
+          "enum": [
+            "shadow_agreement",
+            "straight_through_rate",
+            "override_rate",
+            "mutation_catch_rate",
+            "canary_catch_rate",
+            "checker_disagreement_rate",
+            "reader_agreement",
+            "approval_time_median_s",
+            "fast_approval_share",
+            "after_the_fact_errors",
+            "unreconciled_items",
+            "proposals",
+            "applied",
+            "rejected_by_checks",
+            "tokens_per_task",
+            "gpu_seconds_per_task"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value; None when the denominator is zero."
+        },
+        "numerator": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Numerator of a rate."
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Denominator of a rate."
+        },
+        "data_kind": {
+          "$ref": "#/$defs/DataKind",
+          "description": "Data kind; only production may be called accuracy."
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook scope."
+        },
+        "task_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Task-type scope."
+        },
+        "employee_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmployeeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Employee scope."
+        }
+      },
+      "required": [
+        "name",
+        "data_kind"
+      ],
+      "title": "MetricValue",
+      "type": "object"
+    },
+    "TaskType": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Kind of work, used for autonomy per workbook and task type, e.g. invoice_entry, filing.",
+      "title": "TaskType"
+    }
+  }
+}
