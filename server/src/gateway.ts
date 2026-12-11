@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { privateAddress } from "./addresses.ts";
 import type { Env } from "./env.ts";
 import { MODES, type Mode } from "./models.ts";
-import { IMAGE_TOKENS, anthropicError, estimateTokens, fromChatResponse, fromChatStream, hasStrictParts, jsonOnly, relaxedChatRequest, toChatRequest } from "./openai.ts";
+import { IMAGE_TOKENS, anthropicError, estimateTokens, fromChatResponse, fromChatStream, hasStrictParts, jsonOnly, relaxedChatRequest, schemaNote, toChatRequest } from "./openai.ts";
 
 /**
  * Every model call goes through here: the app's chat (proxy.ts), the server's own calls (Loop Master, Coach,
@@ -59,13 +59,17 @@ export function mapModel(p: Provider, model: string): string {
   return p.models[tierOf(model)] || model;
 }
 
+function isOpenAIHost(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === "api.openai.com";
+  } catch {
+    return false;
+  }
+}
+
 /** OpenAI's own reasoning models want max_completion_tokens; most compatible servers want max_tokens. */
 function maxTokensField(p: Provider): "max_tokens" | "max_completion_tokens" {
-  try {
-    return new URL(p.baseUrl).hostname === "api.openai.com" ? "max_completion_tokens" : "max_tokens";
-  } catch {
-    return "max_tokens";
-  }
+  return isOpenAIHost(p.baseUrl) ? "max_completion_tokens" : "max_tokens";
 }
 
 function openaiUrl(p: Provider, path: string): string {
@@ -209,6 +213,52 @@ const jsonResponse = (status: number, body: unknown) => new Response(JSON.string
 const noRetry = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "x-should-retry": "false" } });
 
 /**
+ * The conversation a model call belongs to (a run id, or the chat id for the chat lane), sent to any provider but
+ * Anthropic and OpenAI themselves, so a gateway in front of several model replicas can keep one conversation on
+ * one replica and reuse its prompt cache. Callers set it on callProvider's headers.
+ */
+export const SESSION_HEADER = "x-forge-session";
+
+/**
+ * An Anthropic-compatible server that isn't Anthropic refused a request (callProvider): what can be done about
+ * two things such servers often lack.
+ *   - Structured output (output_config.format): asked again without it, the schema written into the system
+ *     prompt instead, and the JSON taken out of the reply (jsonOnly), as on the OpenAI path.
+ *   - count_tokens: answered by countTokens (the server's tokenizer, or an estimate).
+ * Anything else, and a retry that fails too, returns the server's first answer.
+ */
+async function compatibleFallback(env: Env, path: string, init: { method: string; signal?: AbortSignal }, headers: Headers, body: Record<string, unknown>, requested: string, res: Response): Promise<Response> {
+  const p = providerOf(env);
+  const route = path.split("?")[0];
+  const config = body.output_config as { format?: { schema?: unknown } } | undefined;
+  if (route === "/v1/messages" && init.method === "POST" && config?.format && [400, 404, 422].includes(res.status)) {
+    const { format, ...rest } = config;
+    const plain: Record<string, unknown> = { ...body };
+    if (Object.keys(rest).length) plain.output_config = rest;
+    else delete plain.output_config;
+    const note = schemaNote(format.schema);
+    plain.system = Array.isArray(body.system) ? [...body.system, { type: "text", text: note }] : `${typeof body.system === "string" ? body.system : ""}\n\n${note}`.trim();
+    const again = await fetch(p.baseUrl + path, { method: "POST", headers, body: JSON.stringify(plain), signal: init.signal, redirect: "error" });
+    if (!again.ok) {
+      await again.body?.cancel();
+      return res;
+    }
+    await res.body?.cancel();
+    // a streamed reply goes as it comes: callers that want JSON ask without streaming
+    if (body.stream || !(again.headers.get("content-type") ?? "").includes("json")) return again;
+    const message = (await again.json()) as { content?: { type: string; text?: string }[] };
+    for (const b of message.content ?? []) if (b.type === "text" && b.text) b.text = jsonOnly(b.text);
+    return jsonResponse(200, message);
+  }
+  if (route === "/v1/messages/count_tokens" && [404, 405].includes(res.status)) {
+    await res.body?.cancel();
+    // (the tier name, not the provider's: countTokens maps it itself)
+    return jsonResponse(200, { input_tokens: await countTokens(env, { ...body, model: requested }, init.signal) });
+  }
+  return res;
+}
+
+/**
  * One Anthropic-format request (path like /v1/messages) -> the provider. Returns an Anthropic-format response.
  * `headers` are the caller's anthropic-version / anthropic-beta / accept headers.
  */
@@ -230,6 +280,8 @@ export async function callProvider(env: Env, path: string, init: { method: strin
       }
     } else {
       headers.set("authorization", `Bearer ${p.apiKey}`); // compatible gateways differ in which header they read
+      const session = init.headers?.get(SESSION_HEADER);
+      if (session) headers.set(SESSION_HEADER, session);
     }
     let out = init.body;
     if (body) {
@@ -243,11 +295,14 @@ export async function callProvider(env: Env, path: string, init: { method: strin
       out = JSON.stringify(body);
     }
     const res = await fetch(p.baseUrl + path, { method: init.method, headers, body: out, signal: init.signal, redirect: "error" });
-    return res;
+    if (official || !body || res.ok) return res;
+    return compatibleFallback(env, path, init, headers, body, requested, res);
   }
 
   // ---- OpenAI-compatible ----
-  const auth = { authorization: `Bearer ${p.apiKey}`, "content-type": "application/json" };
+  const auth: Record<string, string> = { authorization: `Bearer ${p.apiKey}`, "content-type": "application/json" };
+  const session = init.headers?.get(SESSION_HEADER);
+  if (session && !isOpenAIHost(p.baseUrl)) auth[SESSION_HEADER] = session;
   if (route === "/v1/messages" && init.method === "POST" && body) {
     const model = mapModel(p, requested);
     const chat = toChatRequest(body, model, { maxTokensField: maxTokensField(p), hoistToolImages: visionTiers(env).has(tierOf(requested)) });

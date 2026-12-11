@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RunTokens, forwardModelCall } from "../src/runproxy.ts";
+import { makeHarness } from "./helpers.ts";
 import { HARNESS_MIN_COMPACT_WINDOW, agentEnv, harnessLimits, harnessWindowEnv } from "../src/agents.ts";
 import type { Env } from "../src/env.ts";
-import { callProvider, checkProviderUrl, configuredWindow, countTokens, forgetModelLists, gatewayFetch, listedWindow, mapModel, providerOf, visionTiers } from "../src/gateway.ts";
+import { SESSION_HEADER, callProvider, checkProviderUrl, configuredWindow, countTokens, forgetModelLists, gatewayFetch, listedWindow, mapModel, providerOf, visionTiers } from "../src/gateway.ts";
 import { MODES } from "../src/models.ts";
 import { IMAGE_TOKENS, ThinkStripper, anthropicError, estimateTokens, fromChatResponse, fromChatStream, jsonOnly, toChatRequest, unparsedToolInput } from "../src/openai.ts";
 
@@ -545,5 +547,117 @@ describe("OpenAI translation hardening (F4)", () => {
     await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify({ ...body, model: MODES.fast.model }) });
     expect(JSON.parse(up.seen[0].body).messages.at(-1).role).toBe("user");
     expect(JSON.parse(up.seen[1].body).messages.at(-1).role).toBe("tool");
+  });
+});
+
+describe("the Anthropic-compatible path (F3)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forgetModelLists();
+  });
+
+  const structured = { model: MODES.deep.model, max_tokens: 100, system: "You plan.", output_config: { format: { type: "json_schema", schema: { type: "object", properties: { kind: { type: "string" } } } } }, messages: [{ role: "user", content: "design" }] };
+  const reply = (text: string) => ({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } });
+
+  it("asks again without structured output when a server refuses it, and unwraps the JSON", async () => {
+    const up = await upstream((s, res) => {
+      if (JSON.parse(s.body).output_config) {
+        res.writeHead(422, { "content-type": "application/json" });
+        res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "output_config: extra fields not permitted" } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(reply('<think>ok</think>Sure:\n```json\n{"kind":"design"}\n```')));
+    });
+    const e = env({ ANTHROPIC_BASE_URL: up.url, MODEL_DEEP: "glm" });
+    const r = await callProvider(e, "/v1/messages?beta=true", { method: "POST", body: JSON.stringify(structured) });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as any).content).toEqual([{ type: "text", text: '{"kind":"design"}' }]);
+    expect(up.seen).toHaveLength(2);
+    expect(up.seen[1].url).toBe("/v1/messages?beta=true");
+    const again = JSON.parse(up.seen[1].body);
+    expect(again.output_config).toBeUndefined();
+    expect(again.model).toBe("glm");
+    expect(again.system).toContain("You plan.");
+    expect(again.system).toContain("JSON Schema"); // still told what to return
+    expect(again.system).toContain('"kind"');
+
+    // a refusal for another reason is the server's own answer, not retried
+    const plainBody = { model: MODES.deep.model, max_tokens: 1, messages: [] };
+    const other = await upstream((_s, res) => {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "messages: at least one message is required" } }));
+    });
+    const r2 = await callProvider(env({ ANTHROPIC_BASE_URL: other.url }), "/v1/messages", { method: "POST", body: JSON.stringify(plainBody) });
+    expect(r2.status).toBe(400);
+    expect(other.seen).toHaveLength(1);
+  });
+
+  it("estimates token counts when the server has no count_tokens", async () => {
+    for (const status of [404, 405]) {
+      const up = await upstream((_s, res) => res.writeHead(status).end());
+      const e = env({ ANTHROPIC_BASE_URL: up.url });
+      const body = { model: MODES.build.model, messages: [{ role: "user", content: PERSIAN }] };
+      const r = await callProvider(e, "/v1/messages/count_tokens", { method: "POST", body: JSON.stringify(body) });
+      expect(r.status).toBe(200);
+      expect(((await r.json()) as any).input_tokens).toBe(estimateTokens(body));
+      forgetModelLists();
+    }
+  });
+
+  it("sends the session to a gateway, never to Anthropic", async () => {
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(reply("hi")));
+    });
+    const body = JSON.stringify({ model: MODES.build.model, max_tokens: 5, messages: [{ role: "user", content: "hi" }] });
+    await callProvider(env({ ANTHROPIC_BASE_URL: up.url }), "/v1/messages", { method: "POST", headers: new Headers({ [SESSION_HEADER]: "run_1" }), body });
+    expect(up.seen[0].headers[SESSION_HEADER]).toBe("run_1");
+    // the OpenAI path too
+    const oa = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "hi" } }] }));
+    });
+    await callProvider(env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${oa.url}/v1`, MODEL_BUILD: "m" }), "/v1/messages", { method: "POST", headers: new Headers({ [SESSION_HEADER]: "chat_9" }), body });
+    expect(oa.seen[0].headers[SESSION_HEADER]).toBe("chat_9");
+
+    // harness calls: the run proxy names the run, whatever the machine sends
+    const tokens = new RunTokens();
+    const t = tokens.issue("run_42", "chat_7");
+    const res = await forwardModelCall({ ...makeHarness().ctx.env, ANTHROPIC_BASE_URL: up.url }, tokens, new Request("http://internal/v1/messages", { method: "POST", headers: { "x-api-key": t, [SESSION_HEADER]: "spoofed", "anthropic-version": "2023-06-01" }, body }));
+    expect(res.status).toBe(200);
+    expect(up.seen.at(-1)!.headers[SESSION_HEADER]).toBe("run_42");
+  });
+
+  it("leaves the official host's request exactly as it was", async () => {
+    const sent: { url: string; init: RequestInit }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((async (url: string, init: RequestInit) => {
+      sent.push({ url, init });
+      return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "nope" } }), { status: url.includes("count_tokens") ? 404 : 400, headers: { "content-type": "application/json" } });
+    }) as typeof fetch);
+    const e = env({});
+    const call = (path: string, b: unknown, session?: string) =>
+      callProvider(e, path, { method: "POST", headers: new Headers({ "anthropic-version": "2023-06-01", "anthropic-beta": "b1", ...(session ? { [SESSION_HEADER]: session } : {}) }), body: JSON.stringify(b) });
+    const r1 = await call("/v1/messages", structured);
+    const r2 = await call("/v1/messages", structured, "run_1");
+    const r3 = await call("/v1/messages/count_tokens", { model: MODES.build.model, messages: [] }, "run_1");
+    // no retry and no estimate: Anthropic's answers come back as they are
+    expect([r1.status, r2.status, r3.status]).toEqual([400, 400, 404]);
+    expect(sent).toHaveLength(3);
+    const seen = (i: number) => ({ url: sent[i].url, method: sent[i].init.method, body: sent[i].init.body, redirect: sent[i].init.redirect, headers: [...new Headers(sent[i].init.headers)] });
+    expect(seen(0)).toEqual(seen(1));
+    expect(seen(0)).toEqual({
+      url: "https://api.anthropic.com/v1/messages",
+      method: "POST",
+      body: JSON.stringify(structured),
+      redirect: "error",
+      headers: [
+        ["anthropic-beta", "b1"],
+        ["anthropic-version", "2023-06-01"],
+        ["content-type", "application/json"],
+        ["x-api-key", "key-123"],
+      ],
+    });
+    expect(seen(2).headers.map(([k]) => k)).not.toContain(SESSION_HEADER);
   });
 });
