@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, CheckCircle2, Crown, FileText, HeartPulse, MessageSquareText, Pencil, Plus, RotateCcw, ScrollText, ShieldCheck, Shuffle, Sparkles, Target, Trash2, UserPlus, Wand2, X } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { type Draft, type DraftMember, type Session, ask, cancel, cronInWords, patch, reset, useSession } from "../architect.ts";
+import { type Draft, type DraftMember, type Session, ask, cancel, cronInWords, fromPreset, patch, reset, useSession } from "../architect.ts";
 import { enc, get, newId, post, timeZone } from "../api.ts";
 import { qc, useBots } from "../queries.ts";
-import type { ArchitectQuestion, Bot, Chat, MachinePolicy, Mode, TeamLayout } from "../types.ts";
+import type { ArchitectPreset, ArchitectQuestion, Bot, Chat, MachinePolicy, Mode, TeamLayout } from "../types.ts";
 import { Avatar, hueOf } from "../ui/Avatar.tsx";
 import { Bar, Field, Loading, Seg, Spinner, toastError } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
@@ -118,6 +118,7 @@ export function Builder() {
 function Brief({ s, sKey, team, onStart }: { s: Session; sKey: string; team?: Chat; onStart: () => void }) {
   const busy = s.thinking;
   const ready = team ? true : s.need.trim().length >= 8;
+  const presets = useQuery({ queryKey: ["architect-presets"], queryFn: () => get<ArchitectPreset[]>("/architect/presets"), enabled: !team, staleTime: Infinity });
   return (
     <div className="forge-hero">
       <div style={{ display: "grid", gap: 12 }}>
@@ -207,6 +208,18 @@ function Brief({ s, sKey, team, onStart }: { s: Session; sKey: string; team?: Ch
                 </button>
               ))}
             </div>
+            {!!presets.data?.length && (
+              <>
+                <span className="muted small">Or use a ready-made team (no waiting, you can still edit it)</span>
+                <div className="examples">
+                  {presets.data.map((p) => (
+                    <button key={p.id} type="button" className="chip" onClick={() => fromPreset(sKey, p)}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )
       )}

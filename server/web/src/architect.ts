@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api, newId } from "./api.ts";
-import type { ArchitectStep, ArchitectTurn, DesignMember, TeamDesign } from "./types.ts";
+import type { ArchitectPreset, ArchitectStep, ArchitectTurn, DesignMember, TeamDesign } from "./types.ts";
 import { toast } from "./ui/kit.tsx";
 
 /**
@@ -81,6 +81,13 @@ export function cancel(key: string) {
 }
 
 const toDraft = (d: TeamDesign): Draft => ({ ...d, members: d.members.map((m) => ({ ...m, key: m.existingId ?? newId("draft") })) });
+
+/** Start from a ready-made design: straight to the design, no model call. Asking for changes later goes to the architect. */
+export function fromPreset(key: string, p: ArchitectPreset) {
+  flights.get(key)?.abort();
+  flights.delete(key);
+  set(key, { ...fresh(), need: p.need, stage: "design", step: p.step, design: p.step.design ? toDraft(p.step.design) : null });
+}
 
 /**
  * One step of the conversation. `said` is what you answered to the architect's last step (answers to its
