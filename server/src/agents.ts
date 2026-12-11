@@ -10,7 +10,10 @@ import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId, chatY
 import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
 import { ingestCloudLearning, recordSkillUses, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
-import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
+import { MODES, type Mode, RUBRIC_MODEL, modeOf } from "./models.ts";
+import { contextWindow } from "./compact.ts";
+import type { Env } from "./env.ts";
+import { isAnthropicHost, providerOf } from "./gateway.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
 import { decideCommand, decideWrite, effectivePolicy } from "./policy.ts";
 import { withRules } from "./rules.ts";
@@ -529,7 +532,7 @@ const HEADLESS_DISALLOWED = ["AskUserQuestion", "EnterPlanMode", "ExitPlanMode",
  * With `subscription` (a `claude setup-token` token), Claude Code signs in with the user's Claude plan and talks
  * to Anthropic directly; no API key is set, since `claude -p` would prefer it over the subscription.
  */
-export function agentEnv(sdkEnv: Record<string, string | undefined>, token: string, internalUrl: string, configDir: string, subscription?: string): Record<string, string> {
+export function agentEnv(sdkEnv: Record<string, string | undefined>, token: string, internalUrl: string, configDir: string, subscription?: string, limits?: HarnessLimits): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(sdkEnv)) {
     if (v === undefined) continue;
@@ -548,7 +551,57 @@ export function agentEnv(sdkEnv: Record<string, string | undefined>, token: stri
   out.ANTHROPIC_DEFAULT_HAIKU_MODEL = MODES.fast.model;
   out.ANTHROPIC_DEFAULT_SONNET_MODEL = MODES.build.model;
   out.ANTHROPIC_DEFAULT_OPUS_MODEL = MODES.deep.model;
+  // the harness believes the Claude ids have Claude's window; a gateway model's real one is usually far smaller
+  if (limits && !subscription) Object.assign(out, harnessWindowEnv(limits));
   return out;
+}
+
+/** The real window (and reply limit) of the models a run uses, when they aren't Claude's. */
+export interface HarnessLimits {
+  window: number;
+  maxOutput?: number;
+}
+
+/** Claude Code won't take an auto-compact window below this (it raises a smaller one to it). */
+export const HARNESS_MIN_COMPACT_WINDOW = 100_000;
+/** Compaction starts once the conversation fills this share of what's left of the window after the reply. */
+const HARNESS_COMPACT_SHARE = 0.85;
+
+/**
+ * Claude Code's settings for a model window it can't know (read from the pinned binary: see
+ * docs/office/notes/F2-context-window.md). The Claude tier ids are in its catalog, so CLAUDE_CODE_MAX_CONTEXT_TOKENS
+ * alone does nothing for them; the auto-compact window does, but only down to 100k, so a smaller window also
+ * gets a percentage that brings the compaction point under it. The blocking limit stops a request that would
+ * not fit even then.
+ */
+export function harnessWindowEnv(limits: HarnessLimits): Record<string, string> {
+  const window = Math.max(4_000, Math.floor(limits.window));
+  const maxOutput = Math.max(1_024, Math.min(Math.floor(limits.maxOutput ?? 16_000), Math.floor(window / 4)));
+  const compactAt = Math.floor((window - maxOutput) * HARNESS_COMPACT_SHARE);
+  const out: Record<string, string> = {
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(window),
+    CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxOutput),
+    CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE: String(window - maxOutput),
+  };
+  if (window >= HARNESS_MIN_COMPACT_WINDOW) {
+    out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(window);
+  } else {
+    out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(HARNESS_MIN_COMPACT_WINDOW);
+    out.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = String(Math.max(1, Math.floor((100 * compactAt) / HARNESS_MIN_COMPACT_WINDOW)));
+  }
+  return out;
+}
+
+/**
+ * The limits for a run whose bots use these tiers: the smallest window among them (the harness has one), or
+ * undefined when the provider is Anthropic itself and the harness's own knowledge is right.
+ */
+export async function harnessLimits(env: Env, tiers: Mode[]): Promise<HarnessLimits | undefined> {
+  const p = providerOf(env);
+  if (p.kind === "anthropic" && isAnthropicHost(p.baseUrl)) return undefined;
+  const windows = await Promise.all([...new Set(tiers)].map(async (t) => (await contextWindow(env, MODES[t].model)).tokens));
+  const max = Math.floor(Number(env.MODEL_MAX_OUTPUT_TOKENS));
+  return { window: Math.min(...windows), ...(max > 0 ? { maxOutput: max } : {}) };
 }
 
 export async function oneQuery(
@@ -568,6 +621,8 @@ export async function oneQuery(
   const sub = onApi ? undefined : await planToken(ctx);
   const lead = setup.primaryBot;
   const mode = MODES[modeOf(lead.mode)];
+  // a gateway model's real window, so the harness compacts before it overruns it (not with the Claude plan)
+  const limits = sub ? undefined : await harnessLimits(ctx.env, [lead, ...setup.members].map((b) => modeOf(b.mode))).catch(() => undefined);
   const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map(), steps: new Map() };
   const kind = (await ctx.db.prepare("SELECT kind FROM runs WHERE id = ?").bind(runId).first<{ kind: string }>())?.kind;
   const toolNames = new Map<string, string>();
@@ -663,7 +718,7 @@ export async function oneQuery(
     env: { CLAUDE_CONFIG_DIR: configDir },
     spawnClaudeCodeProcess: (o) => {
       const file = o.command === ctx.agentBin || o.command.endsWith("/claude") ? ctx.runtime.agentBinary(ctx.agentBin) : o.command;
-      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir, sub) });
+      const child = ctx.runtime.spawnIn(box, file, o.args, { cwd: box.workspaceRoot, env: agentEnv(o.env, token, ctx.internalUrl, configDir, sub, limits) });
       child.stderr?.on("data", (d: Buffer) => process.env.FORGE_DEBUG && process.stderr.write(`[run ${runId}] ${d}`));
       o.signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
       return child as never;

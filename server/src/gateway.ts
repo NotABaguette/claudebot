@@ -46,13 +46,17 @@ export function isAnthropicHost(baseUrl: string): boolean {
   }
 }
 
+/** The tier a model name a caller sends stands for (a tier id, or any Claude model name). */
+export function tierOf(model: string): Mode {
+  for (const m of ["fast", "build", "deep"] as Mode[]) if (MODES[m].model === model) return m;
+  if (/haiku/i.test(model)) return "fast";
+  if (/opus|fable/i.test(model)) return "deep";
+  return "build";
+}
+
 /** Tier id (or any Claude model name a caller sends) -> the provider's model name. */
 export function mapModel(p: Provider, model: string): string {
-  for (const m of ["fast", "build", "deep"] as Mode[]) if (MODES[m].model === model) return p.models[m] || model;
-  if (/haiku/i.test(model)) return p.models.fast || model;
-  if (/opus|fable/i.test(model)) return p.models.deep || model;
-  if (/^claude-|sonnet/i.test(model)) return p.models.build || model;
-  return p.models.build || model;
+  return p.models[tierOf(model)] || model;
 }
 
 /** OpenAI's own reasoning models want max_completion_tokens; most compatible servers want max_tokens. */
@@ -69,27 +73,52 @@ function openaiUrl(p: Provider, path: string): string {
   return /\/v\d+[a-z]*$/.test(p.baseUrl) ? `${p.baseUrl}${path}` : `${p.baseUrl}/v1${path}`;
 }
 
-/** Claude's own models (no lookup needed). */
+/** Claude's own models (no lookup needed), assumed only when the provider is Anthropic itself. */
 const KNOWN_WINDOWS: Record<string, number> = { "claude-haiku-5-5": 1_000_000, "claude-sonnet-5-5": 1_000_000, "claude-opus-5-5": 1_000_000 };
 const modelLists = new Map<string, { windows: Map<string, number>; at: number }>();
 
+const positive = (v: string | undefined): number | null => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
 /**
- * A model's context window in tokens as its provider lists it: Anthropic's Models API (max_input_tokens), or an
- * OpenAI-compatible /models list (OpenRouter's context_length, vLLM's max_model_len). Cached for 6 hours (10
- * minutes when the list couldn't be read). Null when nobody says.
+ * The window the config gives for a model (a tier id or the provider's name for it): the tier's own setting
+ * (MODEL_CONTEXT_WINDOW_FAST / _BUILD / _DEEP), else MODEL_CONTEXT_WINDOW. When one provider model serves several
+ * tiers, the smallest of their settings. Null when nothing is set.
+ */
+export function configuredWindow(env: Env, model: string): number | null {
+  const p = providerOf(env);
+  const tiers = (["fast", "build", "deep"] as Mode[]).filter((m) => MODES[m].model === model || p.models[m] === model);
+  const perTier: Record<Mode, string | undefined> = { fast: env.MODEL_CONTEXT_WINDOW_FAST, build: env.MODEL_CONTEXT_WINDOW_BUILD, deep: env.MODEL_CONTEXT_WINDOW_DEEP };
+  const set = tiers.map((m) => positive(perTier[m])).filter((n): n is number => n !== null);
+  return set.length ? Math.min(...set) : positive(env.MODEL_CONTEXT_WINDOW);
+}
+
+/**
+ * A model's context window in tokens: the configured one (configuredWindow), else as its provider lists it:
+ * Anthropic's Models API (max_input_tokens), or an OpenAI-style /models list (OpenRouter's context_length, vLLM's
+ * max_model_len), which an Anthropic-compatible gateway is asked for too. Claude's own windows are assumed only
+ * for Anthropic itself: a gateway may serve the Claude tier ids with a much smaller model. Cached for 6 hours
+ * (10 minutes when the list couldn't be read). Null when nobody says.
  */
 export async function listedWindow(env: Env, model: string): Promise<number | null> {
-  if (KNOWN_WINDOWS[model]) return KNOWN_WINDOWS[model];
+  const configured = configuredWindow(env, model);
+  if (configured) return configured;
   const p = providerOf(env);
+  const official = p.kind === "anthropic" && isAnthropicHost(p.baseUrl);
+  if (official && KNOWN_WINDOWS[model]) return KNOWN_WINDOWS[model];
   if (!p.apiKey) return null;
-  // (an OpenAI-compatible host lists every model at once; Anthropic's is asked per model)
-  const key = p.kind === "openai" ? p.baseUrl : `${p.baseUrl}#${model}`;
+  // (an OpenAI-style host lists every model at once; Anthropic's is asked per model)
+  const key = official ? `${p.baseUrl}#${model}` : p.baseUrl;
   const cached = modelLists.get(key);
   if (cached && Date.now() - cached.at < (cached.windows.size ? 6 * 3_600_000 : 600_000)) return cached.windows.get(model) ?? null;
   const windows = new Map<string, number>();
   try {
-    if (p.kind === "openai") {
-      const r = await fetch(openaiUrl(p, "/models"), { headers: { authorization: `Bearer ${p.apiKey}` }, signal: AbortSignal.timeout(15_000), redirect: "error" });
+    if (!official) {
+      const headers: Record<string, string> = { authorization: `Bearer ${p.apiKey}` };
+      if (p.kind === "anthropic") headers["x-api-key"] = p.apiKey; // compatible gateways differ in which header they read
+      const r = await fetch(openaiUrl(p, "/models"), { headers, signal: AbortSignal.timeout(15_000), redirect: "error" });
       if (r.ok) {
         const list = ((await r.json()) as { data?: Record<string, unknown>[] }).data ?? [];
         for (const m of list) {
@@ -97,7 +126,7 @@ export async function listedWindow(env: Env, model: string): Promise<number | nu
           if (typeof m.id === "string" && v > 0) windows.set(m.id, v);
         }
       }
-    } else if (isAnthropicHost(p.baseUrl)) {
+    } else {
       const r = await fetch(`${p.baseUrl}/v1/models/${encodeURIComponent(model)}`, { headers: { "x-api-key": p.apiKey, "anthropic-version": "2023-06-01" }, signal: AbortSignal.timeout(15_000), redirect: "error" });
       const v = r.ok ? Number(((await r.json()) as { max_input_tokens?: unknown }).max_input_tokens) : 0;
       if (v > 0) windows.set(model, v);

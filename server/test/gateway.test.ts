@@ -1,9 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { agentEnv } from "../src/agents.ts";
+import { HARNESS_MIN_COMPACT_WINDOW, agentEnv, harnessLimits, harnessWindowEnv } from "../src/agents.ts";
 import type { Env } from "../src/env.ts";
-import { callProvider, checkProviderUrl, gatewayFetch, mapModel, providerOf } from "../src/gateway.ts";
+import { callProvider, checkProviderUrl, configuredWindow, forgetModelLists, gatewayFetch, listedWindow, mapModel, providerOf } from "../src/gateway.ts";
 import { MODES } from "../src/models.ts";
 import { anthropicError, fromChatResponse, fromChatStream, jsonOnly, toChatRequest } from "../src/openai.ts";
 
@@ -282,5 +282,82 @@ describe("agent auth", () => {
     expect(out.CLAUDE_CODE_OAUTH_TOKEN).toBe("sk-ant-oat01-abc");
     expect(out.ANTHROPIC_API_KEY).toBeUndefined();
     expect(out.ANTHROPIC_BASE_URL).toBeUndefined();
+  });
+});
+
+// a db with nothing learned yet (compact.ts reads learned windows from kv)
+const emptyDb = () => ({ prepare: () => ({ bind: () => ({ first: async () => null }) }) }) as unknown as Env["DB"];
+
+describe("the real context window (F2)", () => {
+  afterEach(() => forgetModelLists());
+
+  it("assumes Claude's window only for Anthropic itself, prefers the setting, then the provider's list", async () => {
+    // Anthropic itself: the known window, no lookup
+    expect(await listedWindow(env({}), MODES.build.model)).toBe(1_000_000);
+    // a compatible gateway serving the Claude ids: asked for its OpenAI-style list (vLLM's max_model_len)
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "local-build", max_model_len: 32768 }, { id: "local-fast", max_model_len: 16384 }] }));
+    });
+    const e = env({ ANTHROPIC_BASE_URL: up.url, MODEL_BUILD: "local-build", MODEL_FAST: "local-fast" });
+    expect(await listedWindow(e, "local-build")).toBe(32768);
+    expect(await listedWindow(e, MODES.build.model)).toBeNull(); // never 1,000,000 for a gateway
+    expect(up.seen[0].url).toBe("/v1/models");
+    expect(up.seen[0].headers["x-api-key"]).toBe("key-123");
+    // the setting wins over the list; a tier's own setting over the general one
+    expect(await listedWindow({ ...e, MODEL_CONTEXT_WINDOW: "65536" }, "local-build")).toBe(65536);
+    const tiered = { ...e, MODEL_CONTEXT_WINDOW: "65536", MODEL_CONTEXT_WINDOW_FAST: "8192" };
+    expect(await listedWindow(tiered, "local-fast")).toBe(8192);
+    expect(await listedWindow(tiered, MODES.fast.model)).toBe(8192);
+    expect(await listedWindow(tiered, MODES.deep.model)).toBe(65536);
+    // one provider model for every tier: the smallest tier setting
+    const same = env({ ANTHROPIC_BASE_URL: up.url, MODEL_FAST: "m", MODEL_BUILD: "m", MODEL_DEEP: "m", MODEL_CONTEXT_WINDOW_DEEP: "40000", MODEL_CONTEXT_WINDOW_BUILD: "30000" });
+    expect(configuredWindow(same, "m")).toBe(30000);
+    expect(configuredWindow(env({ MODEL_CONTEXT_WINDOW: "nonsense" }), "m")).toBeNull();
+  });
+
+  it("reads the window from an OpenAI-compatible list", async () => {
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "qwen", max_model_len: 131072 }] }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_BUILD: "qwen" });
+    expect(await listedWindow(e, "qwen")).toBe(131072);
+    expect(up.seen[0].headers["x-api-key"]).toBeUndefined();
+  });
+
+  it("tells the harness a small window: compaction under it, and replies that fit", () => {
+    const small = harnessWindowEnv({ window: 32768 });
+    expect(small.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBe("32768");
+    expect(small.CLAUDE_CODE_MAX_OUTPUT_TOKENS).toBe("8192"); // at most a quarter of the window
+    expect(small.CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE).toBe(String(32768 - 8192));
+    // the harness raises any auto-compact window under 100k to 100k, so a percentage brings the point down
+    expect(small.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe(String(HARNESS_MIN_COMPACT_WINDOW));
+    const pct = Number(small.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE);
+    const compactAt = (HARNESS_MIN_COMPACT_WINDOW * pct) / 100; // the harness's formula at its most generous
+    expect(compactAt + 8192).toBeLessThanOrEqual(32768);
+    expect(compactAt).toBeGreaterThan(32768 * 0.5);
+
+    const big = harnessWindowEnv({ window: 131072, maxOutput: 8000 });
+    expect(big.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe("131072");
+    expect(big.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBeUndefined();
+    expect(big.CLAUDE_CODE_MAX_OUTPUT_TOKENS).toBe("8000");
+  });
+
+  it("puts the limits in the agent's environment only on the gateway path", async () => {
+    const limits = { window: 32768 };
+    const out = agentEnv({ PATH: "/bin" }, "run-token", "http://proxy", "/cfg", undefined, limits);
+    expect(out.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe("100000");
+    expect(out.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBeDefined();
+    expect(out.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBe("32768");
+    // the Claude plan talks to Anthropic itself: its own window is right
+    const sub = agentEnv({ PATH: "/bin" }, "run-token", "http://proxy", "/cfg", "sk-ant-oat01-abc", limits);
+    expect(sub.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBeUndefined();
+    expect(sub.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBeUndefined();
+    // nothing for Anthropic itself; for a gateway the configured window, the smallest among the run's tiers
+    expect(await harnessLimits(env({}), ["build"])).toBeUndefined();
+    const gw = env({ ANTHROPIC_BASE_URL: "http://127.0.0.1:9", MODEL_CONTEXT_WINDOW: "65536", MODEL_CONTEXT_WINDOW_FAST: "32768", MODEL_MAX_OUTPUT_TOKENS: "4096", DB: emptyDb() });
+    expect(await harnessLimits(gw, ["build", "fast"])).toEqual({ window: 32768, maxOutput: 4096 });
+    expect(await harnessLimits(gw, ["build"])).toEqual({ window: 65536, maxOutput: 4096 });
   });
 });
