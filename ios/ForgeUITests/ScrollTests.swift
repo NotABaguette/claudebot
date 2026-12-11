@@ -10,6 +10,8 @@ import XCTest
 final class ScrollTests: XCTestCase {
     private var shotsDir: String { ProcessInfo.processInfo.environment["FORGE_SHOTS_DIR"] ?? "" }
     private var shotCount = 0
+    /// The last checked frame's thread band, to tell whether swipes moved the thread.
+    private var last: [UInt8] = []
 
     override func setUpWithError() throws {
         try XCTSkipIf(ForgeUI.demoURL.isEmpty, "FORGE_DEMO_URL not set")
@@ -22,7 +24,7 @@ final class ScrollTests: XCTestCase {
         try await Demo.fill(chat, entries: 90)
 
         let app = ForgeUI.launch(route: "chat-team")
-        let thread = app.scrollViews.firstMatch
+        let thread = app.scrollViews["thread"]
         XCTAssertTrue(thread.waitForExistence(timeout: 20))
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "thread.message").firstMatch.waitForExistence(timeout: 20))
         sleep(1)
@@ -32,26 +34,29 @@ final class ScrollTests: XCTestCase {
         send(app, "Give me a long status update with a table, please.")
         sleep(1)
         for i in 0..<3 {
-            thread.swipeDown(velocity: .fast)
+            drag(app, down: true, fast: true)
             check(app, thread, "streaming-up-\(i)")
         }
         for i in 0..<3 {
-            thread.swipeUp(velocity: .fast)
+            drag(app, down: false, fast: true)
             check(app, thread, "streaming-down-\(i)")
         }
 
         // all the way up, fast: older pages load as you get near the top
+        var before: [UInt8] = []
         for i in 0..<12 {
-            thread.swipeDown(velocity: .fast)
+            drag(app, down: true, fast: true)
             check(app, thread, "fast-up-\(i)")
+            if i == 0 { before = last }
         }
+        XCTAssertNotEqual(before, last, "eleven fast swipes up did not move the thread")
         // back down slowly, then fast
         for i in 0..<6 {
-            thread.swipeUp(velocity: .slow)
+            drag(app, down: false, fast: false)
             check(app, thread, "slow-down-\(i)")
         }
         for i in 0..<12 {
-            thread.swipeUp(velocity: .fast)
+            drag(app, down: false, fast: true)
             check(app, thread, "fast-down-\(i)")
         }
         // short drags back and forth, the way you skim
@@ -65,10 +70,10 @@ final class ScrollTests: XCTestCase {
         // one more reply, read from the middle of the thread while it streams, then back at the bottom
         send(app, "And what should we do first today?")
         for i in 0..<4 {
-            if i < 2 { thread.swipeDown(velocity: .slow) } else { thread.swipeUp(velocity: .fast) }
+            if i < 2 { drag(app, down: true, fast: false) } else { drag(app, down: false, fast: true) }
             check(app, thread, "streaming2-\(i)")
         }
-        for _ in 0..<8 { thread.swipeUp(velocity: .fast) }
+        for _ in 0..<8 { drag(app, down: false, fast: true) }
         sleep(7)
         check(app, thread, "end")
     }
@@ -79,7 +84,12 @@ final class ScrollTests: XCTestCase {
     @MainActor
     private func check(_ app: XCUIApplication, _ thread: XCUIElement, _ name: String) {
         usleep(700_000)
-        shot(name)
+        let s = shot(name)
+        // What you see, not what the accessibility tree says a moment later: the band between the nav bar and the
+        // top of the keyboard must have text in it.
+        let ink = Pixels.inkRows(s.image, from: 0.14, to: 0.55)
+        XCTAssertGreaterThan(ink, 0.08, "\(name): the thread is blank on screen (\(Int(ink * 100))% of rows have text)")
+        last = Pixels.signature(s.image, from: 0.14, to: 0.55)
         let view = thread.frame
         // the part of the thread you can read: between the bars (the composer and nav bar float over it)
         let top = view.minY + 110, bottom = view.maxY - 120
@@ -113,19 +123,33 @@ final class ScrollTests: XCTestCase {
         field.typeText(text)
         let send = app.buttons["Send"]
         if send.waitForExistence(timeout: 3) { send.tap() } else { field.typeText("\n") }
+        // Close the keyboard: a swipe that lands on it would swipe-type into the composer.
+        let thread = app.scrollViews["thread"]
+        thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            .press(forDuration: 0.05, thenDragTo: thread.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)))
+    }
+
+    /// A finger across the middle of the screen (above the keyboard), as you would scroll: down shows older messages.
+    @MainActor
+    private func drag(_ app: XCUIApplication, down: Bool, fast: Bool) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.25 : 0.5))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.5 : 0.25))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: fast ? 2500 : 350, thenHoldForDuration: 0)
     }
 
     @MainActor
-    private func shot(_ name: String) {
+    @discardableResult
+    private func shot(_ name: String) -> XCUIScreenshot {
         shotCount += 1
         let s = XCUIScreen.main.screenshot()
         let a = XCTAttachment(screenshot: s)
         a.name = name
         a.lifetime = .keepAlways
         add(a)
-        guard !shotsDir.isEmpty else { return }
+        guard !shotsDir.isEmpty else { return s }
         try? FileManager.default.createDirectory(atPath: shotsDir, withIntermediateDirectories: true)
         try? s.pngRepresentation.write(to: URL(fileURLWithPath: shotsDir).appendingPathComponent(String(format: "%03d-%@.png", shotCount, name)))
+        return s
     }
 }
 
@@ -186,5 +210,39 @@ private enum Demo {
             try await Task.sleep(for: .seconds(1))
         }
         XCTFail("the bots never finished answering")
+    }
+}
+
+/// Reads a screenshot's pixels: how much of a band has text, and a coarse fingerprint of it.
+enum Pixels {
+    /// Grey values of the image scaled to 60 x 130, row by row.
+    private static func grey(_ image: UIImage) -> (px: [UInt8], w: Int, h: Int) {
+        let w = 60, h = 130
+        var px = [UInt8](repeating: 0, count: w * h)
+        guard let cg = image.cgImage,
+              let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        else { return (px, w, h) }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return (px, w, h)
+    }
+
+    /// The share of rows in the band (fractions of the height, from the top) whose pixels differ: a row of text
+    /// has light and dark in it, an empty row is one colour.
+    static func inkRows(_ image: UIImage, from top: CGFloat, to bottom: CGFloat) -> Double {
+        let (px, w, h) = grey(image)
+        let rows = Array(Int(top * CGFloat(h))..<Int(bottom * CGFloat(h)))
+        let inked = rows.filter { r in
+            let row = px[(r * w)..<(r * w + w)]
+            return (row.max() ?? 0) - (row.min() ?? 0) > 40
+        }
+        return rows.isEmpty ? 0 : Double(inked.count) / Double(rows.count)
+    }
+
+    /// The band's pixels, coarse: equal when the thread did not move.
+    static func signature(_ image: UIImage, from top: CGFloat, to bottom: CGFloat) -> [UInt8] {
+        let (px, w, h) = grey(image)
+        return Array(px[(Int(top * CGFloat(h)) * w)..<(Int(bottom * CGFloat(h)) * w)]).map { $0 / 32 }
     }
 }

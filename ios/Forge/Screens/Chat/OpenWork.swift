@@ -28,7 +28,7 @@ struct OpenWorkCapsule: View {
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .floatingGlass(in: Capsule(), interactive: true)
+            .floatingGlass(in: Capsule(), interactive: true, dense: true)
             .padding(.vertical, 4)
             .contentShape(Capsule())
         }

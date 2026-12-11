@@ -20,9 +20,12 @@ extension View {
     /// iOS 26, regular material with a hairline and a soft shadow on iOS 18. Content never casts shadows; only
     /// floating elements do.
     @ViewBuilder
-    func floatingGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+    /// `dense`: tinted with the background so text scrolling underneath can't be read through it (a control that
+    /// floats over the thread itself, such as the open-work capsule).
+    func floatingGlass<S: Shape>(in shape: S, interactive: Bool = false, dense: Bool = false) -> some View {
         if #available(iOS 26, *) {
-            glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            let glass: Glass = dense ? .regular.tint(Color(.systemBackground).opacity(0.7)) : .regular
+            glassEffect(interactive ? glass.interactive() : glass, in: shape)
         } else {
             background(.regularMaterial, in: shape)
                 .overlay(shape.stroke(Color(.separator).opacity(0.5), lineWidth: 0.5))

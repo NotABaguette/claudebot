@@ -43,9 +43,19 @@ final class AppModel {
     var activityPath: [Route] = []
     var morePath: [Route] = []
 
-    /// What you typed and didn't send yet, per chat; your ratings of replies. Only on this device, as on the web.
-    var drafts: [String: String] = [:]
-    var ratings: [String: Int] = [:]
+    /// What you typed and didn't send yet, per chat; your ratings of replies. Only on this device, as on the web,
+    /// and kept across launches: iOS closes apps in the background, and a half-written message should survive that.
+    /// Signing out clears both.
+    var drafts: [String: String] = AppModel.stored("forge.drafts") {
+        didSet { UserDefaults.standard.set(drafts, forKey: "forge.drafts") }
+    }
+    var ratings: [String: Int] = AppModel.stored("forge.ratings") {
+        didSet { UserDefaults.standard.set(ratings, forKey: "forge.ratings") }
+    }
+
+    private static func stored<V>(_ key: String) -> [String: V] {
+        UserDefaults.standard.dictionary(forKey: key) as? [String: V] ?? [:]
+    }
 
     private var stamps: [Topic: Int] = [:]
     @ObservationIgnored private var eventsTask: Task<Void, Never>?

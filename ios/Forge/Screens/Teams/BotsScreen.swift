@@ -256,6 +256,8 @@ private struct BotEditorForm: View {
     let isNew: Bool
 
     @State private var form: BotForm
+    /// What the server has now: the loaded bot, then each successful save. Save is enabled only when you differ.
+    @State private var saved: BotForm
     @State private var saving = false
     @State private var deleting = false
     @State private var deleted = 0
@@ -269,9 +271,10 @@ private struct BotEditorForm: View {
         self.original = original
         self.isNew = isNew
         _form = State(initialValue: original)
+        _saved = State(initialValue: original)
     }
 
-    private var dirty: Bool { form != original }
+    private var dirty: Bool { form != saved }
     private var canSave: Bool { !saving && (isNew ? !form.name.trimmed.isEmpty : dirty) }
 
     var body: some View {
@@ -507,12 +510,14 @@ private struct BotEditorForm: View {
         focus = nil
         saving = true
         Task {
-            await app.perform {
-                try await app.api.saveBotForm(form)
+            let sent = form
+            let ok = await app.perform {
+                try await app.api.saveBotForm(sent)
                 app.touch(.bots)
                 app.show(isNew ? "Created \(form.name.trimmed)" : "Saved", kind: .success)
                 if isNew { app.teamsShow(.bots) }
             }
+            if ok { saved = sent }
             saving = false
         }
     }

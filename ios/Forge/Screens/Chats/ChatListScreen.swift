@@ -57,7 +57,7 @@ struct ChatListScreen: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { composeMenu }
         }
-        .searchable(text: $query, prompt: "Find a chat")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a chat")
         .refreshable {
             await app.refreshChats()
             await app.refreshBots()

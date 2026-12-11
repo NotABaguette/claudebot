@@ -13,6 +13,9 @@ final class ChatController {
     /// moves at most about 20 times a second while a reply streams. Never animate on it.
     private(set) var revision = 0
     private(set) var loadingOlder = false
+    /// When each row first showed live (your message sent, a reply begun, a quiet turn that spoke): the thread fades
+    /// in only rows built within a moment of that, never rows rebuilt by scrolling or loaded with the thread.
+    @ObservationIgnored private var arrivals: [String: ContinuousClock.Instant] = [:]
 
     // Voice mode listens to replies as they stream.
     @ObservationIgnored var onText: ((_ entryId: String, _ delta: String) -> Void)?
@@ -88,7 +91,9 @@ final class ChatController {
         if case .lane(_, let le) = ev, coalesce(le) { return }
         // Anything else keeps its order: what was buffered goes first.
         flush()
+        let before = tailKeys
         let effects = state.apply(ev, eventId: eventId)
+        noteArrivals(since: before)
         revision += 1
         for fx in effects {
             switch fx {
@@ -141,7 +146,9 @@ final class ChatController {
         guard !buffered.isEmpty else { return }
         let events = buffered
         buffered = []
+        let before = tailKeys
         for ev in events { _ = state.apply(.lane(turnId: "", event: ev)) }
+        noteArrivals(since: before)
         revision += 1
     }
 
@@ -149,6 +156,21 @@ final class ChatController {
     private func announce(_ entry: Entry, _ bot: BotTag) {
         guard UIAccessibility.isVoiceOverRunning, !entry.text.isEmpty, entry.silent != true else { return }
         UIAccessibility.post(notification: .announcement, argument: "\(bot.name) replied")
+    }
+
+    /// True for a row that arrived in the last second.
+    func isFresh(_ key: String) -> Bool {
+        guard let t = arrivals[key] else { return false }
+        return ContinuousClock.now - t < .seconds(1)
+    }
+
+    /// The newest visible rows, to find the ones a change added at the bottom.
+    private var tailKeys: Set<String> { Set(state.visibleItems.suffix(6).map(\.key)) }
+
+    private func noteArrivals(since before: Set<String>) {
+        guard state.loaded else { return }
+        let now = ContinuousClock.now
+        for key in tailKeys.subtracting(before) where arrivals[key] == nil { arrivals[key] = now }
     }
 
     // MARK: the thread
@@ -186,7 +208,9 @@ final class ChatController {
     func send(_ text: String, _ attachments: [OutgoingAttachment] = []) {
         guard let app else { return }
         let clientId = Format.clientId()
+        let before = tailKeys
         let id = state.sending(clientId: clientId, text: text, attachments: attachments)
+        noteArrivals(since: before)
         revision += 1
         Task {
             do {

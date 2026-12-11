@@ -133,3 +133,44 @@ extension View {
     /// Marks the view a zoom transition grows out of.
     func zoomSource(id: String) -> some View { modifier(ZoomSource(id: id)) }
 }
+
+// MARK: - arrivals in a lazy list
+
+/// A row that has just arrived rises 8 pt (yours scales up from its corner instead) and fades in; every other row
+/// shows as it is. Unlike an insertion transition this needs no animation on the list: a lazy stack builds and
+/// rebuilds rows as they scroll into view, and an animation over the whole list would also move and fade those, so
+/// rows slid over one another and some were left invisible. `fresh` is read once, when the row is built.
+struct Arrival: ViewModifier {
+    let yours: Bool
+    let reduce: Bool
+    @State private var shown: Bool
+
+    init(fresh: Bool, yours: Bool, reduce: Bool) {
+        self.yours = yours
+        self.reduce = reduce
+        _shown = State(initialValue: !fresh)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduce ? 1 : (yours ? 0.96 : 0.98), anchor: yours ? .bottomTrailing : .bottom)
+            .offset(y: shown || reduce || yours ? 0 : 8)
+            .onAppear {
+                guard !shown else { return }
+                withMotion(yours ? Motion.lively : Motion.smooth) { shown = true }
+            }
+            // never left hidden, whatever happens to onAppear in a lazy stack
+            .task {
+                try? await Task.sleep(for: .seconds(0.6))
+                if !shown { shown = true }
+            }
+    }
+}
+
+extension View {
+    /// Fades the row in when `fresh` (it arrived a moment ago); see `Arrival`.
+    func arrival(fresh: Bool, yours: Bool = false, reduce: Bool) -> some View {
+        modifier(Arrival(fresh: fresh, yours: yours, reduce: reduce))
+    }
+}

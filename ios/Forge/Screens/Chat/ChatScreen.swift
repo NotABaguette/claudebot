@@ -1,4 +1,5 @@
 import SwiftUI
+
 import ForgeCore
 
 /// A chat with one bot or a team: the live thread, open work, the composer, and the chat's menu.
@@ -153,33 +154,37 @@ struct ChatScreen: View {
                         .equatable()
                         .padding(.top, i == 0 ? 0 : places[i].grouped ? Space.s : Space.l)
                         .accessibilityRotorEntry(id: item.key, in: rotor)
-                        .transition(ItemView.transition(for: item, reduce: reduce))
+                        // Only a row that arrived a moment ago fades in; see `Arrival`.
+                        .arrival(fresh: settled && lane.isFresh(item.key),
+                                 yours: item.system == nil && item.entry.kind == "user", reduce: reduce)
                 }
             }
             .scrollTargetLayout()
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
-            // Arrivals at the bottom animate; streamed text, prepends and the first load never do.
-            .motion(lastIsYours ? Motion.lively : Motion.smooth, value: settled ? lastKey : nil)
         }
+        .accessibilityIdentifier("thread")
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor((stick && phase == .idle) || prepending ? .bottom : .top, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .modifier(SoftScrollEdges())
-        .onScrollPhaseChange { _, new in
+        .onScrollPhaseChange { old, new in
             phase = new
             // Let go near the bottom while it grew under your finger: settle back onto it.
-            if new == .idle, stick, geo.distance > 1 { withMotion(Motion.smooth) { position.scrollTo(edge: .bottom) } }
+            if new == .idle, stick, abs(geo.distance) > 1 { withMotion(Motion.smooth) { position.scrollTo(edge: .bottom) } }
         }
         .onScrollGeometryChange(for: CGFloat.self) { g in
-            g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + g.containerSize.height)
+            g.distanceFromBottom
         } action: { _, distance in
             geo.distance = distance
+            // Rows above finished laying out shorter than estimated: the view is past the end, a blank strip under
+            // the last message. Pinned and untouched, step back onto the bottom.
+            if distance < -1, stick, phase == .idle { scrollToBottom() }
         }
         .onScrollGeometryChange(for: ThreadEdges.self) { g in
             ThreadEdges(
-                nearBottom: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + g.containerSize.height) < 60,
+                nearBottom: g.distanceFromBottom < 60,
                 nearTop: g.contentOffset.y + g.contentInsets.top < 400)
         } action: { _, edges in
             if edges.nearBottom {
@@ -193,15 +198,17 @@ struct ChatScreen: View {
             if edges.nearTop { loadOlder() }
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, _ in
-            // the keyboard or a taller composer: stay on the last line
-            if stick { scrollToBottom() }
+            // The keyboard or a taller composer: stay on the last line. Never while a finger is on the thread: an
+            // interactive keyboard dismissal resizes the view on every frame of your drag, and pinning then would
+            // undo the drag, so the thread could not be scrolled at all while the keyboard was up.
+            if stick, phase == .idle { scrollToBottom() }
         }
         .onChange(of: lastKey) { old, new in
             if !stick, settled, new != nil, old != new, !lastIsYours { unseen += 1 }
         }
         .onChange(of: lane.revision) {
             // Safety net for the size-change anchor: pinned, untouched and a little off the bottom.
-            if stick, phase == .idle, geo.distance > 1 { scrollToBottom() }
+            if stick, phase == .idle, abs(geo.distance) > 1 { scrollToBottom() }
         }
         .onChange(of: lane.state.loaded) { _, loaded in
             guard loaded, !settled else { return }
@@ -532,6 +539,14 @@ struct ChatScreen: View {
 private struct ThreadEdges: Equatable {
     var nearBottom: Bool
     var nearTop: Bool
+}
+
+extension ScrollGeometry {
+    /// How far the end of the content is below the last line you can read (0 at the bottom). `visibleRect` is the
+    /// whole scroll view, bars included, and the content ends `contentInsets.bottom` above its bottom edge.
+    /// (`containerSize` already leaves the insets out, so adding them to it counted the bars twice: 302 pt on an
+    /// iPhone, and the thread never knew it was at the bottom.)
+    var distanceFromBottom: CGFloat { contentSize.height - (visibleRect.maxY - contentInsets.bottom) }
 }
 
 /// The distance from the bottom, written every frame. Not observed, so scrolling never re-renders the thread.

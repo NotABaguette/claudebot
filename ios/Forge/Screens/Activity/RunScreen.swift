@@ -49,7 +49,6 @@ struct RunScreen: View {
             }
             .padding()
             .scrollTargetLayout()
-            .motion(Motion.smooth, value: timeline.count)
             .motion(Motion.smooth, value: active)
         }
         .scrollPosition($position)
@@ -58,7 +57,7 @@ struct RunScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .onScrollPhaseChange { _, new in phase = new }
         .onScrollGeometryChange(for: Bool.self) { g in
-            g.visibleRect.maxY >= g.contentSize.height - 60
+            g.distanceFromBottom < 60
         } action: { _, near in
             stick = near
             if near { unseen = 0 }
@@ -174,9 +173,11 @@ struct RunScreen: View {
                     .transition(.opacity)
             }
         } else {
+            let lastId = timeline.events.last?.id
             ForEach(timeline.events) { event in
                 RunItemView(item: event.item, runId: runId)
-                    .transition(.arrive(reduce: reduce))
+                    // only the newest step of a live run fades in; see `Arrival`
+                    .arrival(fresh: active && event.id == lastId, reduce: reduce)
             }
         }
     }
