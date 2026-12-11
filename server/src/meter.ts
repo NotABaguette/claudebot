@@ -118,6 +118,42 @@ export class Meter {
     return null;
   }
 
+  // ---------- a team's own daily budget (on top of the global caps) ----------
+
+  /** The team's daily limit in USD, or null for none. */
+  async teamLimit(chatId: string): Promise<number | null> {
+    const r = await this.db.prepare("SELECT daily_usd FROM chats WHERE id = ?").bind(chatId).first<{ daily_usd: number | null }>();
+    return r?.daily_usd && r.daily_usd > 0 ? r.daily_usd : null;
+  }
+
+  /** Set (or with 0/null, clear) a team's daily limit. */
+  async setTeamLimit(chatId: string, usd: number | null): Promise<void> {
+    await this.db.prepare("UPDATE chats SET daily_usd = ? WHERE id = ?").bind(usd && usd > 0 ? Math.min(usd, 100_000) : null, chatId).run();
+  }
+
+  /** The team's real (not notional) spend in the last 24 hours. */
+  async teamDay(chatId: string, now = Date.now()): Promise<number> {
+    const r = await this.db
+      .prepare("SELECT COALESCE(SUM(usd), 0) AS s FROM spend WHERE notional = 0 AND chat_id = ? AND at >= ?")
+      .bind(chatId, new Date(now - 24 * 3600_000).toISOString())
+      .first<{ s: number }>();
+    return r?.s ?? 0;
+  }
+
+  /** Why this team may not start work or call a model right now (its own budget only), or null. */
+  async teamBlocked(chatId: string): Promise<string | null> {
+    const limit = await this.teamLimit(chatId);
+    if (!limit) return null;
+    const spent = await this.teamDay(chatId);
+    if (spent < limit) return null;
+    return `This team's daily budget ($${limit}) is reached: $${spent.toFixed(2)} spent in the last 24 hours. Its work resumes when that drops, or raise the budget in Team settings.`;
+  }
+
+  /** The global caps, then the team's own budget. */
+  async blockedFor(chatId?: string): Promise<string | null> {
+    return (await this.blocked()) ?? (chatId ? await this.teamBlocked(chatId) : null);
+  }
+
   async record(tag: SpendTag, model: string, usd: number, notional = false): Promise<void> {
     if (!(usd > 0)) return;
     await this.db
@@ -200,7 +236,7 @@ export async function meteredCall(env: Env, meter: Meter | undefined, tag: Spend
   if (isMessages && init.body) init = { ...init, body: await redactModelBody(env, init.body, tag) };
   if (!isMessages) return callProvider(env, path, init);
   if (meter) {
-    const why = await meter.blocked();
+    const why = await meter.blockedFor(tag.chatId);
     if (why) return capError(why);
   }
   let model = "";

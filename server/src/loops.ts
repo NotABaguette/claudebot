@@ -1,7 +1,7 @@
 import { pushAll } from "./apns.ts";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, addFeed, getBot, newId } from "./db.ts";
-import { bad, notFound, nowIso } from "./http.ts";
+import { HttpError, bad, notFound, nowIso } from "./http.ts";
 import {
   type Active,
   type LoopFeed,
@@ -140,6 +140,8 @@ export async function startLoop(ctx: Ctx, input: StartLoopInput): Promise<{ runI
   if (!goal) bad("goal required");
   if (goal.length > 4000) bad("goal is too long (4000 characters max)");
   const setup = await runSetup(ctx, input.chatId);
+  const overBudget = await ctx.meter.teamBlocked(input.chatId); // the team's own daily budget (meter.ts)
+  if (overBudget) throw new HttpError(429, overBudget);
   const runId = newId("loop");
   const maxLoops = clampLoops(input.maxLoops);
   const budget = clampBudget(input.budgetUsd);

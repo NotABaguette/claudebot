@@ -59,11 +59,17 @@ async function dispatchOnce(ctx: Ctx): Promise<void> {
   const free = maxConcurrentRuns - activeIds().length;
   if (free <= 0) return;
   const rows = (
-    await ctx.db.prepare("SELECT id, kind FROM runs WHERE status = 'queued' ORDER BY priority, created_at LIMIT ?").bind(free).all<{ id: string; kind: string }>()
+    await ctx.db.prepare("SELECT id, kind, chat_id FROM runs WHERE status = 'queued' ORDER BY priority, created_at LIMIT ?").bind(free).all<{ id: string; kind: string; chat_id: string }>()
   ).results;
   for (const r of rows) {
     const claimed = await ctx.db.prepare("UPDATE runs SET status = 'running' WHERE id = ? AND status = 'queued'").bind(r.id).run();
     if (!claimed.meta.changes) continue;
+    // queued before its team went over its own daily budget: it doesn't start, and says why
+    const overBudget = await ctx.meter.teamBlocked(r.chat_id);
+    if (overBudget) {
+      await settleInterrupted(ctx, r.id, "failed", overBudget);
+      continue;
+    }
     try {
       if (r.kind === "loop") await launchLoop(ctx, r.id);
       else await launchQueuedRun(ctx, r.id);
