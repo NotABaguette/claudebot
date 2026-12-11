@@ -52,8 +52,24 @@ targets:
         CURRENT_PROJECT_VERSION: "1"   # CI sets the build number from its run number
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  ForgeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ForgeUITests
+    dependencies:
+      - target: Forge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.forge.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
 schemes:
   Forge:
     build:
       targets:
         Forge: all
+        ForgeUITests: [test]
+    test:
+      targets:
+        - ForgeUITests
