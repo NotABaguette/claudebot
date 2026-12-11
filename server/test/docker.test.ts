@@ -11,6 +11,35 @@ import { findAgentBinary } from "../src/main.ts";
 const enabled = process.env.FORGE_DOCKER_TEST === "1";
 const image = process.env.FORGE_WORKSPACE_IMAGE ?? "forge-workspace:latest";
 
+/** The Python data libraries every team machine has, for reading workbooks and documents (desk work). */
+const DATA_LIBS = { pandas: "pandas", openpyxl: "openpyxl", "python-calamine": "python_calamine", defusedxml: "defusedxml", lxml: "lxml" };
+
+// No Docker needed: what the image recipe promises, read from the recipe itself.
+describe("the team image recipe", () => {
+  const recipe = readFileSync(new URL("../deploy/workspace.Dockerfile", import.meta.url), "utf8");
+  const arg = (name: string) => new RegExp(`^ARG ${name}=(.*)$`, "m").exec(recipe)?.[1];
+
+  it("bakes in the data libraries at pinned versions, and checks they import", () => {
+    for (const [pkg, mod] of Object.entries(DATA_LIBS)) {
+      expect(recipe, pkg).toMatch(new RegExp(`\\s${pkg}==\\d+(\\.\\d+)+\\s`));
+      expect(recipe, mod).toMatch(new RegExp(`import [^\\n]*\\b${mod}\\b`));
+    }
+    expect(recipe).toMatch(/\snumpy==\d+(\.\d+)+\s/); // pandas' own dependency does not float either
+    expect(recipe).toContain("--only-binary=:all:"); // wheels only: nothing is compiled during the build
+  });
+
+  it("can take an internal apt mirror and Python package index, defaulting to the public ones", () => {
+    expect(arg("APT_MIRROR")).toBe(""); // empty: Ubuntu's own sources, unchanged
+    expect(arg("PIP_INDEX_URL")).toBe("https://pypi.org/simple");
+    expect(arg("PIP_TRUSTED_HOST")).toBe("");
+    // the mirror is applied before the first apt-get, and only when given
+    expect(recipe.indexOf("ARG APT_MIRROR")).toBeLessThan(recipe.indexOf("apt-get update"));
+    expect(recipe).toMatch(/if \[ -n "\$APT_MIRROR" \]/);
+    // the index stays configured in the image, so a bot's own pip install uses it too
+    expect(recipe).toContain("/etc/pip.conf");
+  });
+});
+
 describe.skipIf(!enabled)("docker runtime", () => {
   let dir: string;
   let rt: DockerRuntime;
@@ -82,6 +111,14 @@ describe.skipIf(!enabled)("docker runtime", () => {
     expect(r.code).toBe(0);
     expect(log).toMatch(/\d+\.\d+\.\d+/);
     expect(log.trim().split("\n").pop()).toBe("0");
+  });
+
+  it("has the data libraries for workbooks and documents", async () => {
+    const mods = Object.values(DATA_LIBS);
+    const r = await rt.shell(box, `python3 -c "import ${mods.join(", ")}; print('imported', ${mods.length})"`, {});
+    const log = readFileSync(join(box.hostDir, r.logPath.replace("/workspace/", "")), "utf8");
+    expect(r.code).toBe(0);
+    expect(log).toContain(`imported ${mods.length}`);
   });
 
   it("has no docker socket or host access", async () => {
