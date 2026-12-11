@@ -1,0 +1,60 @@
+[project]
+name = "desk"
+version = "0.1.0"
+description = "Forge Office Desk service: workbook models, change sets, document reading, decisions and audit"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Runtime dependencies needed by the contracts themselves. Work packages add
+# what they need to the optional group for their area below. Adding a
+# dependency is not a contract change (no CHANGES.md entry needed), but keep
+# additions inside your own group to avoid merge conflicts between packages.
+dependencies = [
+  "pydantic>=2.9,<3",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Declared up front from PLAN.md section 2 so that parallel packages do not all
+# edit the same lines. Not installed by default; `uv sync --extra xlsx` etc.
+xlsx = ["lxml>=5", "python-calamine>=0.3", "openpyxl>=3.1.5", "defusedxml>=0.7"]
+pdf = ["pypdfium2>=4.30"]
+db = ["sqlalchemy>=2.0", "alembic>=1.13", "psycopg[binary]>=3.2"]
+api = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27", "sse-starlette>=2.1"]
+mcp = ["mcp>=1.2"]
+llm = ["httpx>=0.27"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+  "jsonschema>=4.23",
+  "openapi-spec-validator>=0.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["desk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "aspose: needs the Aspose.Cells library and licence; skipped when absent",
+  "abbyy: needs ABBYY FineReader Engine and licence; skipped when absent",
+  "container: needs a local container (PostgreSQL, Nextcloud, LibreOffice ...)",
+  "slow: long-running test",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Persian and Arabic letters in strings and comments are intended
+
+[tool.ruff.lint.per-file-ignores]
+"desk/types.py" = ["E501", "UP040"]  # TypeAliasType gives named $defs in the generated schemas
