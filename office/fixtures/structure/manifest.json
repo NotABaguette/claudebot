@@ -1,0 +1,7416 @@
+{
+ "schema": "forge-office/fixtures/structure-manifest@0 (provisional; align with office/contracts once P00 lands)",
+ "generator": "office/fixtures/structure/generate.py",
+ "data_kind": "synthetic",
+ "notes": [
+  "Cell references are written Sheet!A1 with the sheet name quoted when not a plain ASCII word.",
+  "Values: numbers, strings, booleans; errors as {\"error\": \"#N/A\"}; rich text as its plain text.",
+  "Dates stored as serials use the 1900 date system; 'iso' gives the intended calendar date.",
+  "PDF boxes are [x0, y0, x1, y1] in points, origin bottom-left; word text is in logical order."
+ ],
+ "workbooks": [
+  {
+   "file": "plain_table.xlsx",
+   "features": [
+    "plain_range",
+    "shared_formula",
+    "sum_total",
+    "frozen_pane"
+   ],
+   "sha256": "00a1e2be4ad48c00eb2118c76eaf0c09a8e8aa3c71737b1c0a55accc07ea3874",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "8ed2f5f258d7fd3a6dfedc314f51a2a0f2814c42e255cd51972e294f2a016e72",
+    "xl/worksheets/sheet1.xml": "658b0bc3f9a178c4eaa6fca1c773dc1598bcfec587143befeead5c015639e149",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "487e76d13e835184a988651390a1823a9719c2537e17aacef7c5dfe27cbf5ecb",
+    "xl/styles.xml": "0caacfe057238bb4a71f421ad29a78ad0082b9b42c8627dbfafbaf49a2785ef3"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Data",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:E22",
+      "cells": 107,
+      "formulas": 21,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Data!A1",
+     "value": "Code"
+    },
+    {
+     "cell": "Data!B1",
+     "value": "Item"
+    },
+    {
+     "cell": "Data!C1",
+     "value": "Qty"
+    },
+    {
+     "cell": "Data!D1",
+     "value": "Unit Price"
+    },
+    {
+     "cell": "Data!E1",
+     "value": "Amount"
+    },
+    {
+     "cell": "Data!A2",
+     "value": "IT-1001"
+    },
+    {
+     "cell": "Data!B2",
+     "value": "Bolt M8"
+    },
+    {
+     "cell": "Data!C2",
+     "value": 38
+    },
+    {
+     "cell": "Data!D2",
+     "value": 32.9
+    },
+    {
+     "cell": "Data!E2",
+     "value": 1250.2,
+     "formula": "=C2*D2"
+    },
+    {
+     "cell": "Data!A3",
+     "value": "IT-1002"
+    },
+    {
+     "cell": "Data!B3",
+     "value": "Nut M8"
+    },
+    {
+     "cell": "Data!C3",
+     "value": 35
+    },
+    {
+     "cell": "Data!D3",
+     "value": 59.76
+    },
+    {
+     "cell": "Data!E3",
+     "value": 2091.6,
+     "formula": "=C3*D3"
+    },
+    {
+     "cell": "Data!A4",
+     "value": "IT-1003"
+    },
+    {
+     "cell": "Data!B4",
+     "value": "Washer 8mm"
+    },
+    {
+     "cell": "Data!C4",
+     "value": 30
+    },
+    {
+     "cell": "Data!D4",
+     "value": 8.94
+    },
+    {
+     "cell": "Data!E4",
+     "value": 268.2,
+     "formula": "=C4*D4"
+    },
+    {
+     "cell": "Data!A5",
+     "value": "IT-1004"
+    },
+    {
+     "cell": "Data!B5",
+     "value": "Hinge 90"
+    },
+    {
+     "cell": "Data!C5",
+     "value": 43
+    },
+    {
+     "cell": "Data!D5",
+     "value": 83.49
+    },
+    {
+     "cell": "Data!E5",
+     "value": 3590.07,
+     "formula": "=C5*D5"
+    },
+    {
+     "cell": "Data!A6",
+     "value": "IT-1005"
+    },
+    {
+     "cell": "Data!B6",
+     "value": "Bracket L"
+    },
+    {
+     "cell": "Data!C6",
+     "value": 14
+    },
+    {
+     "cell": "Data!D6",
+     "value": 37.32
+    },
+    {
+     "cell": "Data!E6",
+     "value": 522.48,
+     "formula": "=C6*D6"
+    },
+    {
+     "cell": "Data!A7",
+     "value": "IT-1006"
+    },
+    {
+     "cell": "Data!B7",
+     "value": "Cable tie"
+    },
+    {
+     "cell": "Data!C7",
+     "value": 19
+    },
+    {
+     "cell": "Data!D7",
+     "value": 80.53
+    },
+    {
+     "cell": "Data!E7",
+     "value": 1530.07,
+     "formula": "=C7*D7"
+    },
+    {
+     "cell": "Data!A8",
+     "value": "IT-1007"
+    },
+    {
+     "cell": "Data!B8",
+     "value": "Gasket 2in"
+    },
+    {
+     "cell": "Data!C8",
+     "value": 45
+    },
+    {
+     "cell": "Data!D8",
+     "value": 35.79
+    },
+    {
+     "cell": "Data!E8",
+     "value": 1610.55,
+     "formula": "=C8*D8"
+    },
+    {
+     "cell": "Data!A9",
+     "value": "IT-1008"
+    },
+    {
+     "cell": "Data!B9",
+     "value": "Valve 1/2"
+    },
+    {
+     "cell": "Data!C9",
+     "value": 22
+    },
+    {
+     "cell": "Data!D9",
+     "value": 72.75
+    },
+    {
+     "cell": "Data!E9",
+     "value": 1600.5,
+     "formula": "=C9*D9"
+    },
+    {
+     "cell": "Data!A10",
+     "value": "IT-1009"
+    },
+    {
+     "cell": "Data!B10",
+     "value": "Pipe PVC 1m"
+    },
+    {
+     "cell": "Data!C10",
+     "value": 5
+    },
+    {
+     "cell": "Data!D10",
+     "value": 42.81
+    },
+    {
+     "cell": "Data!E10",
+     "value": 214.05,
+     "formula": "=C10*D10"
+    },
+    {
+     "cell": "Data!A11",
+     "value": "IT-1010"
+    },
+    {
+     "cell": "Data!B11",
+     "value": "Elbow 45"
+    },
+    {
+     "cell": "Data!C11",
+     "value": 13
+    },
+    {
+     "cell": "Data!D11",
+     "value": 27.38
+    },
+    {
+     "cell": "Data!E11",
+     "value": 355.94,
+     "formula": "=C11*D11"
+    },
+    {
+     "cell": "Data!A12",
+     "value": "IT-1011"
+    },
+    {
+     "cell": "Data!B12",
+     "value": "Bolt M8"
+    },
+    {
+     "cell": "Data!C12",
+     "value": 6
+    },
+    {
+     "cell": "Data!D12",
+     "value": 73.94
+    },
+    {
+     "cell": "Data!E12",
+     "value": 443.64,
+     "formula": "=C12*D12"
+    },
+    {
+     "cell": "Data!A13",
+     "value": "IT-1012"
+    },
+    {
+     "cell": "Data!B13",
+     "value": "Nut M8"
+    },
+    {
+     "cell": "Data!C13",
+     "value": 50
+    },
+    {
+     "cell": "Data!D13",
+     "value": 89.03
+    },
+    {
+     "cell": "Data!E13",
+     "value": 4451.5,
+     "formula": "=C13*D13"
+    },
+    {
+     "cell": "Data!A14",
+     "value": "IT-1013"
+    },
+    {
+     "cell": "Data!B14",
+     "value": "Washer 8mm"
+    },
+    {
+     "cell": "Data!C14",
+     "value": 24
+    },
+    {
+     "cell": "Data!D14",
+     "value": 32.39
+    },
+    {
+     "cell": "Data!E14",
+     "value": 777.36,
+     "formula": "=C14*D14"
+    },
+    {
+     "cell": "Data!A15",
+     "value": "IT-1014"
+    },
+    {
+     "cell": "Data!B15",
+     "value": "Hinge 90"
+    },
+    {
+     "cell": "Data!C15",
+     "value": 31
+    },
+    {
+     "cell": "Data!D15",
+     "value": 54.41
+    },
+    {
+     "cell": "Data!E15",
+     "value": 1686.71,
+     "formula": "=C15*D15"
+    },
+    {
+     "cell": "Data!A16",
+     "value": "IT-1015"
+    },
+    {
+     "cell": "Data!B16",
+     "value": "Bracket L"
+    },
+    {
+     "cell": "Data!C16",
+     "value": 16
+    },
+    {
+     "cell": "Data!D16",
+     "value": 67.17
+    },
+    {
+     "cell": "Data!E16",
+     "value": 1074.72,
+     "formula": "=C16*D16"
+    },
+    {
+     "cell": "Data!A17",
+     "value": "IT-1016"
+    },
+    {
+     "cell": "Data!B17",
+     "value": "Cable tie"
+    },
+    {
+     "cell": "Data!C17",
+     "value": 28
+    },
+    {
+     "cell": "Data!D17",
+     "value": 35.12
+    },
+    {
+     "cell": "Data!E17",
+     "value": 983.36,
+     "formula": "=C17*D17"
+    },
+    {
+     "cell": "Data!A18",
+     "value": "IT-1017"
+    },
+    {
+     "cell": "Data!B18",
+     "value": "Gasket 2in"
+    },
+    {
+     "cell": "Data!C18",
+     "value": 5
+    },
+    {
+     "cell": "Data!D18",
+     "value": 71.47
+    },
+    {
+     "cell": "Data!E18",
+     "value": 357.35,
+     "formula": "=C18*D18"
+    },
+    {
+     "cell": "Data!A19",
+     "value": "IT-1018"
+    },
+    {
+     "cell": "Data!B19",
+     "value": "Valve 1/2"
+    },
+    {
+     "cell": "Data!C19",
+     "value": 30
+    },
+    {
+     "cell": "Data!D19",
+     "value": 50.85
+    },
+    {
+     "cell": "Data!E19",
+     "value": 1525.5,
+     "formula": "=C19*D19"
+    },
+    {
+     "cell": "Data!A20",
+     "value": "IT-1019"
+    },
+    {
+     "cell": "Data!B20",
+     "value": "Pipe PVC 1m"
+    },
+    {
+     "cell": "Data!C20",
+     "value": 14
+    },
+    {
+     "cell": "Data!D20",
+     "value": 19.15
+    },
+    {
+     "cell": "Data!E20",
+     "value": 268.1,
+     "formula": "=C20*D20"
+    },
+    {
+     "cell": "Data!A21",
+     "value": "IT-1020"
+    },
+    {
+     "cell": "Data!B21",
+     "value": "Elbow 45"
+    },
+    {
+     "cell": "Data!C21",
+     "value": 42
+    },
+    {
+     "cell": "Data!D21",
+     "value": 54.82
+    },
+    {
+     "cell": "Data!E21",
+     "value": 2302.44,
+     "formula": "=C21*D21"
+    },
+    {
+     "cell": "Data!A22",
+     "value": "Total"
+    },
+    {
+     "cell": "Data!E22",
+     "value": 26904.34,
+     "formula": "=SUM(E2:E21)"
+    }
+   ],
+   "expected": {
+    "shared_formula_group": {
+     "range": "Data!E2:E21",
+     "master": "=C2*D2",
+     "row_21": "=C21*D21"
+    },
+    "total": {
+     "cell": "Data!E22",
+     "value": 26904.34
+    }
+   }
+  },
+  {
+   "file": "table_object.xlsx",
+   "features": [
+    "table_object",
+    "calculated_columns",
+    "structured_references",
+    "totals_row"
+   ],
+   "sha256": "594a338ef620fa15bf4992d7bb9e736d910c0b04b4f242b659c82ff9a590cded",
+   "parts": {
+    "[Content_Types].xml": "c35b60c62a9e089da5b32b5a5bc66cdfc3ca9b6dc5603679451cfaffc44974ed",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "a364bb77a4c44ef83d05fa402fe756163e19033ec2cc7ce8d94ab10666005232",
+    "xl/worksheets/sheet1.xml": "c6808a4666de9e316b1212011a0cd65be240a7c510e6595e562fdd5c17bb0625",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "e236804bb4bd55cb4c6a7ba6692f73e8ea52f333b59466aaabc6fa294072a2e5",
+    "xl/styles.xml": "fe8b247a5dd13a421fb70d662e2e8e7b0b7121ab4b0c11553b78503f71be9a66",
+    "xl/tables/table1.xml": "096db214089281a6737e273a60421ee9f71f3a1a12355db0edea26b24f52c97b",
+    "xl/worksheets/_rels/sheet1.xml.rels": "c0707b6683dcfd9bc0284578b3ce7f502cf147acbaad643c919a7914a42220bc"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Orders",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H12",
+      "cells": 71,
+      "formulas": 23,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblOrders"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Orders!A1",
+     "value": "Order"
+    },
+    {
+     "cell": "Orders!B1",
+     "value": "Customer"
+    },
+    {
+     "cell": "Orders!C1",
+     "value": "Qty"
+    },
+    {
+     "cell": "Orders!D1",
+     "value": "Price"
+    },
+    {
+     "cell": "Orders!E1",
+     "value": "Amount"
+    },
+    {
+     "cell": "Orders!F1",
+     "value": "VAT"
+    },
+    {
+     "cell": "Orders!H1",
+     "value": "Grand total incl. VAT"
+    },
+    {
+     "cell": "Orders!A2",
+     "value": "SO-5001"
+    },
+    {
+     "cell": "Orders!B2",
+     "value": "Kavir Trading (fictional)"
+    },
+    {
+     "cell": "Orders!C2",
+     "value": 25
+    },
+    {
+     "cell": "Orders!D2",
+     "value": 202
+    },
+    {
+     "cell": "Orders!E2",
+     "value": 5050,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F2",
+     "value": 252.5,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!H2",
+     "value": 29619.45,
+     "formula": "=SUM(tblOrders[Amount])+SUM(tblOrders[VAT])"
+    },
+    {
+     "cell": "Orders!A3",
+     "value": "SO-5002"
+    },
+    {
+     "cell": "Orders!B3",
+     "value": "Shams Supplies (fictional)"
+    },
+    {
+     "cell": "Orders!C3",
+     "value": 21
+    },
+    {
+     "cell": "Orders!D3",
+     "value": 245
+    },
+    {
+     "cell": "Orders!E3",
+     "value": 5145,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F3",
+     "value": 257.25,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A4",
+     "value": "SO-5003"
+    },
+    {
+     "cell": "Orders!B4",
+     "value": "Darya Tools (fictional)"
+    },
+    {
+     "cell": "Orders!C4",
+     "value": 14
+    },
+    {
+     "cell": "Orders!D4",
+     "value": 106
+    },
+    {
+     "cell": "Orders!E4",
+     "value": 1484,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F4",
+     "value": 74.2,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A5",
+     "value": "SO-5004"
+    },
+    {
+     "cell": "Orders!B5",
+     "value": "Kavir Trading (fictional)"
+    },
+    {
+     "cell": "Orders!C5",
+     "value": 7
+    },
+    {
+     "cell": "Orders!D5",
+     "value": 351
+    },
+    {
+     "cell": "Orders!E5",
+     "value": 2457,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F5",
+     "value": 122.85,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A6",
+     "value": "SO-5005"
+    },
+    {
+     "cell": "Orders!B6",
+     "value": "Shams Supplies (fictional)"
+    },
+    {
+     "cell": "Orders!C6",
+     "value": 13
+    },
+    {
+     "cell": "Orders!D6",
+     "value": 33
+    },
+    {
+     "cell": "Orders!E6",
+     "value": 429,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F6",
+     "value": 21.45,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A7",
+     "value": "SO-5006"
+    },
+    {
+     "cell": "Orders!B7",
+     "value": "Darya Tools (fictional)"
+    },
+    {
+     "cell": "Orders!C7",
+     "value": 14
+    },
+    {
+     "cell": "Orders!D7",
+     "value": 231
+    },
+    {
+     "cell": "Orders!E7",
+     "value": 3234,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F7",
+     "value": 161.7,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A8",
+     "value": "SO-5007"
+    },
+    {
+     "cell": "Orders!B8",
+     "value": "Kavir Trading (fictional)"
+    },
+    {
+     "cell": "Orders!C8",
+     "value": 28
+    },
+    {
+     "cell": "Orders!D8",
+     "value": 236
+    },
+    {
+     "cell": "Orders!E8",
+     "value": 6608,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F8",
+     "value": 330.4,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A9",
+     "value": "SO-5008"
+    },
+    {
+     "cell": "Orders!B9",
+     "value": "Shams Supplies (fictional)"
+    },
+    {
+     "cell": "Orders!C9",
+     "value": 2
+    },
+    {
+     "cell": "Orders!D9",
+     "value": 275
+    },
+    {
+     "cell": "Orders!E9",
+     "value": 550,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F9",
+     "value": 27.5,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A10",
+     "value": "SO-5009"
+    },
+    {
+     "cell": "Orders!B10",
+     "value": "Darya Tools (fictional)"
+    },
+    {
+     "cell": "Orders!C10",
+     "value": 11
+    },
+    {
+     "cell": "Orders!D10",
+     "value": 108
+    },
+    {
+     "cell": "Orders!E10",
+     "value": 1188,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F10",
+     "value": 59.4,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A11",
+     "value": "SO-5010"
+    },
+    {
+     "cell": "Orders!B11",
+     "value": "Kavir Trading (fictional)"
+    },
+    {
+     "cell": "Orders!C11",
+     "value": 8
+    },
+    {
+     "cell": "Orders!D11",
+     "value": 258
+    },
+    {
+     "cell": "Orders!E11",
+     "value": 2064,
+     "formula": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]"
+    },
+    {
+     "cell": "Orders!F11",
+     "value": 103.2,
+     "formula": "=tblOrders[[#This Row],[Amount]]*0.05"
+    },
+    {
+     "cell": "Orders!A12",
+     "value": "Total"
+    },
+    {
+     "cell": "Orders!E12",
+     "value": 28209,
+     "formula": "=SUBTOTAL(109,tblOrders[Amount])"
+    },
+    {
+     "cell": "Orders!F12",
+     "value": 1410.45,
+     "formula": "=SUBTOTAL(109,tblOrders[VAT])"
+    }
+   ],
+   "expected": {
+    "table": {
+     "name": "tblOrders",
+     "ref": "A1:F12",
+     "totals_row": true,
+     "calculated_columns": {
+      "Amount": "=tblOrders[[#This Row],[Qty]]*tblOrders[[#This Row],[Price]]",
+      "VAT": "=tblOrders[[#This Row],[Amount]]*0.05"
+     }
+    },
+    "grand_total": {
+     "cell": "Orders!H2",
+     "value": 29619.45
+    }
+   }
+  },
+  {
+   "file": "rtl_sheet.xlsx",
+   "features": [
+    "rtl_sheet",
+    "persian_sheet_name",
+    "persian_digits_in_text",
+    "quoted_persian_sheet_reference"
+   ],
+   "sha256": "66e0966c1b9837fdf91e442031012ef183effda7f036d6b9465861a2aca73658",
+   "parts": {
+    "[Content_Types].xml": "c9e73546806305bfc7f2c343a6746ddd2521c1f88cbba927b9815878e0506624",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "d711d059990a9fc6f90c46f103596c3898a65ac82cd849ccb2a8430958351dff",
+    "xl/worksheets/sheet1.xml": "d8e141669d3bd59cc6bbf76204c95c9f9b27bde7f7e1e6e21a215ba10913b684",
+    "xl/worksheets/sheet2.xml": "d7cf2fbe148193299ed819d3764f98816e085e4fb7e9b6674aefb842dc436331",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "7f3e96e49b71be669edcffef8a29d5ae5e0d7ddd7cf15198d490a9e7b97c4636",
+    "xl/sharedStrings.xml": "fc98d6ceec67dd236872dad82af1ed89936623e89e47a157d2953d8f5adff448",
+    "xl/styles.xml": "2fc28879f928d7c899a947bb9a8dbb67f53fc231ce06b1371dae579f063982a4"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "گزارش",
+      "index": 0,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:E6",
+      "cells": 27,
+      "formulas": 5,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Notes",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:A2",
+      "cells": 2,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "'گزارش'!A1",
+     "value": "کد"
+    },
+    {
+     "cell": "'گزارش'!B1",
+     "value": "شرح کالا"
+    },
+    {
+     "cell": "'گزارش'!C1",
+     "value": "تعداد"
+    },
+    {
+     "cell": "'گزارش'!D1",
+     "value": "قیمت واحد (ریال)"
+    },
+    {
+     "cell": "'گزارش'!E1",
+     "value": "مبلغ (ریال)"
+    },
+    {
+     "cell": "'گزارش'!A2",
+     "value": "ک-۱۰۱"
+    },
+    {
+     "cell": "'گزارش'!B2",
+     "value": "پیچ فولادی"
+    },
+    {
+     "cell": "'گزارش'!C2",
+     "value": 12
+    },
+    {
+     "cell": "'گزارش'!D2",
+     "value": 450000
+    },
+    {
+     "cell": "'گزارش'!E2",
+     "value": 5400000,
+     "formula": "=C2*D2"
+    },
+    {
+     "cell": "'گزارش'!A3",
+     "value": "ک-۱۰۲"
+    },
+    {
+     "cell": "'گزارش'!B3",
+     "value": "مهره شش‌گوش"
+    },
+    {
+     "cell": "'گزارش'!C3",
+     "value": 40
+    },
+    {
+     "cell": "'گزارش'!D3",
+     "value": 120000
+    },
+    {
+     "cell": "'گزارش'!E3",
+     "value": 4800000,
+     "formula": "=C3*D3"
+    },
+    {
+     "cell": "'گزارش'!A4",
+     "value": "ک-۱۰۳"
+    },
+    {
+     "cell": "'گزارش'!B4",
+     "value": "واشر تخت"
+    },
+    {
+     "cell": "'گزارش'!C4",
+     "value": 100
+    },
+    {
+     "cell": "'گزارش'!D4",
+     "value": 35000
+    },
+    {
+     "cell": "'گزارش'!E4",
+     "value": 3500000,
+     "formula": "=C4*D4"
+    },
+    {
+     "cell": "'گزارش'!A5",
+     "value": "ک-۱۰۴"
+    },
+    {
+     "cell": "'گزارش'!B5",
+     "value": "لولای در"
+    },
+    {
+     "cell": "'گزارش'!C5",
+     "value": 6
+    },
+    {
+     "cell": "'گزارش'!D5",
+     "value": 980000
+    },
+    {
+     "cell": "'گزارش'!E5",
+     "value": 5880000,
+     "formula": "=C5*D5"
+    },
+    {
+     "cell": "'گزارش'!D6",
+     "value": "جمع کل"
+    },
+    {
+     "cell": "'گزارش'!E6",
+     "value": 19580000,
+     "formula": "=SUM(E2:E5)"
+    },
+    {
+     "cell": "Notes!A1",
+     "value": "This sheet is left-to-right; the first sheet is right-to-left."
+    },
+    {
+     "cell": "Notes!A2",
+     "value": 19580000,
+     "formula": "='گزارش'!E6"
+    }
+   ],
+   "expected": {
+    "rtl_sheets": [
+     "گزارش"
+    ],
+    "ltr_sheets": [
+     "Notes"
+    ],
+    "cross_sheet": {
+     "cell": "Notes!A2",
+     "formula": "='گزارش'!E6"
+    }
+   }
+  },
+  {
+   "file": "persian_arabic_text.xlsx",
+   "features": [
+    "persian_text",
+    "arabic_text",
+    "zwnj",
+    "bidi_controls",
+    "yeh_kaf_lookalikes",
+    "tatweel",
+    "diacritics"
+   ],
+   "sha256": "79ad14852a85348686a73ed8722ad3e47be0ddc00e052e63f3cc82f6d6ed21ec",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "1bc8aad7e1bc6278bba657e20d2d404019b680b9ad594e277b7111778e0ed303",
+    "xl/worksheets/sheet1.xml": "bc0babbe53d26a8ba82c956a26afcf0c228dbd2fbfb7b6713d8093642867ddfd",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "30321bdd9fbaabf07980a205753fec90e8cb898b42ed919946c6a43891195d67",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Text",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:C13",
+      "cells": 39,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Text!A1",
+     "value": "key"
+    },
+    {
+     "cell": "Text!B1",
+     "value": "text"
+    },
+    {
+     "cell": "Text!C1",
+     "value": "note"
+    },
+    {
+     "cell": "Text!A2",
+     "value": "persian_zwnj"
+    },
+    {
+     "cell": "Text!B2",
+     "value": "می‌خواهم فاکتورها را بررسی کنم"
+    },
+    {
+     "cell": "Text!C2",
+     "value": "Persian with ZWNJ (U+200C) in می‌خواهم"
+    },
+    {
+     "cell": "Text!A3",
+     "value": "arabic"
+    },
+    {
+     "cell": "Text!B3",
+     "value": "فاتورة ضريبية رقم ١٢٣"
+    },
+    {
+     "cell": "Text!C3",
+     "value": "Arabic with Arabic-Indic digits"
+    },
+    {
+     "cell": "Text!A4",
+     "value": "yeh_persian"
+    },
+    {
+     "cell": "Text!B4",
+     "value": "کیفیت"
+    },
+    {
+     "cell": "Text!C4",
+     "value": "Persian keheh U+06A9 and Farsi yeh U+06CC"
+    },
+    {
+     "cell": "Text!A5",
+     "value": "yeh_arabic"
+    },
+    {
+     "cell": "Text!B5",
+     "value": "كيفيت"
+    },
+    {
+     "cell": "Text!C5",
+     "value": "same word with Arabic kaf U+0643 and yeh U+064A (lookalike)"
+    },
+    {
+     "cell": "Text!A6",
+     "value": "mixed_bidi"
+    },
+    {
+     "cell": "Text!B6",
+     "value": "فاکتور INV-2025-0042 مورخ ۱۴۰۴/۰۲/۱۵"
+    },
+    {
+     "cell": "Text!C6",
+     "value": "RTL text with an LTR identifier"
+    },
+    {
+     "cell": "Text!A7",
+     "value": "rlm_marks"
+    },
+    {
+     "cell": "Text!B7",
+     "value": "‏مبلغ: 1,250 درهم‏"
+    },
+    {
+     "cell": "Text!C7",
+     "value": "starts and ends with RLM (U+200F)"
+    },
+    {
+     "cell": "Text!A8",
+     "value": "lrm_marks"
+    },
+    {
+     "cell": "Text!B8",
+     "value": "‎SKU-77‎ کالا"
+    },
+    {
+     "cell": "Text!C8",
+     "value": "LRM-wrapped Latin code"
+    },
+    {
+     "cell": "Text!A9",
+     "value": "tatweel"
+    },
+    {
+     "cell": "Text!B9",
+     "value": "مـــبلغ"
+    },
+    {
+     "cell": "Text!C9",
+     "value": "Arabic tatweel U+0640 used for stretching"
+    },
+    {
+     "cell": "Text!A10",
+     "value": "diacritics"
+    },
+    {
+     "cell": "Text!B10",
+     "value": "مُحَمَّد"
+    },
+    {
+     "cell": "Text!C10",
+     "value": "Arabic with harakat"
+    },
+    {
+     "cell": "Text!A11",
+     "value": "arabic_teh_marbuta"
+    },
+    {
+     "cell": "Text!B11",
+     "value": "شركة النخلة الوهمية"
+    },
+    {
+     "cell": "Text!C11",
+     "value": "fictional company name in Arabic"
+    },
+    {
+     "cell": "Text!A12",
+     "value": "persian_company"
+    },
+    {
+     "cell": "Text!B12",
+     "value": "شرکت آسمان آبی (ساختگی)"
+    },
+    {
+     "cell": "Text!C12",
+     "value": "fictional company name in Persian"
+    },
+    {
+     "cell": "Text!A13",
+     "value": "english"
+    },
+    {
+     "cell": "Text!B13",
+     "value": "Blue Sky Trading LLC (fictional)"
+    },
+    {
+     "cell": "Text!C13",
+     "value": "plain English"
+    }
+   ],
+   "expected": {
+    "lookalike_pairs": [
+     [
+      "Text!B4",
+      "Text!B5"
+     ]
+    ],
+    "code_points": {
+     "Text!B4": [
+      "U+06A9",
+      "U+06CC"
+     ],
+     "Text!B5": [
+      "U+0643",
+      "U+064A"
+     ]
+    }
+   }
+  },
+  {
+   "file": "digits_as_text.xlsx",
+   "features": [
+    "digits_as_text",
+    "persian_digits",
+    "arabic_indic_digits",
+    "text_number_format"
+   ],
+   "sha256": "d5c84b2bab4ad84d4cb1fac699151a709aff2883db17cc6b40a1aac4d133d5c8",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "3fb83c45b23db4c56af61f463efbfb34be9e7381a39bab13109627a7230ec4da",
+    "xl/worksheets/sheet1.xml": "cd92a60d131fff53a412f7bed145c3e1c0d52e9da8eed24019308c138fa7b7c3",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "7463451d13615a9e1a5d6e54b7a7b163c8a0606e10a131ab0e18429d936b54dc",
+    "xl/styles.xml": "0bdef96c8fdab8d4ff7d25bd2edee6dce67bd5cc76b1e2886fa253a42c66e1e1"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Digits",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:E15",
+      "cells": 47,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Digits!A1",
+     "value": "case"
+    },
+    {
+     "cell": "Digits!B1",
+     "value": "stored_text"
+    },
+    {
+     "cell": "Digits!C1",
+     "value": "intended_value"
+    },
+    {
+     "cell": "Digits!E1",
+     "value": "number_cell_persian_format"
+    },
+    {
+     "cell": "Digits!A2",
+     "value": "persian_thousands"
+    },
+    {
+     "cell": "Digits!B2",
+     "value": "۱۲۳٬۴۵۶"
+    },
+    {
+     "cell": "Digits!C2",
+     "value": 123456
+    },
+    {
+     "cell": "Digits!E2",
+     "value": 98765
+    },
+    {
+     "cell": "Digits!A3",
+     "value": "arabic_decimal"
+    },
+    {
+     "cell": "Digits!B3",
+     "value": "٧٨٩٫٥٠"
+    },
+    {
+     "cell": "Digits!C3",
+     "value": 789.5
+    },
+    {
+     "cell": "Digits!A4",
+     "value": "latin_grouped"
+    },
+    {
+     "cell": "Digits!B4",
+     "value": "1,234.50"
+    },
+    {
+     "cell": "Digits!C4",
+     "value": 1234.5
+    },
+    {
+     "cell": "Digits!A5",
+     "value": "arabic_comma_thousands"
+    },
+    {
+     "cell": "Digits!B5",
+     "value": "١٢٬٣٠٠"
+    },
+    {
+     "cell": "Digits!C5",
+     "value": 12300
+    },
+    {
+     "cell": "Digits!A6",
+     "value": "persian_slash_decimal"
+    },
+    {
+     "cell": "Digits!B6",
+     "value": "۱۲/۵"
+    },
+    {
+     "cell": "Digits!C6",
+     "value": 12.5
+    },
+    {
+     "cell": "Digits!A7",
+     "value": "parentheses_negative"
+    },
+    {
+     "cell": "Digits!B7",
+     "value": "(1,200)"
+    },
+    {
+     "cell": "Digits!C7",
+     "value": -1200
+    },
+    {
+     "cell": "Digits!A8",
+     "value": "trailing_minus"
+    },
+    {
+     "cell": "Digits!B8",
+     "value": "1200-"
+    },
+    {
+     "cell": "Digits!C8",
+     "value": -1200
+    },
+    {
+     "cell": "Digits!A9",
+     "value": "mixed_digit_sets"
+    },
+    {
+     "cell": "Digits!B9",
+     "value": "12۳4"
+    },
+    {
+     "cell": "Digits!C9",
+     "value": 1234
+    },
+    {
+     "cell": "Digits!A10",
+     "value": "toman_amount"
+    },
+    {
+     "cell": "Digits!B10",
+     "value": "۲۵۰٬۰۰۰ تومان"
+    },
+    {
+     "cell": "Digits!C10",
+     "value": 2500000
+    },
+    {
+     "cell": "Digits!A11",
+     "value": "rial_amount"
+    },
+    {
+     "cell": "Digits!B11",
+     "value": "۲٬۵۰۰٬۰۰۰ ریال"
+    },
+    {
+     "cell": "Digits!C11",
+     "value": 2500000
+    },
+    {
+     "cell": "Digits!A12",
+     "value": "aed_amount"
+    },
+    {
+     "cell": "Digits!B12",
+     "value": "AED 4,999.00"
+    },
+    {
+     "cell": "Digits!C12",
+     "value": 4999
+    },
+    {
+     "cell": "Digits!A13",
+     "value": "arabic_aed"
+    },
+    {
+     "cell": "Digits!B13",
+     "value": "٤٬٩٩٩٫٠٠ درهم"
+    },
+    {
+     "cell": "Digits!C13",
+     "value": 4999
+    },
+    {
+     "cell": "Digits!A14",
+     "value": "bidi_wrapped"
+    },
+    {
+     "cell": "Digits!B14",
+     "value": "⁧۱۲۳⁩"
+    },
+    {
+     "cell": "Digits!C14",
+     "value": 123
+    },
+    {
+     "cell": "Digits!A15",
+     "value": "leading_apostrophe_number"
+    },
+    {
+     "cell": "Digits!B15",
+     "value": "00123"
+    },
+    {
+     "cell": "Digits!C15",
+     "value": 123
+    }
+   ],
+   "expected": {
+    "cases": [
+     {
+      "cell": "Digits!B2",
+      "case": "persian_thousands",
+      "raw": "۱۲۳٬۴۵۶",
+      "intended_value": 123456,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "persian_digits"
+      ]
+     },
+     {
+      "cell": "Digits!B3",
+      "case": "arabic_decimal",
+      "raw": "٧٨٩٫٥٠",
+      "intended_value": 789.5,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "arabic_indic_digits"
+      ]
+     },
+     {
+      "cell": "Digits!B4",
+      "case": "latin_grouped",
+      "raw": "1,234.50",
+      "intended_value": 1234.5,
+      "intended_unit": null,
+      "expected_flags_hint": []
+     },
+     {
+      "cell": "Digits!B5",
+      "case": "arabic_comma_thousands",
+      "raw": "١٢٬٣٠٠",
+      "intended_value": 12300,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "arabic_indic_digits"
+      ]
+     },
+     {
+      "cell": "Digits!B6",
+      "case": "persian_slash_decimal",
+      "raw": "۱۲/۵",
+      "intended_value": 12.5,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "persian_digits",
+       "ambiguous_slash"
+      ]
+     },
+     {
+      "cell": "Digits!B7",
+      "case": "parentheses_negative",
+      "raw": "(1,200)",
+      "intended_value": -1200,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "negative_parentheses"
+      ]
+     },
+     {
+      "cell": "Digits!B8",
+      "case": "trailing_minus",
+      "raw": "1200-",
+      "intended_value": -1200,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "trailing_minus"
+      ]
+     },
+     {
+      "cell": "Digits!B9",
+      "case": "mixed_digit_sets",
+      "raw": "12۳4",
+      "intended_value": 1234,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "mixed_digit_sets"
+      ]
+     },
+     {
+      "cell": "Digits!B10",
+      "case": "toman_amount",
+      "raw": "۲۵۰٬۰۰۰ تومان",
+      "intended_value": 2500000,
+      "intended_unit": "IRR",
+      "expected_flags_hint": [
+       "persian_digits",
+       "toman_x10_to_rial"
+      ]
+     },
+     {
+      "cell": "Digits!B11",
+      "case": "rial_amount",
+      "raw": "۲٬۵۰۰٬۰۰۰ ریال",
+      "intended_value": 2500000,
+      "intended_unit": "IRR",
+      "expected_flags_hint": [
+       "persian_digits"
+      ]
+     },
+     {
+      "cell": "Digits!B12",
+      "case": "aed_amount",
+      "raw": "AED 4,999.00",
+      "intended_value": 4999,
+      "intended_unit": "AED",
+      "expected_flags_hint": []
+     },
+     {
+      "cell": "Digits!B13",
+      "case": "arabic_aed",
+      "raw": "٤٬٩٩٩٫٠٠ درهم",
+      "intended_value": 4999,
+      "intended_unit": "AED",
+      "expected_flags_hint": [
+       "arabic_indic_digits"
+      ]
+     },
+     {
+      "cell": "Digits!B14",
+      "case": "bidi_wrapped",
+      "raw": "⁧۱۲۳⁩",
+      "intended_value": 123,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "persian_digits",
+       "bidi_controls"
+      ]
+     },
+     {
+      "cell": "Digits!B15",
+      "case": "leading_apostrophe_number",
+      "raw": "00123",
+      "intended_value": 123,
+      "intended_unit": null,
+      "expected_flags_hint": [
+       "leading_zeros"
+      ]
+     }
+    ],
+    "note": "intended_value is the business meaning (Toman converted to Rial); N1 owns the exact flag vocabulary."
+   }
+  },
+  {
+   "file": "merged_cells.xlsx",
+   "features": [
+    "merged_cells",
+    "multi_row_header",
+    "title_block",
+    "vertical_merge"
+   ],
+   "sha256": "262749536f2b0ed55e71fd2267fcfb53f1e21270b89d326c82ebdca40ebbfe9f",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "87526a1794bab83f6dacd24001d239b6d914f949691fa679aa166dde597e6cd6",
+    "xl/worksheets/sheet1.xml": "024e2532351b8165f73e4e16beaaad0aa903512a8efff02f61560871eeb3c3bc",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "4e034bfaf7ed8eeeb0afcc3a46bfb9dcff989cff567358db54fb58ec34d8fae2",
+    "xl/styles.xml": "6b68efdfbb9f3610f93fef82d717871ac186cececcc3eac522509015dbfdebb6"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Report",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:E7",
+      "cells": 24,
+      "formulas": 2,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 6,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Report!A1",
+     "value": "Quarterly purchases by supplier (fictional)"
+    },
+    {
+     "cell": "Report!A2",
+     "value": "Supplier"
+    },
+    {
+     "cell": "Report!B2",
+     "value": "Amount"
+    },
+    {
+     "cell": "Report!D2",
+     "value": "Status"
+    },
+    {
+     "cell": "Report!E2",
+     "value": "Region"
+    },
+    {
+     "cell": "Report!B3",
+     "value": "AED"
+    },
+    {
+     "cell": "Report!C3",
+     "value": "USD"
+    },
+    {
+     "cell": "Report!A4",
+     "value": "Alpha Parts (fictional)"
+    },
+    {
+     "cell": "Report!B4",
+     "value": 36725
+    },
+    {
+     "cell": "Report!C4",
+     "value": 10000
+    },
+    {
+     "cell": "Report!D4",
+     "value": "Open"
+    },
+    {
+     "cell": "Report!E4",
+     "value": "North"
+    },
+    {
+     "cell": "Report!A5",
+     "value": "Beta Metals (fictional)"
+    },
+    {
+     "cell": "Report!B5",
+     "value": 18362.5
+    },
+    {
+     "cell": "Report!C5",
+     "value": 5000
+    },
+    {
+     "cell": "Report!D5",
+     "value": "Open"
+    },
+    {
+     "cell": "Report!A6",
+     "value": "Gamma Plastics (fictional)"
+    },
+    {
+     "cell": "Report!B6",
+     "value": 7345
+    },
+    {
+     "cell": "Report!C6",
+     "value": 2000
+    },
+    {
+     "cell": "Report!D6",
+     "value": "Closed"
+    },
+    {
+     "cell": "Report!E6",
+     "value": "South"
+    },
+    {
+     "cell": "Report!A7",
+     "value": "Total"
+    },
+    {
+     "cell": "Report!B7",
+     "value": 62432.5,
+     "formula": "=SUM(B4:B6)"
+    },
+    {
+     "cell": "Report!C7",
+     "value": 17000,
+     "formula": "=SUM(C4:C6)"
+    }
+   ],
+   "expected": {
+    "merges": [
+     "A1:E1",
+     "A2:A3",
+     "B2:C2",
+     "D2:D3",
+     "E2:E3",
+     "E4:E5"
+    ],
+    "header_rows": [
+     2,
+     3
+    ],
+    "data_rows": [
+     4,
+     6
+    ],
+    "title_rows": [
+     1
+    ],
+    "non_anchor_cells_examples": [
+     "Report!B1",
+     "Report!E5"
+    ]
+   }
+  },
+  {
+   "file": "conditional_formatting.xlsx",
+   "features": [
+    "conditional_formatting",
+    "cf_cell_is",
+    "cf_expression",
+    "cf_color_scale",
+    "cf_data_bar_with_x14_extension",
+    "cf_x14_only_icon_set_3stars"
+   ],
+   "sha256": "43f05c061586245b7a713df5963ca3f5ca8263e6d630391e101ff3570b9ac4f4",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "a5467deb8f583ec2dd39440ef6cf2eca1aadf1787a8f75c911f4fea848a39388",
+    "xl/worksheets/sheet1.xml": "85918fa08aee0fbeb95682c9103fdfdb1f16692a8f2f199fbe87a0fcfc93ee99",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "88bdb5c28a557119bdacf5340df52b39ec914422189d0b6e93d22373bf008df1",
+    "xl/styles.xml": "8c56553ee1d78583dab5813a990853dfb6031e0e3e7244298cfe44ab3552c5eb"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "CF",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D11",
+      "cells": 44,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 6,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "CF!A1",
+     "value": "Item"
+    },
+    {
+     "cell": "CF!B1",
+     "value": "Qty"
+    },
+    {
+     "cell": "CF!C1",
+     "value": "Amount"
+    },
+    {
+     "cell": "CF!D1",
+     "value": "Score"
+    },
+    {
+     "cell": "CF!A2",
+     "value": "Row 1"
+    },
+    {
+     "cell": "CF!B2",
+     "value": 7
+    },
+    {
+     "cell": "CF!C2",
+     "value": -63
+    },
+    {
+     "cell": "CF!D2",
+     "value": 13
+    },
+    {
+     "cell": "CF!A3",
+     "value": "Row 2"
+    },
+    {
+     "cell": "CF!B3",
+     "value": 14
+    },
+    {
+     "cell": "CF!C3",
+     "value": 74
+    },
+    {
+     "cell": "CF!D3",
+     "value": 26
+    },
+    {
+     "cell": "CF!A4",
+     "value": "Row 3"
+    },
+    {
+     "cell": "CF!B4",
+     "value": 21
+    },
+    {
+     "cell": "CF!C4",
+     "value": 211
+    },
+    {
+     "cell": "CF!D4",
+     "value": 39
+    },
+    {
+     "cell": "CF!A5",
+     "value": "Row 4"
+    },
+    {
+     "cell": "CF!B5",
+     "value": 5
+    },
+    {
+     "cell": "CF!C5",
+     "value": 348
+    },
+    {
+     "cell": "CF!D5",
+     "value": 52
+    },
+    {
+     "cell": "CF!A6",
+     "value": "Row 5"
+    },
+    {
+     "cell": "CF!B6",
+     "value": 12
+    },
+    {
+     "cell": "CF!C6",
+     "value": 485
+    },
+    {
+     "cell": "CF!D6",
+     "value": 65
+    },
+    {
+     "cell": "CF!A7",
+     "value": "Row 6"
+    },
+    {
+     "cell": "CF!B7",
+     "value": 19
+    },
+    {
+     "cell": "CF!C7",
+     "value": 622
+    },
+    {
+     "cell": "CF!D7",
+     "value": 78
+    },
+    {
+     "cell": "CF!A8",
+     "value": "Row 7"
+    },
+    {
+     "cell": "CF!B8",
+     "value": 3
+    },
+    {
+     "cell": "CF!C8",
+     "value": 759
+    },
+    {
+     "cell": "CF!D8",
+     "value": 91
+    },
+    {
+     "cell": "CF!A9",
+     "value": "Row 8"
+    },
+    {
+     "cell": "CF!B9",
+     "value": 10
+    },
+    {
+     "cell": "CF!C9",
+     "value": -104
+    },
+    {
+     "cell": "CF!D9",
+     "value": 4
+    },
+    {
+     "cell": "CF!A10",
+     "value": "Row 9"
+    },
+    {
+     "cell": "CF!B10",
+     "value": 17
+    },
+    {
+     "cell": "CF!C10",
+     "value": 33
+    },
+    {
+     "cell": "CF!D10",
+     "value": 17
+    },
+    {
+     "cell": "CF!A11",
+     "value": "Row 10"
+    },
+    {
+     "cell": "CF!B11",
+     "value": 1
+    },
+    {
+     "cell": "CF!C11",
+     "value": 170
+    },
+    {
+     "cell": "CF!D11",
+     "value": 30
+    }
+   ],
+   "expected": {
+    "main_rules": 4,
+    "x14_rules": 2,
+    "x14_extension_uri": "{78C0D931-6437-407d-A8EE-F0AAD7539E65}",
+    "x14_only": {
+     "type": "iconSet",
+     "iconSet": "3Stars",
+     "sqref": "D2:D11"
+    }
+   }
+  },
+  {
+   "file": "data_validation.xlsx",
+   "features": [
+    "data_validation",
+    "dv_list_range",
+    "dv_list_defined_name",
+    "dv_list_literal",
+    "dv_whole_between",
+    "dv_date",
+    "dv_custom"
+   ],
+   "sha256": "b5433a555f22e19681101f76c7995db073e00454bad046da53f75dcb6736cc27",
+   "parts": {
+    "[Content_Types].xml": "c9e73546806305bfc7f2c343a6746ddd2521c1f88cbba927b9815878e0506624",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "6b9636984d658b26c9c50cfd73e633b036cfb624aaa53e4447b64bc7665f2ced",
+    "xl/worksheets/sheet1.xml": "2777a97f39aaa3fe1dfb2ebf1b4413ff6d9bb693c2c90be5a9f70f7bd66bf158",
+    "xl/worksheets/sheet2.xml": "6303bf8c2702912f1003e6634e8cfbc5b70470450d16ed6b20b78a875e52e421",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "7f3e96e49b71be669edcffef8a29d5ae5e0d7ddd7cf15198d490a9e7b97c4636",
+    "xl/sharedStrings.xml": "42c4dddf02abdc1236d55bd2f1c3dfb560b04541c3b10085ea1ccf35f37d3b53",
+    "xl/styles.xml": "94d72a8a3af69ba2a0a521ade3eef78213d3e36c06e30066e4024e77b57cb209"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Entry",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G2",
+      "cells": 14,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 6,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Lists",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:C6",
+      "cells": 10,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "SupplierList",
+      "refers_to": "=Lists!$C$2:$C$4",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Entry!A1",
+     "value": "PO"
+    },
+    {
+     "cell": "Entry!B1",
+     "value": "Status"
+    },
+    {
+     "cell": "Entry!C1",
+     "value": "Supplier"
+    },
+    {
+     "cell": "Entry!D1",
+     "value": "Qty"
+    },
+    {
+     "cell": "Entry!E1",
+     "value": "Order date"
+    },
+    {
+     "cell": "Entry!F1",
+     "value": "Code10"
+    },
+    {
+     "cell": "Entry!G1",
+     "value": "Currency"
+    },
+    {
+     "cell": "Entry!A2",
+     "value": "PO-1001"
+    },
+    {
+     "cell": "Entry!B2",
+     "value": "Draft"
+    },
+    {
+     "cell": "Entry!C2",
+     "value": "SUP-002"
+    },
+    {
+     "cell": "Entry!D2",
+     "value": 10
+    },
+    {
+     "cell": "Entry!E2",
+     "value": 45748
+    },
+    {
+     "cell": "Entry!F2",
+     "value": "AB12345678"
+    },
+    {
+     "cell": "Entry!G2",
+     "value": "AED"
+    },
+    {
+     "cell": "Lists!A1",
+     "value": "Status"
+    },
+    {
+     "cell": "Lists!C1",
+     "value": "Supplier"
+    },
+    {
+     "cell": "Lists!A2",
+     "value": "Draft"
+    },
+    {
+     "cell": "Lists!C2",
+     "value": "SUP-001"
+    },
+    {
+     "cell": "Lists!A3",
+     "value": "Approved"
+    },
+    {
+     "cell": "Lists!C3",
+     "value": "SUP-002"
+    },
+    {
+     "cell": "Lists!A4",
+     "value": "Ordered"
+    },
+    {
+     "cell": "Lists!C4",
+     "value": "SUP-003"
+    },
+    {
+     "cell": "Lists!A5",
+     "value": "Shipped"
+    },
+    {
+     "cell": "Lists!A6",
+     "value": "Received"
+    }
+   ],
+   "expected": {
+    "validations": [
+     {
+      "sqref": "B2:B200",
+      "type": "list",
+      "formula1": "Lists!$A$2:$A$6",
+      "formula2": null,
+      "operator": null
+     },
+     {
+      "sqref": "C2:C200",
+      "type": "list",
+      "formula1": "SupplierList",
+      "formula2": null,
+      "operator": null
+     },
+     {
+      "sqref": "D2:D200",
+      "type": "whole",
+      "formula1": "1",
+      "formula2": "1000",
+      "operator": "between"
+     },
+     {
+      "sqref": "E2:E200",
+      "type": "date",
+      "formula1": "45658",
+      "formula2": null,
+      "operator": "greaterThanOrEqual"
+     },
+     {
+      "sqref": "F2:F200",
+      "type": "custom",
+      "formula1": "LEN(F2)=10",
+      "formula2": null,
+      "operator": null
+     },
+     {
+      "sqref": "G2:G200",
+      "type": "list",
+      "formula1": "\"AED,USD,IRR,EUR\"",
+      "formula2": null,
+      "operator": null
+     }
+    ],
+    "link_hints": [
+     {
+      "from": "Entry!C2:C200",
+      "to": "Lists!C2:C4",
+      "via": "SupplierList"
+     }
+    ]
+   }
+  },
+  {
+   "file": "defined_names.xlsx",
+   "features": [
+    "defined_names",
+    "name_constant",
+    "name_range",
+    "name_formula",
+    "sheet_scoped_name",
+    "hidden_name",
+    "print_area"
+   ],
+   "sha256": "e21eb5514dd4c9f6c75d04c46ceaae73ebc355a3a52aeee4493db56960947bcb",
+   "parts": {
+    "[Content_Types].xml": "c9e73546806305bfc7f2c343a6746ddd2521c1f88cbba927b9815878e0506624",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "d1f75899d947aedab146113704b3e3b1d3671325dc89666193af0359b6d15a24",
+    "xl/worksheets/sheet1.xml": "9ab79105dc01c9f0768acaae162a6b8e156a22a3cfa39b51ef09a90910323967",
+    "xl/worksheets/sheet2.xml": "b13787dbb7610a017205a72f2da18561051d243021f1524a3fbe50690d7ba730",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "7f3e96e49b71be669edcffef8a29d5ae5e0d7ddd7cf15198d490a9e7b97c4636",
+    "xl/sharedStrings.xml": "d2227a85e1b67207cdaa6d2425874b0e447f8d2991d288a9b591e4b96f71db2f",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Data",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B11",
+      "cells": 22,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Calc",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:A5",
+      "cells": 5,
+      "formulas": 4,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "HiddenFactor",
+      "refers_to": "=1.1",
+      "scope": "workbook",
+      "hidden": true
+     },
+     {
+      "name": "LocalNote",
+      "refers_to": "=Calc!$A$1",
+      "scope": "Calc",
+      "hidden": false
+     },
+     {
+      "name": "SalesRange",
+      "refers_to": "=Data!$B$2:$B$11",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SalesTotal",
+      "refers_to": "=SUM(Data!$B$2:$B$11)",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "TaxRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "_xlnm.Print_Area",
+      "refers_to": "=Data!$A$1:$B$11",
+      "scope": "Data",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Data!A1",
+     "value": "Month"
+    },
+    {
+     "cell": "Data!B1",
+     "value": "Sales"
+    },
+    {
+     "cell": "Data!A2",
+     "value": "M01"
+    },
+    {
+     "cell": "Data!B2",
+     "value": 1200
+    },
+    {
+     "cell": "Data!A3",
+     "value": "M02"
+    },
+    {
+     "cell": "Data!B3",
+     "value": 1350
+    },
+    {
+     "cell": "Data!A4",
+     "value": "M03"
+    },
+    {
+     "cell": "Data!B4",
+     "value": 980
+    },
+    {
+     "cell": "Data!A5",
+     "value": "M04"
+    },
+    {
+     "cell": "Data!B5",
+     "value": 1500
+    },
+    {
+     "cell": "Data!A6",
+     "value": "M05"
+    },
+    {
+     "cell": "Data!B6",
+     "value": 1720
+    },
+    {
+     "cell": "Data!A7",
+     "value": "M06"
+    },
+    {
+     "cell": "Data!B7",
+     "value": 1600
+    },
+    {
+     "cell": "Data!A8",
+     "value": "M07"
+    },
+    {
+     "cell": "Data!B8",
+     "value": 1100
+    },
+    {
+     "cell": "Data!A9",
+     "value": "M08"
+    },
+    {
+     "cell": "Data!B9",
+     "value": 1900
+    },
+    {
+     "cell": "Data!A10",
+     "value": "M09"
+    },
+    {
+     "cell": "Data!B10",
+     "value": 2050
+    },
+    {
+     "cell": "Data!A11",
+     "value": "M10"
+    },
+    {
+     "cell": "Data!B11",
+     "value": 1750
+    },
+    {
+     "cell": "Calc!A1",
+     "value": "Totals via names"
+    },
+    {
+     "cell": "Calc!A2",
+     "value": 15150,
+     "formula": "=SUM(SalesRange)"
+    },
+    {
+     "cell": "Calc!A3",
+     "value": 757.5,
+     "formula": "=SalesTotal*TaxRate"
+    },
+    {
+     "cell": "Calc!A4",
+     "value": 16665,
+     "formula": "=SalesTotal*HiddenFactor"
+    },
+    {
+     "cell": "Calc!A5",
+     "value": "Totals via names",
+     "formula": "=LocalNote"
+    }
+   ],
+   "expected": {
+    "resolved": {
+     "SalesRange": "Data!$B$2:$B$11",
+     "SalesTotal": "=SUM(Data!$B$2:$B$11)",
+     "TaxRate": 0.05,
+     "LocalNote": {
+      "scope": "Calc",
+      "refers_to": "Calc!$A$1"
+     }
+    }
+   }
+  },
+  {
+   "file": "chart.xlsx",
+   "features": [
+    "chart",
+    "drawing"
+   ],
+   "sha256": "7b76d783d662cb54360448137f6d4b26f6d6343733b3abfabb3189ef30477b6a",
+   "parts": {
+    "[Content_Types].xml": "8dddae59f87a0a2a7499bcef0426d195c449290aa8754815de35fc7f7f24d56a",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "1034b3650aaaa87e3f1a66325a446f1a3516bba8fdad4ac3558f59a33a5daf62",
+    "xl/worksheets/sheet1.xml": "4e93e99acb0f2fd33b19bcc7186478a2b7eaccbfb1ae9c1428abb483a3ff3e5f",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/charts/chart1.xml": "5e9baeef5151fc6ded0d262f6f0a158ae5b809c09fcafca7b588465a5367a38b",
+    "xl/drawings/_rels/drawing1.xml.rels": "94e44809df14b68fb9178f901cdec00ba80ea5b63bbc1c0e811c930f99957495",
+    "xl/drawings/drawing1.xml": "50b2ff0e1dccf6d4cf5ad046edf51df70da663af6b2bf9e7b108d8810fe62fde",
+    "xl/sharedStrings.xml": "776b71aa51bc365b28694bd5ebbcee475b522cf3c5dab68c01678b53e48d12e0",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597",
+    "xl/worksheets/_rels/sheet1.xml.rels": "959a2cb8f146e52e35ae2867b15312494897ae807bcc2d6939be16a41d94da42"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Sales",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B5",
+      "cells": 10,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 1,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Sales!A1",
+     "value": "Region"
+    },
+    {
+     "cell": "Sales!B1",
+     "value": "Amount"
+    },
+    {
+     "cell": "Sales!A2",
+     "value": "North"
+    },
+    {
+     "cell": "Sales!B2",
+     "value": 12500
+    },
+    {
+     "cell": "Sales!A3",
+     "value": "South"
+    },
+    {
+     "cell": "Sales!B3",
+     "value": 9800
+    },
+    {
+     "cell": "Sales!A4",
+     "value": "East"
+    },
+    {
+     "cell": "Sales!B4",
+     "value": 15100
+    },
+    {
+     "cell": "Sales!A5",
+     "value": "West"
+    },
+    {
+     "cell": "Sales!B5",
+     "value": 7300
+    }
+   ],
+   "expected": {
+    "chart": {
+     "type": "barChart",
+     "categories": "Sales!$A$2:$A$5",
+     "values": "Sales!$B$2:$B$5"
+    }
+   }
+  },
+  {
+   "file": "pivot.xlsx",
+   "features": [
+    "pivot_table",
+    "pivot_cache_definition",
+    "pivot_cache_records"
+   ],
+   "sha256": "6c65a5ff6a96464689bf9896bd16a68ed845b21e33f0edeb7ce143d8ddcf29bf",
+   "parts": {
+    "[Content_Types].xml": "14322009eb273598d3f81384a231c152e6d1aec20c0548dc0cc2ea077a1c25d0",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "9a8c81bff8c5230f25eae06e1a9af40cd391e56bdb4f0f6a13b849bb7d9305e3",
+    "xl/worksheets/sheet1.xml": "85b4ae22e47c2a2306db6c14be5067d48b5d1712ed9499a7f2e8e913397116d9",
+    "xl/worksheets/sheet2.xml": "be129422d70b2ef1cb5c1318671c3f2c5330a6c09b3a5f2fe5bfdc70317d7249",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "770e6c83d2e1b3bba8ea269a9ee4bf0570951edb6e9411b89e7d8cbea37940a6",
+    "xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels": "d67d85b59a9f5af0791c7033735988ad4b349639d3d90d2cb1180375247c5581",
+    "xl/pivotCache/pivotCacheDefinition1.xml": "912164dda7035bff2d9a9b37fe1fa939437ced774179634c444a255ec63aa584",
+    "xl/pivotCache/pivotCacheRecords1.xml": "d844468a62c51ee38651302ec812717ab90c06611ea27174edaa4e9d2b8ea3ec",
+    "xl/pivotTables/_rels/pivotTable1.xml.rels": "2c8e028443b9a1c3cbd94686080230ed6085b5bbce1c0065d4877550c883e2ea",
+    "xl/pivotTables/pivotTable1.xml": "84d4f9311049b9b58e57fc7999c97275de6601a589f41eaa9b222e65b195abe8",
+    "xl/sharedStrings.xml": "9b430db3fa7c3bc7887bd844dcf9ce1aed17506e37bce397f57d8d13fbfff7e0",
+    "xl/styles.xml": "a552c8a05d331679922f45c06169e395bf5aaf3f020d9b74c9a0742345e80905",
+    "xl/worksheets/_rels/sheet2.xml.rels": "f32af42e9fd31a79bfc995ff7cd0ca73f58b552d169de55119169e4f2ad5a1e7"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Sales",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:C13",
+      "cells": 39,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Pivot",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A3:B7",
+      "cells": 10,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 1,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 1
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Sales!A1",
+     "value": "Region"
+    },
+    {
+     "cell": "Sales!B1",
+     "value": "Category"
+    },
+    {
+     "cell": "Sales!C1",
+     "value": "Amount"
+    },
+    {
+     "cell": "Sales!A2",
+     "value": "North"
+    },
+    {
+     "cell": "Sales!B2",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C2",
+     "value": 120
+    },
+    {
+     "cell": "Sales!A3",
+     "value": "South"
+    },
+    {
+     "cell": "Sales!B3",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C3",
+     "value": 80
+    },
+    {
+     "cell": "Sales!A4",
+     "value": "East"
+    },
+    {
+     "cell": "Sales!B4",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C4",
+     "value": 200
+    },
+    {
+     "cell": "Sales!A5",
+     "value": "North"
+    },
+    {
+     "cell": "Sales!B5",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C5",
+     "value": 50
+    },
+    {
+     "cell": "Sales!A6",
+     "value": "South"
+    },
+    {
+     "cell": "Sales!B6",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C6",
+     "value": 75
+    },
+    {
+     "cell": "Sales!A7",
+     "value": "East"
+    },
+    {
+     "cell": "Sales!B7",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C7",
+     "value": 60
+    },
+    {
+     "cell": "Sales!A8",
+     "value": "North"
+    },
+    {
+     "cell": "Sales!B8",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C8",
+     "value": 90
+    },
+    {
+     "cell": "Sales!A9",
+     "value": "East"
+    },
+    {
+     "cell": "Sales!B9",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C9",
+     "value": 40
+    },
+    {
+     "cell": "Sales!A10",
+     "value": "South"
+    },
+    {
+     "cell": "Sales!B10",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C10",
+     "value": 110
+    },
+    {
+     "cell": "Sales!A11",
+     "value": "North"
+    },
+    {
+     "cell": "Sales!B11",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C11",
+     "value": 30
+    },
+    {
+     "cell": "Sales!A12",
+     "value": "East"
+    },
+    {
+     "cell": "Sales!B12",
+     "value": "Tools"
+    },
+    {
+     "cell": "Sales!C12",
+     "value": 70
+    },
+    {
+     "cell": "Sales!A13",
+     "value": "South"
+    },
+    {
+     "cell": "Sales!B13",
+     "value": "Parts"
+    },
+    {
+     "cell": "Sales!C13",
+     "value": 95
+    },
+    {
+     "cell": "Pivot!A3",
+     "value": "Row Labels"
+    },
+    {
+     "cell": "Pivot!B3",
+     "value": "Sum of Amount"
+    },
+    {
+     "cell": "Pivot!A4",
+     "value": "East"
+    },
+    {
+     "cell": "Pivot!B4",
+     "value": 370
+    },
+    {
+     "cell": "Pivot!A5",
+     "value": "North"
+    },
+    {
+     "cell": "Pivot!B5",
+     "value": 290
+    },
+    {
+     "cell": "Pivot!A6",
+     "value": "South"
+    },
+    {
+     "cell": "Pivot!B6",
+     "value": 360
+    },
+    {
+     "cell": "Pivot!A7",
+     "value": "Grand Total"
+    },
+    {
+     "cell": "Pivot!B7",
+     "value": 1020
+    }
+   ],
+   "expected": {
+    "pivot": {
+     "sheet": "Pivot",
+     "location": "A3:B7",
+     "source": "Sales!A1:C13",
+     "sums": {
+      "East": 370,
+      "North": 290,
+      "South": 360
+     },
+     "grand_total": 1020
+    }
+   }
+  },
+  {
+   "file": "image.xlsx",
+   "features": [
+    "image",
+    "drawing"
+   ],
+   "sha256": "0f6df839bb9b30a2537eccff2e9cf4cdb791628152b54acc66b1f83e86ced4f5",
+   "parts": {
+    "[Content_Types].xml": "3a1b3b1e35d4f5962d4d2126a5359a63247f3573a7a0cb86a0d841501e9a086c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "e7b49f32c7a943c6da3267a8b637c495874399357b81318cf2d7df040fa588a7",
+    "xl/worksheets/sheet1.xml": "8b93e7530c22f57b2ab28f1e1a8a323998ba276f4a31f72a2a4f16bac7200688",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/drawings/_rels/drawing1.xml.rels": "a6d59a73bcb25fd6c8f84dd5bf540897da73ef9f522830e7a3a1ebaf24193294",
+    "xl/drawings/drawing1.xml": "93ae98428a0fb7c505365d4db7c3e88f45cd041d761b1a66a825521bdc908154",
+    "xl/media/image1.png": "466be04986d2dae8f1282aaef1b6a9a1ae233e90773759e123c4f36dd49cc8bd",
+    "xl/sharedStrings.xml": "93201b6b11ea61b504e0c178bf4e77222e720369c4bc3b5ff998c294ad540c96",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597",
+    "xl/worksheets/_rels/sheet1.xml.rels": "959a2cb8f146e52e35ae2867b15312494897ae807bcc2d6939be16a41d94da42"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Logo",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1",
+      "cells": 1,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 1,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Logo!A1",
+     "value": "Fictional company logo below"
+    }
+   ],
+   "expected": {
+    "image": {
+     "part": "xl/media/image1.png",
+     "width": 64,
+     "height": 64
+    }
+   }
+  },
+  {
+   "file": "comments.xlsx",
+   "features": [
+    "comments",
+    "legacy_vml_drawing",
+    "persian_comment",
+    "arabic_comment"
+   ],
+   "sha256": "f06bb329cc5c49fa441dfe28a1c87b6b3a30c75d817064926d0316faffe3283b",
+   "parts": {
+    "[Content_Types].xml": "dcbb4f3ba36ed07e92b655fea485110777188ee815345bfae4ab83cbdc51a5c6",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "531108b0ece5231c3cce94d749fa2822187d76b35ab31c2701494980d100e007",
+    "xl/worksheets/sheet1.xml": "0f275907f7fdc46fb88bf3b3cf7989cd6cf7f50302d1eb652bafebb59f82fffb",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/comments1.xml": "4ebd13db1cbc871187998b2e6f88e3cd7beeb7677ce8f8594183eff8bcce2509",
+    "xl/drawings/vmlDrawing1.vml": "924d5cf4102ff77dc38b94df1f731b3787f2c630a27c3bb9c0431d4c91029469",
+    "xl/sharedStrings.xml": "2002718bfca8cd1e96eea11325a79a212840a672837a8f8ac681661cd3487559",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597",
+    "xl/worksheets/_rels/sheet1.xml.rels": "d103518eab98c584eb2e8259a2b218ff36bed9ce118568d114b31029eba088e3"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Notes",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B3",
+      "cells": 6,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 3,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Notes!A1",
+     "value": "Item"
+    },
+    {
+     "cell": "Notes!B1",
+     "value": "Qty"
+    },
+    {
+     "cell": "Notes!A2",
+     "value": "Bolt M8"
+    },
+    {
+     "cell": "Notes!B2",
+     "value": 25
+    },
+    {
+     "cell": "Notes!A3",
+     "value": "پیچ"
+    },
+    {
+     "cell": "Notes!B3",
+     "value": 40
+    }
+   ],
+   "expected": {
+    "comments": [
+     {
+      "cell": "Notes!B2",
+      "author": "Reviewer A (fictional)",
+      "text": "Checked against delivery note DN-17."
+     },
+     {
+      "cell": "Notes!A3",
+      "author": "بازبین (ساختگی)",
+      "text": "نام کالا باید با کاتالوگ یکی شود."
+     },
+     {
+      "cell": "Notes!B3",
+      "author": "مراجع (وهمي)",
+      "text": "الكمية مطابقة لإشعار التسليم."
+     }
+    ]
+   }
+  },
+  {
+   "file": "macro.xlsm",
+   "features": [
+    "xlsm",
+    "vba_project_part",
+    "code_names"
+   ],
+   "sha256": "138fa816ab9ab17f51f504e15c6eab3d71b8877359f75b7a6a1e111c25ff9d65",
+   "parts": {
+    "[Content_Types].xml": "c7759d1db3afde6c6ef7425510a6aea55e24e28da6f45fb391ed3a7b8d07eff1",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "448780072f2f095d1261cf27edada30072789306936cc455fcccd1960b0fb72c",
+    "xl/worksheets/sheet1.xml": "36688bcb623efc01c2fba08428da5f4a726d13e973d95741049b06f8afc2e4b0",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "76f4d839a9f60a3def30caafea8ffda644cfaef6f6fdbb71f84b98411961bf2c",
+    "xl/sharedStrings.xml": "c0953ed770e7d083366c796ae1dac6eb940369da8d165b46e79a584804629af5",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597",
+    "xl/vbaProject.bin": "049419fbd17f09ced4f155e51adbb33ead50c4d024460de65ce6359b1b6ffb25"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Main",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B2",
+      "cells": 4,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": true,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Main!A1",
+     "value": "Input"
+    },
+    {
+     "cell": "Main!B1",
+     "value": "Doubled (plain formula)"
+    },
+    {
+     "cell": "Main!A2",
+     "value": 21
+    },
+    {
+     "cell": "Main!B2",
+     "value": 42,
+     "formula": "=A2*2"
+    }
+   ],
+   "expected": {
+    "vba": {
+     "part": "xl/vbaProject.bin",
+     "modules": [
+      "ThisWorkbook",
+      "Sheet1",
+      "Module1"
+     ],
+     "module1_source_contains": [
+      "Public Function DoubleIt",
+      "Public Sub StampNote"
+     ]
+    },
+    "content_type": "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
+   }
+  },
+  {
+   "file": "rich_text.xlsx",
+   "features": [
+    "rich_text_shared_strings"
+   ],
+   "sha256": "99418f5d7abe0461a6eaabc6f9d0271c1fa7cdc9ac9e91e9b0a036611d2be291",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "cb36ebbbd486e89d1287880222bc18886b824267f04cf9a2ebf02de91218a1bb",
+    "xl/worksheets/sheet1.xml": "9bfedb3ac5c93bf4fe972045b34f43c0a4b339305c057f245959549232e2df1c",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "9784b0ef5ae43d798511fcc2aa39a28e02928398b4535ec29e9141c2cfa33fb8",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Rich",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:A4",
+      "cells": 4,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Rich!A1",
+     "value": "Status: OVERDUE"
+    },
+    {
+     "cell": "Rich!A2",
+     "value": "مبلغ ۱۲٬۰۰۰ ریال"
+    },
+    {
+     "cell": "Rich!A3",
+     "value": "Plain then italic"
+    },
+    {
+     "cell": "Rich!A4",
+     "value": "Status: OVERDUE"
+    }
+   ],
+   "expected": {
+    "rich_cells": [
+     "Rich!A1",
+     "Rich!A2",
+     "Rich!A3"
+    ],
+    "plain_equal": [
+     [
+      "Rich!A1",
+      "Rich!A4"
+     ]
+    ]
+   }
+  },
+  {
+   "file": "inline_strings.xlsx",
+   "features": [
+    "inline_strings",
+    "inline_rich_text",
+    "preserved_whitespace"
+   ],
+   "sha256": "eb106df2c318ecd3d52bd5ec718954886c918919f76cc55be95f9348bb49e2da",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "6430021b220ae889c31038ef75624cfabdf71b4e34a017495f068205b2ffefc3",
+    "xl/worksheets/sheet1.xml": "60412cb5919abc5bf8aab6e44c0104a23635c3ec4df8e601732049201ed24716",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "3f674e82f5ce3170199b5bdc17856308f45a047c973c2ef8560d1faaa65754df",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Inline",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B6",
+      "cells": 9,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Inline!A1",
+     "value": "Code"
+    },
+    {
+     "cell": "Inline!B1",
+     "value": "Name"
+    },
+    {
+     "cell": "Inline!A2",
+     "value": "SUP-001"
+    },
+    {
+     "cell": "Inline!B2",
+     "value": "تامین‌کننده نمونه (ساختگی)"
+    },
+    {
+     "cell": "Inline!A3",
+     "value": "SUP-002"
+    },
+    {
+     "cell": "Inline!B3",
+     "value": "مورد الاختبار (وهمي)"
+    },
+    {
+     "cell": "Inline!A4",
+     "value": "rich inline"
+    },
+    {
+     "cell": "Inline!A5",
+     "value": "  leading and trailing spaces  "
+    },
+    {
+     "cell": "Inline!A6",
+     "value": "shared string for contrast"
+    }
+   ],
+   "expected": {
+    "inline_cells": [
+     "Inline!A1",
+     "Inline!B1",
+     "Inline!A2",
+     "Inline!B2",
+     "Inline!A3",
+     "Inline!B3",
+     "Inline!A4",
+     "Inline!A5"
+    ],
+    "shared_cells": [
+     "Inline!A6"
+    ]
+   }
+  },
+  {
+   "file": "dates.xlsx",
+   "features": [
+    "dates_as_serials",
+    "dates_as_text",
+    "jalali_text",
+    "hijri_text",
+    "builtin_date_format_14",
+    "1900_leap_bug"
+   ],
+   "sha256": "001ccd33dda635765163ee450ea70bb1550bfe10b02c9fd268d1f31eb125eeab",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "04a2a42bc85d003be21abafc1b39a89194eba5720f20dcd17f4d595e25661882",
+    "xl/worksheets/sheet1.xml": "70ed00e76a09383d0ec421e6c7e048d9385c6402b71f0c1cb32c94791d03e4fb",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "7b5989f5d238fd5829733df806a8d9c7948d48314099c453a0575fb85e738274",
+    "xl/styles.xml": "2e7446095bcbb6f5207e5762dd5bd4fd8f0cf9842e4aff4c18eb678a5b3ce3d8"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Dates",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G17",
+      "cells": 88,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Dates!A1",
+     "value": "case"
+    },
+    {
+     "cell": "Dates!B1",
+     "value": "stored"
+    },
+    {
+     "cell": "Dates!C1",
+     "value": "intended_iso"
+    },
+    {
+     "cell": "Dates!D1",
+     "value": "calendar"
+    },
+    {
+     "cell": "Dates!E1",
+     "value": "storage"
+    },
+    {
+     "cell": "Dates!G1",
+     "value": "excel_1900_leap_bug"
+    },
+    {
+     "cell": "Dates!A2",
+     "value": "serial_iso_format"
+    },
+    {
+     "cell": "Dates!B2",
+     "value": 45737
+    },
+    {
+     "cell": "Dates!C2",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D2",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E2",
+     "value": "serial"
+    },
+    {
+     "cell": "Dates!G2",
+     "value": 60
+    },
+    {
+     "cell": "Dates!A3",
+     "value": "serial_dmy_format"
+    },
+    {
+     "cell": "Dates!B3",
+     "value": 45736
+    },
+    {
+     "cell": "Dates!C3",
+     "value": "2025-03-20"
+    },
+    {
+     "cell": "Dates!D3",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E3",
+     "value": "serial"
+    },
+    {
+     "cell": "Dates!G3",
+     "value": "serial 60 displays as 1900-02-29, a date that does not exist"
+    },
+    {
+     "cell": "Dates!A4",
+     "value": "serial_builtin_14"
+    },
+    {
+     "cell": "Dates!B4",
+     "value": 46101
+    },
+    {
+     "cell": "Dates!C4",
+     "value": "2026-03-20"
+    },
+    {
+     "cell": "Dates!D4",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E4",
+     "value": "serial"
+    },
+    {
+     "cell": "Dates!A5",
+     "value": "serial_with_time"
+    },
+    {
+     "cell": "Dates!B5",
+     "value": 45834.5
+    },
+    {
+     "cell": "Dates!C5",
+     "value": "2025-06-26"
+    },
+    {
+     "cell": "Dates!D5",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E5",
+     "value": "serial"
+    },
+    {
+     "cell": "Dates!A6",
+     "value": "text_iso"
+    },
+    {
+     "cell": "Dates!B6",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!C6",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D6",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E6",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A7",
+     "value": "text_dmy"
+    },
+    {
+     "cell": "Dates!B7",
+     "value": "20/03/2025"
+    },
+    {
+     "cell": "Dates!C7",
+     "value": "2025-03-20"
+    },
+    {
+     "cell": "Dates!D7",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E7",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A8",
+     "value": "text_month_name"
+    },
+    {
+     "cell": "Dates!B8",
+     "value": "21 March 2025"
+    },
+    {
+     "cell": "Dates!C8",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D8",
+     "value": "gregorian"
+    },
+    {
+     "cell": "Dates!E8",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A9",
+     "value": "jalali_text_persian_digits"
+    },
+    {
+     "cell": "Dates!B9",
+     "value": "۱۴۰۴/۰۱/۰۱"
+    },
+    {
+     "cell": "Dates!C9",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D9",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E9",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A10",
+     "value": "jalali_text_latin_digits"
+    },
+    {
+     "cell": "Dates!B10",
+     "value": "1403/12/30"
+    },
+    {
+     "cell": "Dates!C10",
+     "value": "2025-03-20"
+    },
+    {
+     "cell": "Dates!D10",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E10",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A11",
+     "value": "jalali_leap_day_1403"
+    },
+    {
+     "cell": "Dates!B11",
+     "value": "۱۴۰۳/۱۲/۳۰"
+    },
+    {
+     "cell": "Dates!C11",
+     "value": "2025-03-20"
+    },
+    {
+     "cell": "Dates!D11",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E11",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A12",
+     "value": "jalali_last_day_1404"
+    },
+    {
+     "cell": "Dates!B12",
+     "value": "۱۴۰۴/۱۲/۲۹"
+    },
+    {
+     "cell": "Dates!C12",
+     "value": "2026-03-20"
+    },
+    {
+     "cell": "Dates!D12",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E12",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A13",
+     "value": "jalali_month_name"
+    },
+    {
+     "cell": "Dates!B13",
+     "value": "۱ فروردین ۱۴۰۴"
+    },
+    {
+     "cell": "Dates!C13",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D13",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E13",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A14",
+     "value": "hijri_text_arabic_digits"
+    },
+    {
+     "cell": "Dates!B14",
+     "value": "١٤٤٧/٠١/٠١"
+    },
+    {
+     "cell": "Dates!C14",
+     "value": "2025-06-26"
+    },
+    {
+     "cell": "Dates!D14",
+     "value": "hijri_umm_al_qura"
+    },
+    {
+     "cell": "Dates!E14",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A15",
+     "value": "hijri_text_latin_digits"
+    },
+    {
+     "cell": "Dates!B15",
+     "value": "1446/09/21"
+    },
+    {
+     "cell": "Dates!C15",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D15",
+     "value": "hijri_umm_al_qura"
+    },
+    {
+     "cell": "Dates!E15",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A16",
+     "value": "hijri_month_name"
+    },
+    {
+     "cell": "Dates!B16",
+     "value": "١ محرم ١٤٤٧"
+    },
+    {
+     "cell": "Dates!C16",
+     "value": "2025-06-26"
+    },
+    {
+     "cell": "Dates!D16",
+     "value": "hijri_umm_al_qura"
+    },
+    {
+     "cell": "Dates!E16",
+     "value": "text"
+    },
+    {
+     "cell": "Dates!A17",
+     "value": "ambiguous_year_no_signal"
+    },
+    {
+     "cell": "Dates!B17",
+     "value": "1404/01/01"
+    },
+    {
+     "cell": "Dates!C17",
+     "value": "2025-03-21"
+    },
+    {
+     "cell": "Dates!D17",
+     "value": "jalali"
+    },
+    {
+     "cell": "Dates!E17",
+     "value": "text"
+    }
+   ],
+   "expected": {
+    "dates": [
+     {
+      "cell": "Dates!B2",
+      "case": "serial_iso_format",
+      "stored": 45737,
+      "iso": "2025-03-21",
+      "calendar": "gregorian",
+      "storage": "serial"
+     },
+     {
+      "cell": "Dates!B3",
+      "case": "serial_dmy_format",
+      "stored": 45736,
+      "iso": "2025-03-20",
+      "calendar": "gregorian",
+      "storage": "serial"
+     },
+     {
+      "cell": "Dates!B4",
+      "case": "serial_builtin_14",
+      "stored": 46101,
+      "iso": "2026-03-20",
+      "calendar": "gregorian",
+      "storage": "serial"
+     },
+     {
+      "cell": "Dates!B5",
+      "case": "serial_with_time",
+      "stored": 45834.5,
+      "iso": "2025-06-26",
+      "calendar": "gregorian",
+      "storage": "serial"
+     },
+     {
+      "cell": "Dates!B6",
+      "case": "text_iso",
+      "stored": "2025-03-21",
+      "iso": "2025-03-21",
+      "calendar": "gregorian",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B7",
+      "case": "text_dmy",
+      "stored": "20/03/2025",
+      "iso": "2025-03-20",
+      "calendar": "gregorian",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B8",
+      "case": "text_month_name",
+      "stored": "21 March 2025",
+      "iso": "2025-03-21",
+      "calendar": "gregorian",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B9",
+      "case": "jalali_text_persian_digits",
+      "stored": "۱۴۰۴/۰۱/۰۱",
+      "iso": "2025-03-21",
+      "calendar": "jalali",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B10",
+      "case": "jalali_text_latin_digits",
+      "stored": "1403/12/30",
+      "iso": "2025-03-20",
+      "calendar": "jalali",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B11",
+      "case": "jalali_leap_day_1403",
+      "stored": "۱۴۰۳/۱۲/۳۰",
+      "iso": "2025-03-20",
+      "calendar": "jalali",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B12",
+      "case": "jalali_last_day_1404",
+      "stored": "۱۴۰۴/۱۲/۲۹",
+      "iso": "2026-03-20",
+      "calendar": "jalali",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B13",
+      "case": "jalali_month_name",
+      "stored": "۱ فروردین ۱۴۰۴",
+      "iso": "2025-03-21",
+      "calendar": "jalali",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B14",
+      "case": "hijri_text_arabic_digits",
+      "stored": "١٤٤٧/٠١/٠١",
+      "iso": "2025-06-26",
+      "calendar": "hijri_umm_al_qura",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B15",
+      "case": "hijri_text_latin_digits",
+      "stored": "1446/09/21",
+      "iso": "2025-03-21",
+      "calendar": "hijri_umm_al_qura",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B16",
+      "case": "hijri_month_name",
+      "stored": "١ محرم ١٤٤٧",
+      "iso": "2025-06-26",
+      "calendar": "hijri_umm_al_qura",
+      "storage": "text"
+     },
+     {
+      "cell": "Dates!B17",
+      "case": "ambiguous_year_no_signal",
+      "stored": "1404/01/01",
+      "iso": "2025-03-21",
+      "calendar": "jalali",
+      "storage": "text"
+     }
+    ],
+    "note": "ambiguous_year_no_signal is 1404/01/01 written with Latin digits and no calendar word; N2 should return calendar 'unknown' with ambiguous_calendar; iso shows the Jalali reading."
+   }
+  },
+  {
+   "file": "errors.xlsx",
+   "features": [
+    "error_cells",
+    "formula_errors",
+    "literal_errors"
+   ],
+   "sha256": "565f5b314235c0705b54f8196447d53464563ab986c25f46e6f8c17f653f9d9d",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "659bddd7372f694940a53473a1acafdb7989ff981eef1c44306e47decdbe16af",
+    "xl/worksheets/sheet1.xml": "a08868ec9063f35c17bf40903747b76068c980598bd4215f7d6bffd4274629f7",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "cab872518c61fe82cbd9037efd90b70be52976dc405eee43ec0cebf8a9965f73",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Errors",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G10",
+      "cells": 27,
+      "formulas": 9,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 10,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": true,
+   "cells": [
+    {
+     "cell": "Errors!A1",
+     "value": "a"
+    },
+    {
+     "cell": "Errors!B1",
+     "value": 1
+    },
+    {
+     "cell": "Errors!D1",
+     "value": "case"
+    },
+    {
+     "cell": "Errors!E1",
+     "value": "result"
+    },
+    {
+     "cell": "Errors!G1",
+     "value": "literal errors"
+    },
+    {
+     "cell": "Errors!A2",
+     "value": "b"
+    },
+    {
+     "cell": "Errors!B2",
+     "value": 2
+    },
+    {
+     "cell": "Errors!D2",
+     "value": "div0"
+    },
+    {
+     "cell": "Errors!E2",
+     "value": {
+      "error": "#DIV/0!"
+     },
+     "formula": "=1/0"
+    },
+    {
+     "cell": "Errors!G2",
+     "value": {
+      "error": "#N/A"
+     }
+    },
+    {
+     "cell": "Errors!D3",
+     "value": "na"
+    },
+    {
+     "cell": "Errors!E3",
+     "value": {
+      "error": "#N/A"
+     },
+     "formula": "=NA()"
+    },
+    {
+     "cell": "Errors!G3",
+     "value": {
+      "error": "#DIV/0!"
+     }
+    },
+    {
+     "cell": "Errors!D4",
+     "value": "lookup_miss"
+    },
+    {
+     "cell": "Errors!E4",
+     "value": {
+      "error": "#N/A"
+     },
+     "formula": "=VLOOKUP(\"zz\",A1:B2,2,FALSE)"
+    },
+    {
+     "cell": "Errors!D5",
+     "value": "value"
+    },
+    {
+     "cell": "Errors!E5",
+     "value": {
+      "error": "#VALUE!"
+     },
+     "formula": "=\"a\"+1"
+    },
+    {
+     "cell": "Errors!D6",
+     "value": "num"
+    },
+    {
+     "cell": "Errors!E6",
+     "value": {
+      "error": "#NUM!"
+     },
+     "formula": "=SQRT(-1)"
+    },
+    {
+     "cell": "Errors!D7",
+     "value": "name"
+    },
+    {
+     "cell": "Errors!E7",
+     "value": {
+      "error": "#NAME?"
+     },
+     "formula": "=NOSUCHFUNCTION(1)"
+    },
+    {
+     "cell": "Errors!D8",
+     "value": "ref"
+    },
+    {
+     "cell": "Errors!E8",
+     "value": {
+      "error": "#REF!"
+     },
+     "formula": "=#REF!+1"
+    },
+    {
+     "cell": "Errors!D9",
+     "value": "null"
+    },
+    {
+     "cell": "Errors!E9",
+     "value": {
+      "error": "#NULL!"
+     },
+     "formula": "=SUM(A1:A2 B3:B4)"
+    },
+    {
+     "cell": "Errors!D10",
+     "value": "iferror_masks"
+    },
+    {
+     "cell": "Errors!E10",
+     "value": 0,
+     "formula": "=IFERROR(1/0,0)"
+    }
+   ],
+   "expected": {
+    "errors": {
+     "Errors!E2": {
+      "error": "#DIV/0!"
+     },
+     "Errors!E3": {
+      "error": "#N/A"
+     },
+     "Errors!E4": {
+      "error": "#N/A"
+     },
+     "Errors!E5": {
+      "error": "#VALUE!"
+     },
+     "Errors!E6": {
+      "error": "#NUM!"
+     },
+     "Errors!E7": {
+      "error": "#NAME?"
+     },
+     "Errors!E8": {
+      "error": "#REF!"
+     },
+     "Errors!E9": {
+      "error": "#NULL!"
+     },
+     "Errors!E10": 0,
+     "Errors!G2": {
+      "error": "#N/A"
+     },
+     "Errors!G3": {
+      "error": "#DIV/0!"
+     }
+    }
+   },
+   "engine_disagreements": [
+    {
+     "cell": "Errors!E6",
+     "formula": "=SQRT(-1)",
+     "excel": {
+      "error": "#NUM!"
+     },
+     "libreoffice": {
+      "error": "#VALUE!"
+     },
+     "observed_with": "LibreOffice 26.2.5.2"
+    },
+    {
+     "cell": "Errors!E8",
+     "formula": "=#REF!+1",
+     "excel": {
+      "error": "#REF!"
+     },
+     "libreoffice": {
+      "error": "#NAME?"
+     },
+     "observed_with": "LibreOffice 26.2.5.2"
+    }
+   ]
+  },
+  {
+   "file": "xml_bomb.xlsx",
+   "features": [
+    "xml_bomb",
+    "entity_expansion_in_shared_strings"
+   ],
+   "sha256": "f7e31e8a4c65695ae0d502156c7a94f3ec615bdedc050f8895ae8ba81f3daa04",
+   "parts": {
+    "[Content_Types].xml": "921562f560abb142152d54bf2996c84daff4a37a3f0c28de576a76003ae6757c",
+    "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+    "xl/workbook.xml": "4482dfcaa9d2bf3a9c0c0fb62860eeb9059139d46ff4bff65a871e93c552e547",
+    "xl/worksheets/sheet1.xml": "0d2c0ffecd968be55d708f9cd009637e12609a4a53adb67884e13c7d9c524b77",
+    "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+    "docProps/core.xml": "9fef7dff594840ff39453e304e9af1f65db4855ac43afe3f3bd01775389dd838",
+    "xl/_rels/workbook.xml.rels": "fbc2024e541a7ce9082dba23a5a148c5bf35628154050f013016dae0451182c8",
+    "xl/sharedStrings.xml": "07ce8df0faa1ecba4585e921e72cec5ccd64d4fd7ee19586f4206119eebd9fca",
+    "xl/styles.xml": "9f6d8b78b6666f5beb03327a7fbf0c442e6f7c62800edc899a4d3222814a7597"
+   },
+   "structure": {
+    "sheets": [
+     {
+      "name": "Bomb",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1",
+      "cells": 1,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   },
+   "opens_in_libreoffice": false,
+   "must_reject": true,
+   "expected": {
+    "reason": "DOCTYPE with nested entities in xl/sharedStrings.xml (10^9 'lol' expansions); a defusedxml parse must refuse it",
+    "part": "xl/sharedStrings.xml"
+   }
+  }
+ ],
+ "pdfs": [
+  {
+   "file": "invoice_en.pdf",
+   "features": [
+    "born_digital",
+    "english",
+    "invoice",
+    "vat"
+   ],
+   "sha256": "ff8c141fdac403b5aeccc8318e159751c824ecf37b7c3ad040ee8854610783ba",
+   "pages": 1,
+   "text_layer": "clean",
+   "expected_gate": {
+    "trust": true
+   },
+   "expected": {
+    "invoice_no": "INV-2025-0042",
+    "date_iso": "2025-04-14",
+    "currency": "AED",
+    "seller": "Blue Heron Trading LLC (fictional)",
+    "lines": [
+     {
+      "description": "Steel bolts M8 (box of 100)",
+      "qty": 4,
+      "unit_price": 85.0,
+      "amount": 340.0
+     },
+     {
+      "description": "Hex nuts M8 (box of 100)",
+      "qty": 4,
+      "unit_price": 42.5,
+      "amount": 170.0
+     },
+     {
+      "description": "Hinge 90 degrees",
+      "qty": 12,
+      "unit_price": 18.75,
+      "amount": 225.0
+     }
+    ],
+    "subtotal": 735.0,
+    "vat": 36.75,
+    "total": 771.75,
+    "arithmetic_holds": true
+   },
+   "words": [
+    [
+     {
+      "text": "TAX",
+      "box": [
+       50,
+       786.0,
+       85.63,
+       802.8
+      ]
+     },
+     {
+      "text": "INVOICE",
+      "box": [
+       91.2,
+       786.0,
+       165.16,
+       802.8
+      ]
+     },
+     {
+      "text": "Seller:",
+      "box": [
+       50,
+       763.5,
+       81.69,
+       774.0
+      ]
+     },
+     {
+      "text": "Blue",
+      "box": [
+       84.87,
+       763.5,
+       107.0,
+       774.0
+      ]
+     },
+     {
+      "text": "Heron",
+      "box": [
+       110.18,
+       763.5,
+       140.42,
+       774.0
+      ]
+     },
+     {
+      "text": "Trading",
+      "box": [
+       143.59,
+       763.5,
+       181.75,
+       774.0
+      ]
+     },
+     {
+      "text": "LLC",
+      "box": [
+       184.93,
+       763.5,
+       203.06,
+       774.0
+      ]
+     },
+     {
+      "text": "(fictional),",
+      "box": [
+       206.24,
+       763.5,
+       257.08,
+       774.0
+      ]
+     },
+     {
+      "text": "Dubai",
+      "box": [
+       260.25,
+       763.5,
+       289.55,
+       774.0
+      ]
+     },
+     {
+      "text": "TRN:",
+      "box": [
+       50,
+       749.5,
+       73.91,
+       760.0
+      ]
+     },
+     {
+      "text": "100000000000003",
+      "box": [
+       77.08,
+       749.5,
+       172.52,
+       760.0
+      ]
+     },
+     {
+      "text": "(format",
+      "box": [
+       175.7,
+       749.5,
+       213.14,
+       760.0
+      ]
+     },
+     {
+      "text": "sample)",
+      "box": [
+       216.32,
+       749.5,
+       256.58,
+       760.0
+      ]
+     },
+     {
+      "text": "Buyer:",
+      "box": [
+       50,
+       735.5,
+       82.75,
+       746.0
+      ]
+     },
+     {
+      "text": "Saffron",
+      "box": [
+       85.93,
+       735.5,
+       122.01,
+       746.0
+      ]
+     },
+     {
+      "text": "Logistics",
+      "box": [
+       125.19,
+       735.5,
+       168.62,
+       746.0
+      ]
+     },
+     {
+      "text": "FZE",
+      "box": [
+       171.8,
+       735.5,
+       190.72,
+       746.0
+      ]
+     },
+     {
+      "text": "(fictional)",
+      "box": [
+       193.9,
+       735.5,
+       241.56,
+       746.0
+      ]
+     },
+     {
+      "text": "Invoice",
+      "box": [
+       380,
+       763.5,
+       415.75,
+       774.0
+      ]
+     },
+     {
+      "text": "No:",
+      "box": [
+       418.93,
+       763.5,
+       435.9,
+       774.0
+      ]
+     },
+     {
+      "text": "INV-2025-0042",
+      "box": [
+       439.08,
+       763.5,
+       514.46,
+       774.0
+      ]
+     },
+     {
+      "text": "Date:",
+      "box": [
+       380,
+       749.5,
+       407.27,
+       760.0
+      ]
+     },
+     {
+      "text": "2025-04-14",
+      "box": [
+       410.45,
+       749.5,
+       468.56,
+       760.0
+      ]
+     },
+     {
+      "text": "Currency:",
+      "box": [
+       380,
+       735.5,
+       428.82,
+       746.0
+      ]
+     },
+     {
+      "text": "AED",
+      "box": [
+       432.0,
+       735.5,
+       452.86,
+       746.0
+      ]
+     },
+     {
+      "text": "Description",
+      "box": [
+       50,
+       687.5,
+       114.68,
+       698.0
+      ]
+     },
+     {
+      "text": "Qty",
+      "box": [
+       330,
+       687.5,
+       349.8,
+       698.0
+      ]
+     },
+     {
+      "text": "Unit",
+      "box": [
+       400,
+       687.5,
+       423.45,
+       698.0
+      ]
+     },
+     {
+      "text": "price",
+      "box": [
+       426.93,
+       687.5,
+       455.16,
+       698.0
+      ]
+     },
+     {
+      "text": "Amount",
+      "box": [
+       480,
+       687.5,
+       524.05,
+       698.0
+      ]
+     },
+     {
+      "text": "Steel",
+      "box": [
+       50,
+       665.5,
+       75.35,
+       676.0
+      ]
+     },
+     {
+      "text": "bolts",
+      "box": [
+       78.53,
+       665.5,
+       102.91,
+       676.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       106.08,
+       665.5,
+       121.07,
+       676.0
+      ]
+     },
+     {
+      "text": "(box",
+      "box": [
+       124.25,
+       665.5,
+       146.54,
+       676.0
+      ]
+     },
+     {
+      "text": "of",
+      "box": [
+       149.72,
+       665.5,
+       159.36,
+       676.0
+      ]
+     },
+     {
+      "text": "100)",
+      "box": [
+       162.53,
+       665.5,
+       185.52,
+       676.0
+      ]
+     },
+     {
+      "text": "4",
+      "box": [
+       343.64,
+       665.5,
+       350.0,
+       676.0
+      ]
+     },
+     {
+      "text": "85.00",
+      "box": [
+       431.37,
+       665.5,
+       460.0,
+       676.0
+      ]
+     },
+     {
+      "text": "340.00",
+      "box": [
+       510.01,
+       665.5,
+       545.0,
+       676.0
+      ]
+     },
+     {
+      "text": "Hex",
+      "box": [
+       50,
+       647.5,
+       69.59,
+       658.0
+      ]
+     },
+     {
+      "text": "nuts",
+      "box": [
+       72.77,
+       647.5,
+       94.58,
+       658.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       97.75,
+       647.5,
+       112.74,
+       658.0
+      ]
+     },
+     {
+      "text": "(box",
+      "box": [
+       115.92,
+       647.5,
+       138.21,
+       658.0
+      ]
+     },
+     {
+      "text": "of",
+      "box": [
+       141.39,
+       647.5,
+       151.03,
+       658.0
+      ]
+     },
+     {
+      "text": "100)",
+      "box": [
+       154.2,
+       647.5,
+       177.19,
+       658.0
+      ]
+     },
+     {
+      "text": "4",
+      "box": [
+       343.64,
+       647.5,
+       350.0,
+       658.0
+      ]
+     },
+     {
+      "text": "42.50",
+      "box": [
+       431.37,
+       647.5,
+       460.0,
+       658.0
+      ]
+     },
+     {
+      "text": "170.00",
+      "box": [
+       510.01,
+       647.5,
+       545.0,
+       658.0
+      ]
+     },
+     {
+      "text": "Hinge",
+      "box": [
+       50,
+       629.5,
+       79.14,
+       640.0
+      ]
+     },
+     {
+      "text": "90",
+      "box": [
+       82.31,
+       629.5,
+       95.04,
+       640.0
+      ]
+     },
+     {
+      "text": "degrees",
+      "box": [
+       98.22,
+       629.5,
+       138.69,
+       640.0
+      ]
+     },
+     {
+      "text": "12",
+      "box": [
+       337.28,
+       629.5,
+       350.0,
+       640.0
+      ]
+     },
+     {
+      "text": "18.75",
+      "box": [
+       431.37,
+       629.5,
+       460.0,
+       640.0
+      ]
+     },
+     {
+      "text": "225.00",
+      "box": [
+       510.01,
+       629.5,
+       545.0,
+       640.0
+      ]
+     },
+     {
+      "text": "Subtotal",
+      "box": [
+       400,
+       591.5,
+       441.9,
+       602.0
+      ]
+     },
+     {
+      "text": "735.00",
+      "box": [
+       510.01,
+       591.5,
+       545.0,
+       602.0
+      ]
+     },
+     {
+      "text": "VAT",
+      "box": [
+       400,
+       575.5,
+       419.79,
+       586.0
+      ]
+     },
+     {
+      "text": "5%",
+      "box": [
+       422.97,
+       575.5,
+       438.83,
+       586.0
+      ]
+     },
+     {
+      "text": "36.75",
+      "box": [
+       516.37,
+       575.5,
+       545.0,
+       586.0
+      ]
+     },
+     {
+      "text": "Total",
+      "box": [
+       400,
+       559.5,
+       428.65,
+       570.0
+      ]
+     },
+     {
+      "text": "771.75",
+      "box": [
+       506.41,
+       559.5,
+       545.0,
+       570.0
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "file": "invoice_fa.pdf",
+   "features": [
+    "born_digital",
+    "persian",
+    "invoice",
+    "rtl",
+    "persian_digits",
+    "jalali_date",
+    "presentation_forms_in_text_layer"
+   ],
+   "sha256": "4b41aa1885ad3e3c7231ed3589c4e30231c690467a096f4153471048a59918b4",
+   "pages": 1,
+   "text_layer": "clean",
+   "expected_gate": {
+    "trust": true
+   },
+   "expected": {
+    "invoice_no": "۱۴۰۴-۰۸۷",
+    "date_text": "۱۴۰۴/۰۲/۱۵",
+    "date_iso": "2025-05-05",
+    "calendar": "jalali",
+    "currency": "IRR",
+    "lines": [
+     {
+      "description": "پیچ فولادی M8 (جعبه ۱۰۰ عددی)",
+      "qty": 4,
+      "unit_price": 51000000.0,
+      "amount": 204000000.0
+     },
+     {
+      "description": "مهره شش‌گوش M8 (جعبه ۱۰۰ عددی)",
+      "qty": 4,
+      "unit_price": 25500000.0,
+      "amount": 102000000.0
+     },
+     {
+      "description": "لولای ۹۰ درجه",
+      "qty": 12,
+      "unit_price": 11250000.0,
+      "amount": 135000000.0
+     }
+    ],
+    "subtotal": 441000000.0,
+    "vat_rate": 0.1,
+    "vat": 44100000.0,
+    "total": 485100000.0,
+    "arithmetic_holds": true,
+    "text_layer_note": "glyphs drawn one by one in logical order; extracted text uses Arabic presentation forms, NFKC gives base letters"
+   },
+   "words": [
+    [
+     {
+      "text": "صورتحساب",
+      "box": [
+       454.39,
+       786.0,
+       545,
+       802.8
+      ]
+     },
+     {
+      "text": "فروش",
+      "box": [
+       396.37,
+       786.0,
+       448.82,
+       802.8
+      ]
+     },
+     {
+      "text": "فروشنده:",
+      "box": [
+       504.62,
+       763.5,
+       545,
+       774.0
+      ]
+     },
+     {
+      "text": "شرکت",
+      "box": [
+       472.96,
+       763.5,
+       501.44,
+       774.0
+      ]
+     },
+     {
+      "text": "آسمان",
+      "box": [
+       442.46,
+       763.5,
+       469.79,
+       774.0
+      ]
+     },
+     {
+      "text": "آبی",
+      "box": [
+       425.38,
+       763.5,
+       439.28,
+       774.0
+      ]
+     },
+     {
+      "text": "(ساختگی)",
+      "box": [
+       379.92,
+       763.5,
+       422.2,
+       774.0
+      ]
+     },
+     {
+      "text": "خریدار:",
+      "box": [
+       514.29,
+       749.5,
+       545,
+       760.0
+      ]
+     },
+     {
+      "text": "شرکت",
+      "box": [
+       482.64,
+       749.5,
+       511.11,
+       760.0
+      ]
+     },
+     {
+      "text": "کاروان",
+      "box": [
+       451.87,
+       749.5,
+       479.46,
+       760.0
+      ]
+     },
+     {
+      "text": "نمونه",
+      "box": [
+       426.82,
+       749.5,
+       448.69,
+       760.0
+      ]
+     },
+     {
+      "text": "(ساختگی)",
+      "box": [
+       381.35,
+       749.5,
+       423.64,
+       760.0
+      ]
+     },
+     {
+      "text": "شماره:",
+      "box": [
+       219.36,
+       763.5,
+       250,
+       774.0
+      ]
+     },
+     {
+      "text": "۱۴۰۴-۰۸۷",
+      "box": [
+       174.97,
+       763.5,
+       216.18,
+       774.0
+      ]
+     },
+     {
+      "text": "تاریخ:",
+      "box": [
+       226.73,
+       749.5,
+       250,
+       760.0
+      ]
+     },
+     {
+      "text": "۱۴۰۴/۰۲/۱۵",
+      "box": [
+       173.85,
+       749.5,
+       223.55,
+       760.0
+      ]
+     },
+     {
+      "text": "ارز:",
+      "box": [
+       234.19,
+       735.5,
+       250,
+       746.0
+      ]
+     },
+     {
+      "text": "ریال",
+      "box": [
+       213.09,
+       735.5,
+       231.02,
+       746.0
+      ]
+     },
+     {
+      "text": "شرح",
+      "box": [
+       521.74,
+       687.5,
+       545,
+       698.0
+      ]
+     },
+     {
+      "text": "کالا",
+      "box": [
+       501.24,
+       687.5,
+       518.26,
+       698.0
+      ]
+     },
+     {
+      "text": "تعداد",
+      "box": [
+       236.26,
+       687.5,
+       260,
+       698.0
+      ]
+     },
+     {
+      "text": "قیمت",
+      "box": [
+       162.08,
+       687.5,
+       190,
+       698.0
+      ]
+     },
+     {
+      "text": "واحد",
+      "box": [
+       135.97,
+       687.5,
+       158.6,
+       698.0
+      ]
+     },
+     {
+      "text": "مبلغ",
+      "box": [
+       88.81,
+       687.5,
+       110,
+       698.0
+      ]
+     },
+     {
+      "text": "پیچ",
+      "box": [
+       532.74,
+       665.5,
+       545,
+       676.0
+      ]
+     },
+     {
+      "text": "فولادی",
+      "box": [
+       501.64,
+       665.5,
+       529.57,
+       676.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       483.47,
+       665.5,
+       498.46,
+       676.0
+      ]
+     },
+     {
+      "text": "(جعبه",
+      "box": [
+       457.0,
+       665.5,
+       480.29,
+       676.0
+      ]
+     },
+     {
+      "text": "۱۰۰",
+      "box": [
+       437.71,
+       665.5,
+       453.82,
+       676.0
+      ]
+     },
+     {
+      "text": "عددی)",
+      "box": [
+       407.13,
+       665.5,
+       434.53,
+       676.0
+      ]
+     },
+     {
+      "text": "۴",
+      "box": [
+       254.63,
+       665.5,
+       260,
+       676.0
+      ]
+     },
+     {
+      "text": "۵۱٬۰۰۰٬۰۰۰",
+      "box": [
+       140.67,
+       665.5,
+       190,
+       676.0
+      ]
+     },
+     {
+      "text": "۲۰۴٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       665.5,
+       110,
+       676.0
+      ]
+     },
+     {
+      "text": "مهره",
+      "box": [
+       524.28,
+       647.5,
+       545,
+       658.0
+      ]
+     },
+     {
+      "text": "شش‌گوش",
+      "box": [
+       477.84,
+       647.5,
+       521.1,
+       658.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       459.67,
+       647.5,
+       474.66,
+       658.0
+      ]
+     },
+     {
+      "text": "(جعبه",
+      "box": [
+       433.2,
+       647.5,
+       456.49,
+       658.0
+      ]
+     },
+     {
+      "text": "۱۰۰",
+      "box": [
+       413.91,
+       647.5,
+       430.02,
+       658.0
+      ]
+     },
+     {
+      "text": "عددی)",
+      "box": [
+       383.33,
+       647.5,
+       410.73,
+       658.0
+      ]
+     },
+     {
+      "text": "۴",
+      "box": [
+       254.63,
+       647.5,
+       260,
+       658.0
+      ]
+     },
+     {
+      "text": "۲۵٬۵۰۰٬۰۰۰",
+      "box": [
+       140.67,
+       647.5,
+       190,
+       658.0
+      ]
+     },
+     {
+      "text": "۱۰۲٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       647.5,
+       110,
+       658.0
+      ]
+     },
+     {
+      "text": "لولای",
+      "box": [
+       523.26,
+       629.5,
+       545,
+       640.0
+      ]
+     },
+     {
+      "text": "۹۰",
+      "box": [
+       509.34,
+       629.5,
+       520.08,
+       640.0
+      ]
+     },
+     {
+      "text": "درجه",
+      "box": [
+       485.33,
+       629.5,
+       506.16,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۲",
+      "box": [
+       249.26,
+       629.5,
+       260,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۱٬۲۵۰٬۰۰۰",
+      "box": [
+       140.67,
+       629.5,
+       190,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۳۵٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       629.5,
+       110,
+       640.0
+      ]
+     },
+     {
+      "text": "جمع",
+      "box": [
+       242.71,
+       591.5,
+       260,
+       602.0
+      ]
+     },
+     {
+      "text": "۴۴۱٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       591.5,
+       110,
+       602.0
+      ]
+     },
+     {
+      "text": "مالیات",
+      "box": [
+       233.07,
+       575.5,
+       260,
+       586.0
+      ]
+     },
+     {
+      "text": "بر",
+      "box": [
+       221.59,
+       575.5,
+       229.89,
+       586.0
+      ]
+     },
+     {
+      "text": "ارزش",
+      "box": [
+       193.77,
+       575.5,
+       218.41,
+       586.0
+      ]
+     },
+     {
+      "text": "افزوده",
+      "box": [
+       162.99,
+       575.5,
+       190.59,
+       586.0
+      ]
+     },
+     {
+      "text": "۱۰٪",
+      "box": [
+       143.7,
+       575.5,
+       159.81,
+       586.0
+      ]
+     },
+     {
+      "text": "۴۴٬۱۰۰٬۰۰۰",
+      "box": [
+       60.67,
+       575.5,
+       110,
+       586.0
+      ]
+     },
+     {
+      "text": "مبلغ",
+      "box": [
+       238.81,
+       559.5,
+       260,
+       570.0
+      ]
+     },
+     {
+      "text": "کل",
+      "box": [
+       220.59,
+       559.5,
+       235.33,
+       570.0
+      ]
+     },
+     {
+      "text": "۴۸۵٬۱۰۰٬۰۰۰",
+      "box": [
+       47.47,
+       559.5,
+       110,
+       570.0
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "file": "invoice_ar.pdf",
+   "features": [
+    "born_digital",
+    "arabic",
+    "invoice",
+    "rtl",
+    "arabic_indic_digits",
+    "hijri_date",
+    "presentation_forms_in_text_layer"
+   ],
+   "sha256": "f52fb1cb968f07bb97e30b41ee568c6cf4f34c8793e3406a6bf33a2bdbe8ea56",
+   "pages": 1,
+   "text_layer": "clean",
+   "expected_gate": {
+    "trust": true
+   },
+   "expected": {
+    "invoice_no": "٢٠٢٥-٠٤٣",
+    "date_text": "١٤٤٦/١١/٠٧",
+    "date_iso": "2025-05-05",
+    "calendar": "hijri_umm_al_qura",
+    "currency": "AED",
+    "lines": [
+     {
+      "description": "مسامير فولاذية M8 (علبة 100)",
+      "qty": 4,
+      "unit_price": 85.0,
+      "amount": 340.0
+     },
+     {
+      "description": "صواميل سداسية M8 (علبة 100)",
+      "qty": 4,
+      "unit_price": 42.5,
+      "amount": 170.0
+     },
+     {
+      "description": "مفصلة 90 درجة",
+      "qty": 12,
+      "unit_price": 18.75,
+      "amount": 225.0
+     }
+    ],
+    "subtotal": 735.0,
+    "vat_rate": 0.05,
+    "vat": 36.75,
+    "total": 771.75,
+    "arithmetic_holds": true,
+    "text_layer_note": "glyphs drawn one by one in logical order; extracted text uses Arabic presentation forms, NFKC gives base letters"
+   },
+   "words": [
+    [
+     {
+      "text": "فاتورة",
+      "box": [
+       493.82,
+       786.0,
+       545,
+       802.8
+      ]
+     },
+     {
+      "text": "ضريبية",
+      "box": [
+       434.06,
+       786.0,
+       488.25,
+       802.8
+      ]
+     },
+     {
+      "text": "البائع:",
+      "box": [
+       521.64,
+       763.5,
+       545,
+       774.0
+      ]
+     },
+     {
+      "text": "شركة",
+      "box": [
+       494.44,
+       763.5,
+       518.46,
+       774.0
+      ]
+     },
+     {
+      "text": "النخلة",
+      "box": [
+       467.29,
+       763.5,
+       491.26,
+       774.0
+      ]
+     },
+     {
+      "text": "الوهمية",
+      "box": [
+       433.69,
+       763.5,
+       464.11,
+       774.0
+      ]
+     },
+     {
+      "text": "المشتري:",
+      "box": [
+       504.74,
+       749.5,
+       545,
+       760.0
+      ]
+     },
+     {
+      "text": "مؤسسة",
+      "box": [
+       468.38,
+       749.5,
+       501.56,
+       760.0
+      ]
+     },
+     {
+      "text": "الواحة",
+      "box": [
+       439.89,
+       749.5,
+       465.2,
+       760.0
+      ]
+     },
+     {
+      "text": "(وهمية)",
+      "box": [
+       404.64,
+       749.5,
+       436.71,
+       760.0
+      ]
+     },
+     {
+      "text": "رقم",
+      "box": [
+       233.74,
+       763.5,
+       250,
+       774.0
+      ]
+     },
+     {
+      "text": "الفاتورة:",
+      "box": [
+       195.24,
+       763.5,
+       230.56,
+       774.0
+      ]
+     },
+     {
+      "text": "٢٠٢٥-٠٤٣",
+      "box": [
+       150.85,
+       763.5,
+       192.06,
+       774.0
+      ]
+     },
+     {
+      "text": "التاريخ:",
+      "box": [
+       220.67,
+       749.5,
+       250,
+       760.0
+      ]
+     },
+     {
+      "text": "١٤٤٦/١١/٠٧",
+      "box": [
+       167.79,
+       749.5,
+       217.5,
+       760.0
+      ]
+     },
+     {
+      "text": "العملة:",
+      "box": [
+       221.53,
+       735.5,
+       250,
+       746.0
+      ]
+     },
+     {
+      "text": "درهم",
+      "box": [
+       197.14,
+       735.5,
+       218.35,
+       746.0
+      ]
+     },
+     {
+      "text": "الوصف",
+      "box": [
+       509.98,
+       687.5,
+       545,
+       698.0
+      ]
+     },
+     {
+      "text": "الكمية",
+      "box": [
+       230.15,
+       687.5,
+       260,
+       698.0
+      ]
+     },
+     {
+      "text": "سعر",
+      "box": [
+       168.3,
+       687.5,
+       190,
+       698.0
+      ]
+     },
+     {
+      "text": "الوحدة",
+      "box": [
+       132.48,
+       687.5,
+       164.82,
+       698.0
+      ]
+     },
+     {
+      "text": "المبلغ",
+      "box": [
+       81.12,
+       687.5,
+       110,
+       698.0
+      ]
+     },
+     {
+      "text": "مسامير",
+      "box": [
+       513.78,
+       665.5,
+       545,
+       676.0
+      ]
+     },
+     {
+      "text": "فولاذية",
+      "box": [
+       482.36,
+       665.5,
+       510.61,
+       676.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       464.19,
+       665.5,
+       479.18,
+       676.0
+      ]
+     },
+     {
+      "text": "(علبة",
+      "box": [
+       439.45,
+       665.5,
+       461.01,
+       676.0
+      ]
+     },
+     {
+      "text": "100)",
+      "box": [
+       413.29,
+       665.5,
+       436.27,
+       676.0
+      ]
+     },
+     {
+      "text": "٤",
+      "box": [
+       254.63,
+       665.5,
+       260,
+       676.0
+      ]
+     },
+     {
+      "text": "٨٥٫٠٠",
+      "box": [
+       165.27,
+       665.5,
+       190,
+       676.0
+      ]
+     },
+     {
+      "text": "٣٤٠٫٠٠",
+      "box": [
+       79.9,
+       665.5,
+       110,
+       676.0
+      ]
+     },
+     {
+      "text": "صواميل",
+      "box": [
+       512.62,
+       647.5,
+       545,
+       658.0
+      ]
+     },
+     {
+      "text": "سداسية",
+      "box": [
+       476.27,
+       647.5,
+       509.44,
+       658.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       458.11,
+       647.5,
+       473.1,
+       658.0
+      ]
+     },
+     {
+      "text": "(علبة",
+      "box": [
+       433.37,
+       647.5,
+       454.93,
+       658.0
+      ]
+     },
+     {
+      "text": "100)",
+      "box": [
+       407.2,
+       647.5,
+       430.19,
+       658.0
+      ]
+     },
+     {
+      "text": "٤",
+      "box": [
+       254.63,
+       647.5,
+       260,
+       658.0
+      ]
+     },
+     {
+      "text": "٤٢٫٥٠",
+      "box": [
+       165.27,
+       647.5,
+       190,
+       658.0
+      ]
+     },
+     {
+      "text": "١٧٠٫٠٠",
+      "box": [
+       79.9,
+       647.5,
+       110,
+       658.0
+      ]
+     },
+     {
+      "text": "مفصلة",
+      "box": [
+       517.24,
+       629.5,
+       545,
+       640.0
+      ]
+     },
+     {
+      "text": "90",
+      "box": [
+       501.34,
+       629.5,
+       514.06,
+       640.0
+      ]
+     },
+     {
+      "text": "درجة",
+      "box": [
+       477.33,
+       629.5,
+       498.16,
+       640.0
+      ]
+     },
+     {
+      "text": "١٢",
+      "box": [
+       249.26,
+       629.5,
+       260,
+       640.0
+      ]
+     },
+     {
+      "text": "١٨٫٧٥",
+      "box": [
+       165.27,
+       629.5,
+       190,
+       640.0
+      ]
+     },
+     {
+      "text": "٢٢٥٫٠٠",
+      "box": [
+       79.9,
+       629.5,
+       110,
+       640.0
+      ]
+     },
+     {
+      "text": "المجموع",
+      "box": [
+       225.02,
+       591.5,
+       260,
+       602.0
+      ]
+     },
+     {
+      "text": "٧٣٥٫٠٠",
+      "box": [
+       79.9,
+       591.5,
+       110,
+       602.0
+      ]
+     },
+     {
+      "text": "ضريبة",
+      "box": [
+       234.83,
+       575.5,
+       260,
+       586.0
+      ]
+     },
+     {
+      "text": "القيمة",
+      "box": [
+       206.61,
+       575.5,
+       231.65,
+       586.0
+      ]
+     },
+     {
+      "text": "المضافة",
+      "box": [
+       169.96,
+       575.5,
+       203.43,
+       586.0
+      ]
+     },
+     {
+      "text": "٥٪",
+      "box": [
+       156.04,
+       575.5,
+       166.78,
+       586.0
+      ]
+     },
+     {
+      "text": "٣٦٫٧٥",
+      "box": [
+       85.27,
+       575.5,
+       110,
+       586.0
+      ]
+     },
+     {
+      "text": "الإجمالي",
+      "box": [
+       217.59,
+       559.5,
+       260,
+       570.0
+      ]
+     },
+     {
+      "text": "٧٧١٫٧٥",
+      "box": [
+       75.75,
+       559.5,
+       110,
+       570.0
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "file": "invoice_fa_broken_textlayer.pdf",
+   "features": [
+    "born_digital",
+    "persian",
+    "invoice",
+    "rtl",
+    "persian_digits",
+    "jalali_date",
+    "presentation_forms_in_text_layer",
+    "broken_text_layer_visual_order",
+    "no_tounicode_map"
+   ],
+   "sha256": "fcfd2775e884b13c87261e228a4d6866809e0e9933bed5508f078172497159b2",
+   "pages": 1,
+   "text_layer": "visual_order",
+   "expected_gate": {
+    "trust": false
+   },
+   "expected": {
+    "invoice_no": "۱۴۰۴-۰۸۷",
+    "date_text": "۱۴۰۴/۰۲/۱۵",
+    "date_iso": "2025-05-05",
+    "calendar": "jalali",
+    "currency": "IRR",
+    "lines": [
+     {
+      "description": "پیچ فولادی M8 (جعبه ۱۰۰ عددی)",
+      "qty": 4,
+      "unit_price": 51000000.0,
+      "amount": 204000000.0
+     },
+     {
+      "description": "مهره شش‌گوش M8 (جعبه ۱۰۰ عددی)",
+      "qty": 4,
+      "unit_price": 25500000.0,
+      "amount": 102000000.0
+     },
+     {
+      "description": "لولای ۹۰ درجه",
+      "qty": 12,
+      "unit_price": 11250000.0,
+      "amount": 135000000.0
+     }
+    ],
+    "subtotal": 441000000.0,
+    "vat_rate": 0.1,
+    "vat": 44100000.0,
+    "total": 485100000.0,
+    "arithmetic_holds": true,
+    "text_layer_note": "each line drawn as one bidi-reordered (visual order) string with the ToUnicode maps removed, as legacy Persian generators do: the page renders correctly but extraction returns Latin-1 mojibake (and reversed runs in extractors without bidi); the gate must not trust it"
+   },
+   "words": [
+    [
+     {
+      "text": "صورتحساب",
+      "box": [
+       454.39,
+       786.0,
+       545,
+       802.8
+      ]
+     },
+     {
+      "text": "فروش",
+      "box": [
+       396.37,
+       786.0,
+       448.82,
+       802.8
+      ]
+     },
+     {
+      "text": "فروشنده:",
+      "box": [
+       504.62,
+       763.5,
+       545,
+       774.0
+      ]
+     },
+     {
+      "text": "شرکت",
+      "box": [
+       472.96,
+       763.5,
+       501.44,
+       774.0
+      ]
+     },
+     {
+      "text": "آسمان",
+      "box": [
+       442.46,
+       763.5,
+       469.79,
+       774.0
+      ]
+     },
+     {
+      "text": "آبی",
+      "box": [
+       425.38,
+       763.5,
+       439.28,
+       774.0
+      ]
+     },
+     {
+      "text": "(ساختگی)",
+      "box": [
+       379.92,
+       763.5,
+       422.2,
+       774.0
+      ]
+     },
+     {
+      "text": "خریدار:",
+      "box": [
+       514.29,
+       749.5,
+       545,
+       760.0
+      ]
+     },
+     {
+      "text": "شرکت",
+      "box": [
+       482.64,
+       749.5,
+       511.11,
+       760.0
+      ]
+     },
+     {
+      "text": "کاروان",
+      "box": [
+       451.87,
+       749.5,
+       479.46,
+       760.0
+      ]
+     },
+     {
+      "text": "نمونه",
+      "box": [
+       426.82,
+       749.5,
+       448.69,
+       760.0
+      ]
+     },
+     {
+      "text": "(ساختگی)",
+      "box": [
+       381.35,
+       749.5,
+       423.64,
+       760.0
+      ]
+     },
+     {
+      "text": "شماره:",
+      "box": [
+       219.36,
+       763.5,
+       250,
+       774.0
+      ]
+     },
+     {
+      "text": "۱۴۰۴-۰۸۷",
+      "box": [
+       174.97,
+       763.5,
+       216.18,
+       774.0
+      ]
+     },
+     {
+      "text": "تاریخ:",
+      "box": [
+       226.73,
+       749.5,
+       250,
+       760.0
+      ]
+     },
+     {
+      "text": "۱۴۰۴/۰۲/۱۵",
+      "box": [
+       173.85,
+       749.5,
+       223.55,
+       760.0
+      ]
+     },
+     {
+      "text": "ارز:",
+      "box": [
+       234.19,
+       735.5,
+       250,
+       746.0
+      ]
+     },
+     {
+      "text": "ریال",
+      "box": [
+       213.09,
+       735.5,
+       231.02,
+       746.0
+      ]
+     },
+     {
+      "text": "شرح",
+      "box": [
+       521.74,
+       687.5,
+       545,
+       698.0
+      ]
+     },
+     {
+      "text": "کالا",
+      "box": [
+       501.24,
+       687.5,
+       518.26,
+       698.0
+      ]
+     },
+     {
+      "text": "تعداد",
+      "box": [
+       236.26,
+       687.5,
+       260,
+       698.0
+      ]
+     },
+     {
+      "text": "قیمت",
+      "box": [
+       162.08,
+       687.5,
+       190,
+       698.0
+      ]
+     },
+     {
+      "text": "واحد",
+      "box": [
+       135.97,
+       687.5,
+       158.6,
+       698.0
+      ]
+     },
+     {
+      "text": "مبلغ",
+      "box": [
+       88.81,
+       687.5,
+       110,
+       698.0
+      ]
+     },
+     {
+      "text": "پیچ",
+      "box": [
+       532.74,
+       665.5,
+       545,
+       676.0
+      ]
+     },
+     {
+      "text": "فولادی",
+      "box": [
+       501.64,
+       665.5,
+       529.57,
+       676.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       483.47,
+       665.5,
+       498.46,
+       676.0
+      ]
+     },
+     {
+      "text": "(جعبه",
+      "box": [
+       457.0,
+       665.5,
+       480.29,
+       676.0
+      ]
+     },
+     {
+      "text": "۱۰۰",
+      "box": [
+       437.71,
+       665.5,
+       453.82,
+       676.0
+      ]
+     },
+     {
+      "text": "عددی)",
+      "box": [
+       407.13,
+       665.5,
+       434.53,
+       676.0
+      ]
+     },
+     {
+      "text": "۴",
+      "box": [
+       254.63,
+       665.5,
+       260,
+       676.0
+      ]
+     },
+     {
+      "text": "۵۱٬۰۰۰٬۰۰۰",
+      "box": [
+       140.67,
+       665.5,
+       190,
+       676.0
+      ]
+     },
+     {
+      "text": "۲۰۴٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       665.5,
+       110,
+       676.0
+      ]
+     },
+     {
+      "text": "مهره",
+      "box": [
+       524.28,
+       647.5,
+       545,
+       658.0
+      ]
+     },
+     {
+      "text": "شش‌گوش",
+      "box": [
+       477.84,
+       647.5,
+       521.1,
+       658.0
+      ]
+     },
+     {
+      "text": "M8",
+      "box": [
+       459.67,
+       647.5,
+       474.66,
+       658.0
+      ]
+     },
+     {
+      "text": "(جعبه",
+      "box": [
+       433.2,
+       647.5,
+       456.49,
+       658.0
+      ]
+     },
+     {
+      "text": "۱۰۰",
+      "box": [
+       413.91,
+       647.5,
+       430.02,
+       658.0
+      ]
+     },
+     {
+      "text": "عددی)",
+      "box": [
+       383.33,
+       647.5,
+       410.73,
+       658.0
+      ]
+     },
+     {
+      "text": "۴",
+      "box": [
+       254.63,
+       647.5,
+       260,
+       658.0
+      ]
+     },
+     {
+      "text": "۲۵٬۵۰۰٬۰۰۰",
+      "box": [
+       140.67,
+       647.5,
+       190,
+       658.0
+      ]
+     },
+     {
+      "text": "۱۰۲٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       647.5,
+       110,
+       658.0
+      ]
+     },
+     {
+      "text": "لولای",
+      "box": [
+       523.26,
+       629.5,
+       545,
+       640.0
+      ]
+     },
+     {
+      "text": "۹۰",
+      "box": [
+       509.34,
+       629.5,
+       520.08,
+       640.0
+      ]
+     },
+     {
+      "text": "درجه",
+      "box": [
+       485.33,
+       629.5,
+       506.16,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۲",
+      "box": [
+       249.26,
+       629.5,
+       260,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۱٬۲۵۰٬۰۰۰",
+      "box": [
+       140.67,
+       629.5,
+       190,
+       640.0
+      ]
+     },
+     {
+      "text": "۱۳۵٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       629.5,
+       110,
+       640.0
+      ]
+     },
+     {
+      "text": "جمع",
+      "box": [
+       242.71,
+       591.5,
+       260,
+       602.0
+      ]
+     },
+     {
+      "text": "۴۴۱٬۰۰۰٬۰۰۰",
+      "box": [
+       55.3,
+       591.5,
+       110,
+       602.0
+      ]
+     },
+     {
+      "text": "مالیات",
+      "box": [
+       233.07,
+       575.5,
+       260,
+       586.0
+      ]
+     },
+     {
+      "text": "بر",
+      "box": [
+       221.59,
+       575.5,
+       229.89,
+       586.0
+      ]
+     },
+     {
+      "text": "ارزش",
+      "box": [
+       193.77,
+       575.5,
+       218.41,
+       586.0
+      ]
+     },
+     {
+      "text": "افزوده",
+      "box": [
+       162.99,
+       575.5,
+       190.59,
+       586.0
+      ]
+     },
+     {
+      "text": "۱۰٪",
+      "box": [
+       143.7,
+       575.5,
+       159.81,
+       586.0
+      ]
+     },
+     {
+      "text": "۴۴٬۱۰۰٬۰۰۰",
+      "box": [
+       60.67,
+       575.5,
+       110,
+       586.0
+      ]
+     },
+     {
+      "text": "مبلغ",
+      "box": [
+       238.81,
+       559.5,
+       260,
+       570.0
+      ]
+     },
+     {
+      "text": "کل",
+      "box": [
+       220.59,
+       559.5,
+       235.33,
+       570.0
+      ]
+     },
+     {
+      "text": "۴۸۵٬۱۰۰٬۰۰۰",
+      "box": [
+       47.47,
+       559.5,
+       110,
+       570.0
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "file": "invoice_scan.pdf",
+   "features": [
+    "image_only",
+    "scan",
+    "persian",
+    "noise",
+    "skew_0.8deg"
+   ],
+   "sha256": "0db9260d5366ee903c4dc412d0e63b0df153b1354bd2cb0bec36808639457454",
+   "pages": 1,
+   "text_layer": "none",
+   "expected_gate": {
+    "trust": false
+   },
+   "expected": {
+    "invoice_no": "۱۴۰۴-۱۱۲",
+    "date_text": "۱۴۰۴/۰۳/۱۲",
+    "date_iso": "2025-06-02",
+    "lines": [
+     {
+      "description": "آچار تخت",
+      "qty": 3,
+      "unit_price": 1250000,
+      "amount": 3750000
+     },
+     {
+      "description": "پیچ‌گوشتی",
+      "qty": 5,
+      "unit_price": 480000,
+      "amount": 2400000
+     },
+     {
+      "description": "انبردست",
+      "qty": 2,
+      "unit_price": 960000,
+      "amount": 1920000
+     }
+    ],
+    "total": 8070000,
+    "currency": "IRR",
+    "image_dpi": 150
+   },
+   "words": []
+  },
+  {
+   "file": "bank_statement.pdf",
+   "features": [
+    "born_digital",
+    "bank_statement",
+    "running_balance",
+    "iban",
+    "bilingual_heading"
+   ],
+   "sha256": "302e8796217d5b31a7f6b26ae54c291537499e372f4edf77e08dd92567fb279d",
+   "pages": 1,
+   "text_layer": "clean",
+   "expected_gate": {
+    "trust": true
+   },
+   "expected": {
+    "iban": "AE070331234567890123456",
+    "currency": "AED",
+    "opening_balance": 25000.0,
+    "closing_balance": 21186.25,
+    "transactions": [
+     {
+      "date": "2025-04-02",
+      "description": "Transfer to Blue Heron (fictional)",
+      "debit": 4000.0,
+      "credit": 0,
+      "balance": 21000.0
+     },
+     {
+      "date": "2025-04-05",
+      "description": "Customer receipt REF 7781",
+      "debit": 0,
+      "credit": 12500.0,
+      "balance": 33500.0
+     },
+     {
+      "date": "2025-04-09",
+      "description": "Bank charges",
+      "debit": 26.25,
+      "credit": 0,
+      "balance": 33473.75
+     },
+     {
+      "date": "2025-04-15",
+      "description": "Payment INV-2025-0042",
+      "debit": 588.0,
+      "credit": 0,
+      "balance": 32885.75
+     },
+     {
+      "date": "2025-04-21",
+      "description": "Customer receipt REF 7795",
+      "debit": 0,
+      "credit": 3300.5,
+      "balance": 36186.25
+     },
+     {
+      "date": "2025-04-28",
+      "description": "Salary batch (fictional)",
+      "debit": 15000.0,
+      "credit": 0,
+      "balance": 21186.25
+     }
+    ],
+    "rule": "balance[i] = balance[i-1] - debit[i] + credit[i]; holds on every row"
+   },
+   "words": [
+    [
+     {
+      "text": "STATEMENT",
+      "box": [
+       50,
+       786.5,
+       144.34,
+       801.2
+      ]
+     },
+     {
+      "text": "OF",
+      "box": [
+       149.22,
+       786.5,
+       170.68,
+       801.2
+      ]
+     },
+     {
+      "text": "ACCOUNT",
+      "box": [
+       175.56,
+       786.5,
+       251.48,
+       801.2
+      ]
+     },
+     {
+      "text": "Bank:",
+      "box": [
+       50,
+       767.5,
+       78.49,
+       778.0
+      ]
+     },
+     {
+      "text": "Fictional",
+      "box": [
+       81.67,
+       767.5,
+       123.75,
+       778.0
+      ]
+     },
+     {
+      "text": "Gulf",
+      "box": [
+       126.93,
+       767.5,
+       147.32,
+       778.0
+      ]
+     },
+     {
+      "text": "Bank",
+      "box": [
+       150.5,
+       767.5,
+       175.62,
+       778.0
+      ]
+     },
+     {
+      "text": "PJSC",
+      "box": [
+       178.79,
+       767.5,
+       201.1,
+       778.0
+      ]
+     },
+     {
+      "text": "(not",
+      "box": [
+       204.28,
+       767.5,
+       224.56,
+       778.0
+      ]
+     },
+     {
+      "text": "a",
+      "box": [
+       227.74,
+       767.5,
+       233.87,
+       778.0
+      ]
+     },
+     {
+      "text": "real",
+      "box": [
+       237.05,
+       767.5,
+       256.22,
+       778.0
+      ]
+     },
+     {
+      "text": "bank)",
+      "box": [
+       259.39,
+       767.5,
+       287.9,
+       778.0
+      ]
+     },
+     {
+      "text": "Account",
+      "box": [
+       50,
+       753.5,
+       90.55,
+       764.0
+      ]
+     },
+     {
+      "text": "holder:",
+      "box": [
+       93.73,
+       753.5,
+       128.95,
+       764.0
+      ]
+     },
+     {
+      "text": "Saffron",
+      "box": [
+       132.12,
+       753.5,
+       168.21,
+       764.0
+      ]
+     },
+     {
+      "text": "Logistics",
+      "box": [
+       171.39,
+       753.5,
+       214.82,
+       764.0
+      ]
+     },
+     {
+      "text": "FZE",
+      "box": [
+       218.0,
+       753.5,
+       236.92,
+       764.0
+      ]
+     },
+     {
+      "text": "(fictional)",
+      "box": [
+       240.1,
+       753.5,
+       287.76,
+       764.0
+      ]
+     },
+     {
+      "text": "IBAN:",
+      "box": [
+       50,
+       739.5,
+       77.5,
+       750.0
+      ]
+     },
+     {
+      "text": "AE070331234567890123456",
+      "box": [
+       80.68,
+       739.5,
+       227.45,
+       750.0
+      ]
+     },
+     {
+      "text": "Currency:",
+      "box": [
+       233.8,
+       739.5,
+       282.62,
+       750.0
+      ]
+     },
+     {
+      "text": "AED",
+      "box": [
+       285.8,
+       739.5,
+       306.66,
+       750.0
+      ]
+     },
+     {
+      "text": "Period:",
+      "box": [
+       50,
+       725.5,
+       84.91,
+       736.0
+      ]
+     },
+     {
+      "text": "2025-04-01",
+      "box": [
+       88.09,
+       725.5,
+       146.2,
+       736.0
+      ]
+     },
+     {
+      "text": "to",
+      "box": [
+       149.38,
+       725.5,
+       159.42,
+       736.0
+      ]
+     },
+     {
+      "text": "2025-04-30",
+      "box": [
+       162.6,
+       725.5,
+       220.71,
+       736.0
+      ]
+     },
+     {
+      "text": "صورت",
+      "box": [
+       517.1,
+       767.5,
+       545,
+       778.0
+      ]
+     },
+     {
+      "text": "حساب",
+      "box": [
+       486.36,
+       767.5,
+       513.92,
+       778.0
+      ]
+     },
+     {
+      "text": "بانکی",
+      "box": [
+       460.71,
+       767.5,
+       483.18,
+       778.0
+      ]
+     },
+     {
+      "text": "(ساختگی)",
+      "box": [
+       415.24,
+       767.5,
+       457.53,
+       778.0
+      ]
+     },
+     {
+      "text": "Date",
+      "box": [
+       50,
+       687.5,
+       76.61,
+       698.0
+      ]
+     },
+     {
+      "text": "Description",
+      "box": [
+       120,
+       687.5,
+       184.68,
+       698.0
+      ]
+     },
+     {
+      "text": "Debit",
+      "box": [
+       330,
+       687.5,
+       360.45,
+       698.0
+      ]
+     },
+     {
+      "text": "Credit",
+      "box": [
+       410,
+       687.5,
+       444.42,
+       698.0
+      ]
+     },
+     {
+      "text": "Balance",
+      "box": [
+       490,
+       687.5,
+       534.38,
+       698.0
+      ]
+     },
+     {
+      "text": "Opening",
+      "box": [
+       120,
+       665.5,
+       162.17,
+       676.0
+      ]
+     },
+     {
+      "text": "balance",
+      "box": [
+       165.35,
+       665.5,
+       204.72,
+       676.0
+      ]
+     },
+     {
+      "text": "25,000.00",
+      "box": [
+       494.11,
+       665.5,
+       545.0,
+       676.0
+      ]
+     },
+     {
+      "text": "2025-04-02",
+      "box": [
+       50,
+       647.5,
+       108.12,
+       658.0
+      ]
+     },
+     {
+      "text": "Transfer",
+      "box": [
+       120,
+       647.5,
+       161.68,
+       658.0
+      ]
+     },
+     {
+      "text": "to",
+      "box": [
+       164.86,
+       647.5,
+       174.9,
+       658.0
+      ]
+     },
+     {
+      "text": "Blue",
+      "box": [
+       178.08,
+       647.5,
+       200.21,
+       658.0
+      ]
+     },
+     {
+      "text": "Heron",
+      "box": [
+       203.38,
+       647.5,
+       233.62,
+       658.0
+      ]
+     },
+     {
+      "text": "(fictional)",
+      "box": [
+       236.8,
+       647.5,
+       284.46,
+       658.0
+      ]
+     },
+     {
+      "text": "4,000.00",
+      "box": [
+       335.47,
+       647.5,
+       380.0,
+       658.0
+      ]
+     },
+     {
+      "text": "21,000.00",
+      "box": [
+       494.11,
+       647.5,
+       545.0,
+       658.0
+      ]
+     },
+     {
+      "text": "2025-04-05",
+      "box": [
+       50,
+       629.5,
+       108.12,
+       640.0
+      ]
+     },
+     {
+      "text": "Customer",
+      "box": [
+       120,
+       629.5,
+       168.57,
+       640.0
+      ]
+     },
+     {
+      "text": "receipt",
+      "box": [
+       171.75,
+       629.5,
+       206.71,
+       640.0
+      ]
+     },
+     {
+      "text": "REF",
+      "box": [
+       209.89,
+       629.5,
+       228.91,
+       640.0
+      ]
+     },
+     {
+      "text": "7781",
+      "box": [
+       232.09,
+       629.5,
+       257.54,
+       640.0
+      ]
+     },
+     {
+      "text": "12,500.00",
+      "box": [
+       409.11,
+       629.5,
+       460.0,
+       640.0
+      ]
+     },
+     {
+      "text": "33,500.00",
+      "box": [
+       494.11,
+       629.5,
+       545.0,
+       640.0
+      ]
+     },
+     {
+      "text": "2025-04-09",
+      "box": [
+       50,
+       611.5,
+       108.12,
+       622.0
+      ]
+     },
+     {
+      "text": "Bank",
+      "box": [
+       120,
+       611.5,
+       145.12,
+       622.0
+      ]
+     },
+     {
+      "text": "charges",
+      "box": [
+       148.3,
+       611.5,
+       188.08,
+       622.0
+      ]
+     },
+     {
+      "text": "26.25",
+      "box": [
+       351.37,
+       611.5,
+       380.0,
+       622.0
+      ]
+     },
+     {
+      "text": "33,473.75",
+      "box": [
+       494.11,
+       611.5,
+       545.0,
+       622.0
+      ]
+     },
+     {
+      "text": "2025-04-15",
+      "box": [
+       50,
+       593.5,
+       108.12,
+       604.0
+      ]
+     },
+     {
+      "text": "Payment",
+      "box": [
+       120,
+       593.5,
+       164.23,
+       604.0
+      ]
+     },
+     {
+      "text": "INV-2025-0042",
+      "box": [
+       167.41,
+       593.5,
+       242.79,
+       604.0
+      ]
+     },
+     {
+      "text": "588.00",
+      "box": [
+       345.01,
+       593.5,
+       380.0,
+       604.0
+      ]
+     },
+     {
+      "text": "32,885.75",
+      "box": [
+       494.11,
+       593.5,
+       545.0,
+       604.0
+      ]
+     },
+     {
+      "text": "2025-04-21",
+      "box": [
+       50,
+       575.5,
+       108.12,
+       586.0
+      ]
+     },
+     {
+      "text": "Customer",
+      "box": [
+       120,
+       575.5,
+       168.57,
+       586.0
+      ]
+     },
+     {
+      "text": "receipt",
+      "box": [
+       171.75,
+       575.5,
+       206.71,
+       586.0
+      ]
+     },
+     {
+      "text": "REF",
+      "box": [
+       209.89,
+       575.5,
+       228.91,
+       586.0
+      ]
+     },
+     {
+      "text": "7795",
+      "box": [
+       232.09,
+       575.5,
+       257.54,
+       586.0
+      ]
+     },
+     {
+      "text": "3,300.50",
+      "box": [
+       415.47,
+       575.5,
+       460.0,
+       586.0
+      ]
+     },
+     {
+      "text": "36,186.25",
+      "box": [
+       494.11,
+       575.5,
+       545.0,
+       586.0
+      ]
+     },
+     {
+      "text": "2025-04-28",
+      "box": [
+       50,
+       557.5,
+       108.12,
+       568.0
+      ]
+     },
+     {
+      "text": "Salary",
+      "box": [
+       120,
+       557.5,
+       151.41,
+       568.0
+      ]
+     },
+     {
+      "text": "batch",
+      "box": [
+       154.59,
+       557.5,
+       182.82,
+       568.0
+      ]
+     },
+     {
+      "text": "(fictional)",
+      "box": [
+       186.0,
+       557.5,
+       233.66,
+       568.0
+      ]
+     },
+     {
+      "text": "15,000.00",
+      "box": [
+       329.11,
+       557.5,
+       380.0,
+       568.0
+      ]
+     },
+     {
+      "text": "21,186.25",
+      "box": [
+       494.11,
+       557.5,
+       545.0,
+       568.0
+      ]
+     },
+     {
+      "text": "Closing",
+      "box": [
+       120,
+       533.5,
+       161.29,
+       544.0
+      ]
+     },
+     {
+      "text": "balance",
+      "box": [
+       164.78,
+       533.5,
+       208.69,
+       544.0
+      ]
+     },
+     {
+      "text": "21,186.25",
+      "box": [
+       488.7,
+       533.5,
+       545.0,
+       544.0
+      ]
+     }
+    ]
+   ]
+  }
+ ]
+}
