@@ -183,9 +183,24 @@ export async function getConnection(ctx: Ctx, id: string): Promise<ConnectionVie
   return view(await row(ctx, id));
 }
 
-async function checkUrl(raw: string): Promise<URL> {
+/**
+ * A connection's URL: public only, unless the server config sets FORGE_ALLOW_PRIVATE_MCP=1 (an on-prem tool
+ * server on your own network). Link-local and cloud-metadata addresses are refused either way.
+ */
+async function mcpUrl(ctx: Ctx, raw: string): Promise<URL> {
+  if (allowPrivate) return checkPublicUrl(raw, { allowPrivate });
+  if (ctx.env.ALLOW_PRIVATE_MCP === "1") return checkPublicUrl(raw, { allowLan: true });
   try {
-    return await checkPublicUrl(raw, { allowPrivate });
+    return await checkPublicUrl(raw);
+  } catch (e) {
+    const m = (e as Error).message;
+    throw new Error(/private or local|local address/.test(m) ? `${m} To connect a server on your own network, set FORGE_ALLOW_PRIVATE_MCP=1 in the server config.` : m);
+  }
+}
+
+async function checkUrl(ctx: Ctx, raw: string): Promise<URL> {
+  try {
+    return await mcpUrl(ctx, raw);
   } catch (e) {
     bad(`url: ${(e as Error).message}`);
   }
@@ -210,7 +225,7 @@ export async function addConnection(ctx: Ctx, input: NewConnection, origin = "us
   const name = String(input.name ?? "").trim().toLowerCase();
   if (!NAME.test(name) || name === "forge") bad("name: a-z, 0-9 and _, starting with a letter (it prefixes the tool names); not 'forge'");
   if (input.command?.trim()) return addStdio(ctx, name, input, origin);
-  const url = await checkUrl(String(input.url ?? ""));
+  const url = await checkUrl(ctx, String(input.url ?? ""));
   const kind: AuthKind = input.auth ?? (input.token ? "bearer" : "none");
   if (!["none", "bearer", "oauth"].includes(kind)) bad("auth: none, bearer or oauth");
   if (kind === "bearer" && !input.token?.trim()) bad("a key is needed for auth: bearer");
@@ -377,7 +392,7 @@ export async function finishOAuth(ctx: Ctx, state: string, code: string): Promis
   if (!s || Date.now() - Date.parse(s.created_at) > 30 * 60_000) bad("this sign-in link expired; start again from Settings");
   await ctx.db.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
   const r = await row(ctx, s.connection_id);
-  await checkUrl(r.url);
+  await checkUrl(ctx, r.url);
   const provider = oauthOf(ctx, r);
   await auth(provider, { serverUrl: r.url, authorizationCode: code });
   await audit(ctx.db, { actor: "app", action: "connection.signed_in", target: r.name });
@@ -545,7 +560,7 @@ async function open(ctx: Ctx, r: Row, chatId?: string): Promise<Client> {
     sweeper.unref?.();
     return started;
   }
-  const url = await checkUrl(r.url);
+  const url = await checkUrl(ctx, r.url);
   const provider = r.auth === "oauth" ? oauthOf(ctx, r) : undefined;
   const requestInit = { headers: await headersOf(ctx, r) };
   const client = new Client({ name: "forge", version: "1.0.0" });
@@ -729,7 +744,7 @@ export async function proxyMcp(ctx: Ctx, req: Request, id: string): Promise<Resp
   if (!r || !r.enabled || r.kind === "stdio" || (r.chat_id && r.chat_id !== grant.chatId)) return Response.json({ error: "connection not available to this run" }, { status: 403 });
   let url: URL;
   try {
-    url = await checkPublicUrl(r.url, { allowPrivate });
+    url = await mcpUrl(ctx, r.url);
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }

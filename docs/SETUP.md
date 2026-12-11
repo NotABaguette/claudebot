@@ -273,6 +273,8 @@ What you control:
 
 Only public `https` URLs can be added; private and cloud-metadata addresses are refused.
 
+**A server on your own network.** To connect an MCP server at a private address (an on-prem tool server at `http://10.0.0.5:8080/mcp`, say), set `FORGE_ALLOW_PRIVATE_MCP=1` in `forge.env` and restart. Private, loopback and LAN addresses are then allowed, over `http` or `https`, both when adding the connection and when runs reach it through `/mcp/<id>`. Link-local and cloud-metadata addresses (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`, `100.100.100.200`, `metadata.google.internal`) stay refused, whatever a host name resolves to. Without the flag, a private address is refused with a message that names it.
+
 **Servers that run on a team's machine.** Many MCP servers are a command, not a URL (`npx -y @modelcontextprotocol/server-memory`). Choose **On a team's machine** when adding a connection, enter the command and pick the team. The server starts inside that team's container, the same sandbox its bots work in, and talks over stdin/stdout. It gets no keys or tokens: a service that needs a key should be connected by its URL, where the key stays on your server. A skill's own tool server is added here automatically when the skill goes live, and its tools run without asking because you approved the skill.
 
 ## Running on a Mac

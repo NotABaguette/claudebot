@@ -126,6 +126,47 @@ describe("connections", () => {
     expect(bad.status).toBe(400); // can't resolve
   });
 
+  it("FORGE_ALLOW_PRIVATE_MCP lets a server on your own network in, but never link-local or cloud metadata", async () => {
+    setMcpTestOptions(null);
+    // without the flag: refused, and the message says how to allow it
+    const refused = await call("POST", "/connections", { name: "desk", url: "http://10.1.2.3/mcp" });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("FORGE_ALLOW_PRIVATE_MCP");
+    expect((await call("POST", "/connections", { name: "notes", url: mcpUrl, token: "good-key" })).status).toBe(400);
+
+    // with the flag: a private (here loopback) server is added and runs reach it through the proxy
+    h.ctx.env.ALLOW_PRIVATE_MCP = "1";
+    const added = await call("POST", "/connections", { name: "notes", url: mcpUrl, token: "good-key" });
+    expect(added.status).toBe(201);
+    expect(added.body.connection.status).toBe("connected");
+    const id = added.body.connection.id;
+    const token = h.ctx.runTokens.issue("run_x", "chat_1");
+    const viaProxy = await proxyMcp(
+      h.ctx,
+      new Request(`http://internal/mcp/${id}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }),
+      }),
+      id,
+    );
+    expect(viaProxy.status).toBe(200);
+
+    // link-local and cloud metadata stay refused even with the flag
+    for (const url of ["http://169.254.169.254/latest/meta-data/", "http://169.254.10.1/mcp", "http://[fd00:ec2::254]/", "http://[fd00:ec2:0:0:0:0:0:254]/", "http://[fe80::1]/mcp", "http://[::ffff:169.254.169.254]/", "http://100.100.100.200/", "http://metadata.google.internal/"]) {
+      const r = await call("POST", "/connections", { name: "meta", url });
+      expect(r.status, url).toBe(400);
+    }
+
+    // a stored connection whose address is link-local is refused at the proxy too
+    await h.ctx.db.prepare("UPDATE connections SET url = ? WHERE id = ?").bind("http://169.254.169.254/mcp", id).run();
+    const blocked = await proxyMcp(h.ctx, new Request(`http://internal/mcp/${id}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" }), id);
+    expect(blocked.status).toBe(502);
+
+    // public https behaviour unchanged: an unresolvable host is still refused
+    expect((await call("POST", "/connections", { name: "far", url: "https://example.invalid/mcp" })).status).toBe(400);
+  });
+
   it("keeps new or changed upstream tools off until the user approves them", async () => {
     const { body } = await addFake();
     extraTool = true;

@@ -18,6 +18,8 @@ export interface Env {
   MODEL_DEEP?: string;
   /** "1" lets the app point the provider at a private/LAN address (a local Ollama or vLLM). */
   ALLOW_PRIVATE_PROVIDER?: string;
+  /** "1" lets a connected MCP server live at a private/LAN address (an on-prem tool server). Link-local and cloud metadata stay refused. */
+  ALLOW_PRIVATE_MCP?: string;
   /** Your Claude subscription (from `claude setup-token`) for Claude Code on the team machines. Optional. */
   CLAUDE_CODE_OAUTH_TOKEN?: string;
   /** The config file the server was started with; settings saved from the app go here. */
@@ -94,6 +96,7 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     MODEL_BUILD: e.MODEL_BUILD,
     MODEL_DEEP: e.MODEL_DEEP,
     ALLOW_PRIVATE_PROVIDER: e.FORGE_ALLOW_PRIVATE_PROVIDER,
+    ALLOW_PRIVATE_MCP: e.FORGE_ALLOW_PRIVATE_MCP,
     CLAUDE_CODE_OAUTH_TOKEN: e.CLAUDE_CODE_OAUTH_TOKEN || undefined,
     APP_TOKEN: e.APP_TOKEN ?? "",
     DATA_DIR: e.FORGE_DATA_DIR ?? "/srv/forge",
