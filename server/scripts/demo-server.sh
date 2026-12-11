@@ -4,8 +4,10 @@
 #   scripts/demo-server.sh            # runs until Ctrl-C
 #   scripts/demo-server.sh --detach   # leaves it running and prints how to reach and stop it
 #
-# Everything is throwaway: a new temp data dir, a fixed demo app token, 127.0.0.1 on a free port, no model key,
-# no Docker (commands run in the team folder), no Telegram, no config file from /etc. Nothing real is read or sent.
+# Everything is throwaway: a new temp data dir, a fixed demo app token, 127.0.0.1 on a free port, no Docker
+# (commands run in the team folder), no Telegram, no config file from /etc. Nothing real is read or sent.
+# Bots answer through a fake model on 127.0.0.1 (scripts/demo-agent.mjs: streamed Markdown replies, sometimes a
+# bash step), with no network and no key; it stops with the server. FORGE_DEMO_MODEL=off keeps them silent.
 # Prints (and writes to $FORGE_DEMO_DIR/demo.env): FORGE_DEMO_URL, FORGE_DEMO_TOKEN, FORGE_DEMO_PID, FORGE_DEMO_DIR.
 set -euo pipefail
 
@@ -15,7 +17,13 @@ detach=0
 
 TOKEN="${FORGE_DEMO_TOKEN:-demo-token-0123456789abcdef}"
 DATA="$(mktemp -d "${TMPDIR:-/tmp}/forge-demo.XXXXXX")"
-PORT="${FORGE_DEMO_PORT:-$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')}"
+freeport() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+PORT="${FORGE_DEMO_PORT:-$(freeport)}"
+MODEL_ENV=()
+if [[ "${FORGE_DEMO_MODEL:-on}" != "off" ]]; then
+  APORT="$(freeport)"
+  MODEL_ENV=(MODEL_BASE_URL="http://127.0.0.1:${APORT}" MODEL_API_KEY="demo-model-key")
+fi
 URL="http://127.0.0.1:${PORT}"
 
 [[ -d node_modules ]] || npm ci --no-audit --no-fund >/dev/null
@@ -30,8 +38,13 @@ env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" TZ="${TZ:-Europe/Londo
   FORGE_PORT="$PORT" \
   FORGE_INTERNAL_PORT=0 \
   FORGE_AGENT_BIN=/usr/bin/false \
+  ${MODEL_ENV[@]+"${MODEL_ENV[@]}"} \
   node --experimental-strip-types --no-warnings src/main.ts >"$DATA/server.log" 2>&1 &
 PID=$!
+# the fake model exits by itself when the server does
+if [[ ${#MODEL_ENV[@]} -gt 0 ]]; then
+  env -i PATH="$PATH" node scripts/demo-agent.mjs --port "$APORT" --parent "$PID" </dev/null >"$DATA/model.log" 2>&1 &
+fi
 
 stop() { kill "$PID" 2>/dev/null || true; }
 for _ in $(seq 1 100); do

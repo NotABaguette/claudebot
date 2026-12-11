@@ -193,6 +193,7 @@ private struct UserMessageView: View {
                 .contextMenu { menu }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(accessibilityText)
+                .accessibilityIdentifier("thread.message")
                 .accessibilityActions { a11yActions }
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .containerRelativeFrame(.horizontal, alignment: .trailing) { w, _ in w * 0.8 }
@@ -568,6 +569,7 @@ private struct BotReplyView: View {
                 .contextMenu { menu }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(name), \(spokenTime(e.at)): \(e.text)")
+                .accessibilityIdentifier("thread.message")
                 .accessibilityAddTraits(item.live ? .updatesFrequently : [])
                 .accessibilityActions { a11yActions }
                 .transition(.opacity)
