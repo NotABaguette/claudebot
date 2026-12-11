@@ -210,6 +210,7 @@ export async function tick(ctx: Ctx, now = new Date()): Promise<string[]> {
     try {
       if (r.run_at) {
         if (Date.parse(r.run_at) > now.getTime()) continue;
+        if (await ctx.meter.teamBlocked(r.chat_id)) continue; // the team is over its own daily budget: the one-off waits
         if ((await threadOf(ctx, r)).busy) continue; // wait for the run it continues to finish
         const claimed = await ctx.db.prepare("UPDATE routines SET last_fired = ? WHERE id = ? AND last_fired IS NULL").bind(nowIso(), r.id).run();
         if (!claimed.meta.changes) continue;
@@ -220,6 +221,7 @@ export async function tick(ctx: Ctx, now = new Date()): Promise<string[]> {
       }
       if (!cronMatches(parseCron(r.cron), now, r.timezone)) continue;
       const key = zonedParts(now, r.timezone).key;
+      if (await ctx.meter.teamBlocked(r.chat_id)) continue; // over the team's own daily budget: skipped this time
       if ((await threadOf(ctx, r)).busy) continue; // e.g. the last heartbeat is still working
       const claimed = await ctx.db.prepare("UPDATE routines SET last_fired = ? WHERE id = ? AND (last_fired IS NULL OR last_fired != ?)").bind(key, r.id, key).run();
       if (!claimed.meta.changes) continue;

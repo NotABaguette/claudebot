@@ -399,6 +399,9 @@ export async function startRun(
   if (!input.prompt?.trim()) bad("prompt required");
   needAgentAuth(ctx);
   const setup = await runSetup(ctx, input.chatId, input.botId);
+  // the team's own daily budget (meter.ts): refused with the reason; the global caps make work wait in the queue
+  const overBudget = await ctx.meter.teamBlocked(input.chatId);
+  if (overBudget) throw new HttpError(429, overBudget);
   const runId = newId("run");
   // a run is called by the first line of what it was asked: the rest of a brief (inputs, done when) is not a name
   const t = (title ?? input.prompt.trim().split("\n")[0]).slice(0, 120);

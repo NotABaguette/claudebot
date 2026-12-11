@@ -341,6 +341,22 @@ route("POST", "/goals/:id/review", async ({ ctx, params }) => {
   return json(await runRoutineNow(ctx, g.routine_id));
 });
 
+// ---- a team's own daily compute budget (meter.ts), on top of the global caps ----
+async function budgetView(ctx: Ctx, chatId: string) {
+  if (!(await ctx.db.prepare("SELECT 1 FROM chats WHERE id = ?").bind(chatId).first())) notFound("no such chat");
+  return { dailyUsd: await ctx.meter.teamLimit(chatId), dayUsd: Math.round((await ctx.meter.teamDay(chatId)) * 10000) / 10000, blocked: await ctx.meter.teamBlocked(chatId) };
+}
+route("GET", "/chats/:id/budget", async ({ ctx, params }) => json(await budgetView(ctx, params.id)));
+route("PUT", "/chats/:id/budget", async ({ req, ctx, params }) => {
+  const { dailyUsd } = await readJson<{ dailyUsd?: number | null }>(req);
+  if (dailyUsd !== null && (typeof dailyUsd !== "number" || !Number.isFinite(dailyUsd) || dailyUsd < 0)) bad("dailyUsd must be a number ≥ 0, or null for no limit");
+  await budgetView(ctx, params.id); // 404 for an unknown team
+  await ctx.meter.setTeamLimit(params.id, dailyUsd);
+  const view = await budgetView(ctx, params.id);
+  await audit(ctx.db, { actor: "app", action: "chat.budget", target: params.id, detail: { dailyUsd: view.dailyUsd } });
+  return json(view);
+});
+
 // ---- heartbeat: a chat's bots check in on a schedule, quietly when nothing needs doing ----
 route("GET", "/chats/:id/heartbeat", async ({ ctx, params }) => json(await getHeartbeat(ctx, params.id)));
 route("PUT", "/chats/:id/heartbeat", async ({ req, ctx, params }) => json(await setHeartbeat(ctx, params.id, await readJson<HeartbeatSettings>(req))));

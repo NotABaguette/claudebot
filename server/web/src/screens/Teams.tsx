@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { BellRing, Bot as BotIcon, Rocket, ChevronRight, Crown, Globe, Hammer, LayoutGrid, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users, Wand2 } from "lucide-react";
+import { BellRing, Bot as BotIcon, Rocket, ChevronRight, Crown, Globe, Hammer, LayoutGrid, MessagesSquare, Pencil, Plus, Send, TerminalSquare, Trash2, Users, Wallet, Wand2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, newId, put } from "../api.ts";
 import { botMap, qc, useBots, useChats, useUnread } from "../queries.ts";
 import type { Bot, Chat, MachinePolicy, Mode } from "../types.ts";
 import { Avatar, AvatarStack, nameStyle } from "../ui/Avatar.tsx";
-import { Act, Empty, Field, Loading, Page, Seg, ago, toast } from "../ui/kit.tsx";
+import { Act, Empty, Field, Loading, Page, Seg, ago, toast, usd } from "../ui/kit.tsx";
 
 export function ChatList() {
   const chats = useChats();
@@ -241,12 +241,63 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
           <span className="muted small">The bot that started a background task gets a turn when it finishes, to tell you the result and carry on. Each wake is one more reply from that bot. With this off, the result still lands in the chat and the bot sees it the next time you write.</span>
         </span>
       </label>
+      {chat && <TeamBudget chatId={chat.id} />}
       <div className="row end">
         <Act className="btn primary lg" onClick={save} disabled={!botIds.length}>
           {chat ? "Save" : "Start chat"}
         </Act>
       </div>
     </Page>
+  );
+}
+
+/** The team's own daily compute budget, on top of the caps in Settings → Safety. Saved on its own. */
+function TeamBudget({ chatId }: { chatId: string }) {
+  const q = useQuery({ queryKey: ["budget", chatId], queryFn: () => get<{ dailyUsd: number | null; dayUsd: number; blocked: string | null }>(`/chats/${enc(chatId)}/budget`) });
+  const [value, setValue] = useState<string | null>(null);
+  if (!q.data) return null;
+  const b = q.data;
+  const shown = value ?? (b.dailyUsd == null ? "" : String(b.dailyUsd));
+  const pct = b.dailyUsd ? `${Math.min(100, (b.dayUsd / b.dailyUsd) * 100)}%` : "0%";
+  const save = async () => {
+    const n = shown.trim() === "" ? null : Number(shown);
+    if (n !== null && (!Number.isFinite(n) || n < 0)) throw new Error("Enter an amount in dollars, or leave it empty for no limit");
+    await put(`/chats/${enc(chatId)}/budget`, { dailyUsd: n });
+    setValue(null);
+    await qc.invalidateQueries({ queryKey: ["budget", chatId] });
+    toast("Saved");
+  };
+  return (
+    <>
+      <div className="section-title">
+        <h2>
+          <Wallet /> Daily budget
+        </h2>
+      </div>
+      <div className="card stack">
+        {b.blocked && <div className="notice error" style={{ justifySelf: "start" }}>{b.blocked}</div>}
+        <div className="small">
+          Last 24 hours {usd(b.dayUsd)}
+          {b.dailyUsd != null ? ` of ${usd(b.dailyUsd)}` : ", no limit"}
+        </div>
+        {b.dailyUsd != null && (
+          <div className="meter hot">
+            <div style={{ width: pct }} />
+          </div>
+        )}
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <Field label="Daily limit $">
+            <input className="input" style={{ width: 90 }} type="number" min={0} value={shown} placeholder="None" onChange={(e) => setValue(e.target.value)} />
+          </Field>
+          <Act className="btn" onClick={save}>
+            Save
+          </Act>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          Model spend by this team in any 24 hours. Once it is reached, the team can't start runs, loops or schedules and its bots' model calls are refused, with the reason shown, until the spend drops. Other teams carry on. The caps in Settings → Safety and Stop everything still apply. Empty or 0: no limit.
+        </p>
+      </div>
+    </>
   );
 }
 

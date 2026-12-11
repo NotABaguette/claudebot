@@ -247,7 +247,7 @@ export async function deliver(ctx: Ctx, id: string, req: Request, url: URL, opts
     await record(ctx, t, { id: eventId, delivery, event: action ? `${event}.${action}` : event, status: "ignored", summary });
     return { status: 202, body: { ok: true, ignored: true } };
   }
-  const why = (await isHalted(ctx)) ? "Forge is stopped (kill switch)" : noModel(ctx.env) ?? (await ctx.meter.blocked());
+  const why = (await isHalted(ctx)) ? "Forge is stopped (kill switch)" : noModel(ctx.env) ?? (await ctx.meter.blockedFor(t.chat_id));
   if (why) {
     await record(ctx, t, { id: eventId, delivery: null, event, status: "skipped", summary: why }); // no delivery id: a retry after resume goes through
     return { status: 503, body: { error: why } };

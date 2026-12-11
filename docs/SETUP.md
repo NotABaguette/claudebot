@@ -757,6 +757,8 @@ Open **Automations** from the menu on the chat list.
 **Spend caps.** Every model call the server makes or forwards is priced and written to a ledger: chat, background runs, loops, the Coach and reviews. In **Settings → Safety** you set a cap for the last hour (default $5) and the last 24 hours (default $20); 0 means no cap.
 - When a cap is reached, model calls are refused with a clear message, running work stops with status "budget", and scheduled work is skipped.
 - Work resumes by itself once the window's spend drops, or when you raise the cap.
+
+**A team's own daily budget.** In a team's settings (**Team settings → Daily budget**, or `PUT /chats/<id>/budget` with `{"dailyUsd": 5}`; `null` or 0 for none) you can give one team a limit on its own spend in any 24 hours. Plan (notional) spend doesn't count, as for the global caps. Once the team reaches it, it can't start runs or loops (refused with the reason, HTTP 429), its queued runs end with the reason instead of starting, its schedules don't fire (one-off schedules wait), its triggers get a 503, and its bots' model calls are refused with the reason. Other teams are unaffected. The global caps and **Stop everything** still apply on top. Each change is in the audit log (`chat.budget`).
 - Runs on your Claude subscription are shown separately at API prices and don't count toward the caps.
 - With another provider the prices are Claude's, so treat them as estimates.
 - Defaults can also be set in `forge.env`: `FORGE_DAILY_SPEND_USD`, `FORGE_HOURLY_SPEND_USD`, `FORGE_MAX_CONCURRENT_RUNS`.
