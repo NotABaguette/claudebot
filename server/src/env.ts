@@ -28,6 +28,8 @@ export interface Env {
   MODEL_CONTEXT_WINDOW_DEEP?: string;
   /** Most tokens one reply may use in agent runs on a non-Anthropic provider (default: 16000, at most a quarter of the window). */
   MODEL_MAX_OUTPUT_TOKENS?: string;
+  /** Tiers whose model reads images ("fast,build,deep"): with an OpenAI-compatible provider, images in tool results reach them. */
+  MODEL_VISION_TIERS?: string;
   /** Your Claude subscription (from `claude setup-token`) for Claude Code on the team machines. Optional. */
   CLAUDE_CODE_OAUTH_TOKEN?: string;
   /** The config file the server was started with; settings saved from the app go here. */
@@ -109,6 +111,7 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     MODEL_CONTEXT_WINDOW_BUILD: e.MODEL_CONTEXT_WINDOW_BUILD || undefined,
     MODEL_CONTEXT_WINDOW_DEEP: e.MODEL_CONTEXT_WINDOW_DEEP || undefined,
     MODEL_MAX_OUTPUT_TOKENS: e.MODEL_MAX_OUTPUT_TOKENS || undefined,
+    MODEL_VISION_TIERS: e.MODEL_VISION_TIERS || undefined,
     CLAUDE_CODE_OAUTH_TOKEN: e.CLAUDE_CODE_OAUTH_TOKEN || undefined,
     APP_TOKEN: e.APP_TOKEN ?? "",
     DATA_DIR: e.FORGE_DATA_DIR ?? "/srv/forge",

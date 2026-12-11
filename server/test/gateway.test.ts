@@ -3,9 +3,9 @@ import { type IncomingMessage, type ServerResponse, createServer } from "node:ht
 import { afterEach, describe, expect, it } from "vitest";
 import { HARNESS_MIN_COMPACT_WINDOW, agentEnv, harnessLimits, harnessWindowEnv } from "../src/agents.ts";
 import type { Env } from "../src/env.ts";
-import { callProvider, checkProviderUrl, configuredWindow, forgetModelLists, gatewayFetch, listedWindow, mapModel, providerOf } from "../src/gateway.ts";
+import { callProvider, checkProviderUrl, configuredWindow, countTokens, forgetModelLists, gatewayFetch, listedWindow, mapModel, providerOf, visionTiers } from "../src/gateway.ts";
 import { MODES } from "../src/models.ts";
-import { anthropicError, fromChatResponse, fromChatStream, jsonOnly, toChatRequest } from "../src/openai.ts";
+import { IMAGE_TOKENS, ThinkStripper, anthropicError, estimateTokens, fromChatResponse, fromChatStream, jsonOnly, toChatRequest, unparsedToolInput } from "../src/openai.ts";
 
 type Seen = { method: string; url: string; headers: IncomingMessage["headers"]; body: string };
 
@@ -74,7 +74,7 @@ describe("OpenAI translation", () => {
       { role: "tool", tool_call_id: "t1", content: "file body" },
       { role: "user", content: "and?" },
     ]);
-    expect(req.tools).toEqual([{ type: "function", function: { name: "read", description: "Read a file", parameters: { type: "object" } } }]);
+    expect(req.tools).toEqual([{ type: "function", function: { name: "read", description: "Read a file", parameters: { type: "object" }, strict: true } }]);
     expect(req.tool_choice).toBe("required");
     expect(req.stream_options).toEqual({ include_usage: true });
   });
@@ -123,14 +123,14 @@ describe("OpenAI translation", () => {
       "content_block_delta",
       "content_block_stop",
       "content_block_start",
-      "content_block_delta",
-      "content_block_delta",
+      "content_block_delta", // a tool's arguments arrive whole, once they're known to parse
       "content_block_stop",
       "message_delta",
       "message_stop",
     ]);
     expect(events[5]).toMatchObject({ index: 1, content_block: { type: "tool_use", id: "c1", name: "run" } });
-    expect(events[9]).toMatchObject({ delta: { stop_reason: "tool_use" }, usage: { output_tokens: 3, input_tokens: 7 } });
+    expect(events[6]).toMatchObject({ index: 1, delta: { type: "input_json_delta", partial_json: '{"cmd":"ls"}' } });
+    expect(events[8]).toMatchObject({ delta: { stop_reason: "tool_use" }, usage: { output_tokens: 3, input_tokens: 7 } });
   });
 
   it("maps provider errors to Anthropic error types", () => {
@@ -359,5 +359,191 @@ describe("the real context window (F2)", () => {
     const gw = env({ ANTHROPIC_BASE_URL: "http://127.0.0.1:9", MODEL_CONTEXT_WINDOW: "65536", MODEL_CONTEXT_WINDOW_FAST: "32768", MODEL_MAX_OUTPUT_TOKENS: "4096", DB: emptyDb() });
     expect(await harnessLimits(gw, ["build", "fast"])).toEqual({ window: 32768, maxOutput: 4096 });
     expect(await harnessLimits(gw, ["build"])).toEqual({ window: 65536, maxOutput: 4096 });
+  });
+});
+
+/** A Chat Completions SSE body from chunks, cut every `every` bytes to prove nothing depends on chunk edges. */
+function chatStream(chunks: unknown[], every = 7): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n");
+  return new ReadableStream<Uint8Array>({
+    start(c) {
+      for (let i = 0; i < bytes.length; i += every) c.enqueue(bytes.slice(i, i + every));
+      c.close();
+    },
+  });
+}
+const textOf = (events: Record<string, any>[]) =>
+  events
+    .filter((e) => e.type === "content_block_delta" && e.delta.type === "text_delta")
+    .map((e) => e.delta.text)
+    .join("");
+
+const PERSIAN =
+  "گزارش ماهانهٔ حسابداری شرکت باید تا پایان هفته آماده شود. لطفاً فاکتورهای خرید و فروش را با دفتر کل تطبیق دهید و هر اختلافی را با ذکر شمارهٔ سند و تاریخ آن گزارش کنید. مبلغ کل فروش این ماه ۱۲۵٬۴۰۰٬۰۰۰ ریال است و باید با صورت حساب بانکی مقایسه شود.";
+
+describe("OpenAI translation hardening (F4)", () => {
+  afterEach(() => forgetModelLists());
+
+  it("never turns invalid tool arguments into an empty call", async () => {
+    const m = fromChatResponse({ choices: [{ finish_reason: "tool_calls", message: { tool_calls: [{ id: "c1", function: { name: "Write", arguments: '{"file_path": "/a", "content": "unterminated' } }, { id: "c2", function: { name: "Ls", arguments: "" } }] } }] }, "m");
+    const [bad, none] = m.content as { input: unknown }[];
+    expect(bad.input).not.toEqual({});
+    expect(unparsedToolInput(bad.input)).toEqual({ raw: '{"file_path": "/a", "content": "unterminated', len: 44 });
+    expect(none.input).toEqual({}); // a tool without arguments is still fine
+    // JSON that isn't an object isn't a tool input either
+    expect(unparsedToolInput(((fromChatResponse({ choices: [{ message: { tool_calls: [{ id: "c", function: { name: "x", arguments: "[1,2]" } }] } }] }, "m").content as any[])[0]).input)).not.toBeNull();
+
+    // streamed: one input_json_delta at the end of the block, the stand-in when the text doesn't parse
+    const events = sseEvents(
+      await readAll(
+        fromChatStream(
+          chatStream([
+            { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "Write", arguments: '{"file_path": ' } }] } }] },
+            { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: "/a}" } }] }, finish_reason: "tool_calls" }] },
+          ]),
+          "m",
+        ),
+      ),
+    );
+    const deltas = events.filter((e) => e.type === "content_block_delta") as any[];
+    expect(deltas).toHaveLength(1);
+    expect(unparsedToolInput(JSON.parse(deltas[0].delta.partial_json))).toEqual({ raw: '{"file_path": /a}', len: 17 });
+
+    // the Anthropic SDK (the chat lane) gets that input without a parse error
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c9", function: { name: "read", arguments: "{path: a" } }] } }] })}\n\n`);
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`);
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_BUILD: "m" });
+    const client = new Anthropic({ apiKey: "x", baseURL: "http://model-gateway.invalid", fetch: gatewayFetch(() => e), maxRetries: 0 });
+    const final = await client.messages.stream({ model: MODES.build.model, max_tokens: 50, messages: [{ role: "user", content: "go" }], tools: [{ name: "read", input_schema: { type: "object" } }] }).finalMessage();
+    expect(unparsedToolInput((final.content[0] as { input: unknown }).input)).toEqual({ raw: "{path: a", len: 8 });
+  });
+
+  it("asks for strict tools, and asks again without them when a server refuses", async () => {
+    const up = await upstream((s, res) => {
+      const body = JSON.parse(s.body);
+      if (body.tools?.some((t: any) => t.function.strict)) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "strict is not supported" } }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "ok" } }] }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_BUILD: "m" });
+    const r = await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify({ model: MODES.build.model, max_tokens: 10, messages: [{ role: "user", content: "hi" }], tools: [{ name: "read", input_schema: { type: "object" } }] }) });
+    expect(r.status).toBe(200);
+    expect(up.seen).toHaveLength(2);
+    expect(JSON.parse(up.seen[0].body).tools[0].function.strict).toBe(true);
+    expect(JSON.parse(up.seen[1].body).tools[0].function).toEqual({ name: "read", description: "", parameters: { type: "object" } });
+  });
+
+  it("drops reasoning deltas and <think> spans, even split across chunks", async () => {
+    const events = sseEvents(
+      await readAll(
+        fromChatStream(
+          chatStream(
+            [
+              { choices: [{ delta: { reasoning_content: "Let me think about this." } }] },
+              { choices: [{ delta: { content: "<thi" } }] },
+              { choices: [{ delta: { content: "nk>the user wants a 2 < 3 check</th" } }] },
+              { choices: [{ delta: { content: "ink>\n\nYes, 2 < 3. <" } }] },
+              { choices: [{ delta: { content: "b>Done</b>" }, finish_reason: "stop" }] },
+            ],
+            5,
+          ),
+          "m",
+        ),
+      ),
+    );
+    expect(textOf(events)).toBe("Yes, 2 < 3. <b>Done</b>");
+    expect(JSON.stringify(events)).not.toContain("think");
+    // a reply that is only thinking opens no text block at all
+    const only = sseEvents(await readAll(fromChatStream(chatStream([{ choices: [{ delta: { reasoning_content: "hm" } }] }, { choices: [{ delta: { content: "<think>hm</think>" }, finish_reason: "stop" }] }]), "m")));
+    expect(only.filter((x) => x.type === "content_block_start")).toHaveLength(0);
+    // not streamed either
+    const m = fromChatResponse({ choices: [{ message: { content: "<think>plan</think>\nThe answer.", reasoning_content: "more" } }] }, "m");
+    expect(m.content).toEqual([{ type: "text", text: "The answer." }]);
+    const s = new ThinkStripper();
+    expect(s.push("a <thin") + s.push("g> b") + s.flush()).toBe("a <thing> b");
+  });
+
+  it("estimates Persian and Arabic at least twice as dense as characters / 4", () => {
+    const body = { system: "", messages: [{ role: "user", content: PERSIAN }] };
+    const old = Math.ceil(JSON.stringify(body.messages).length / 4 + JSON.stringify(body.system).length / 4);
+    expect(estimateTokens(body)).toBeGreaterThanOrEqual(2 * old);
+    expect(estimateTokens({ messages: [{ role: "user", content: "مراجعة الحسابات الشهرية للشركة قبل نهاية الأسبوع" }] })).toBeGreaterThan(30);
+    // English stays near characters / 4, and an image costs a fixed amount, not its bytes
+    const en = estimateTokens({ messages: [{ role: "user", content: "a".repeat(400) }] });
+    expect(en).toBeGreaterThan(100);
+    expect(en).toBeLessThan(130);
+    const img = estimateTokens({ messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: "A".repeat(100_000) } }] }] });
+    expect(img).toBeLessThan(IMAGE_TOKENS + 100);
+  });
+
+  it("counts tokens with the server's tokenizer when it has one", async () => {
+    const vllm = await upstream((s, res) => {
+      if (s.url === "/tokenize") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ count: 1234, max_model_len: 32768 }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${vllm.url}/v1`, MODEL_BUILD: "qwen" });
+    const count = (await (await callProvider(e, "/v1/messages/count_tokens", { method: "POST", body: JSON.stringify({ model: MODES.build.model, system: "Be brief.", messages: [{ role: "user", content: PERSIAN }], tools: [{ name: "read", input_schema: { type: "object" } }] }) })).json()) as any;
+    expect(count.input_tokens).toBe(1234);
+    const sent = JSON.parse(vllm.seen[0].body);
+    expect(sent.model).toBe("qwen");
+    expect(sent.messages[0]).toEqual({ role: "system", content: "Be brief." });
+    expect(sent.tools[0].function.name).toBe("read");
+
+    // LiteLLM's counter when /tokenize isn't there; no counter at all: the estimate, without asking again each time
+    const litellm = await upstream((s, res) => {
+      if (s.url === "/utils/token_counter") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ total_tokens: 77 }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    const e2 = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${litellm.url}/v1`, MODEL_BUILD: "m" });
+    expect(await countTokens(e2, { messages: [{ role: "user", content: "hi" }] })).toBe(77);
+    const none = await upstream((_s, res) => res.writeHead(404).end());
+    const e3 = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${none.url}/v1`, MODEL_BUILD: "m" });
+    const body = { messages: [{ role: "user", content: PERSIAN }] };
+    expect(await countTokens(e3, body)).toBe(estimateTokens(body));
+    expect(await countTokens(e3, body)).toBe(estimateTokens(body));
+    expect(none.seen).toHaveLength(2); // both endpoints tried once, then remembered as absent
+  });
+
+  it("moves tool-result images into a user message for the vision tiers only", async () => {
+    const body = {
+      model: MODES.build.model,
+      max_tokens: 10,
+      messages: [
+        { role: "user", content: "look at the scan" },
+        { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "/w/scan.png" } }] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: [{ type: "text", text: "scan.png" }, { type: "image", source: { type: "base64", media_type: "image/png", data: "QUJD" } }] }] },
+      ],
+    };
+    const plain = toChatRequest(body, "m").messages as any[];
+    expect(plain.at(-1)).toEqual({ role: "tool", tool_call_id: "t1", content: "scan.png\n[image]" });
+    const hoisted = toChatRequest(body, "m", { hoistToolImages: true }).messages as any[];
+    expect(hoisted.at(-2)).toEqual({ role: "tool", tool_call_id: "t1", content: "scan.png\n[image: in the next message]" });
+    expect(hoisted.at(-1)).toEqual({ role: "user", content: [{ type: "text", text: "Images from the tool results above:" }, { type: "image_url", image_url: { url: "data:image/png;base64,QUJD" } }] });
+
+    const up = await upstream((_s, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: "a scan" } }] }));
+    });
+    const e = env({ MODEL_PROVIDER: "openai", ANTHROPIC_BASE_URL: `${up.url}/v1`, MODEL_FAST: "small", MODEL_BUILD: "vl", MODEL_VISION_TIERS: "build, deep" });
+    expect(visionTiers(e)).toEqual(new Set(["build", "deep"]));
+    await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify(body) });
+    await callProvider(e, "/v1/messages", { method: "POST", body: JSON.stringify({ ...body, model: MODES.fast.model }) });
+    expect(JSON.parse(up.seen[0].body).messages.at(-1).role).toBe("user");
+    expect(JSON.parse(up.seen[1].body).messages.at(-1).role).toBe("tool");
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type LaneTransport, MAX_TOOL_ROUNDS, type ModelReply, type Msg, appendThread, setLaneTransport } from "../src/chatlane.ts";
 import { handle } from "../src/index.ts";
 import { drain, resumeInterrupted } from "../src/lanehub.ts";
+import { UNPARSED_INPUT } from "../src/openai.ts";
 import { type Harness, makeHarness, req, until } from "./helpers.ts";
 
 let h: Harness;
@@ -157,5 +158,19 @@ describe("replies survive a restart", () => {
     release();
     expect(await waiting).toBe(0);
     expect((await call("GET", "/chats/s1/thread")).body.entries.at(-1).text).toBe("Finished in time.");
+  });
+});
+
+describe("a tool call whose arguments weren't valid JSON", () => {
+  it("runs nothing and tells the model what it sent", async () => {
+    // what openai.ts makes of arguments that don't parse
+    const broken: ModelReply = { message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_bad", name: "save_page", input: { [UNPARSED_INPUT]: { raw: '{"title": "Notes", "markdown": "x', len: 32 } } }] } as Msg, stopReason: "tool_use", model: "m", inputTokens: 1, outputTokens: 1 };
+    const bodies = model((b) => (last(b).includes("InputValidationError") ? text("Sorry, fixed my call.") : broken));
+    const reply = await ask("s1", "save a note");
+    expect(reply.text).toBe("Sorry, fixed my call.");
+    expect((await call("GET", "/chats/s1/pages")).body).toHaveLength(0);
+    const result = bodies[1].messages.at(-1).content.find((c: any) => c.type === "tool_result");
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain('{"title": "Notes", "markdown": "x');
   });
 });

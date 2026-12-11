@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { privateAddress } from "./addresses.ts";
 import type { Env } from "./env.ts";
 import { MODES, type Mode } from "./models.ts";
-import { anthropicError, fromChatResponse, fromChatStream, jsonOnly, toChatRequest } from "./openai.ts";
+import { IMAGE_TOKENS, anthropicError, estimateTokens, fromChatResponse, fromChatStream, hasStrictParts, jsonOnly, relaxedChatRequest, toChatRequest } from "./openai.ts";
 
 /**
  * Every model call goes through here: the app's chat (proxy.ts), the server's own calls (Loop Master, Coach,
@@ -141,6 +141,68 @@ export async function listedWindow(env: Env, model: string): Promise<number | nu
 /** Tests. */
 export function forgetModelLists(): void {
   modelLists.clear();
+  tokenizers.clear();
+}
+
+/** The tiers whose model reads images (MODEL_VISION_TIERS, e.g. "build,deep"). */
+export function visionTiers(env: Env): Set<Mode> {
+  const names = (env.MODEL_VISION_TIERS ?? "").toLowerCase().split(/[\s,]+/);
+  return new Set((["fast", "build", "deep"] as Mode[]).filter((m) => names.includes(m)));
+}
+
+// ---------- counting tokens ----------
+
+/**
+ * Token-count endpoints a model server may have, at its root (not under /v1): vLLM's /tokenize (applies the chat
+ * template, so tools and roles count) and LiteLLM's /utils/token_counter. Which one a host has is remembered
+ * for an hour; so is having none.
+ */
+const TOKENIZE_PATHS = ["/tokenize", "/utils/token_counter"];
+const tokenizers = new Map<string, { path: string | null; at: number }>();
+
+/**
+ * Input tokens of an Anthropic request, by the provider's own tokenizer when it has an endpoint for that,
+ * otherwise estimated (estimateTokens: by script, so Persian and Arabic aren't undercounted).
+ */
+export async function countTokens(env: Env, body: Record<string, unknown>, signal?: AbortSignal): Promise<number> {
+  const p = providerOf(env);
+  const root = p.baseUrl.replace(/\/v\d+[a-z]*$/, "");
+  const known = tokenizers.get(root);
+  const fresh = known && Date.now() - known.at < 3_600_000;
+  if (fresh && known.path === null) return estimateTokens(body);
+  const model = mapModel(p, typeof body.model === "string" ? body.model : "");
+  // the images are counted here: a tokenizer would be sent every picture's bytes just to count them
+  let images = 0;
+  const chat = toChatRequest(body, model);
+  const messages = (chat.messages as Record<string, unknown>[]).map((m) => {
+    if (!Array.isArray(m.content)) return m;
+    const parts = (m.content as { type?: string }[]).filter((c) => (c.type === "image_url" ? (images++, false) : true));
+    return { ...m, content: parts };
+  });
+  const req = JSON.stringify({ model, messages, ...(chat.tools ? { tools: chat.tools } : {}), add_generation_prompt: true });
+  const headers = { authorization: `Bearer ${p.apiKey}`, "x-api-key": p.apiKey, "content-type": "application/json" };
+  for (const path of fresh && known.path ? [known.path] : TOKENIZE_PATHS) {
+    try {
+      const r = await fetch(root + path, { method: "POST", headers, body: req, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000), redirect: "error" });
+      if ([404, 405, 501].includes(r.status)) {
+        await r.body?.cancel();
+        continue;
+      }
+      if (!r.ok) {
+        await r.body?.cancel();
+        return estimateTokens(body); // there, but not answering now
+      }
+      const j = (await r.json()) as { count?: unknown; total_tokens?: unknown; tokens?: unknown };
+      const n = Number(j.count ?? j.total_tokens ?? (Array.isArray(j.tokens) ? j.tokens.length : Number.NaN));
+      if (!(n >= 0)) continue;
+      tokenizers.set(root, { path, at: Date.now() });
+      return n + images * IMAGE_TOKENS;
+    } catch {
+      return estimateTokens(body);
+    }
+  }
+  tokenizers.set(root, { path: null, at: Date.now() });
+  return estimateTokens(body);
 }
 
 const jsonResponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -188,13 +250,13 @@ export async function callProvider(env: Env, path: string, init: { method: strin
   const auth = { authorization: `Bearer ${p.apiKey}`, "content-type": "application/json" };
   if (route === "/v1/messages" && init.method === "POST" && body) {
     const model = mapModel(p, requested);
-    const chat = toChatRequest(body, model, { maxTokensField: maxTokensField(p) });
+    const chat = toChatRequest(body, model, { maxTokensField: maxTokensField(p), hoistToolImages: visionTiers(env).has(tierOf(requested)) });
     const send = (b: Record<string, unknown>) => fetch(openaiUrl(p, "/chat/completions"), { method: "POST", headers: auth, body: JSON.stringify(b), signal: init.signal, redirect: "error" });
     let upstream = await send(chat);
-    if (!upstream.ok && chat.response_format && [400, 404, 422].includes(upstream.status)) {
-      // a model without structured output refuses the request; the schema is in the system prompt too, so ask again without it
-      const { response_format: _, ...plain } = chat;
-      const again = await send(plain);
+    if (!upstream.ok && hasStrictParts(chat) && [400, 404, 422].includes(upstream.status)) {
+      // a server without structured output or strict tools refuses the request; the schema is in the system
+      // prompt too, so ask again without them
+      const again = await send(relaxedChatRequest(chat));
       if (again.ok) upstream = again;
     }
     if (!upstream.ok) return jsonResponse(upstream.status, anthropicError(upstream.status, await upstream.text()));
@@ -206,8 +268,8 @@ export async function callProvider(env: Env, path: string, init: { method: strin
     return jsonResponse(200, message);
   }
   if (route === "/v1/messages/count_tokens" && body) {
-    // no standard endpoint: a rough estimate is enough for what callers use it for (context sizing)
-    return jsonResponse(200, { input_tokens: Math.ceil(JSON.stringify(body.messages ?? []).length / 4 + JSON.stringify(body.system ?? "").length / 4) });
+    // no standard endpoint: the server's tokenizer if it has one, else an estimate (countTokens)
+    return jsonResponse(200, { input_tokens: await countTokens(env, body, init.signal) });
   }
   if (route.startsWith("/v1/models")) {
     const data = (["fast", "build", "deep"] as Mode[]).map((m) => ({ type: "model", id: MODES[m].model, display_name: `${p.models[m]} (${m})`, created_at: "2026-01-01T00:00:00Z" }));
