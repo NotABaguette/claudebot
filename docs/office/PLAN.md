@@ -192,7 +192,7 @@ R1-R3 build against the mock server generated from the OpenAPI contract in R0, s
 - **Outputs.** Directory format under `OFFICE_GOLD_DIR`: `pages/<id>.{pdf,png}` with `<id>.fields.json` (two independent keyings plus the adjudicated answer), `tasks/<id>/{before.xlsx, instruction.md, expected.json}`, `fidelity/<name>.xlsx`, `VERSION`. Scorers: field exact match after normalisation by field type; per-language and per-document-type breakdown; workbook task pass only if every target cell matches and no other cell changed; tool-call validity; a small command-line helper for annotators that shows a page and records keyed fields, and reports disagreements between the two keyings.
 - **Acceptance.** Scorers are tested on a tiny synthetic set with known scores; a report always prints the gold-set version and counts; the loader refuses to run if `OFFICE_GOLD_DIR` is inside the repository.
 
-### Forge changes (run in parallel; all under `/Users/kiarashrzg/Documents/claudebot/server/`)
+### Forge changes (run in parallel; all under `server/`)
 
 **F1 Allow a private MCP address.**
 - **Why.** `src/mcphub.ts` refuses private addresses; `allowPrivate` (line 88) can only be set by tests through `setMcpTestOptions`, so an on-prem Desk MCP server cannot be connected.

@@ -1,6 +1,6 @@
 # Forge Office: digital employees for Excel and document work, at enterprise scale, fully on-prem
 
-Read-only review of `/Users/kiarashrzg/Documents/claudebot` (branch `claude/lucid-davinci-oc9mhf`). Nothing was edited, built or contacted. This design incorporates all four scope updates: 100+ users on the company's own HPE/NAS/VM estate, Dubai company, no legal/compliance analysis, and the hard requirement that data and models are fully on-prem with no cloud service of any kind.
+Read-only review of the repository (branch `claude/lucid-davinci-oc9mhf`). Nothing was edited, built or contacted. This design incorporates all four scope updates: 100+ users on the company's own HPE/NAS/VM estate, Dubai company, no legal/compliance analysis, and the hard requirement that data and models are fully on-prem with no cloud service of any kind.
 
 Two limits on what I could check:
 - The SynapAI vault was not reachable (`synap` reported Obsidian is not running), so nothing here was checked against it.
@@ -405,7 +405,7 @@ The principle: **the less a model is asked to decide, and the more of that is ma
 
 ## 12. Where the Forge-side pieces attach
 
-All paths are under `/Users/kiarashrzg/Documents/claudebot/server/`.
+All paths are under `server/`.
 
 | Need | File and function | Change |
 |---|---|---|
@@ -487,4 +487,4 @@ Exit criteria: measured extraction accuracy on the golden set, approval rate of 
 
 ## 15. Files read for this design
 
-`/Users/kiarashrzg/Documents/claudebot/README.md`, `/Users/kiarashrzg/Documents/claudebot/docs/SETUP.md`, and under `/Users/kiarashrzg/Documents/claudebot/server/`: `src/machine.ts`, `src/team.ts`, `src/agents.ts`, `src/chatlane.ts`, `src/lanehub.ts`, `src/forgetools.ts`, `src/routines.ts`, `src/triggers.ts`, `src/goals.ts`, `src/todos.ts`, `src/approvals.ts`, `src/policy.ts`, `src/rules.ts`, `src/brain.ts`, `src/learning.ts`, `src/improve.ts`, `src/architect.ts`, `src/prompts.ts`, `src/gateway.ts`, `src/openai.ts`, `src/runproxy.ts`, `src/models.ts`, `src/meter.ts`, `src/mcphub.ts`, `src/egress.ts`, `src/websession.ts`, `src/webapp.ts`, `src/db.ts`, `src/env.ts`, `src/audit.ts`, `src/main.ts`, `src/index.ts`, `migrations/`, `deploy/workspace.Dockerfile`, `web/src/App.tsx`, `web/src/queries.ts`, `web/src/screens/More.tsx`, `web/vite.config.ts`, `package.json`. I also searched the locally installed agent binary for environment variable names; I did not run it.
+`README.md`, `docs/SETUP.md`, and under `server/`: `src/machine.ts`, `src/team.ts`, `src/agents.ts`, `src/chatlane.ts`, `src/lanehub.ts`, `src/forgetools.ts`, `src/routines.ts`, `src/triggers.ts`, `src/goals.ts`, `src/todos.ts`, `src/approvals.ts`, `src/policy.ts`, `src/rules.ts`, `src/brain.ts`, `src/learning.ts`, `src/improve.ts`, `src/architect.ts`, `src/prompts.ts`, `src/gateway.ts`, `src/openai.ts`, `src/runproxy.ts`, `src/models.ts`, `src/meter.ts`, `src/mcphub.ts`, `src/egress.ts`, `src/websession.ts`, `src/webapp.ts`, `src/db.ts`, `src/env.ts`, `src/audit.ts`, `src/main.ts`, `src/index.ts`, `migrations/`, `deploy/workspace.Dockerfile`, `web/src/App.tsx`, `web/src/queries.ts`, `web/src/screens/More.tsx`, `web/vite.config.ts`, `package.json`. I also searched the locally installed agent binary for environment variable names; I did not run it.

@@ -4,10 +4,10 @@
 
 - **Scope applied.** The three mid-task corrections are applied throughout: the company is in Dubai; legal, compliance, residency and sanctions topics are left out; data AND models are fully on-prem with no cloud services; Persian, Arabic and English are all first-class. Cloud products and frontier cloud models appear only as a quality yardstick and a source of design patterns.
 - **How it was produced.** Seven parallel research passes plus two gap-filling passes (HPE GPU fit and serving throughput; platform fact verification), all web research on 12 Dec 2026. No code was changed and no private server was contacted.
-- **Forge facts** come from this repository's own documentation (`/Users/kiarashrzg/Documents/claudebot/README.md` and `/Users/kiarashrzg/Documents/claudebot/docs/SETUP.md`), not from the web.
+- **Forge facts** come from this repository's own documentation (`README.md` and `docs/SETUP.md`), not from the web.
 - **Vault not consulted.** The standing rule asks for a check of the SynapAI vault. The `synap` CLI could not reach Obsidian (it was not running), so only the source repo was consulted.
 - **Verification status.** Many product names, versions and prices postdate mid-2026 and rest on today's web sources; several pages (hpe.com QuickSpecs, nextcloud.com pricing, two Microsoft posts) could not be fetched. The closing "What is unverified" section lists what must be confirmed before money is spent. Build-effort figures and the GPU capacity model are estimates, labelled as such.
-- **Copy on disk.** The same report is at `/private/tmp/claude-501/s/500170672927/scratchpad/reports/Digital employees document platform.md`, with the nine research note files in `/private/tmp/claude-501/s/500170672927/scratchpad/research_notes/Digital employees document platform/`. The scratchpad can be cleared by a reboot, so this message is the durable copy.
+- **Copy on disk.** The same report is at `(a temporary working copy) employees document platform.md`, with the nine research note files in `(a temporary working copy) employees document platform/`. The scratchpad can be cleared by a reboot, so this message is the durable copy.
 
 ## Executive summary
 
