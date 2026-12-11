@@ -70,6 +70,8 @@ export interface TeamDesign {
   charter: string;
   metric: { name: string; unit: string; target: number | null; direction: "higher" | "lower" } | null;
   members: DesignMember[];
+  /** Who answers a message that names nobody; a ready-made design may set it. */
+  talk?: "all" | "lead";
 }
 export interface ArchitectQuestion {
   id: string;
@@ -82,6 +84,13 @@ export interface ArchitectStep {
   note: string;
   questions: ArchitectQuestion[];
   design: TeamDesign | null;
+}
+/** A ready-made design: no model call, edited and created like any other. */
+export interface ArchitectPreset {
+  id: string;
+  label: string;
+  need: string;
+  step: ArchitectStep;
 }
 /** One exchange: what the architect said, and what you said back. */
 export interface ArchitectTurn {

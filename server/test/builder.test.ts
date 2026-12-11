@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { MAX_GROUP_BOTS } from "../src/agents.ts";
 import { handle } from "../src/index.ts";
 import { type Harness, jsonReply, makeHarness, req } from "./helpers.ts";
 
@@ -67,5 +68,54 @@ describe("team builder", () => {
   it("says so when there is no model key", async () => {
     h.ctx.env.ANTHROPIC_API_KEY = "";
     expect((await handle(req("POST", "/builder/plan", { need: "a research team for my thesis" }), h.ctx)).status).toBe(409);
+  });
+});
+
+describe("the desk team preset", () => {
+  it("is offered ready-made, and creating it makes the five desk employees with no model call", async () => {
+    h.ctx.env.ANTHROPIC_API_KEY = ""; // a preset needs no model at all
+    const list = await handle(req("GET", "/architect/presets"), h.ctx);
+    expect(list.status).toBe(200);
+    const presets = (await list.json()) as any[];
+    const desk = presets.find((p) => p.id === "desk");
+    expect(desk).toBeTruthy();
+    expect(desk.label).toBeTruthy();
+    expect(desk.step.kind).toBe("design");
+    const d = desk.step.design;
+    expect(d.talk).toBe("lead");
+    expect(d.layout.heartbeat).toBe("off");
+    expect(d.layout.schedules).toEqual([]);
+    expect(d.members.length).toBeLessThanOrEqual(MAX_GROUP_BOTS);
+    // the charter carries the desk rules
+    for (const rule of [/never write workbooks/i, /change set/i, /citation/i, /maker is never the checker/i, /Documents\//, /delete/i, /ask a person/i, /language/i]) expect(d.charter).toMatch(rule);
+    expect(d.charter.length).toBeLessThanOrEqual(3000);
+
+    const r = await handle(req("POST", "/architect/apply", { design: d, enable: { metric: true, heartbeat: true, schedules: [0] }, timezone: "UTC" }), h.ctx);
+    expect(r.status).toBe(201);
+    const a = (await r.json()) as any;
+    expect(a.created).toHaveLength(5);
+    expect(a.heartbeat).toBe(false); // the desk has no check-in on a clock, even when ticked
+    expect(a.schedules).toEqual([]);
+    expect(a.seeded).toContain("charter.md");
+    expect(h.calls.filter((c) => c.method === "messages.create")).toHaveLength(0);
+
+    const bots = (await (await handle(req("GET", "/bots"), h.ctx)).json()) as any[];
+    const made = a.botIds.map((id: string) => bots.find((b) => b.id === id));
+    expect(made.map((b: any) => [b.name, b.mode, b.webSearch])).toEqual([
+      ["Desk Manager", "build", false],
+      ["Intake Clerk", "build", false],
+      ["Bookkeeper", "build", false],
+      ["Reconciler", "build", false],
+      ["Archivist", "fast", false],
+    ]);
+    for (const b of made) {
+      expect(b.machine).toBe("askRisky"); // inspects read-only copies with Python; anything risky still waits for a person
+      expect(b.instructions).toMatch(/\w/);
+    }
+    const chat = (await (await handle(req("GET", `/chats/${a.chatId}`), h.ctx)).json()) as any;
+    expect(chat).toMatchObject({ title: d.title, botIds: a.botIds, leadId: a.botIds[0], talk: "lead" });
+    expect(chat.yolo).not.toBe(true);
+    expect(chat.layout.heartbeat).toBe("off");
+    expect(h.file(`team-${a.chatId.replace(/_/g, "-")}`, "charter.md")).toMatch(/never write workbooks/i);
   });
 });

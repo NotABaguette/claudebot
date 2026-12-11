@@ -11,7 +11,7 @@ import { chatYolo, getBot, getChat } from "./db.ts";
 import { HttpError, bad, json, notFound, nowIso, readJson, safeEqual, sseResponse } from "./http.ts";
 import { type Auth, authOf, csrfOk, listSessions, login, logout, revokeSession } from "./websession.ts";
 import { applyTeam, planTeam } from "./builder.ts";
-import { type ApplyInput, type ArchitectInput, applyDesign, architect, normalizeLayout } from "./architect.ts";
+import { type ApplyInput, type ArchitectInput, applyDesign, architect, normalizeLayout, presets } from "./architect.ts";
 import { clearPlanLimit, planStatus } from "./plan.ts";
 import { type Envelope, type PublicEntry, abort as abortTurn, busyChats, dropChat, exclusive, publicEntry, publish, redo, status as laneStatus, submit, subscribe } from "./lanehub.ts";
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
@@ -838,6 +838,8 @@ route("POST", "/architect", async ({ req, ctx }) => {
   if (!ctx.env.ANTHROPIC_API_KEY) throw new HttpError(409, "No model API key on your server yet. Add one in Settings → Model provider.");
   return json(await architect(ctx, await readJson<ArchitectInput>(req, 400_000)));
 });
+// ready-made designs (no model call): shown in the builder, applied with /architect/apply like any design
+route("GET", "/architect/presets", async () => json(presets()));
 route("POST", "/architect/apply", async ({ req, ctx }) => json(await applyDesign(ctx, await readJson<ApplyInput>(req, 400_000)), 201));
 
 // ---- a chat's conversation (the same thread Telegram uses), live ----
