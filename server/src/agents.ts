@@ -14,6 +14,7 @@ import { MODES, RUBRIC_MODEL, modeOf } from "./models.ts";
 import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts";
 import { decideCommand, decideWrite, effectivePolicy } from "./policy.ts";
 import { withRules } from "./rules.ts";
+import { readSteer } from "./vision.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, REFUSED, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, YOLO_NOTE, runReportNote } from "./prompts.ts";
 import { type RunWake, runNews } from "./lanehub.ts";
 import type { LaneEntry } from "./chatlane.ts";
@@ -576,7 +577,13 @@ export async function oneQuery(
 
   const runBots = [lead.id, ...setup.members.map((m) => m.id)];
   const connections = await connectionsFor(ctx, setup.chat.id, runBots);
-  const canUseTool: CanUseTool = async (toolName, input, { signal }) => {
+  const canUseTool: CanUseTool = async (toolName, input, { signal, agentID }) => {
+    // files the bot's model can't read (vision.ts): a member asking (agentID) is checked against every member's tier
+    if (toolName === "Read") {
+      const tiers = agentID && setup.members.length ? setup.members.map((m) => modeOf(m.mode)) : [modeOf(lead.mode)];
+      const why = tiers.map((t) => readSteer(ctx.env, t, String(input.file_path ?? ""), { subscription: !!sub })).find(Boolean);
+      if (why) return { behavior: "deny", message: why };
+    }
     // a connected service's tool (mcphub.ts): approved tools only, run as the user set each one (allow, ask, off)
     // read at every call: turning YOLO mode off stops a run from going ahead unasked from its very next step
     const yolo = await chatYolo(ctx.db, setup.chat.id);
