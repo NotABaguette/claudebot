@@ -13,6 +13,8 @@ import { nowIso } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
 import { MODES, modeOf } from "./models.ts";
 import { sanitizeMessageRequest } from "./proxy.ts";
+import { unparsedToolInput } from "./openai.ts";
+import { SESSION_HEADER } from "./gateway.ts";
 import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, YOLO_NOTE, goalNote, learnedKnowledge } from "./prompts.ts";
 import { CHARS_PER_TOKEN, chars, clearOldOutput, contextLimitOf, contextWindow, fitFreshContext, learnWindow, pastFor, type Summarizer } from "./compact.ts";
 
@@ -548,7 +550,11 @@ export type LaneTransport = (ctx: Ctx, body: Record<string, unknown>, onText: (t
 const sdkTransport: LaneTransport = async (ctx, body, onText, signal, who) => {
   const { params, betas } = sanitizeMessageRequest(body);
   const { stream: _stream, ...rest } = params as unknown as Record<string, unknown>;
-  const s = ctx.client.beta.messages.stream({ ...(rest as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, { signal, headers: tagHeaders({ source: "chat", ...(who ? { chatId: who.chatId, botId: who.botId } : {}) }) });
+  const s = ctx.client.beta.messages.stream({ ...(rest as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), ...(betas.length ? { betas: betas as Anthropic.Beta.AnthropicBeta[] } : {}) }, {
+    signal,
+    // the chat is the conversation a gateway keeps on one model replica (gateway.ts SESSION_HEADER)
+    headers: { ...tagHeaders({ source: "chat", ...(who ? { chatId: who.chatId, botId: who.botId } : {}) }), ...(who ? { [SESSION_HEADER]: who.chatId } : {}) },
+  });
   s.on("text", (t) => onText(t));
   const final = await s.finalMessage();
   return { message: { role: "assistant", content: final.content }, stopReason: final.stop_reason ?? "end_turn", model: final.model, inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens };
@@ -1221,7 +1227,10 @@ async function runTurn(
     for (const use of uses) {
       emit({ type: "tool", entryId: entry.id, name: use.name });
       let out: { text: string; isError?: boolean };
+      // arguments that weren't valid JSON (openai.ts): the model is told, nothing runs with half an input
+      const unparsed = unparsedToolInput(use.input);
       try {
+        if (unparsed) throw new ToolError(`InputValidationError: the arguments for ${use.name} were not valid JSON, so it did not run. You sent (first ${unparsed.raw.length} of ${unparsed.len} characters): ${unparsed.raw}\nCall it again with a JSON object that matches its schema.`);
         await checkToolRule(ctx, chat, bot, use.name, signal);
         out = await runTool(ctx, api, use.name, use.input ?? {}, { bot, chat, bots, allowHandoff, handoffs, turn, entryId: entry.id, emit, signal });
       } catch (e) {

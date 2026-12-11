@@ -83,6 +83,8 @@ describe("in a background run", () => {
     (h.ctx.client as any).messages.create = async () => jsonReply({ memory_ops: [], skill_ops: [] });
     h.ctx.env.ANTHROPIC_BASE_URL = "http://10.0.0.9:4000";
     h.ctx.env.MODEL_VISION_TIERS = "deep";
+    // a set window means the run never asks the (unreachable) provider for its /models listing
+    h.ctx.env.MODEL_CONTEXT_WINDOW = "32768";
     await call("PUT", "/bots/clerk", { id: "clerk", name: "Clerk", role: "Keys invoices", mode: "fast", machine: "askRisky" });
     await call("PUT", "/chats/c1", { id: "c1", title: "Desk", botIds: ["clerk"] });
   });

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Env } from "./env.ts";
+import { SESSION_HEADER } from "./gateway.ts";
 import { safeEqual } from "./http.ts";
 import { type Meter, meteredCall } from "./meter.ts";
 
@@ -53,6 +54,8 @@ export async function forwardModelCall(env: Env, tokens: RunTokens, req: Request
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
+  // one run, one conversation: a gateway keeps it on one replica (set here, never taken from the machine)
+  headers.set(SESSION_HEADER, grant.runId);
   const upstream = await meteredCall(env, meter, { source: grant.runId.startsWith("loop_") ? "loop" : "run", runId: grant.runId, chatId: grant.chatId }, url.pathname + url.search, {
     method: req.method,
     headers,

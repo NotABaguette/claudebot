@@ -1,7 +1,11 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { createServer } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { meteredFetch } from "../src/meter.ts";
 import { type LaneTransport, MAX_TOOL_ROUNDS, type ModelReply, type Msg, appendThread, setLaneTransport } from "../src/chatlane.ts";
 import { handle } from "../src/index.ts";
 import { drain, resumeInterrupted } from "../src/lanehub.ts";
+import { UNPARSED_INPUT } from "../src/openai.ts";
 import { type Harness, makeHarness, req, until } from "./helpers.ts";
 
 let h: Harness;
@@ -157,5 +161,54 @@ describe("replies survive a restart", () => {
     release();
     expect(await waiting).toBe(0);
     expect((await call("GET", "/chats/s1/thread")).body.entries.at(-1).text).toBe("Finished in time.");
+  });
+});
+
+describe("a tool call whose arguments weren't valid JSON", () => {
+  it("runs nothing and tells the model what it sent", async () => {
+    // what openai.ts makes of arguments that don't parse
+    const broken: ModelReply = { message: { role: "assistant", content: [{ type: "tool_use", id: "toolu_bad", name: "save_page", input: { [UNPARSED_INPUT]: { raw: '{"title": "Notes", "markdown": "x', len: 32 } } }] } as Msg, stopReason: "tool_use", model: "m", inputTokens: 1, outputTokens: 1 };
+    const bodies = model((b) => (last(b).includes("InputValidationError") ? text("Sorry, fixed my call.") : broken));
+    const reply = await ask("s1", "save a note");
+    expect(reply.text).toBe("Sorry, fixed my call.");
+    expect((await call("GET", "/chats/s1/pages")).body).toHaveLength(0);
+    const result = bodies[1].messages.at(-1).content.find((c: any) => c.type === "tool_result");
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain('{"title": "Notes", "markdown": "x');
+  });
+});
+
+describe("the chat lane's model calls", () => {
+  it("name the chat as the session for a gateway", async () => {
+    const seen: { url: string; session?: string }[] = [];
+    const sse = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+    const srv = createServer((r, res) => {
+      seen.push({ url: r.url ?? "", session: r.headers["x-forge-session"] as string | undefined });
+      r.resume();
+      r.on("end", () => {
+        if (!r.url?.startsWith("/v1/messages") || r.url.includes("count_tokens")) return void res.writeHead(404).end();
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end(
+          sse("message_start", { message: { id: "m1", type: "message", role: "assistant", model: "local", content: [], stop_reason: null, usage: { input_tokens: 3, output_tokens: 0 } } }) +
+            sse("content_block_start", { index: 0, content_block: { type: "text", text: "" } }) +
+            sse("content_block_delta", { index: 0, delta: { type: "text_delta", text: "Hi from the gateway." } }) +
+            sse("content_block_stop", { index: 0 }) +
+            sse("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 4 } }) +
+            sse("message_stop", {}),
+        );
+      });
+    });
+    await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+    try {
+      h.ctx.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+      h.ctx.client = new Anthropic({ apiKey: "via-gateway", baseURL: "http://model-gateway.invalid", fetch: meteredFetch(() => h.ctx.env, h.ctx.meter), maxRetries: 0 });
+      const reply = await ask("s1", "hello");
+      expect(reply.text).toBe("Hi from the gateway.");
+      const calls = seen.filter((s) => s.url.startsWith("/v1/messages"));
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls.every((s) => s.session === "s1")).toBe(true);
+    } finally {
+      srv.close();
+    }
   });
 });
