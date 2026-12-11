@@ -208,7 +208,8 @@ async function mcpUrl(ctx: Ctx, raw: string): Promise<URL> {
  */
 function mcpFetch(ctx: Ctx): (url: string | URL, init?: RequestInit) => Promise<Response> {
   if (allowPrivate) return (url, init) => fetch(url, { ...init, redirect: "manual" });
-  return pinnedFetch(ctx.env.ALLOW_PRIVATE_MCP === "1" ? lanAllowed : (ip) => !privateAnyForm(ip), testResolve);
+  const lan = ctx.env.ALLOW_PRIVATE_MCP === "1";
+  return pinnedFetch(lan ? lanAllowed : (ip) => !privateAnyForm(ip), testResolve, { lan });
 }
 
 async function checkUrl(ctx: Ctx, raw: string): Promise<URL> {

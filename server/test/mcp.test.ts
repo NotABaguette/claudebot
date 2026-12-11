@@ -8,6 +8,7 @@ import { type LaneTransport, type ModelReply, type Msg, setLaneTransport } from 
 import { handle } from "../src/index.ts";
 import { embeddedV4, lanAllowed, privateAnyForm } from "../src/addresses.ts";
 import { proxyMcp, setMcpTestOptions, toolModeFor } from "../src/mcphub.ts";
+import { pinnedFetch } from "../src/pinnedfetch.ts";
 import { type Harness, makeHarness, req, until } from "./helpers.ts";
 
 /**
@@ -193,6 +194,21 @@ describe("connections", () => {
     const res = await proxyMcp(h.ctx, new Request(`http://internal/mcp/${id}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" }), id);
     expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).toContain("resolved to 169.254.169.254");
+  });
+
+  it("the pinned fetch refuses metadata literals and names itself, before any connection is made", async () => {
+    let looked = 0;
+    const resolve = async () => (looked++, ["10.1.2.3"]);
+    for (const lan of [true, false]) {
+      const f = pinnedFetch(lan ? lanAllowed : (ip) => !privateAnyForm(ip), resolve, { lan });
+      for (const url of ["http://169.254.169.254/latest/meta-data/", "http://[fd00:ec2::254]/", "http://[fd20:ce::254]/", "http://[::ffff:169.254.169.254]/", "http://[64:ff9b::a9fe:a9fe]/", "http://[2002:a9fe:a9fe::]/", "http://metadata.google.internal/", "http://metadata.google.internal./", "http://instance-data/"]) {
+        await expect(f(url), `${lan} ${url}`).rejects.toThrow(/may not reach/);
+      }
+    }
+    expect(looked).toBe(0); // refused before DNS, before any socket
+    // public-only: local names are refused too; with the LAN flag they resolve and each address is checked
+    await expect(pinnedFetch((ip) => !privateAnyForm(ip), resolve)("http://desk.internal/mcp")).rejects.toThrow(/may not reach/);
+    await expect(pinnedFetch((ip) => !privateAnyForm(ip), resolve)("http://10.1.2.3/mcp")).rejects.toThrow(/may not reach/);
   });
 
   it("judges an IPv4 address hidden in IPv6 as IPv4, and allows only LAN ranges beyond public ones", () => {

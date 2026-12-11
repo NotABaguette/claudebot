@@ -84,7 +84,7 @@ export function lanAllowed(ip: string): boolean {
   return (g[0] & 0xe000) === 0x2000; // global unicast 2000::/3; link-local, multicast and reserved are refused
 }
 
-const METADATA_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.goog", "instance-data", "instance-data.ec2.internal"]);
+export const METADATA_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.goog", "instance-data", "instance-data.ec2.internal"]);
 
 export type Resolver = (host: string) => Promise<string[]>;
 
