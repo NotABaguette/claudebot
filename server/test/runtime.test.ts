@@ -157,6 +157,7 @@ describe("kill switch and spend caps", () => {
       let b = "";
       q.on("data", (c) => (b += c));
       q.on("end", () => {
+        if (q.method !== "POST") return void r.writeHead(404).end(); // a run asks a gateway for its /v1/models (the window)
         if (JSON.parse(b).stream) {
           r.writeHead(200, { "content-type": "text/event-stream" });
           r.write(`event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { usage: { input_tokens: 1000, output_tokens: 1 } } })}\n\n`);
