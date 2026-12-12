@@ -10,7 +10,9 @@ import { type BotRecord, type ChatRecord, addFeed, getBot, getChat, newId, chatY
 import { HttpError, bad, notFound, nowIso, slug } from "./http.ts";
 import { ingestCloudLearning, recordSkillUses, runRetro } from "./learning.ts";
 import type { TeamBox } from "./machine.ts";
-import { MODES, type Mode, RUBRIC_MODEL, modeOf } from "./models.ts";
+import type Anthropic from "@anthropic-ai/sdk";
+import { MODES, type Mode, RUBRIC_TIER, modeOf } from "./models.ts";
+import { type ChatTuning, type EffectiveTier, MODEL_CATALOG, type ModelSettings, currentModelSettings, customized, effectiveTier, loadCallParams, loadModelSettings, modelNote } from "./modelsettings.ts";
 import { contextWindow } from "./compact.ts";
 import type { Env } from "./env.ts";
 import { isAnthropicHost, providerOf } from "./gateway.ts";
@@ -60,10 +62,13 @@ export async function upsertChat(ctx: Ctx, chat: ChatRecord): Promise<{ ok: true
   if (chat.leadId && !chat.botIds.includes(chat.leadId)) bad("lead must be a member");
   for (const id of chat.botIds) if (!(await getBot(ctx.db, id))) bad(`bot ${id} is not synced`);
   // a client that edits the team's name or members doesn't send the layout or the wake switch back: they stay
-  if (chat.layout === undefined || chat.wake === undefined || chat.talk === undefined || chat.yolo === undefined) {
-    const before = (await getChat(ctx.db, chat.id))?.chat;
-    if (before) chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake, talk: chat.talk ?? before.talk, yolo: chat.yolo ?? before.yolo };
+  const before = (await getChat(ctx.db, chat.id))?.chat;
+  if (before && (chat.layout === undefined || chat.wake === undefined || chat.talk === undefined || chat.yolo === undefined)) {
+    chat = { ...chat, layout: chat.layout ?? before.layout, wake: chat.wake ?? before.wake, talk: chat.talk ?? before.talk, yolo: chat.yolo ?? before.yolo };
   }
+  // the model override is only ever set through its own route (checked there, setChatTuning): a chat save keeps it
+  chat = { ...chat, tuning: before?.tuning };
+  if (!chat.tuning) delete chat.tuning;
   await ctx.db
     .prepare(`INSERT INTO chats (id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`)
     .bind(chat.id, JSON.stringify(chat), nowIso())
@@ -142,13 +147,16 @@ export function agentKey(b: BotRecord): string {
   return slug(b.name) || slug(b.id);
 }
 
-export function memberAgents(s: RunSetup): Record<string, AgentDefinition> {
+export function memberAgents(s: RunSetup, settings: ModelSettings = currentModelSettings()): Record<string, AgentDefinition> {
   const out: Record<string, AgentDefinition> = {};
   for (const m of s.members) {
-    const mode = MODES[modeOf(m.mode)];
+    const tier = modeOf(m.mode);
+    const t = effectiveTier(settings, tier, s.chat.tuning);
     out[agentKey(m)] = {
       description: `${m.name}: ${m.role}`.slice(0, 300),
-      model: mode.model,
+      model: t.model,
+      // a teammate runs at its tier's effort once the owner (or the chat) changed it; before, the harness chose
+      ...(customized(settings, tier, "effort") || t.overridden.includes("effort") ? { effort: t.effort } : {}),
       prompt: [BUILDER_CORE, `Your name is ${m.name}. Your role: ${m.role}.`, m.instructions?.trim() ? `Instructions from the user for this bot:\n${m.instructions.trim()}` : "", GROUP_RULES, SUBAGENT_RULES, MACHINE_RULES, memoryNote(m, s.chat)]
         .filter(Boolean)
         .join("\n\n"),
@@ -172,8 +180,9 @@ function virtualPath(path: string, box: TeamBox): string {
   return path;
 }
 
-export function budgetUsd(env: Ctx["env"], usd?: number | null): number {
-  const dollars = usd ?? Number(env.RUN_BUDGET_USD ?? "2");
+/** A run's dollar budget: what it was given, else the owner's default (Settings → Models), else RUN_BUDGET_USD, else $2. */
+export function budgetUsd(env: Ctx["env"], usd?: number | null, s: ModelSettings = currentModelSettings()): number {
+  const dollars = usd ?? s.run.budgetUsd ?? Number(env.RUN_BUDGET_USD ?? "2");
   return Number.isFinite(dollars) && dollars > 0 ? Math.min(dollars, 50) : 2;
 }
 
@@ -329,7 +338,9 @@ export interface StartRunInput {
 
 /** How many steps (model turns) one run may take. RUN_MAX_TURNS changes it. */
 export const RUN_MAX_TURNS = 300;
-export function runMaxTurns(env: { RUN_MAX_TURNS?: string }): number {
+/** A run's step cap: the owner's default (Settings → Models), else RUN_MAX_TURNS, else 300. */
+export function runMaxTurns(env: { RUN_MAX_TURNS?: string }, s: ModelSettings = currentModelSettings()): number {
+  if (s.run.maxTurns) return s.run.maxTurns;
   const n = Number(env.RUN_MAX_TURNS);
   return Number.isFinite(n) && n >= 5 ? Math.min(Math.floor(n), 1000) : RUN_MAX_TURNS;
 }
@@ -564,6 +575,8 @@ export function agentEnv(sdkEnv: Record<string, string | undefined>, token: stri
 export interface HarnessLimits {
   window: number;
   maxOutput?: number;
+  /** Compact at this percent of the window (only when the owner changed it for the tier). */
+  compactPct?: number;
 }
 
 /** Claude Code won't take an auto-compact window below this (it raises a smaller one to it). */
@@ -589,6 +602,8 @@ export function harnessWindowEnv(limits: HarnessLimits): Record<string, string> 
   };
   if (window >= HARNESS_MIN_COMPACT_WINDOW) {
     out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(window);
+    // the owner's compaction point for the tier (Settings → Models), a share of the window
+    if (limits.compactPct) out.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = String(Math.round(limits.compactPct));
   } else {
     out.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(HARNESS_MIN_COMPACT_WINDOW);
     out.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = String(Math.max(1, Math.floor((100 * compactAt) / HARNESS_MIN_COMPACT_WINDOW)));
@@ -600,12 +615,34 @@ export function harnessWindowEnv(limits: HarnessLimits): Record<string, string> 
  * The limits for a run whose bots use these tiers: the smallest window among them (the harness has one), or
  * undefined when the provider is Anthropic itself and the harness's own knowledge is right.
  */
-export async function harnessLimits(env: Env, tiers: Mode[]): Promise<HarnessLimits | undefined> {
+/**
+ * What a background run's lead uses from the model settings: its tier with the chat's override, the SDK's
+ * thinking option and a reply cap. Thinking and the reply cap are only passed once the owner (or the chat)
+ * changed them: before these settings, runs left both to the harness. Sonnet 5.5 turns thinking off with
+ * `between_tools`, which the SDK's ThinkingConfig can't express, so such a run keeps adaptive thinking.
+ */
+export function runTier(s: ModelSettings, tier: Mode, tuning?: ChatTuning | null): { tier: EffectiveTier; thinking?: Options["thinking"]; outputCap?: number } {
+  const t = effectiveTier(s, tier, tuning);
+  const changed = (f: "thinking" | "display" | "maxOutputTokens") => customized(s, tier, f) || t.overridden.includes(f);
+  let thinking: Options["thinking"];
+  if (changed("thinking") || changed("display")) {
+    const off = t.thinking === "off" ? MODEL_CATALOG[t.model]?.thinkingOff : null;
+    if (off === "disabled") thinking = { type: "disabled" };
+    else if (!off) thinking = t.display === "summarized" ? { type: "adaptive", display: "summarized" } : { type: "adaptive" };
+  }
+  return { tier: t, ...(thinking ? { thinking } : {}), ...(changed("maxOutputTokens") ? { outputCap: t.maxOutputTokens } : {}) };
+}
+
+export async function harnessLimits(env: Env, tiers: Mode[], s: ModelSettings = currentModelSettings(), maxOutput?: number): Promise<HarnessLimits | undefined> {
   const p = providerOf(env);
-  if (p.kind === "anthropic" && isAnthropicHost(p.baseUrl)) return undefined;
-  const windows = await Promise.all([...new Set(tiers)].map(async (t) => (await contextWindow(env, MODES[t].model)).tokens));
-  const max = Math.floor(Number(env.MODEL_MAX_OUTPUT_TOKENS));
-  return { window: Math.min(...windows), ...(max > 0 ? { maxOutput: max } : {}) };
+  const unique = [...new Set(tiers)];
+  // with Anthropic itself the harness knows the windows, unless the owner set a smaller one for a tier (Settings → Models)
+  const owned = unique.some((t) => s.tiers[t].contextWindow !== null);
+  const pcts = unique.filter((t) => customized(s, t, "compactAtPct")).map((t) => s.tiers[t].compactAtPct);
+  if (p.kind === "anthropic" && isAnthropicHost(p.baseUrl) && !owned && !maxOutput && !pcts.length) return undefined;
+  const windows = await Promise.all(unique.map(async (t) => (await contextWindow(env, MODES[t].model)).tokens));
+  const max = maxOutput ?? Math.floor(Number(env.MODEL_MAX_OUTPUT_TOKENS));
+  return { window: Math.min(...windows), ...(max > 0 ? { maxOutput: max } : {}), ...(pcts.length ? { compactPct: Math.min(...pcts) } : {}) };
 }
 
 export async function oneQuery(
@@ -624,9 +661,12 @@ export async function oneQuery(
   // the Claude plan first; the API key once the plan's usage runs out (see plan.ts)
   const sub = onApi ? undefined : await planToken(ctx);
   const lead = setup.primaryBot;
-  const mode = MODES[modeOf(lead.mode)];
-  // a gateway model's real window, so the harness compacts before it overruns it (not with the Claude plan)
-  const limits = sub ? undefined : await harnessLimits(ctx.env, [lead, ...setup.members].map((b) => modeOf(b.mode))).catch(() => undefined);
+  // the owner's model settings, read now (Settings → Models), with this chat's override on top
+  const settings = await loadModelSettings(ctx.db);
+  const tuning = (await getChat(ctx.db, setup.chat.id))?.chat.tuning ?? setup.chat.tuning;
+  const mode = runTier(settings, modeOf(lead.mode), tuning);
+  // a gateway model's real window, so the harness compacts before it overruns it (not with the Claude plan); and the owner's
+  const limits = sub ? undefined : await harnessLimits(ctx.env, [lead, ...setup.members].map((b) => modeOf(b.mode)), settings, mode.outputCap).catch(() => undefined);
   const names: NameMaps = { primary: lead.name, agents: new Map(setup.members.map((m) => [agentKey(m), m.name])), byToolUse: new Map(), steps: new Map() };
   const kind = (await ctx.db.prepare("SELECT kind FROM runs WHERE id = ?").bind(runId).first<{ kind: string }>())?.kind;
   const toolNames = new Map<string, string>();
@@ -699,11 +739,16 @@ export async function oneQuery(
   a.turn = turn;
   const options: Options = {
     cwd: box.workspaceRoot,
-    model: mode.model,
-    effort: mode.effort,
-    // the real limit, shown: a run plans better around a budget it can see than one it hits by surprise
-    systemPrompt: { type: "preset", preset: "claude_code", append: `${localize(leadPrompt(setup), box)}${kind === "improve" ? "" : `\n\n${budgetNote(Math.max(0.05, budget))}`}${(await chatYolo(ctx.db, setup.chat.id)) ? `\n\n${YOLO_NOTE}` : ""}` },
-    agents: setup.isGroup ? memberAgents(setup) : undefined,
+    model: mode.tier.model,
+    effort: mode.tier.effort,
+    ...(mode.thinking ? { thinking: mode.thinking } : {}),
+    // the real limits, shown: a run plans better around a budget it can see than one it hits by surprise
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append: `${localize(leadPrompt(setup), box)}${kind === "improve" ? "" : `\n\n${budgetNote(Math.max(0.05, budget))} ${modelNote(mode.tier, runMaxTurns(ctx.env, settings))}`}${(await chatYolo(ctx.db, setup.chat.id)) ? `\n\n${YOLO_NOTE}` : ""}`,
+    },
+    agents: setup.isGroup ? memberAgents({ ...setup, chat: { ...setup.chat, tuning } }, settings) : undefined,
     permissionMode: "default",
     canUseTool,
     mcpServers: {
@@ -721,7 +766,7 @@ export async function oneQuery(
     disallowedTools: [...HEADLESS_DISALLOWED, "WebSearch", "WebFetch", ...(lead.webSearch === false && anyWeb ? WEB_TOOL_NAMES : [])],
     maxBudgetUsd: Math.max(0.05, budget),
     // a cap on steps as well as on money: a worker that loops stops here, whatever each step costs
-    maxTurns: runMaxTurns(ctx.env),
+    maxTurns: runMaxTurns(ctx.env, settings),
     abortController: turn,
     resume,
     pathToClaudeCodeExecutable: ctx.agentBin,
@@ -767,7 +812,7 @@ export async function oneQuery(
         if (ok) finalText = m.result ?? "";
         await ctx.db.prepare("UPDATE runs SET cost_usd = cost_usd + ? WHERE id = ?").bind(cost, runId).run();
         // on a subscription the gateway never sees these calls: record what Claude Code reports, as notional
-        if (sub) await ctx.meter.record({ source: runId.startsWith("loop_") ? "loop" : "run", runId, chatId: setup.chat.id }, mode.model, cost, true);
+        if (sub) await ctx.meter.record({ source: runId.startsWith("loop_") ? "loop" : "run", runId, chatId: setup.chat.id }, mode.tier.model, cost, true);
       }
     }
   } finally {
@@ -1069,14 +1114,12 @@ export function isQuietHeartbeat(run: RunRow, items: FeedItem[]): boolean {
 // ---------- deliverables: rubric and review ----------
 
 export async function draftRubric(ctx: Ctx, task: string): Promise<string> {
-  const res = await ctx.client.messages.create({
-    model: RUBRIC_MODEL,
-    max_tokens: 1200,
-    output_config: { effort: "low" },
+  const res = (await ctx.client.messages.create({
+    ...(await loadCallParams(ctx.db, { tier: RUBRIC_TIER, maxTokens: 1200, effort: "low" })),
     system:
       "Write a grading rubric for the deliverable described. 5-8 bullet points, each a concrete, independently checkable criterion (file exists at a path, contains X, tests pass, no placeholders). Output only the bullets.",
     messages: [{ role: "user", content: task.slice(0, 4000) }],
-  }, { headers: tagHeaders({ source: "rubric" }) });
+  } as never, { headers: tagHeaders({ source: "rubric" }) })) as unknown as Anthropic.Message;
   const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
   return text || "- The deliverable fully satisfies the request\n- Outputs are saved under /workspace/outputs/\n- No placeholders or TODOs remain";
 }
@@ -1090,13 +1133,13 @@ const GRADE_SCHEMA = {
 
 export async function gradeAgainstRubric(ctx: Ctx, rubric: string, report: string): Promise<{ pass: boolean; missing: string }> {
   try {
-    const res = await ctx.client.messages.create({
-      model: RUBRIC_MODEL,
-      max_tokens: 1500,
-      output_config: { effort: "low", format: { type: "json_schema", schema: GRADE_SCHEMA as unknown as Record<string, unknown> } },
+    const p = await loadCallParams(ctx.db, { tier: RUBRIC_TIER, maxTokens: 1500, effort: "low" });
+    const res = (await ctx.client.messages.create({
+      ...p,
+      output_config: { ...p.output_config, format: { type: "json_schema", schema: GRADE_SCHEMA as unknown as Record<string, unknown> } },
       system: "You review a builder's final report against a rubric. Pass only if the report gives concrete evidence for every criterion. Be strict and brief.",
       messages: [{ role: "user", content: `<rubric>\n${rubric}\n</rubric>\n\n<report>\n${report.slice(0, 20000)}\n</report>` }],
-    }, { headers: tagHeaders({ source: "rubric" }) });
+    } as never, { headers: tagHeaders({ source: "rubric" }) })) as unknown as Anthropic.Message;
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     const out = JSON.parse(text) as { pass: boolean; missing: string };
     return { pass: !!out.pass, missing: out.missing || "(unspecified)" };

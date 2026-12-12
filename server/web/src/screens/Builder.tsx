@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, CheckCircle2, Crown, FileText, HeartPulse, MessageSquareText, Pencil, Plus, RotateCcw, ScrollText, ShieldCheck, Shuffle, Sparkles, Target, Trash2, UserPlus, Wand2, X } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { type Draft, type DraftMember, type Session, ask, cancel, cronInWords, fromPreset, patch, reset, useSession } from "../architect.ts";
 import { enc, get, newId, post, timeZone } from "../api.ts";
@@ -8,6 +8,7 @@ import { qc, useBots } from "../queries.ts";
 import type { ArchitectPreset, ArchitectQuestion, Bot, Chat, MachinePolicy, Mode, TeamLayout } from "../types.ts";
 import { Avatar, hueOf } from "../ui/Avatar.tsx";
 import { Bar, Field, Loading, Seg, Spinner, toastError } from "../ui/kit.tsx";
+import { DropHint, useTextDrop } from "../ui/drop.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 
 const MAX = 5;
@@ -119,6 +120,8 @@ function Brief({ s, sKey, team, onStart }: { s: Session; sKey: string; team?: Ch
   const busy = s.thinking;
   const ready = team ? true : s.need.trim().length >= 8;
   const presets = useQuery({ queryKey: ["architect-presets"], queryFn: () => get<ArchitectPreset[]>("/architect/presets"), enabled: !team, staleTime: Infinity });
+  const needRef = useRef<HTMLTextAreaElement>(null);
+  const drop = useTextDrop(needRef, s.need, (v) => patch(sKey, { need: v }), { disabled: busy, maxLength: 4000 });
   return (
     <div className="forge-hero">
       <div style={{ display: "grid", gap: 12 }}>
@@ -130,13 +133,17 @@ function Brief({ s, sKey, team, onStart }: { s: Session; sKey: string; team?: Ch
         </p>
       </div>
       <form
-        className="ask"
+        className={`ask drop-zone${drop.active ? " drop-on" : ""}`}
+        {...drop.props}
+        data-testid="brief-drop"
         onSubmit={(e) => {
           e.preventDefault();
           onStart();
         }}
       >
+        <DropHint active={drop.active} label="Drop text, a link or a text file" />
         <textarea
+          ref={needRef}
           value={s.need}
           onChange={(e) => patch(sKey, { need: e.target.value })}
           placeholder={team ? "e.g. The researcher repeats work that's already done, and I want numbers checked before I see them." : "e.g. I sell handmade ceramics online. I need help writing product pages, answering customer emails and planning a holiday sale."}
@@ -619,6 +626,8 @@ function Block({ icon, title, children }: { icon: ReactNode; title: string; chil
 
 function Revise({ s, sKey, chatId }: { s: Session; sKey: string; chatId?: string }) {
   const [text, setText] = useState("");
+  const reviseRef = useRef<HTMLTextAreaElement>(null);
+  const reviseDrop = useTextDrop(reviseRef, text, setText, { disabled: s.thinking, maxLength: 3000 });
   const send = (message: string) => {
     if (!message.trim() || s.thinking) return;
     setText("");
@@ -650,14 +659,16 @@ function Revise({ s, sKey, chatId }: { s: Session; sKey: string; chatId?: string
             ))}
           </div>
           <form
-            className="row"
+            className={`row drop-zone${reviseDrop.active ? " drop-on" : ""}`}
+            {...reviseDrop.props}
             style={{ alignItems: "flex-end", flexWrap: "nowrap" }}
             onSubmit={(e) => {
               e.preventDefault();
               send(text);
             }}
           >
-            <textarea className="input grow" rows={2} style={{ minHeight: 0 }} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. I don't need a separate writer; have the researcher write it up. And check prices against two sources." maxLength={3000} aria-label="What to change" />
+            <DropHint active={reviseDrop.active} label="Drop text, a link or a text file" />
+            <textarea ref={reviseRef} className="input grow" rows={2} style={{ minHeight: 0 }} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. I don't need a separate writer; have the researcher write it up. And check prices against two sources." maxLength={3000} aria-label="What to change" />
             <button className="btn primary" disabled={!text.trim()}>
               <Wand2 /> Revise
             </button>

@@ -5,6 +5,7 @@ import { del, enc, get, patch, post, put, timeZone } from "../api.ts";
 import { qc } from "../queries.ts";
 import type { Goal, Routine, Trigger } from "../types.ts";
 import { Act, Empty, Field, Loading, Modal, Page, Seg, StatusPill, ago, toast, toastError } from "../ui/kit.tsx";
+import { DropTextarea } from "../ui/drop.tsx";
 
 // ---------- schedules, heartbeat, triggers ----------
 
@@ -89,7 +90,7 @@ function AddSchedule({ chatId, onClose }: { chatId: string; onClose: () => void 
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Morning check" />
         </Field>
         <Field label="What should the team do?">
-          <textarea className="input" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+          <DropTextarea className="input" rows={4} value={prompt} onChange={setPrompt} />
         </Field>
         <div className="examples">
           {CRON_PRESETS.map((p) => (
@@ -290,7 +291,7 @@ function AddTrigger({ chatId, onClose }: { chatId: string; onClose: (s?: { url: 
         </Field>
         <Seg value={kind} onChange={setKind} options={[{ value: "generic", label: "Any service" }, { value: "github", label: "GitHub" }]} />
         <Field label="What should the team do when it fires?">
-          <textarea className="input" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Review the new pull request and comment on risks." />
+          <DropTextarea className="input" rows={4} value={prompt} onChange={setPrompt} placeholder="Review the new pull request and comment on risks." />
         </Field>
         {kind === "github" && (
           <Field label="Events (comma separated, empty for all)">

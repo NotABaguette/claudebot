@@ -2,6 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { bad } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
 import { ALLOWED_MODELS, FALLBACK_BETA, FALLBACK_MODELS } from "./models.ts";
+import { maxOutputCap } from "./modelsettings.ts";
 
 /** Fields the app may send. Everything else is dropped. */
 const ALLOWED_FIELDS = [
@@ -17,6 +18,7 @@ const ALLOWED_FIELDS = [
   "metadata",
 ] as const;
 
+/** The reply limit's floor cap; a tier the owner allowed more (Settings → Models) raises it, up to 128k. */
 const MAX_TOKENS_CAP = 64000;
 
 /**
@@ -38,7 +40,7 @@ export function sanitizeMessageRequest(body: Record<string, unknown>): {
 
   const out: Record<string, unknown> = {};
   for (const k of ALLOWED_FIELDS) if (body[k] !== undefined) out[k] = body[k];
-  out.max_tokens = Math.min(Math.floor(maxTokens), MAX_TOKENS_CAP);
+  out.max_tokens = Math.min(Math.floor(maxTokens), Math.max(MAX_TOKENS_CAP, maxOutputCap()));
   out.stream = true;
 
   const betas: string[] = [];

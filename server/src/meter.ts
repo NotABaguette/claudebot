@@ -19,9 +19,11 @@ import { knownSecretValues } from "./secrets.ts";
 
 /** USD per million tokens. */
 export const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
-  [MODES.fast.model]: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-  [MODES.build.model]: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-  [MODES.deep.model]: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  // a tier can be moved onto Fable 5.2 (modelsettings.ts)
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
 };
 
 export interface Usage {
@@ -32,7 +34,7 @@ export interface Usage {
 }
 
 export function priceOf(model: string, u: Usage): number {
-  const p = PRICES[model] ?? (/haiku/i.test(model) ? PRICES[MODES.fast.model] : /opus|fable/i.test(model) ? PRICES[MODES.deep.model] : PRICES[MODES.build.model]);
+  const p = PRICES[model] ?? (/haiku/i.test(model) ? PRICES["claude-haiku-5-5"] : /fable/i.test(model) ? PRICES["claude-fable-5-2"] : /opus/i.test(model) ? PRICES["claude-opus-5-5"] : PRICES[MODES.build.model] ?? PRICES["claude-sonnet-5-5"]);
   return ((u.input_tokens ?? 0) * p.input + (u.output_tokens ?? 0) * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite) / 1_000_000;
 }
 

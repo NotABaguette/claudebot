@@ -40,7 +40,8 @@ import {
 import { type SkillTool, syncSkillServer } from "./skillserver.ts";
 import { type BotRecord, type Db, addFeed, getBot, getChat, newId } from "./db.ts";
 import { bad, notFound, nowIso, slug } from "./http.ts";
-import { COACH_MODEL } from "./models.ts";
+import { COACH_TIER } from "./models.ts";
+import { loadCallParams } from "./modelsettings.ts";
 import { COACH_SYSTEM, CONSOLIDATE_SYSTEM } from "./prompts.ts";
 
 export interface Ctx {
@@ -642,13 +643,13 @@ export async function runRetro(ctx: Ctx, input: RetroInput): Promise<LearningRow
   ].join("\n\n");
   const source = input.source ?? "coach";
 
-  const res = await ctx.client.messages.create({
-    model: COACH_MODEL,
-    max_tokens: 16000,
+  const p = await loadCallParams(ctx.db, { tier: COACH_TIER, maxTokens: 16000, effort: "medium" });
+  const res = (await ctx.client.messages.create({
+    ...p,
     system: COACH_SYSTEM,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: COACH_SCHEMA as unknown as Record<string, unknown> } },
+    output_config: { ...p.output_config, format: { type: "json_schema", schema: COACH_SCHEMA as unknown as Record<string, unknown> } },
     messages: [{ role: "user", content: prompt }],
-  }, { headers: tagHeaders({ source: "coach" }) });
+  } as never, { headers: tagHeaders({ source: "coach" }) })) as unknown as Anthropic.Message;
   if (res.stop_reason === "refusal" || res.stop_reason === "max_tokens") return [];
   const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   let out: CoachOutput;
@@ -741,13 +742,13 @@ export async function consolidateAll(ctx: Ctx, maxStores = 10): Promise<number> 
     const files = (await listFiles(ctx.brain, s.id, "/")).filter((f) => !f.path.startsWith("/skill-drafts/") && !f.path.startsWith("/log/"));
     const size = files.reduce((n, f) => n + f.content.length, 0);
     if (files.length < 3 && size < 3000) continue;
-    const res = await ctx.client.messages.create({
-      model: COACH_MODEL,
-      max_tokens: 16000,
+    const p = await loadCallParams(ctx.db, { tier: COACH_TIER, maxTokens: 16000, effort: "low" });
+    const res = (await ctx.client.messages.create({
+      ...p,
       system: CONSOLIDATE_SYSTEM,
-      output_config: { effort: "low", format: { type: "json_schema", schema: CONSOLIDATE_SCHEMA as unknown as Record<string, unknown> } },
+      output_config: { ...p.output_config, format: { type: "json_schema", schema: CONSOLIDATE_SCHEMA as unknown as Record<string, unknown> } },
       messages: [{ role: "user", content: `<store name="${s.name}">\n${files.map((f) => `#### ${f.path}\n${f.content}`).join("\n\n")}\n</store>` }],
-    }, { headers: tagHeaders({ source: "coach" }) });
+    } as never, { headers: tagHeaders({ source: "coach" }) })) as unknown as Anthropic.Message;
     if (res.stop_reason !== "end_turn") continue;
     const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     let ops: { action: "upsert" | "delete"; path: string; content: string; reason: string }[] = [];

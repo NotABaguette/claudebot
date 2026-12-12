@@ -1,5 +1,7 @@
 import { ArrowUp, FileText, Paperclip, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { DropHint, insertIntoField, useDropZone } from "./drop.tsx";
+import { MAX_ATTACHMENTS, MAX_IMAGE_B64, classifyFile } from "./dropcore.ts";
 import { fileToBase64, shrinkImage, toast } from "./kit.tsx";
 
 export interface OutgoingAttachment {
@@ -11,18 +13,16 @@ export interface OutgoingAttachment {
 
 const coarse = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 
+/** A file picked, pasted or dropped, as the attachment the chat sends (limits in dropcore.ts). */
 async function toAttachment(f: File): Promise<OutgoingAttachment> {
-  if (f.type.startsWith("image/")) {
-    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(f.type)) throw new Error(`${f.name}: use PNG, JPEG, WebP or GIF`);
+  const k = classifyFile(f);
+  if (k.kind === "refused") throw new Error(k.reason);
+  if (k.kind === "image") {
     const s = await shrinkImage(f);
-    if (s.data.length > 7_000_000) throw new Error(`${f.name} is too large`);
+    if (s.data.length > MAX_IMAGE_B64) throw new Error(`${f.name} is too large`);
     return { kind: "image", mediaType: s.mediaType, name: f.name, data: s.data };
   }
-  if (f.type === "application/pdf") {
-    if (f.size > 10_000_000) throw new Error(`${f.name} is over 10 MB`);
-    return { kind: "pdf", mediaType: f.type, name: f.name, data: await fileToBase64(f) };
-  }
-  if (f.size > 300_000) throw new Error(`${f.name} is over 300 KB`);
+  if (k.kind === "pdf") return { kind: "pdf", mediaType: "application/pdf", name: f.name, data: await fileToBase64(f) };
   const text = await f.text();
   if (text.includes("\u0000")) throw new Error(`${f.name} isn't a text file`);
   return { kind: "text", mediaType: "text/plain", name: f.name, data: btoa(unescape(encodeURIComponent(text))) };
@@ -62,17 +62,26 @@ export function Composer({ onSend, onStop, running, disabled, placeholder, draft
     for (const f of Array.from(list)) {
       try {
         const a = await toAttachment(f);
-        setFiles((cur) => (cur.length >= 5 ? (toast("At most 5 attachments"), cur) : [...cur, a]));
+        setFiles((cur) => (cur.length >= MAX_ATTACHMENTS ? (toast(`At most ${MAX_ATTACHMENTS} attachments`), cur) : [...cur, a]));
       } catch (e) {
         toast((e as Error).message);
       }
     }
   };
+  // files dropped become attachments (as if picked); dropped text or a link goes into the message at the caret
+  const drop = useDropZone(
+    ({ files: dropped, text: t }) => {
+      if (dropped.length) void add(dropped);
+      else if (t) insertIntoField(ta.current, text, setText, t);
+    },
+    { disabled },
+  );
 
   return (
     <div className="composer">
       {running && <div className="hint">A reply is in progress. What you send now waits its turn.{coarse ? "" : " Esc stops it."}</div>}
-      <div className="composer-box">
+      <div className={`composer-box${drop.active ? " drop-on" : ""}`} {...drop.props} data-testid="composer-drop">
+        <DropHint active={drop.active} label="Drop images, PDFs, text files or links" />
         {!!files.length && (
           <div className="files">
             {files.map((f, i) => (

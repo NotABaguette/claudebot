@@ -146,6 +146,11 @@ export interface ChatRecord {
    * set explicitly still holds: their block and ask-first rules, tools turned off, bots with no machine access.
    */
   yolo?: boolean;
+  /**
+   * This chat's override of the owner's model settings, per tier (modelsettings.ts): effort, thinking, thinking
+   * display and reply limit. Set with PUT /chats/:id/tuning; kept when a client saves the chat without it.
+   */
+  tuning?: Partial<Record<"fast" | "build" | "deep", { effort?: "low" | "medium" | "high" | "xhigh" | "max"; thinking?: "adaptive" | "off"; display?: "summarized" | "omitted"; maxOutputTokens?: number }>>;
 }
 
 /** Whether YOLO mode is on for a chat right now (read at each action, so turning it off takes effect at once). */

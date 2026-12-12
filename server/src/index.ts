@@ -2,7 +2,7 @@ import { webStatus } from "./websearch.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { type StartRunInput, confirmTool, needAgentAuth, replyToRun, runBrief, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
+import { type StartRunInput, budgetUsd, confirmTool, needAgentAuth, replyToRun, runBrief, runMaxTurns, startRun, stopRun, streamRun, upsertBot, upsertChat } from "./agents.ts";
 import { buildDigest, ensureStore, findSkill, normPath, readFile, readSkillFile, readSkillFiles, skillVersion } from "./brain.ts";
 import type { Ctx } from "./context.ts";
 import { saveEnvValue } from "./env.ts";
@@ -34,7 +34,8 @@ import { withRules } from "./rules.ts";
 import { type StartLoopInput, loopView, pauseLoop, resumeLoop, startLoop, steerLoop, stopLoop } from "./loops.ts";
 import { proxyMessages } from "./proxy.ts";
 import { ANTHROPIC_URL, callProvider, checkProviderUrl, providerOf } from "./gateway.ts";
-import { MODES } from "./models.ts";
+import { MODES, type Mode } from "./models.ts";
+import { DEFAULT_SETTINGS, type ModelSettings, TIERS, effectiveTier, loadModelSettings, saveModelSettings, settingsDiff, settingsView, validateChatTuning, validateSettings } from "./modelsettings.ts";
 import { HEARTBEAT_FILE, HEARTBEAT_TEMPLATE, type HeartbeatSettings, type RoutineInput, createRoutine, deleteRoutine, getHeartbeat, listRoutines, rememberTimeZone, runRoutineNow, setHeartbeat, setRoutinePaused } from "./routines.ts";
 import { type TriggerInput, createTrigger, deleteTrigger, deliver, deliveryResponse, getTrigger, listTriggers, rotateTrigger, triggerEvents, updateTrigger } from "./triggers.ts";
 import { teamBox } from "./team.ts";
@@ -714,6 +715,54 @@ route("PUT", "/settings/limits", async ({ req, ctx }) => {
   await audit(ctx.db, { actor: "app", action: "settings.limits", detail: limits });
   return json(await spendView(ctx));
 });
+// ---- model settings: each tier's model, thinking, context window, reply limit and compaction; run defaults (modelsettings.ts) ----
+// Owner-only like every settings route: the app token or a signed-in web session (bots never hold either).
+async function modelSettingsView(ctx: Ctx, s?: ModelSettings) {
+  const settings = s ?? (await loadModelSettings(ctx.db));
+  return settingsView(settings, ctx.env, { budgetUsd: budgetUsd(ctx.env, null, settings), maxTurns: runMaxTurns(ctx.env, settings) });
+}
+route("GET", "/settings/models", async ({ ctx }) => json(await modelSettingsView(ctx)));
+/** A patch: `{tiers?: {fast?: {...}, ...}, run?: {budgetUsd?, maxTurns?}}`. Checked whole; nothing is saved if any part is wrong. */
+route("PUT", "/settings/models", async ({ req, ctx }) => {
+  const before = await loadModelSettings(ctx.db);
+  const next = validateSettings(await readJson<unknown>(req), before);
+  const saved = await saveModelSettings(ctx.db, next);
+  await audit(ctx.db, { actor: "app", action: "settings.models", detail: { changed: settingsDiff(before, saved) } });
+  return json(await modelSettingsView(ctx, saved));
+});
+/** Back to the defaults: one tier (`{tier: "deep"}`), the run defaults (`{run: true}`), or everything (`{}`). */
+route("POST", "/settings/models/reset", async ({ req, ctx }) => {
+  const b = await readJson<{ tier?: string; run?: boolean }>(req).catch(() => ({}) as { tier?: string; run?: boolean });
+  if (b.tier !== undefined && !TIERS.includes(b.tier as Mode)) bad(`unknown tier ${String(b.tier)}`);
+  const before = await loadModelSettings(ctx.db);
+  const next: ModelSettings = JSON.parse(JSON.stringify(before));
+  if (b.tier) next.tiers[b.tier as Mode] = { ...DEFAULT_SETTINGS.tiers[b.tier as Mode] };
+  if (b.run) next.run = { ...DEFAULT_SETTINGS.run };
+  const all = !b.tier && !b.run;
+  const saved = await saveModelSettings(ctx.db, all ? JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) : next);
+  await audit(ctx.db, { actor: "app", action: "settings.models.reset", target: b.tier ?? (b.run ? "run" : "all"), detail: { changed: settingsDiff(before, saved) } });
+  return json(await modelSettingsView(ctx, saved));
+});
+/** One chat's override of its tiers' effort, thinking and reply limit (null or {} clears it). */
+route("GET", "/chats/:id/tuning", async ({ ctx, params }) => {
+  const row = await getChat(ctx.db, params.id);
+  if (!row) notFound("chat not found");
+  const s = await loadModelSettings(ctx.db);
+  const tuning = row.chat.tuning ?? {};
+  return json({ tuning, effective: Object.fromEntries(TIERS.map((t) => [t, effectiveTier(s, t, tuning)])) });
+});
+route("PUT", "/chats/:id/tuning", async ({ req, ctx, params }) => {
+  const row = await getChat(ctx.db, params.id);
+  if (!row) notFound("chat not found");
+  const s = await loadModelSettings(ctx.db);
+  const tuning = validateChatTuning(await readJson<unknown>(req), s);
+  const chat = { ...row.chat, tuning: Object.keys(tuning).length ? tuning : undefined };
+  if (!chat.tuning) delete chat.tuning;
+  await ctx.db.prepare("UPDATE chats SET json = ?, updated_at = ? WHERE id = ?").bind(JSON.stringify(chat), nowIso(), params.id).run();
+  await audit(ctx.db, { actor: "app", action: "chat.tuning", target: params.id, detail: { before: row.chat.tuning ?? null, after: chat.tuning ?? null } });
+  return json({ tuning: chat.tuning ?? {}, effective: Object.fromEntries(TIERS.map((t) => [t, effectiveTier(s, t, chat.tuning)])) });
+});
+
 /** Spend per day and per source, for the last N days. */
 route("GET", "/spend", async ({ ctx, url }) => {
   const days = Math.max(1, Math.min(Number(url.searchParams.get("days") ?? 7) || 7, 90));
