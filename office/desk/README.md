@@ -75,3 +75,60 @@ conditional-format, data-validation and defined-name ranges are not extended (W8
 coverage); table `sortState` refs are left as they are; zip64 packages are refused, not patched.
 Tests: `tests/test_x2_patcher.py`, `tests/test_x2_refusals.py`, `tests/test_x2_libreoffice.py` (marker
 `container`; skipped when `soffice` cannot run, e.g. inside the macOS sandbox).
+
+## X3 calculation engines (`desk/xlsx/recalc.py`)
+
+`LibreOfficeRecalculator` and `AsposeRecalculator` implement `desk.interfaces.Recalculator`
+(`recalculate(files, main, timeout_s, *, key=None) -> RecalcDetails`, plus `recalculate_many`);
+`LibreOfficeTracer` and `AsposeTracer` implement `PrecedentTracer`; `compare(a, b)` gives per-cell
+`Disagreement`s with a numeric tolerance (`same_value`, `compare_values`, `cached_formula_values`).
+
+Built:
+
+- Every run works on copies in its own temporary directory with its own throwaway LibreOffice profile
+  (or Aspose worker process), in a new process session with a hard deadline; on timeout the whole process
+  group is killed (`RecalcTimeout`); crashes and non-zero exits are `RecalcError` with the cause, signal and
+  a bounded log tail; the directory is always removed. Inputs pass X1's safety checks first; output size,
+  log size, file count, link depth and link-cache size are bounded; several runs can go at once (separate
+  profiles, a per-recalculator concurrency cap). On Linux an address-space limit can be set per process.
+- The LibreOffice profile: recalculate everything on load; never update links (no external file, DDE or
+  `WEBSERVICE` fetch); macro security very high, macro execution disabled, VBA neither loaded nor executable;
+  HTTP(S)/FTP through a dead proxy; no OpenCL. Aspose never runs VBA and is licensed from a file
+  (`$DESK_ASPOSE_LICENSE`); without one it reports itself unavailable.
+- Linked workbooks: neither engine follows a link. A linked workbook given in `files` is recalculated first
+  by the same engine and its values are written into the external-link cache of the reading workbook's
+  copy (what Excel stores after "update links"); the engine then calculates from that cache. A link whose
+  target is not given leaves its readers, and everything depending on them (W3 graph), `uncomputed`.
+- Values are read back from the engine's throwaway output with the X1 reader (exact `Decimal` from the
+  stored text), with per-cell provenance (`libreoffice`/`aspose`). `uncomputed`: `#NAME?` results (unknown,
+  add-in or VBA functions), network or DDE functions, reads of unresolved links, missing results, and their
+  dependents. `errors` lists computed error values.
+- Precedent tracing (LibreOffice): LibreOffice compiles every formula into a throwaway flat ODF copy; the
+  references (shared formulas expanded, structured references resolved by LibreOffice, defined names through
+  its own name table, external references) are returned as `'Sheet'!A1:B2` / `'[Book.xlsx]Sheet'!A1`.
+  W3 `verify` against it: 0 mismatches on 500 sampled `Purchases.xlsx` cells (INDIRECT cell included),
+  300 `Logistics.xlsx` cells (external) and 300 cells each of the Persian and Arabic books.
+- `docker/recalc-lo.Dockerfile` (Debian trixie, LibreOffice pinned) and `docker/recalc-aspose.Dockerfile`
+  (`aspose-cells-python` pinned, licence mounted at run time), both meant to run with `--network none`.
+  Neither image was built here.
+
+First-task findings (LibreOffice 26.2.5.2 on macOS):
+
+- Python-UNO cannot be used on this Mac (LibreOffice's bundled Python is killed at launch), so X3 drives
+  LibreOffice through `--convert-to` only; tracing uses LibreOffice's compiled formulas (flat ODF), not the
+  UNO `queryPrecedents` call. `--convert-to` never updates external links, whatever the profile says, hence
+  the link-cache refresh above. Headless conversion never fires `Auto_Open`/`Workbook_Open`, even with macro
+  security at its lowest, so the "macros never run" test can only show the negative.
+- Recalculating `Logistics.xlsx` against a changed `Purchases.xlsx` works (an appended PO line moves
+  `Summary!C35` and `Dashboard!B2` by the same amount).
+- Aspose.Cells is not installed here. Its adapter is built against the documented `aspose-cells-python`
+  API (`Workbook`, `LoadOptions`, `CalculationOptions`, `calculate_formula`, `save`, `Cell.get_precedents`,
+  `License`) and tested only against a FAKE `aspose.cells` (`tests/fake_aspose`: returns cached values,
+  computes nothing). Its real behaviour, precedent tracing and agreement with LibreOffice stay unverified
+  until the `aspose` tests run with the licence.
+
+Not built: a warm worker pool (each LibreOffice run starts cold, about 2-3 s per workbook); a UNO back-end
+for the container (would allow `queryPrecedents` and in-place link updates); evaluation of `INDIRECT`/
+`OFFSET` targets in tracing. Tests: `tests/test_x3_recalc.py` (no engine needed) and
+`tests/test_x3_libreoffice.py` (marker `container`; skipped when `soffice` cannot run, e.g. inside the
+macOS sandbox); `-m aspose` needs the real library and licence.
