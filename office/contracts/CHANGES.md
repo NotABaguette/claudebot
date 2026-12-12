@@ -27,7 +27,20 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
-(none)
+### L1 reason codes for model calls - L1, 12 December 2026
+
+- **Change.** Add to `ReasonCode` in `desk/types.py`: `url_not_allowed`, `model_output_invalid`,
+  `model_unavailable`, `model_context_exceeded`, `model_auth_failed`, `model_error`, `ladder_exhausted`,
+  `checker_same_family`.
+- **Kind.** `additive` (new enum values).
+- **Why.** `UrlNotAllowed`, `ModelOutputInvalid` and `NeedsPerson` (in `desk/interfaces.py`) must carry a
+  `Reason`, and no existing code describes a refused gateway URL, an invalid model output, an unavailable
+  model, a full context window, an exhausted escalation ladder or a checker of the maker's family. L1
+  is not blocked: until accepted it sends the nearest existing code (`op_not_allowed`,
+  `unparseable_value`, `insufficient_evidence`) and the exact code in `Reason.params["l1_code"]`; the
+  mapping is one table (`_INTERIM_CODE` in `desk/llm/client.py`), emptied when this is accepted.
+- **Who is affected.** L1 (writes); C1, C2, P2, P3, V1 and the Desk app (read and translate reason
+  codes); R0's translation catalogue gains eight entries.
 
 ## Accepted
 
