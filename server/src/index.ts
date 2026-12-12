@@ -18,6 +18,7 @@ import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./cha
 import { type ConnectionPatch, type NewConnection, addConnection, approveTools, finishOAuth, getConnection, listConnections, refreshConnection, removeConnection, updateConnection } from "./mcphub.ts";
 import { serveWeb } from "./webapp.ts";
 import { OFFICE_METHODS, proxyOffice } from "./office.ts";
+import { delegate, getTask, listFolders, listTasks, undoTask } from "./delegate.ts";
 import { type ImproveSettings, type Problem, getImprove, listProblems, setImprove, setProblemStatus } from "./improve.ts";
 import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
 import { practice } from "./outcomes.ts";
@@ -823,6 +824,11 @@ for (const method of ["GET", "HEAD"]) {
 
 // ---- Forge Office: /office/api/* is forwarded to the Desk API, which signs people in itself (office.ts) ----
 // public (Forge's token and cookie grant nothing here); no :param, so nothing is decoded before office.ts checks the raw path
+// ---- delegated office work (delegate.ts): the Tasks view ----
+route("GET", "/office/tasks", async ({ ctx }) => json({ tasks: await listTasks(ctx), folders: listFolders(ctx) }));
+route("POST", "/office/tasks", async ({ req, ctx }) => json(await delegate(ctx, await readJson(req)), 202));
+route("GET", "/office/tasks/:id", async ({ ctx, params }) => json(await getTask(ctx, params.id)));
+route("POST", "/office/tasks/:id/undo", async ({ ctx, params }) => json(await undoTask(ctx, params.id)));
 for (const method of OFFICE_METHODS) route(method, "/office/api/.+", async ({ req, ctx, url }) => proxyOffice(ctx, req, url), { public: true });
 
 // ---- bots and chats as the server knows them (the web app and Telegram) ----

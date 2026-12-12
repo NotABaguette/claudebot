@@ -84,6 +84,10 @@ export interface Env {
   DESK_URL?: string;
   /** Largest request body forwarded to the Desk API, in MB (default 100); refused with 413 while streaming. */
   OFFICE_MAX_UPLOAD_MB?: string;
+  /** Delegated office work (delegate.ts): the shared folder with one subfolder per team (FORGE_OFFICE_SHARED_DIR, e.g. /srv/forge-office/shared). Unset: off. */
+  OFFICE_SHARED_DIR?: string;
+  /** The live sheet panel (livesheet.ts): Nextcloud's internal base URL, used to check who is signed in. Unset: the panel is refused. */
+  NEXTCLOUD_INTERNAL_URL?: string;
 }
 
 /** Load KEY=VALUE lines from a file into process.env (without overriding what's already set). */
@@ -148,6 +152,8 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     CRAWL4AI_API_TOKEN: e.CRAWL4AI_API_TOKEN || undefined,
     DESK_URL: e.FORGE_DESK_URL || undefined,
     OFFICE_MAX_UPLOAD_MB: e.OFFICE_MAX_UPLOAD_MB || undefined,
+    OFFICE_SHARED_DIR: e.FORGE_OFFICE_SHARED_DIR || undefined,
+    NEXTCLOUD_INTERNAL_URL: e.NEXTCLOUD_INTERNAL_URL || undefined,
     ENV_FILE: e.FORGE_ENV_FILE ?? "/etc/forge/forge.env",
   };
 }

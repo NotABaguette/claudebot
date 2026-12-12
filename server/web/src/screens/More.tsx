@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bot as BotIcon, Brain, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, File, FileText, Folder, KeyRound, Library as LibraryIcon, Play, Plug, RotateCw, Send, Settings as SettingsIcon, Shield, Sparkles, Square, Timer } from "lucide-react";
+import { Bot as BotIcon, Brain, Briefcase, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, File, FileText, Folder, KeyRound, Library as LibraryIcon, Play, Plug, RotateCw, Send, Settings as SettingsIcon, Shield, Sparkles, Square, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { del, enc, get, post, put } from "../api.ts";
@@ -17,6 +17,14 @@ export function More() {
   return (
     <Page title="More" heading={<div className="page-head"><h1>More</h1></div>}>
       <div className="list">
+        <Link href="/tasks" className="item">
+          <Briefcase />
+          <span className="main-col">
+            <span className="t">Tasks</span>
+            <span className="s">Delegated office work: watch it, get the delivery, undo it</span>
+          </span>
+          <ChevronRight />
+        </Link>
         <Link href="/bots" className="item">
           <BotIcon />
           <span className="main-col">
