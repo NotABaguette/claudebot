@@ -34,6 +34,7 @@ __all__ = [
     "pixel_size",
     "remove_text_objects",
     "render",
+    "render_bgra_region",
     "render_gray",
     "render_gray_region",
 ]
@@ -128,6 +129,32 @@ def render_gray_region(page: Any, dpi: float, c0: int, r0: int, c1: int, r1: int
     finally:
         raw.FPDFBitmap_Destroy(bitmap)
     return np.frombuffer(buf, dtype=np.uint8).reshape(bh, stride)[:, :bw].copy()
+
+
+def render_bgra_region(page: Any, dpi: float, c0: int, r0: int, c1: int, r1: int) -> Any:
+    """Pixels ``[r0:r1, c0:c1]`` of the page at ``dpi`` on a *transparent* background, as an
+    (h, w, 4) BGRA array: alpha shows what the active objects cover. No annotations."""
+    import ctypes
+
+    import numpy as np
+    import pypdfium2.raw as raw
+
+    wpt, hpt = _displayed_size(page)
+    w, h = pixel_size(wpt, hpt, dpi)
+    bw, bh = c1 - c0, r1 - r0
+    if bw <= 0 or bh <= 0 or c0 < 0 or r0 < 0 or c1 > w or r1 > h:
+        raise ValueError(f"window {(c0, r0, c1, r1)} outside the {w}x{h} page")
+    bitmap = raw.FPDFBitmap_CreateEx(bw, bh, raw.FPDFBitmap_BGRA, None, 0)
+    if not bitmap:
+        raise MemoryError("PDFium could not allocate the bitmap")
+    try:
+        raw.FPDFBitmap_FillRect(bitmap, 0, 0, bw, bh, 0x00000000)
+        raw.FPDF_RenderPageBitmap(bitmap, page, -c0, -r0, w, h, 0, 0)
+        stride = raw.FPDFBitmap_GetStride(bitmap)
+        buf = ctypes.string_at(raw.FPDFBitmap_GetBuffer(bitmap), stride * bh)
+    finally:
+        raw.FPDFBitmap_Destroy(bitmap)
+    return np.frombuffer(buf, dtype=np.uint8).reshape(bh, stride)[:, : bw * 4].reshape(bh, bw, 4).copy()
 
 
 def remove_text_objects(page: Any) -> int:
