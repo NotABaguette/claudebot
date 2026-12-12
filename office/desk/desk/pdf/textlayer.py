@@ -35,7 +35,7 @@ import re
 import statistics
 import unicodedata
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from desk.interfaces import GateResult, Script, Word
@@ -85,9 +85,14 @@ class PdfWord:
     direction: str  # "ltr" or "rtl"
     line: int  # index of the line on the page (reading order, top to bottom)
     flags: tuple[str, ...] = ()  # "invisible", "rotated", "unmapped", "off_page", "tiny"
-    # PDFium page-object handles the word's characters come from: valid only while the page that
-    # produced them is open (the gate's visibility test); never serialised.
-    objects: tuple[int, ...] = field(default=(), compare=False, repr=False)
+    # The PDFium text objects the word's characters come from, each with the box (displayed points)
+    # of the characters it contributes here. The handles are valid only while the page that produced
+    # them is open (the visibility test); never serialised.
+    object_boxes: tuple[tuple[int, BoxPt], ...] = field(default=(), compare=False, repr=False)
+
+    @property
+    def objects(self) -> tuple[int, ...]:
+        return tuple(k for k, _ in self.object_boxes)
 
     def to_word(self) -> Word:
         return Word(text=self.text, box=self.box)
@@ -127,6 +132,11 @@ class PageText:
     words: tuple[PdfWord, ...]
     lines: tuple[str, ...]  # logical text of each line
     stats: CharStats
+    # Words removed because they do not show on the rendered page (or could not be shown to): see
+    # ``page_words``. 0 on the gate's own, unstripped extraction.
+    hidden_stripped: int = 0
+    # Fake-bold copies: (object of the kept character, object of the dropped copy). Gate only.
+    copies: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
 
     @property
     def text(self) -> str:
@@ -262,7 +272,9 @@ class _Char:
     idx: int  # content order
     size: float  # loose box height
     flags: set[str] = field(default_factory=set)
-    objs: set[int] = field(default_factory=set)  # text objects drawing it (fake bold: more than one)
+    # Text objects contributing to it (a combining mark may come from another one), with the box of
+    # what each contributes. Fake-bold copies are not here: they add no characters (``copies``).
+    objs: dict[int, BoxPt] = field(default_factory=dict)
 
     @property
     def cx(self) -> float:
@@ -302,7 +314,7 @@ def _extract_page(page: Any, n: int, limits: PdfLimits) -> PageText:
         count = tp.count_chars()
         if count > limits.max_chars_per_page:
             raise _limit("max_chars_per_page", count, limits.max_chars_per_page, page=n)
-        chars, rotated, stats = _read_chars(raw, tp, count, crop, rot, width, height)
+        chars, rotated, stats, copies = _read_chars(raw, tp, count, crop, rot, width, height)
     finally:
         tp.close()
     lines = _group_lines(chars)
@@ -320,7 +332,6 @@ def _extract_page(page: Any, n: int, limits: PdfLimits) -> PageText:
             box = _union([c.box for c in group])
             txt = "".join(c.text for c in group)
             flags = {"rotated"} | set().union(*(c.flags for c in group))
-            objs = set().union(*(c.objs for c in group))
             words.append(
                 PdfWord(
                     txt,
@@ -329,7 +340,7 @@ def _extract_page(page: Any, n: int, limits: PdfLimits) -> PageText:
                     "ltr",
                     li,
                     tuple(sorted(flags)),
-                    tuple(sorted(objs)),
+                    _merge_objs(group),
                 )
             )
         line_texts.append(" ".join("".join(c.text for c in g) for g in _split_runs(rotated)))
@@ -341,13 +352,23 @@ def _extract_page(page: Any, n: int, limits: PdfLimits) -> PageText:
         words=tuple(words),
         lines=tuple(line_texts),
         stats=stats,
+        copies=tuple(copies),
     )
+
+
+def _merge_objs(chars: Iterable[_Char]) -> tuple[tuple[int, BoxPt], ...]:
+    out: dict[int, BoxPt] = {}
+    for c in chars:
+        for k, b in c.objs.items():
+            out[k] = _union([out[k], b]) if k in out else b
+    return tuple(sorted(out.items()))
 
 
 def _read_chars(
     raw: Any, tp: Any, count: int, crop: BoxPt, rot: int, width: float, height: float
-) -> tuple[list[_Char], list[_Char], CharStats]:
+) -> tuple[list[_Char], list[_Char], CharStats, list[tuple[int, int]]]:
     s = {k: 0 for k in asdict(CharStats())}
+    copies: list[tuple[int, int]] = []
     rect = raw.FS_RECTF()
     render_modes: dict[int, int] = {}
     chars: list[_Char] = []
@@ -411,7 +432,7 @@ def _read_chars(
             flags.add("tiny")
             s["tiny"] += 1
         angle = raw.FPDFText_GetCharAngle(tp, i)
-        c = _Char(ch, box, i, size, flags, {key} if key else set())
+        c = _Char(ch, box, i, size, flags, {key: box} if key else {})
         if angle >= 0 and not is_space:  # PDFium gives spaces angle 0 on rotated text
             disp = (angle + rot_rad) % (2 * math.pi)  # PDFium measures clockwise
             if min(disp, 2 * math.pi - disp) > ANGLE_TOLERANCE:
@@ -428,16 +449,19 @@ def _read_chars(
         ):
             prev.text += ch
             prev.idx = i
-            prev.objs |= c.objs
+            for k, b in c.objs.items():
+                prev.objs[k] = _union([prev.objs[k], b]) if k in prev.objs else b
             continue
-        # Fake bold: the same glyph drawn again a fraction of a point away.
+        # Fake bold: the same glyph drawn again a fraction of a point away. The copy adds no
+        # character; its object is tested together with the kept one's (they mask each other).
         if prev is not None and prev.text == ch and not is_space and _near_duplicate(prev.box, box):
             s["duplicates"] += 1
-            prev.objs |= c.objs  # hiding the word must hide every copy of it
+            if key and prev.objs:
+                copies.append((next(iter(prev.objs)), key))
             continue
         chars.append(c)
         prev = c
-    return chars, rotated, CharStats(**s)
+    return chars, rotated, CharStats(**s), copies
 
 
 def _overlap_x(a: BoxPt, b: BoxPt) -> bool:
@@ -528,10 +552,8 @@ def _line_words(line: list[_Char], li: int, width: float, height: float) -> tupl
             box = _union([c.box for _, c in group])
             dirn = "rtl" if any(_bidi_class(ch) == "R" for ch in txt) else "ltr"
             flags: set[str] = set()
-            objs: set[int] = set()
             for _, c in group:
                 flags |= c.flags
-                objs |= c.objs
             words.append(
                 PdfWord(
                     txt,
@@ -540,7 +562,7 @@ def _line_words(line: list[_Char], li: int, width: float, height: float) -> tupl
                     dirn,
                     li,
                     tuple(sorted(flags)),
-                    tuple(sorted(objs)),
+                    _merge_objs(c for _, c in group),
                 )
             )
             texts.append(txt)
@@ -690,6 +712,7 @@ def _page_text_json(pt: PageText) -> dict[str, Any]:
         "lines": list(pt.lines),
         "stats": asdict(pt.stats),
         "words": [[w.text, list(w.box_pt), w.direction, w.line, list(w.flags)] for w in pt.words],
+        "hidden_stripped": pt.hidden_stripped,
     }
 
 
@@ -707,6 +730,23 @@ def _page_text_from_json(d: dict[str, Any]) -> PageText:
         words=words,
         lines=tuple(d["lines"]),
         stats=CharStats(**d["stats"]),
+        hidden_stripped=int(d.get("hidden_stripped", 0)),
+    )
+
+
+def _strip(pt: PageText, drop: set[int]) -> PageText:
+    """``pt`` without the words at indices ``drop``; line texts are rebuilt from the kept words."""
+    if not drop:
+        return pt
+    kept = tuple(w for i, w in enumerate(pt.words) if i not in drop)
+    lines: dict[int, list[str]] = {}
+    for w in kept:
+        lines.setdefault(w.line, []).append(w.text)
+    return replace(
+        pt,
+        words=kept,
+        lines=tuple(" ".join(lines[k]) for k in sorted(lines)),
+        hidden_stripped=len(drop),
     )
 
 
@@ -714,17 +754,28 @@ def _page_text_from_json(d: dict[str, Any]) -> PageText:
 def _op_page_text(
     data: bytes, password: str | None, limits: PdfLimits, args: dict[str, Any]
 ) -> tuple[Any, bytes]:
+    n = int(args["page"])
     with PDFIUM_LOCK:
         pdf = open_pdfium(data, password)
         try:
-            pt = _extract(pdf, int(args["page"]), limits)
+            page = pdf[n - 1]
+            try:
+                pt = _extract_page(page, n, limits)
+                vis = _visibility(page, pt, limits)
+            finally:
+                page.close()
         finally:
             pdf.close()
-    return _page_text_json(pt), b""
+    return _page_text_json(_strip(pt, vis.hidden | vis.unverified)), b""
 
 
 def page_words(doc: PdfDoc, n: int) -> PageText:
-    """Words of page ``n`` (1-based) with boxes in page points and normalised, plus statistics."""
+    """Words of page ``n`` (1-based) with boxes in page points and normalised, plus statistics.
+
+    Words that do not show on the rendered page (the gate's ``hidden_text``) or whose visibility
+    could not be established (``visibility_unverified``) are removed, so text a reader cannot see
+    never reaches a model even when a caller skips the gate; ``PageText.hidden_stripped`` counts
+    them. Rendering is bounded like the gate's (``max_render_pixels``)."""
     doc.page(n)  # IndexError outside 1..page_count
     result, _ = run_doc_op(doc, "page_text", {"page": n})
     return _page_text_from_json(result)
@@ -771,7 +822,11 @@ GATE_REASONS: dict[str, tuple[bool, str]] = {
     "hidden_text": (
         True,
         "words that add no pixels to the rendered page (white, transparent, clipped, covered, off-page or"
-        " tiny text) or invisible text over no image ink",
+        " tiny text, or one hidden object inside a word) or invisible text without a scan of text under it",
+    ),
+    "visibility_unverified": (
+        True,
+        "words whose visibility could not be established within the rendering budget (fail closed)",
     ),
     "low_text_coverage": (True, "much of the visible ink is not covered by the text layer (text in images)"),
     "presentation_forms_folded": (
@@ -823,8 +878,10 @@ T_LONG_SHARE = 0.30
 GATE_DPI = 100
 GATE_MIN_DPI = 36  # the gate lowers its DPI to fit max_render_pixels, not below this
 T_VISIBLE_DIFF = 48  # grey levels a word must change somewhere in its box to count as shown
-T_OCR_INK = 0.03  # share of an invisible word's box under non-text ink for it to be an OCR layer
-MAX_VISIBILITY_RENDERS = 400  # window renderings per page for the per-word visibility test
+T_OCR_GLYPH_INK = 0.15  # image ink in glyph-sized shapes, share of an OCR word's box core
+T_OCR_MAX_INK = 0.60  # more ink than this in the core is a fill, not a scan of text
+OCR_GLYPH_MIN_HEIGHT = 0.25  # a glyph-sized shape is at least this share of the core's height
+MAX_VISIBILITY_RENDERS = 400  # batch renderings per page for the per-object visibility test
 
 
 def _finding(code: str, detail: str, value: float | None = None) -> GateFinding:
@@ -1040,108 +1097,345 @@ def _set_active(objects: Iterable[int], active: bool) -> None:
         raw.FPDFPageObj_SetIsActive(ctypes.cast(key, raw.FPDF_PAGEOBJECT), active)
 
 
-def _ink_metrics(page: Any, pt: PageText, limits: PdfLimits) -> tuple[list[GateFinding], dict[str, float]]:
-    """Hidden words and coverage of glyph-like ink, on the open ``page`` that produced ``pt``.
+@dataclass(slots=True)
+class _Visibility:
+    """Per-word visibility on an open page (``_visibility``)."""
 
-    A visible-mode word is shown only if switching off the text objects that draw it changes some
-    pixel in its box by ``T_VISIBLE_DIFF`` grey levels or more. That one test covers white on white,
-    near-white, transparent, clipped and covered (by a later shape or image) text, wherever it sits,
-    because it compares the page with and without the word instead of judging the box's contrast.
-    An invisible-mode word (render mode 3 or 7) is an OCR layer only over non-text ink (an image or
-    outlined glyphs) covering at least ``T_OCR_INK`` of its box; over blank paper it is hidden text,
-    whatever its share of the page. Off-page and tiny words are hidden outright. ``page`` is modified
-    (its text objects are removed at the end); the caller only closes it."""
+    dpi: int
+    full: Any  # grayscale rendering of the page at ``dpi``
+    rects: dict[int, tuple[int, int, int, int]]  # word index -> pixel box (c0, r0, c1, r1)
+    hidden: set[int]
+    unverified: set[int]
+    unbacked: int  # invisible words without scan evidence (part of ``hidden``)
+    renders: int
+
+
+def _px_rect(box: BoxPt, sx: float, sy: float, w: int, h: int) -> tuple[int, int, int, int] | None:
+    c0, r0 = max(math.floor(box[0] * sx), 0), max(math.floor(box[1] * sy), 0)
+    c1, r1 = min(math.ceil(box[2] * sx), w), min(math.ceil(box[3] * sy), h)
+    return (c0, r0, c1, r1) if c1 > c0 and r1 > r0 else None
+
+
+def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
+    """Which of ``pt``'s words show on the rendered ``page`` (the one that produced ``pt``, still open).
+
+    *Visible-mode words.* Every text object contributing characters to a word must add pixels where
+    it draws them: switching it off must change some pixel inside the box of its own characters in
+    that word by ``T_VISIBLE_DIFF`` grey levels. A word is shown only if all its objects pass, so a
+    hidden object cannot ride on a visible one. Fake-bold copies (same character drawn twice) mask
+    each other, so a character's copies are switched off together; a copy adds no character.
+
+    Objects are switched off in batches, one window rendering per batch. Two objects share a batch
+    only if their character boxes, padded, are apart, so a change inside one object's boxes can only
+    come from that object. Packing is greedy, in content order; past ``MAX_VISIBILITY_RENDERS``
+    batches the remaining words are *unverified* (fail closed: the gate refuses the page and
+    ``page_words`` drops them).
+
+    *Invisible words* (render mode 3 or 7) count as an OCR layer only over scan evidence
+    (``_ocr_evidence``); otherwise they are hidden. Off-page and tiny words are hidden outright.
+    ``page`` is left as it was (every object active)."""
     import numpy as np
 
-    from desk.pdf.render import remove_text_objects, render_gray, render_gray_region
+    from desk.pdf.render import render_gray, render_gray_region
 
     dpi = _gate_dpi(pt, limits)
     full = render_gray(page, dpi, limits)
     h, w = full.shape
     sx, sy = w / pt.width_pt, h / pt.height_pt
-    ink = full < 160
-    words_mask = np.zeros_like(ink)
-    hidden: list[int] = []
+    hidden: set[int] = set()
+    unverified: set[int] = set()
     rects: dict[int, tuple[int, int, int, int]] = {}
     invisible: list[int] = []
-    units: dict[tuple[int, ...], list[int]] = {}
+
+    parent: dict[int, int] = {}
+
+    def find(o: int) -> int:
+        while parent.get(o, o) != o:
+            o = parent[o]
+        return o
+
+    for a, b in pt.copies:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    members: dict[int, set[int]] = {}
+    for a, b in pt.copies:
+        members.setdefault(find(a), set()).update((a, b))
+
+    # unit -> [(word, footprint rect)], in content order of first appearance
+    footprints: dict[int, list[tuple[int, tuple[int, int, int, int]]]] = {}
+    word_units: dict[int, set[int]] = {}
     for i, word in enumerate(pt.words):
         if not any(ch.isalnum() for ch in word.text):
             continue
-        x0, y0, x1, y1 = word.box_pt
-        c0, r0 = max(math.floor(x0 * sx), 0), max(math.floor(y0 * sy), 0)
-        c1, r1 = min(math.ceil(x1 * sx), w), min(math.ceil(y1 * sy), h)
-        on_page = c1 > c0 and r1 > r0
-        if on_page:
-            words_mask[max(r0 - 1, 0) : r1 + 1, max(c0 - 1, 0) : c1 + 1] = True
-            rects[i] = (c0, r0, c1, r1)
-        if not on_page or "off_page" in word.flags or "tiny" in word.flags:
-            hidden.append(i)
-        elif "invisible" in word.flags:
+        r = _px_rect(word.box_pt, sx, sy, w, h)
+        if r is not None:
+            rects[i] = r
+        if r is None or "off_page" in word.flags or "tiny" in word.flags:
+            hidden.add(i)
+            continue
+        if "invisible" in word.flags:
             invisible.append(i)
-        elif not word.objects:  # pragma: no cover - PDFium names an object for every character
-            region = full[r0:r1, c0:c1]
-            if int(region.max()) - int(region.min()) < T_VISIBLE_DIFF:
-                hidden.append(i)
-        else:
-            units.setdefault(word.objects, []).append(i)
-    # One rendering per distinct set of text objects, of just the window its words cover. Past
-    # MAX_VISIBILITY_RENDERS, neighbouring sets (content order) are switched off together.
-    groups = list(units.items())
-    if len(groups) > MAX_VISIBILITY_RENDERS:
-        k = math.ceil(len(groups) / MAX_VISIBILITY_RENDERS)
-        merged = []
-        for j in range(0, len(groups), k):
-            chunk = groups[j : j + k]
-            merged.append(
-                (tuple(sorted({o for objs, _ in chunk for o in objs})), [i for _, ws in chunk for i in ws])
-            )
-        groups = merged
-    renders = 0
-    for objs, idxs in groups:
-        c0 = max(min(rects[i][0] for i in idxs) - 1, 0)
-        r0 = max(min(rects[i][1] for i in idxs) - 1, 0)
-        c1 = min(max(rects[i][2] for i in idxs) + 1, w)
-        r1 = min(max(rects[i][3] for i in idxs) + 1, h)
+            continue
+        if not word.object_boxes:  # pragma: no cover - PDFium names an object for every character
+            unverified.add(i)
+            continue
+        per_unit: dict[int, BoxPt] = {}
+        for k, b in word.object_boxes:
+            u = find(k)
+            per_unit[u] = _union([per_unit[u], b]) if u in per_unit else b
+        word_units[i] = set(per_unit)
+        for u, b in per_unit.items():
+            fp = _px_rect(b, sx, sy, w, h)
+            if fp is None:
+                hidden.add(i)  # this object's characters fall outside the page
+                continue
+            footprints.setdefault(u, []).append((i, fp))
+
+    # Greedy packing of units into batches of spatially separate footprints.
+    cell = max(int(24 * dpi / 72), 8)
+    batches: list[tuple[list[int], dict[tuple[int, int], list[tuple[int, int, int, int]]]]] = []
+    unplaced: set[int] = set()
+
+    def padded(fp: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        p = max(2, math.ceil(0.25 * (fp[3] - fp[1])))
+        return (fp[0] - p, fp[1] - p, fp[2] + p, fp[3] + p)
+
+    def cells(p: tuple[int, int, int, int]) -> Iterable[tuple[int, int]]:
+        for cx in range(p[0] // cell, (p[2] - 1) // cell + 1):
+            for cy in range(p[1] // cell, (p[3] - 1) // cell + 1):
+                yield cx, cy
+
+    def clash(grid: dict[tuple[int, int], list[tuple[int, int, int, int]]], ps: list) -> bool:
+        for p in ps:
+            for c in cells(p):
+                for q in grid.get(c, ()):
+                    if p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]:
+                        return True
+        return False
+
+    for u, fps in footprints.items():
+        ps = [padded(fp) for _, fp in fps]
+        target = next((bt for bt in batches if not clash(bt[1], ps)), None)
+        if target is None:
+            if len(batches) >= MAX_VISIBILITY_RENDERS:
+                unplaced.add(u)
+                continue
+            target = ([], {})
+            batches.append(target)
+        units_in, grid = target
+        units_in.append(u)
+        for p in ps:
+            for c in cells(p):
+                grid.setdefault(c, []).append(p)
+
+    shown: set[tuple[int, int]] = set()  # (unit, word) pairs whose pixels were seen
+    for units_in, _ in batches:
+        objs = set()
+        for u in units_in:
+            objs |= members.get(u, {u})
+        fps = [fp for u in units_in for _, fp in footprints[u]]
+        c0 = max(min(f[0] for f in fps) - 1, 0)
+        r0 = max(min(f[1] for f in fps) - 1, 0)
+        c1 = min(max(f[2] for f in fps) + 1, w)
+        r1 = min(max(f[3] for f in fps) + 1, h)
         _set_active(objs, False)
         try:
             patch = render_gray_region(page, dpi, c0, r0, c1, r1)
         finally:
             _set_active(objs, True)
-        renders += 1
         diff = np.abs(patch.astype(np.int16) - full[r0:r1, c0:c1].astype(np.int16))
-        for i in idxs:
-            a, b, c, d = rects[i]
-            if int(diff[b - r0 : d - r0, a - c0 : c - c0].max()) < T_VISIBLE_DIFF:
-                hidden.append(i)
+        for u in units_in:
+            for i, (a, b, c, d) in footprints[u]:
+                if int(diff[b - r0 : d - r0, a - c0 : c - c0].max()) >= T_VISIBLE_DIFF:
+                    shown.add((u, i))
+    for i, units_of in word_units.items():
+        if i in hidden:
+            continue
+        if any(u not in unplaced and (u, i) not in shown for u in units_of):
+            hidden.add(i)
+        elif any(u in unplaced for u in units_of):
+            unverified.add(i)
+
+    unbacked = 0
+    if invisible:
+        backed = _ocr_evidence(page, dpi, w, h, [(rects[i], pt.words[i].text) for i in invisible])
+        for i, ok in zip(invisible, backed, strict=True):
+            if not ok:
+                hidden.add(i)
+                unbacked += 1
+    return _Visibility(dpi, full, rects, hidden, unverified - hidden, unbacked, len(batches))
+
+
+def _page_objects(page: Any) -> list[tuple[Any, int]]:
+    """Every page object with its type, inside form XObjects too (forms themselves included)."""
+    import pypdfium2.raw as raw
+
+    out: list[tuple[Any, int]] = []
+
+    def walk(count: int, get: Any) -> None:
+        for j in range(count):
+            obj = get(j)
+            kind = raw.FPDFPageObj_GetType(obj)
+            out.append((obj, kind))
+            if kind == raw.FPDF_PAGEOBJ_FORM:
+                walk(raw.FPDFFormObj_CountObjects(obj), lambda k, f=obj: raw.FPDFFormObj_GetObject(f, k))
+
+    walk(raw.FPDFPage_CountObjects(page), lambda k: raw.FPDFPage_GetObject(page, k))
+    return out
+
+
+def _ocr_evidence(
+    page: Any, dpi: int, w: int, h: int, words: list[tuple[tuple[int, int, int, int], str]]
+) -> list[bool]:
+    """For invisible words (pixel box, text): is there a scan of them underneath?
+
+    Only image objects count (vector paths, shadings and text are switched off), rendered onto a
+    transparent bitmap so the image's own coverage is known. A word is backed when:
+
+    * images cover every pixel of its box (no half-covered words);
+    * inside the box core (the box less 10% of its height on each side), ink (luminance under 160)
+      in glyph-sized connected shapes (8-connected, at least ``OCR_GLYPH_MIN_HEIGHT`` of the core's
+      height and 3 pixels) is at least ``T_OCR_GLYPH_INK`` of the core, and all ink at most
+      ``T_OCR_MAX_INK`` (not a flat fill);
+    * those shapes span at least half the box's width, in at most 2 x characters + 2 column runs.
+
+    Dot screens, specks, flat or light fills and vector textures fail; a real scan of the words
+    passes. The scan's content is not read, so this proves there is text-like ink under the words,
+    not that it says what they say."""
+    import numpy as np
+    import pypdfium2.raw as raw
+
+    from desk.pdf.render import render_bgra_region
+
+    c0 = min(r[0] for r, _ in words)
+    r0 = min(r[1] for r, _ in words)
+    c1 = max(r[2] for r, _ in words)
+    r1 = max(r[3] for r, _ in words)
+    # Every object is active here (``_visibility`` restores what it switches off).
+    off = [
+        obj
+        for obj, kind in _page_objects(page)
+        if kind not in (raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_FORM)
+    ]
+    for obj in off:
+        raw.FPDFPageObj_SetIsActive(obj, False)
+    try:
+        bgra = render_bgra_region(page, dpi, c0, r0, c1, r1)
+    finally:
+        for obj in off:
+            raw.FPDFPageObj_SetIsActive(obj, True)
+    alpha = bgra[:, :, 3]
+    lum = 0.114 * bgra[:, :, 0] + 0.587 * bgra[:, :, 1] + 0.299 * bgra[:, :, 2]
+    ink_all = (alpha >= 128) & (lum < 160)
+    out = []
+    for (a, b, c, d), text in words:
+        box_alpha = alpha[b - r0 : d - r0, a - c0 : c - c0]
+        if box_alpha.size == 0 or int(box_alpha.min()) < 250:
+            out.append(False)
+            continue
+        m = max(1, round(0.1 * (d - b)))
+        core = ink_all[b - r0 + m : d - r0 - m, a - c0 : c - c0]
+        if core.size == 0:
+            out.append(False)
+            continue
+        share = float(core.mean())
+        glyphs = _glyph_shapes(core, max(3, math.ceil(OCR_GLYPH_MIN_HEIGHT * core.shape[0])))
+        glyph_share = float(glyphs.mean())
+        cols = glyphs.any(axis=0)
+        if not cols.any():
+            out.append(False)
+            continue
+        xs = np.flatnonzero(cols)
+        extent = (xs[-1] - xs[0] + 1) / core.shape[1]
+        runs = int(cols[0]) + int(np.count_nonzero(cols[1:] & ~cols[:-1]))
+        nchars = sum(1 for ch in text if not ch.isspace())
+        out.append(
+            glyph_share >= T_OCR_GLYPH_INK
+            and share <= T_OCR_MAX_INK
+            and extent >= 0.5
+            and runs <= 2 * nchars + 2
+        )
+    return out
+
+
+def _glyph_shapes(mask: Any, min_height: int) -> Any:
+    """``mask`` restricted to 8-connected shapes at least ``min_height`` tall and 3 pixels big."""
+    import numpy as np
+
+    h, w = mask.shape
+    keep = np.zeros_like(mask)
+    seen = np.zeros_like(mask)
+    ys, xs = np.nonzero(mask)
+    for y0, x0 in zip(ys.tolist(), xs.tolist(), strict=True):
+        if seen[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        pix = []
+        while stack:
+            y, x = stack.pop()
+            pix.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not seen[yy, xx]:
+                        seen[yy, xx] = True
+                        stack.append((yy, xx))
+        top = min(p[0] for p in pix)
+        bottom = max(p[0] for p in pix)
+        if bottom - top + 1 >= min_height and len(pix) >= 3:
+            for p in pix:
+                keep[p] = True
+    return keep
+
+
+def _ink_metrics(page: Any, pt: PageText, limits: PdfLimits) -> tuple[list[GateFinding], dict[str, float]]:
+    """Hidden and unverified words (``_visibility``) and coverage of glyph-like ink, on the open
+    ``page`` that produced ``pt``. ``page`` is modified (its text objects are removed at the end);
+    the caller only closes it."""
+    import numpy as np
+
+    from desk.pdf.render import remove_text_objects, render_gray
+
+    vis = _visibility(page, pt, limits)
+    full, dpi = vis.full, vis.dpi
+    h, w = full.shape
+    ink = full < 160
+    words_mask = np.zeros_like(ink)
+    for c0, r0, c1, r1 in vis.rects.values():
+        words_mask[max(r0 - 1, 0) : r1 + 1, max(c0 - 1, 0) : c1 + 1] = True
     remove_text_objects(page)
     notext = render_gray(page, dpi, limits)
     other = notext < 160
     other &= ~_long_lines(other, max(int(0.4 * dpi), 8))  # table rules and borders are not text
-    unbacked = 0
-    for i in invisible:
-        c0, r0, c1, r1 = rects[i]
-        if float(other[r0:r1, c0:c1].mean()) < T_OCR_INK:
-            hidden.append(i)
-            unbacked += 1
-    hidden.sort()
-    hidden_words = [pt.words[i].text for i in hidden]
     other &= ~words_mask  # backgrounds under words (highlights, cell fills) are not missing text
     text_ink = int((ink & words_mask).sum())
     other_ink = int(other.sum())
     m: dict[str, float] = {
         "text_ink_px": text_ink,
         "other_ink_px": other_ink,
-        "hidden_words": len(hidden),
-        "invisible_unbacked_words": unbacked,
+        "hidden_words": len(vis.hidden),
+        "unverified_words": len(vis.unverified),
+        "invisible_unbacked_words": vis.unbacked,
         "gate_dpi": dpi,
-        "visibility_renders": renders,
+        "visibility_renders": vis.renders,
     }
     out: list[GateFinding] = []
-    if hidden:
-        sample = ", ".join(repr(t) for t in hidden_words[:3])
+    if vis.hidden:
+        sample = ", ".join(repr(pt.words[i].text) for i in sorted(vis.hidden)[:3])
         out.append(
-            _finding("hidden_text", f"{len(hidden)} words do not show on the page ({sample})", len(hidden))
+            _finding(
+                "hidden_text", f"{len(vis.hidden)} words do not show on the page ({sample})", len(vis.hidden)
+            )
+        )
+    if vis.unverified:
+        out.append(
+            _finding(
+                "visibility_unverified",
+                f"{len(vis.unverified)} words could not be shown to be visible within the rendering budget",
+                len(vis.unverified),
+            )
         )
     page_px = h * w
     coverage = text_ink / (text_ink + other_ink) if (text_ink + other_ink) else 1.0

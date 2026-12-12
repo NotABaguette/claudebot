@@ -470,5 +470,6 @@ def test_gate_reason_table() -> None:
         "missing_spaces",
         "invisible_text",
         "hidden_text",
+        "visibility_unverified",
         "low_text_coverage",
     } == blocking

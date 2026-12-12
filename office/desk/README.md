@@ -287,21 +287,32 @@ Latin-1), `reversed_rtl_order` (Persian/Arabic words that are known words only r
 marbuta), `digits_reversed` (dates and grouped amounts valid only reversed), `missing_spaces` (implausibly long
 words), `invisible_text` (over 5% of characters in render mode 3/7: an OCR layer of unknown quality),
 `hidden_text` (the prompt-injection pattern: any word that adds no pixels, at any share of the page),
+`visibility_unverified` (words the visibility test could not settle within its budget: fail closed),
 `low_text_coverage` (glyph-like ink not covered by word boxes, after removing text objects and long rules);
 notes: `presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`. `GateResult.reasons` holds the
 blocking codes when not trusted, else the notes.
 
-**Hidden text.** A visible-mode word is shown only if switching off the text objects that draw it
-(`FPDFPageObj_SetIsActive`) changes some pixel in its box by at least 48 grey levels. The page is compared with
-and without the word, so white, near-white, transparent, clipped and covered text (under a later shape or image)
-is caught wherever it sits, also over busy backgrounds where a contrast test on the box sees ink. Each distinct
-set of text objects needs one rendering of only the window its words cover, at most 400 per page (past that,
-neighbouring sets in content order are switched off together). An invisible word (render mode 3/7) is an OCR
-layer only where non-text ink (an image, outlined glyphs; long rules excluded) covers at least 3% of its box;
-over blank paper it is hidden text. Off-page words and words under 1.5 pt are hidden outright. Hidden words
-stay in `page_text` (callers act on the gate). The gate renders at 100 DPI, lowered to fit
-`max_render_pixels` (not below 36 DPI, else `PdfLimitExceeded`); `GateReport.metrics` has `gate_dpi`,
-`hidden_words`, `invisible_unbacked_words` and `visibility_renders`.
+**Hidden text.** Visibility is decided per text object, not per word: every object contributing characters to
+a word must add pixels where it draws them. Switching an object off (`FPDFPageObj_SetIsActive`) must change
+some pixel inside the box of its own characters in that word by at least 48 grey levels; a word with one silent
+object (a white, transparent, clipped or 0.1 pt tail on a visible stem) is hidden. White, near-white,
+transparent, clipped and covered text (under a later shape or image) is caught wherever it sits, also over busy
+backgrounds. Fake-bold copies of a character mask each other, so they are switched off together; a copy adds
+no character. Objects are switched off in batches, one window rendering per batch; two objects share a batch
+only if their padded character boxes are apart, so a change inside an object's boxes can only come from that
+object. Packing is greedy in content order and capped at 400 batches per page (the T0 pages need 2 to 7); words
+left over are `visibility_unverified` (fail closed). An invisible word (render mode 3/7) counts as an OCR layer
+only over a scan of text: image objects alone (paths, shadings and text switched off, rendered on a transparent
+bitmap) must cover its whole box, ink in glyph-sized 8-connected shapes must be at least 15% of the box core
+(all ink at most 60%), spanning half the box width in at most 2 x characters + 2 column runs. Dot screens,
+specks, flat or light fills, vector textures and half-covered words fail; anything else is hidden text,
+whatever its share. Off-page words and words under 1.5 pt are hidden outright.
+
+`page_words`/`page_text` run the same visibility test and drop hidden and unverified words (lines are rebuilt
+from the kept words; `PageText.hidden_stripped` counts them), so a caller that skips the gate still never
+passes invisible text to a model. The gate itself assesses the unstripped extraction. Both render at 100 DPI,
+lowered to fit `max_render_pixels` (not below 36 DPI, else `PdfLimitExceeded`); `GateReport.metrics` has
+`gate_dpi`, `hidden_words`, `unverified_words`, `invisible_unbacked_words` and `visibility_renders`.
 
 **Rendering.** RGB on white, annotations drawn, forms not; PNG with IHDR, pHYs, one IDAT (filter 0, zlib 6),
 IEND only; byte-identical across runs, processes and isolated or in-process mode for one PDFium build
@@ -333,7 +344,9 @@ Not built: reading order across columns (lines are read across the page; segment
 the line's direction); in a left-to-right line a number just left of right-to-left words is read as preceding
 them (the visual order cannot tell); vertical and rotated text runs are kept in content order (`rotated_text`);
 glyphs PDFium cannot map are reported, not repaired; a qpdf structural check; per-document caching (P3 caches
-by hash); checking that an OCR layer's words match the image ink under them (the gate only requires ink to be
-there); a hidden word drawn exactly under a visible copy of itself counts as shown (PDFium drops such overprints
-as one word). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`, `tests/test_p1_render.py`,
-`tests/test_p1_hidden.py` (the security review's cases, on hand-written synthetic PDFs).
+by hash); reading the scan under an OCR layer: the evidence check proves text-like ink of the right extent is
+there, not that it says what the words say, so a texture of glyph-sized dark shapes under invisible words still
+counts (the synthetic scan fixture passes the 15% threshold with margin up to 20%, so it cannot be raised much
+without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`,
+`tests/test_p1_render.py`, `tests/test_p1_hidden.py` and `tests/test_p1_hidden_review2.py` (the two security
+reviews' cases, on hand-written synthetic PDFs).
