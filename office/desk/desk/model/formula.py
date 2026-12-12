@@ -93,6 +93,10 @@ MAX_FORMULA_LEN = 32_768  # Excel's own limit is 8,192; defined names and genera
 MAX_NESTING = 100  # parentheses, function calls, array constants and prefix operators
 MAX_DEPTH = 500  # AST depth (long chains like A1+A2+...); guards the recursive passes
 MAX_NAME_DEPTH = 32
+# Bound on defined-name expansions and emitted references for one top-level parse, so names that refer to
+# each other repeatedly (N1 = N2+N2, N2 = N3+N3, ...) cannot make analysis exponential.
+MAX_NAME_EXPANSIONS = 2_000
+MAX_EMITS = 20_000
 
 # ===========================================================================
 # Function catalogue
@@ -1338,7 +1342,8 @@ def translate(formula: str, origin: str, target: str) -> str:
 class DynamicUse:
     """Why a formula is not statically resolvable. ``kind`` follows UnresolvedItem.kind where it can:
     indirect, offset, unknown_function, addin_function, external_data_connection, pivot_source, and
-    unbounded_reference (a range operator whose end cannot be bounded)."""
+    unbounded_reference (a range operator whose end cannot be bounded), and analysis_too_large
+    (defined names expand past the per-parse work bound, so the reference list is incomplete)."""
 
     kind: str
     function: str | None = None
@@ -1350,7 +1355,8 @@ class RefDetail:
     """What ``Ref`` cannot say. ``unresolved`` names why a reference could not be (fully) resolved:
     unknown_name, unknown_table, unknown_column, no_this_row, no_headers, no_totals, empty_data,
     not_in_table, external_name, external_table, unknown_sheet, sheet_order_missing,
-    missing_external_link, unindexed_external, circular_name, name_too_deep, bad_name_formula."""
+    missing_external_link, unindexed_external, circular_name, name_too_deep, name_too_large,
+    bad_name_formula."""
 
     spill: bool = False  # A1# / ANCHORARRAY: the spill range anchored at this cell, size unknown
     approximate: bool = False  # over-approximation (bounding box of a range operator)
@@ -1563,6 +1569,7 @@ class _Analyzer:
         self.sheet = ctx.sheet
         self.shift: tuple[int, int] | None = None
         self.name_stack: list[tuple[str, str, tuple[str | None, str]]] = []
+        self.name_expansions = 0
         self.names = _NAME_INDEX.get(ctx.defined_names, _build_name_index) if ctx.defined_names else {}
         self.tables = _TABLE_INDEX.get(ctx.tables, _build_table_index) if ctx.tables else {}
         self.sheets = _SHEET_INDEX.get(ctx.sheet_order, _build_sheet_index) if ctx.sheet_order else {}
@@ -1773,8 +1780,20 @@ class _Analyzer:
         nm, refers_to, scope = res
         key = (scope.casefold() if scope else None, nm.casefold())
         self.names_used.append(f"{self._canon_sheet(scope)[0]}!{nm}" if scope else nm)
-        if any(k == key for _, _, k in self.name_stack) or len(self.name_stack) >= MAX_NAME_DEPTH:
-            why = "circular_name" if any(k == key for _, _, k in self.name_stack) else "name_too_deep"
+        self.name_expansions += 1
+        too_large = self.name_expansions > MAX_NAME_EXPANSIONS or len(self.emits) > MAX_EMITS
+        circular = any(k == key for _, _, k in self.name_stack)
+        if too_large or circular or len(self.name_stack) >= MAX_NAME_DEPTH:
+            if too_large:
+                why = "name_too_large"
+                # the reference list is now incomplete: say so, so nothing treats it as the full set
+                if not any(d.kind == "analysis_too_large" for d in self.dyn):
+                    why_detail = f"stopped after {MAX_NAME_EXPANSIONS} name expansions"
+                    self._dyn("analysis_too_large", None, why_detail)
+            elif circular:
+                why = "circular_name"
+            else:
+                why = "name_too_deep"
             self._emit(node, RefKind.defined_name, None, None, text, None, name=display, unresolved=why)
             return None
         try:

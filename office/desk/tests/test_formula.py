@@ -1054,3 +1054,19 @@ def test_parse_is_fast_enough_for_large_workbooks() -> None:
     for i, f in enumerate(formulas):
         parse(f, at("PO_Lines", f"H{i + 2}"))
     assert time.perf_counter() - t0 < 5.0
+
+
+def test_mutually_doubling_names_are_bounded() -> None:
+    """Lvl_0 = Lvl_1+Lvl_1, Lvl_1 = Lvl_2+Lvl_2, ... would expand 2^30 times without a work bound."""
+    import time
+
+    from desk.model import formula as F
+
+    names = {f"Lvl_{i}": f"Lvl_{i + 1}+Lvl_{i + 1}" for i in range(30)}
+    names["Lvl_30"] = "Sheet1!$A$1"
+    ctx = F.context("Sheet1", "B1", defined_names=names, sheet_order=("Sheet1",))
+    start = time.monotonic()
+    r = F.parse("Lvl_0", ctx)
+    assert time.monotonic() - start < 5
+    assert r.dynamic  # the reference list is incomplete, so the formula must not count as static
+    assert any(d.kind == "analysis_too_large" for d in r.dynamic_uses)
