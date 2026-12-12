@@ -22,10 +22,16 @@ Roles (cluster-wide, NOLOGIN, no BYPASSRLS; kept on downgrade like 0001's):
 Desk-scoped tables, row-level security by desk like S1 (``desk_actor_desks()``, ``desk_service_desk()``):
 
 * ``work_items`` (CHANGES.md S1 change 3): members read; a person inserts a request ("Ask the desk") only
-  as themself (``requested_by_id = desk_actor()``), queued and unclaimed, with no worker column; workers
-  read and write their desk's items.
-* ``checkouts``: members read; workers create them unused and mark one used once (UPDATE only of
-  ``used_at``, only while it is NULL, only to a value): the download id works once.
+  with a role in ``desk_person_request_roles()`` (owner, member, AI supervisor), as themself
+  (``requested_by_id = desk_actor()``), of a kind in ``desk_person_work_item_kinds()`` (``person_request``,
+  contract 1.1.0), never above the default priority 5 (``priority >= 5``), with ``refs`` that
+  ``desk_person_work_refs_ok()`` finds in the same desk (known ``WorkRefs`` keys, string ids that exist),
+  queued and unclaimed, with no worker column; workers read and write their desk's items.
+* ``checkouts``: members read every column but ``id`` (the id is the download capability); workers create
+  them unused and mark one used once before it expires (UPDATE only of ``used_at``, only while it is NULL
+  and ``expires_at > now()``, only to a value). ``checkout_redeem(id, token_sha256)`` (SECURITY DEFINER,
+  worker only) is the redemption path: it marks the checkout used only for a live token of the checkout's
+  own employee. A checkout lives at most one hour (CHECK).
 * ``employee_tokens``: hash only. Members read every column but ``token_sha256``; workers create tokens
   and update only ``last_used_at`` and ``revoked_at`` of an unrevoked token. ``employee_token_resolve(sha)``
   (SECURITY DEFINER, worker only) maps a presented token's hash to (desk, employee, stopped) across desks
@@ -35,8 +41,11 @@ Desk-scoped tables, row-level security by desk like S1 (``desk_actor_desks()``, 
 
 Operations tables (no desk id foreign key, so removing a desk is never blocked):
 
-* ``feedback``: a person inserts only as themself, status ``new``, for no desk or one of their desks, and
-  reads their own; ``desk_ops`` reads all and triages.
+* ``feedback``: a person inserts only as themself, status ``new``, for no desk or one of their desks, with
+  a screenshot only by ``screenshot_upload_id`` naming one of their own ``feedback_uploads``, and reads
+  their own; ``desk_ops`` reads all and triages.
+* ``feedback_uploads``: a person records a screenshot upload (sha256) only as themself and reads only their
+  own; ``desk_ops`` reads all. Screenshots live in a feedback namespace apart from desk evidence.
 * ``client_errors``, ``usage_events``: the app appends with ``user_id`` equal to the acting user (or NULL
   with no actor) and no desk outside the actor's desks; the app never reads them back; ``desk_ops`` reads
   and prunes.
@@ -72,7 +81,7 @@ depends_on: str | Sequence[str] | None = None
 IDENTITY = ("users", "user_sessions", "login_attempts", "groups", "group_members", "identity_links")
 LIBRARY = ("library_nodes", "library_versions", "library_locks", "library_acl")
 DESK_SCOPED = ("work_items", "checkouts", "employee_tokens", "desk_secrets")
-OPS = ("feedback", "client_errors", "usage_events", "system_state")
+OPS = ("feedback", "feedback_uploads", "client_errors", "usage_events", "system_state")
 S4_TABLES = IDENTITY + LIBRARY + DESK_SCOPED + OPS
 ALL_ROLES = "desk_app, desk_worker, desk_identity, desk_library, desk_ops"
 
@@ -142,11 +151,95 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, p
     RETURNING t.desk_id, t.employee_id, e.stopped
 $$;
 
-REVOKE ALL ON FUNCTION employee_token_resolve(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION employee_token_resolve(text) TO desk_worker;
+-- The one redemption path for a checkout (GET /api/v1/checkouts/{id}/content): the presented bearer
+-- token's hash must be a live token of the checkout's own employee, and the checkout unused and unexpired.
+-- Marks it used and returns what to serve. Worker only; the app never sees a checkout id.
+CREATE FUNCTION checkout_redeem(p_checkout text, p_token_sha256 text)
+RETURNS TABLE (desk_id text, employee_id text, file_id text, file_version_id text, sha256 text, etag text,
+               media_type text, size bigint)
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
+    UPDATE {schema}.checkouts c SET used_at = now()
+    FROM {schema}.employee_tokens t
+    WHERE c.id = p_checkout AND c.used_at IS NULL AND c.expires_at > now()
+      AND t.token_sha256 = p_token_sha256 AND t.revoked_at IS NULL
+      AND (t.expires_at IS NULL OR t.expires_at > now())
+      AND t.desk_id = c.desk_id AND t.employee_id = c.employee_id
+    RETURNING c.desk_id, c.employee_id, c.file_id, c.file_version_id, c.sha256, c.etag, c.media_type, c.size
+$$;
+
+-- Desk roles that may ask the desk for work ("Ask the desk"). Approver roles are left out on purpose: a
+-- person who only reviews does not also commission work (they can still be granted member).
+CREATE FUNCTION desk_person_request_roles() RETURNS text[]
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT ARRAY['owner', 'member', 'ai_supervisor']::text[]
+$$;
+
+-- The one list of work item kinds a person may create: person_request (contract 1.1.0, POST
+-- /desks/{d}/requests). Every other kind is the pipeline's.
+CREATE FUNCTION desk_person_work_item_kinds() RETURNS text[]
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT ARRAY['person_request']::text[]
+$$;
+
+-- refs of a person's request (contract WorkRefs): an object of string ids, each naming an existing object
+-- of p_desk; any other key or value type is refused. SECURITY DEFINER to read without row security, so it
+-- first requires the acting user to be a member of p_desk (no probing of other desks' ids).
+CREATE FUNCTION desk_person_work_refs_ok(p_desk text, p_refs jsonb) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
+DECLARE
+    k text;
+    v jsonb;
+    ref text;
+    found boolean;
+BEGIN
+    IF p_refs IS NULL OR jsonb_typeof(p_refs) <> 'object'
+       OR p_desk IS NULL OR p_desk NOT IN (SELECT {schema}.desk_actor_desks()) THEN
+        RETURN false;
+    END IF;
+    FOR k, v IN SELECT e.key, e.value FROM jsonb_each(p_refs) e LOOP
+        CONTINUE WHEN jsonb_typeof(v) = 'null';
+        IF jsonb_typeof(v) <> 'string' THEN
+            RETURN false;
+        END IF;
+        ref := v #>> '{}';
+        found := CASE k
+            WHEN 'file_id' THEN EXISTS (SELECT 1 FROM {schema}.files x WHERE x.desk_id = p_desk AND x.id = ref)
+            WHEN 'extraction_id' THEN EXISTS (SELECT 1 FROM {schema}.extractions x WHERE x.desk_id = p_desk AND x.id = ref)
+            WHEN 'change_set_id' THEN EXISTS (SELECT 1 FROM {schema}.change_sets x WHERE x.desk_id = p_desk AND x.id = ref)
+            WHEN 'finding_id' THEN EXISTS (SELECT 1 FROM {schema}.findings x WHERE x.desk_id = p_desk AND x.id = ref)
+            WHEN 'decision_id' THEN EXISTS (SELECT 1 FROM {schema}.decisions x WHERE x.desk_id = p_desk AND x.id = ref)
+            WHEN 'document_sha256' THEN
+                EXISTS (SELECT 1 FROM {schema}.file_versions x WHERE x.desk_id = p_desk AND x.sha256 = ref)
+                OR EXISTS (SELECT 1 FROM {schema}.extractions x WHERE x.desk_id = p_desk AND x.document_sha256 = ref)
+            ELSE false
+        END;
+        IF NOT coalesce(found, false) THEN
+            RETURN false;
+        END IF;
+    END LOOP;
+    RETURN true;
+END $$;
+
+REVOKE ALL ON FUNCTION employee_token_resolve(text), checkout_redeem(text, text), desk_person_request_roles(),
+    desk_person_work_item_kinds(), desk_person_work_refs_ok(text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION employee_token_resolve(text), checkout_redeem(text, text) TO desk_worker;
+GRANT EXECUTE ON FUNCTION desk_person_request_roles(), desk_person_work_item_kinds(),
+    desk_person_work_refs_ok(text, jsonb) TO desk_app;
 """
 
-FUNCTION_SIGNATURES = ("employee_token_resolve(text)",)
+FUNCTION_SIGNATURES = (
+    "employee_token_resolve(text)",
+    "checkout_redeem(text, text)",
+    "desk_person_request_roles()",
+    "desk_person_work_item_kinds()",
+    "desk_person_work_refs_ok(text, jsonb)",
+)
+
+# Columns of checkouts the app may read: never id, the one-time download capability.
+CHECKOUTS_APP_COLUMNS = (
+    "desk_id, employee_id, file_id, file_version_id, sha256, etag, media_type, size, created_at, expires_at, "
+    "used_at"
+)
 
 # Columns of jobs desk_ops may read (never payload or dedupe_key).
 JOBS_OPS_COLUMNS = (
@@ -213,16 +306,19 @@ def _privileges_sql() -> str:
             "INSERT",
             "desk_app",
             None,
-            f"{MEMBER} AND requested_by_id = desk_actor() AND status = 'queued' AND claimed_by IS NULL "
+            f"{MEMBER} AND desk_actor_has_role(desk_id, desk_person_request_roles()) "
+            "AND requested_by_id = desk_actor() AND kind = ANY (desk_person_work_item_kinds()) "
+            "AND priority >= 5 AND desk_person_work_refs_ok(desk_id, refs) "
+            "AND status = 'queued' AND claimed_by IS NULL "
             "AND claim_expires_at IS NULL AND completed_at IS NULL AND outcome_note IS NULL "
             "AND change_set_ids = '[]'::jsonb AND finding_ids = '[]'::jsonb",
         ),
         _policy("work_items", "worker_all", "ALL", "desk_worker", SCOPE, SCOPE),
     ]
 
-    # checkouts: members read; workers create unused, and mark used once.
+    # checkouts: members read all but the id; workers create unused, and mark used once before expiry.
     out += [
-        "GRANT SELECT ON checkouts TO desk_app;",
+        f"GRANT SELECT ({CHECKOUTS_APP_COLUMNS}) ON checkouts TO desk_app;",
         "GRANT SELECT, INSERT ON checkouts TO desk_worker;",
         "GRANT UPDATE (used_at) ON checkouts TO desk_worker;",
         _policy("checkouts", "app_select", "SELECT", "desk_app", MEMBER, None),
@@ -233,7 +329,7 @@ def _privileges_sql() -> str:
             "worker_update",
             "UPDATE",
             "desk_worker",
-            f"{SCOPE} AND used_at IS NULL",
+            f"{SCOPE} AND used_at IS NULL AND expires_at > now()",
             f"{SCOPE} AND used_at IS NOT NULL",
         ),
     ]
@@ -276,7 +372,7 @@ def _privileges_sql() -> str:
     # feedback: a person files and reads their own; desk_ops reads all and triages.
     out += [
         "GRANT SELECT ON feedback TO desk_app;",
-        "GRANT INSERT (id, kind, body, submitted_by_id, desk_id, context, screenshot_sha256) ON feedback TO desk_app;",
+        "GRANT INSERT (id, kind, body, submitted_by_id, desk_id, context, screenshot_upload_id) ON feedback TO desk_app;",
         "GRANT SELECT ON feedback TO desk_ops;",
         "GRANT UPDATE (status, fixed_in_version, status_note, updated_at) ON feedback TO desk_ops;",
         _policy("feedback", "app_select", "SELECT", "desk_app", "submitted_by_id = desk_actor()", None),
@@ -287,10 +383,26 @@ def _privileges_sql() -> str:
             "desk_app",
             None,
             f"submitted_by_id = desk_actor() AND status = 'new' AND fixed_in_version IS NULL "
-            f"AND status_note IS NULL AND {OPTIONAL_DESK}",
+            f"AND status_note IS NULL AND {OPTIONAL_DESK} AND (screenshot_upload_id IS NULL OR EXISTS ("
+            "SELECT 1 FROM feedback_uploads u WHERE u.id = screenshot_upload_id "
+            "AND u.uploaded_by_id = desk_actor()))",
         ),
         _policy("feedback", "ops_select", "SELECT", "desk_ops", "true", None),
         _policy("feedback", "ops_update", "UPDATE", "desk_ops", "true", "true"),
+    ]
+
+    # feedback_uploads: a screenshot upload belongs to its uploader (the acting user), who alone may attach
+    # it to feedback; desk_ops reads all to serve them in the admin's list.
+    out += [
+        "GRANT SELECT ON feedback_uploads TO desk_app, desk_ops;",
+        "GRANT INSERT (sha256, media_type, uploaded_by_id) ON feedback_uploads TO desk_app;",
+        _policy(
+            "feedback_uploads", "app_select", "SELECT", "desk_app", "uploaded_by_id = desk_actor()", None
+        ),
+        _policy(
+            "feedback_uploads", "app_insert", "INSERT", "desk_app", None, "uploaded_by_id = desk_actor()"
+        ),
+        _policy("feedback_uploads", "ops_select", "SELECT", "desk_ops", "true", None),
     ]
 
     # client_errors, usage_events: the app appends as the acting user; desk_ops reads and prunes.
@@ -332,6 +444,7 @@ def _privileges_sql() -> str:
         ("library_nodes", "desk_library"),
         ("library_versions", "desk_library"),
         ("employee_tokens", "desk_worker"),
+        ("feedback_uploads", "desk_app"),
         ("client_errors", "desk_app"),
         ("usage_events", "desk_app"),
     ):
@@ -388,6 +501,24 @@ def _create_tables() -> None:
     )
     op.create_index("ix_client_errors_at", "client_errors", ["at"], unique=False)
     op.create_table(
+        "feedback_uploads",
+        sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
+        sa.Column("sha256", sa.Text(), nullable=False),
+        sa.Column("media_type", sa.Text(), nullable=False),
+        sa.Column("uploaded_by_id", sa.Text(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.CheckConstraint(
+            "char_length(uploaded_by_id) BETWEEN 1 AND 256 AND uploaded_by_id ~ '^[^\\x01-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]+$'",
+            name=op.f("ck_feedback_uploads_uploaded_by_id_principal"),
+        ),
+        sa.CheckConstraint(
+            "media_type IN ('image/png', 'image/jpeg', 'image/webp')",
+            name=op.f("ck_feedback_uploads_media_type_domain"),
+        ),
+        sa.CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name=op.f("ck_feedback_uploads_sha256_sha256")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_feedback_uploads")),
+    )
+    op.create_table(
         "feedback",
         sa.Column("id", sa.Text(), nullable=False),
         sa.Column("kind", sa.Text(), nullable=False),
@@ -400,7 +531,7 @@ def _create_tables() -> None:
         sa.Column(
             "context", postgresql.JSONB(astext_type=sa.Text()), server_default=sa.text("'{}'"), nullable=False
         ),
-        sa.Column("screenshot_sha256", sa.Text(), nullable=True),
+        sa.Column("screenshot_upload_id", sa.BigInteger(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint(
@@ -414,15 +545,18 @@ def _create_tables() -> None:
         sa.CheckConstraint("jsonb_typeof(context) = 'object'", name=op.f("ck_feedback_context_object")),
         sa.CheckConstraint("kind IN ('bug', 'idea', 'question')", name=op.f("ck_feedback_kind_domain")),
         sa.CheckConstraint(
-            "screenshot_sha256 ~ '^[0-9a-f]{64}$'", name=op.f("ck_feedback_screenshot_sha256_sha256")
-        ),
-        sa.CheckConstraint(
             "status <> 'fixed' OR fixed_in_version IS NOT NULL", name=op.f("ck_feedback_fixed_names_version")
         ),
         sa.CheckConstraint(
             "status IN ('new', 'planned', 'fixed', 'declined')", name=op.f("ck_feedback_status_domain")
         ),
         sa.CheckConstraint("char_length(body) BETWEEN 1 AND 20000", name=op.f("ck_feedback_body_length")),
+        sa.ForeignKeyConstraint(
+            ["screenshot_upload_id"],
+            ["feedback_uploads.id"],
+            name=op.f("fk_feedback_screenshot_upload_id_feedback_uploads"),
+            ondelete="RESTRICT",
+        ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_feedback")),
     )
     op.create_index("ix_feedback_status", "feedback", ["status", "created_at"], unique=False)
@@ -823,7 +957,7 @@ def _create_tables() -> None:
         ),
         sa.CheckConstraint("jsonb_typeof(refs) = 'object'", name=op.f("ck_work_items_refs_object")),
         sa.CheckConstraint(
-            "kind IN ('document_received', 'extraction_ready', 'entry_needed', 'change_set_rejected', 'decision_returned', 'finding_to_investigate', 'reconciliation_leftover', 'question_answered', 'report_due', 'other')",
+            "kind IN ('document_received', 'extraction_ready', 'entry_needed', 'change_set_rejected', 'decision_returned', 'finding_to_investigate', 'reconciliation_leftover', 'question_answered', 'report_due', 'other', 'person_request')",
             name=op.f("ck_work_items_kind_domain"),
         ),
         sa.CheckConstraint(
@@ -889,7 +1023,10 @@ def _create_tables() -> None:
             "id ~ '^cko_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$'", name=op.f("ck_checkouts_id_prefix")
         ),
         sa.CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name=op.f("ck_checkouts_sha256_sha256")),
-        sa.CheckConstraint("expires_at > created_at", name=op.f("ck_checkouts_expiry_after_creation")),
+        sa.CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '1 hour'",
+            name=op.f("ck_checkouts_lifetime"),
+        ),
         sa.CheckConstraint("size >= 0", name=op.f("ck_checkouts_size_nonnegative")),
         sa.CheckConstraint(
             "used_at IS NULL OR used_at >= created_at", name=op.f("ck_checkouts_used_after_creation")
@@ -958,6 +1095,7 @@ def _drop_tables() -> None:
     op.drop_table("groups")
     op.drop_index("ix_feedback_status", table_name="feedback")
     op.drop_table("feedback")
+    op.drop_table("feedback_uploads")
     op.drop_index("ix_client_errors_at", table_name="client_errors")
     op.drop_table("client_errors")
 
@@ -978,9 +1116,10 @@ def downgrade() -> None:
             [
                 "DROP POLICY IF EXISTS jobs_ops_select ON jobs;",
                 "REVOKE ALL ON jobs FROM desk_ops;",
-                *(f"DROP FUNCTION IF EXISTS {f};" for f in FUNCTION_SIGNATURES),
                 CALLER_KIND_0004,
             ]
         )
     )
     _drop_tables()  # with their policies and privileges
+    # After the tables: work_items' insert policy depends on the request helpers.
+    _driver_sql("\n".join(f"DROP FUNCTION IF EXISTS {f};" for f in FUNCTION_SIGNATURES))
