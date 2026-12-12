@@ -315,18 +315,26 @@ parse_bundle_args() { # sets ACCEPT_TEST and BUNDLE_DIR
 
 # Installs (or upgrades) a Nextcloud app from the release's apps/<id>.tar.gz and enables it. 1 if not bundled.
 install_app() { # install_app <app-id>
-  local id=$1 tgz want have
+  # App-store tarballs differ in their top folder (./id/, id/, or id-version/): unpack to a temp dir and find appinfo.
+  local id=$1 tgz tmp src want have
   tgz="$CURRENT/apps/$id.tar.gz"
   [ -f "$tgz" ] || return 1
-  want=$(tar -xzOf "$tgz" "$id/appinfo/info.xml" | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1)
+  tmp=$(mktemp -d)
+  tar -xzf "$tgz" -C "$tmp"
+  src=$(find "$tmp" -maxdepth 3 -path '*/appinfo/info.xml' -print | head -n 1)
+  if [ -z "$src" ]; then rm -rf "$tmp"; log "WARNING: $tgz holds no appinfo/info.xml"; return 1; fi
+  src=$(dirname "$(dirname "$src")")
+  want=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$src/appinfo/info.xml" | head -n 1)
   have=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$DATA/nextcloud/custom_apps/$id/appinfo/info.xml" 2>/dev/null | head -n 1 || true)
   if [ "$want" != "$have" ]; then
     log "Installing the Nextcloud app $id $want"
     rm -rf "${DATA:?}/nextcloud/custom_apps/$id"
-    tar -xzf "$tgz" -C "$DATA/nextcloud/custom_apps"
+    mkdir -p "$DATA/nextcloud/custom_apps"
+    cp -a "$src" "$DATA/nextcloud/custom_apps/$id"
     chown -R 33:33 "$DATA/nextcloud/custom_apps/$id"
     [ -z "$have" ] || occ upgrade
   fi
+  rm -rf "$tmp"
   occ app:enable "$id" >/dev/null
 }
 
