@@ -785,7 +785,9 @@ class _Run:
                 unavailable[_engine_name(eng)] = why
             else:
                 engines.append(eng)
-        before_hash = tuple(sorted((names[f], self.models[f].file.sha256) for f in files))
+        # the cached values are keyed by file id, so the id belongs in the key: the same bytes under the same
+        # name but another id (a copy in another desk) must not reuse values filed under the first ids
+        before_hash = tuple(sorted((f, names[f], self.models[f].file.sha256) for f in files))
         failures: dict[str, str] = {}
         runs_b: dict[str, _EngineValues] = {}
         runs_a: dict[str, _EngineValues] = {}

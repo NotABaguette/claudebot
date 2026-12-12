@@ -261,6 +261,26 @@ def test_base_recalculation_is_cached_across_runs() -> None:
     assert compare_report(r, "S10") == {}
 
 
+def test_base_cache_is_not_shared_between_file_ids() -> None:
+    # the same bytes under the same name but another file id (a copy in another desk) must not reuse
+    # the cached base values, which are keyed by the first file ids
+    calls: list[Any] = []
+    eng = FixtureEngine("S01", calls=calls)
+    an = ChangeImpactAnalyzer([eng], clock=lambda: FIXED_CLOCK)
+    an.analyze(ops_of("S01"), base_files(), models(), "dsk_fixture")
+    assert len(calls) == 2
+    ms = models()
+    lg = ms.pop("fil_logistics")
+    ms["fil_logistics2"] = lg.model_copy(
+        update={"file": lg.file.model_copy(update={"file_id": "fil_logistics2"})}
+    )
+    files = {"fil_purchases": base_files()["fil_purchases"], "fil_logistics2": base_files()["fil_logistics"]}
+    r = an.analyze(ops_of("S01"), files, ms, "dsk_fixture")
+    assert len(calls) == 4  # base recalculated again, not taken from the other ids' cache
+    seen = {g.file_id for g in r.dependents}
+    assert "fil_logistics2" in seen and "fil_logistics" not in seen
+
+
 # ---------------------------------------------------------------------------
 # integrity checks beyond the manifest
 # ---------------------------------------------------------------------------
