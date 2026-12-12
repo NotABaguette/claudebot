@@ -47,6 +47,18 @@ Adding a Python dependency is not a contract change.
   `calculated_column` / `not_input_cell`), so bots always address table rows by key. Limits that are
   exceeded are reported as `op_not_allowed` with `params.limit` naming the limit; a dedicated
   `limit_exceeded` reason code would read better. **Who.** C1, W8, C4.
+- **Change 4.** `HygieneResult.rule` gains `"only_cell_write_parts_changed"`. **Kind.** additive (new
+  enum value). **Why.** Security review: hygiene now has a positive allowlist. Every new, changed or
+  removed part must be one the X2 patcher can change: worksheet cells, rows and dimension; shared
+  strings; `calcPr` in the workbook part; the range of extended tables. Until this is accepted, X6
+  reports violations under the closest existing rule:
+  - connection, query-table, external-link and `.rels` parts under `no_new_external_links`, with the
+    changed connection, command, URL and DDE targets;
+  - embeddings, OLE, ActiveX, binary and any other part under `no_new_macros`;
+  - worksheet content outside `sheetData` (conditional formats, x14 extensions, validations,
+    hyperlinks) and table definitions under `no_data_leaking_functions`.
+
+  New or changed data-validation formulas are classified like cell formulas. **Who.** X6, C1, R2.
 
 ### X3 calculation engines, 12 December 2026 (not blocking)
 
