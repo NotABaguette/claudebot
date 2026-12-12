@@ -85,6 +85,9 @@ class PdfWord:
     direction: str  # "ltr" or "rtl"
     line: int  # index of the line on the page (reading order, top to bottom)
     flags: tuple[str, ...] = ()  # "invisible", "rotated", "unmapped", "off_page", "tiny"
+    # PDFium page-object handles the word's characters come from: valid only while the page that
+    # produced them is open (the gate's visibility test); never serialised.
+    objects: tuple[int, ...] = field(default=(), compare=False, repr=False)
 
     def to_word(self) -> Word:
         return Word(text=self.text, box=self.box)
@@ -259,6 +262,7 @@ class _Char:
     idx: int  # content order
     size: float  # loose box height
     flags: set[str] = field(default_factory=set)
+    objs: set[int] = field(default_factory=set)  # text objects drawing it (fake bold: more than one)
 
     @property
     def cx(self) -> float:
@@ -277,25 +281,30 @@ ANGLE_TOLERANCE = math.radians(8)
 
 
 def _extract(pdf: Any, n: int, limits: PdfLimits) -> PageText:
-    import pypdfium2.raw as raw
-
     page = pdf[n - 1]
     try:
-        cl, cb, cr, ct = page.get_cropbox()
-        crop = (min(cl, cr), min(cb, ct), max(cl, cr), max(cb, ct))
-        rot = page.get_rotation() % 360
-        w0, h0 = crop[2] - crop[0], crop[3] - crop[1]
-        width, height = (h0, w0) if rot in (90, 270) else (w0, h0)
-        tp = page.get_textpage()
-        try:
-            count = tp.count_chars()
-            if count > limits.max_chars_per_page:
-                raise _limit("max_chars_per_page", count, limits.max_chars_per_page, page=n)
-            chars, rotated, stats = _read_chars(raw, tp, count, crop, rot, width, height)
-        finally:
-            tp.close()
+        return _extract_page(page, n, limits)
     finally:
         page.close()
+
+
+def _extract_page(page: Any, n: int, limits: PdfLimits) -> PageText:
+    """Words of an open page; their ``objects`` stay valid while ``page`` is open."""
+    import pypdfium2.raw as raw
+
+    cl, cb, cr, ct = page.get_cropbox()
+    crop = (min(cl, cr), min(cb, ct), max(cl, cr), max(cb, ct))
+    rot = page.get_rotation() % 360
+    w0, h0 = crop[2] - crop[0], crop[3] - crop[1]
+    width, height = (h0, w0) if rot in (90, 270) else (w0, h0)
+    tp = page.get_textpage()
+    try:
+        count = tp.count_chars()
+        if count > limits.max_chars_per_page:
+            raise _limit("max_chars_per_page", count, limits.max_chars_per_page, page=n)
+        chars, rotated, stats = _read_chars(raw, tp, count, crop, rot, width, height)
+    finally:
+        tp.close()
     lines = _group_lines(chars)
     words: list[PdfWord] = []
     line_texts: list[str] = []
@@ -311,9 +320,16 @@ def _extract(pdf: Any, n: int, limits: PdfLimits) -> PageText:
             box = _union([c.box for c in group])
             txt = "".join(c.text for c in group)
             flags = {"rotated"} | set().union(*(c.flags for c in group))
+            objs = set().union(*(c.objs for c in group))
             words.append(
                 PdfWord(
-                    txt, _round_box(box), normalise_box(box, width, height), "ltr", li, tuple(sorted(flags))
+                    txt,
+                    _round_box(box),
+                    normalise_box(box, width, height),
+                    "ltr",
+                    li,
+                    tuple(sorted(flags)),
+                    tuple(sorted(objs)),
                 )
             )
         line_texts.append(" ".join("".join(c.text for c in g) for g in _split_runs(rotated)))
@@ -395,7 +411,7 @@ def _read_chars(
             flags.add("tiny")
             s["tiny"] += 1
         angle = raw.FPDFText_GetCharAngle(tp, i)
-        c = _Char(ch, box, i, size, flags)
+        c = _Char(ch, box, i, size, flags, {key} if key else set())
         if angle >= 0 and not is_space:  # PDFium gives spaces angle 0 on rotated text
             disp = (angle + rot_rad) % (2 * math.pi)  # PDFium measures clockwise
             if min(disp, 2 * math.pi - disp) > ANGLE_TOLERANCE:
@@ -412,10 +428,12 @@ def _read_chars(
         ):
             prev.text += ch
             prev.idx = i
+            prev.objs |= c.objs
             continue
         # Fake bold: the same glyph drawn again a fraction of a point away.
         if prev is not None and prev.text == ch and not is_space and _near_duplicate(prev.box, box):
             s["duplicates"] += 1
+            prev.objs |= c.objs  # hiding the word must hide every copy of it
             continue
         chars.append(c)
         prev = c
@@ -510,11 +528,19 @@ def _line_words(line: list[_Char], li: int, width: float, height: float) -> tupl
             box = _union([c.box for _, c in group])
             dirn = "rtl" if any(_bidi_class(ch) == "R" for ch in txt) else "ltr"
             flags: set[str] = set()
+            objs: set[int] = set()
             for _, c in group:
                 flags |= c.flags
+                objs |= c.objs
             words.append(
                 PdfWord(
-                    txt, _round_box(box), normalise_box(box, width, height), dirn, li, tuple(sorted(flags))
+                    txt,
+                    _round_box(box),
+                    normalise_box(box, width, height),
+                    dirn,
+                    li,
+                    tuple(sorted(flags)),
+                    tuple(sorted(objs)),
                 )
             )
             texts.append(txt)
@@ -742,7 +768,11 @@ GATE_REASONS: dict[str, tuple[bool, str]] = {
     "digits_reversed": (True, "numbers whose digit order is reversed (dates, grouped amounts)"),
     "missing_spaces": (True, "words run together: no spaces or gaps between them"),
     "invisible_text": (True, "most text is drawn invisible (an OCR layer of unknown quality)"),
-    "hidden_text": (True, "words that do not show on the rendered page (white, off-page or tiny text)"),
+    "hidden_text": (
+        True,
+        "words that add no pixels to the rendered page (white, transparent, clipped, covered, off-page or"
+        " tiny text) or invisible text over no image ink",
+    ),
     "low_text_coverage": (True, "much of the visible ink is not covered by the text layer (text in images)"),
     "presentation_forms_folded": (
         False,
@@ -791,6 +821,10 @@ T_LONG_ARABIC = 14  # letters in one token
 T_LONG_LATIN = 25
 T_LONG_SHARE = 0.30
 GATE_DPI = 100
+GATE_MIN_DPI = 36  # the gate lowers its DPI to fit max_render_pixels, not below this
+T_VISIBLE_DIFF = 48  # grey levels a word must change somewhere in its box to count as shown
+T_OCR_INK = 0.03  # share of an invisible word's box under non-text ink for it to be an OCR layer
+MAX_VISIBILITY_RENDERS = 400  # window renderings per page for the per-word visibility test
 
 
 def _finding(code: str, detail: str, value: float | None = None) -> GateFinding:
@@ -971,26 +1005,67 @@ def _zwnj_suspects(words: Sequence[str]) -> int:
 # ---- rendering-based checks ------------------------------------------------
 
 
-def _ink_metrics(pdf: Any, n: int, pt: PageText) -> tuple[list[GateFinding], dict[str, float]]:
-    """Hidden words (no contrast where they should show) and coverage of glyph-like ink."""
+def _gate_dpi(pt: PageText, limits: PdfLimits) -> int:
+    """``GATE_DPI``, lowered until a page rendering fits ``limits.max_render_pixels``.
+
+    Raises ``PdfLimitExceeded`` when even ``GATE_MIN_DPI`` does not fit: the gate never allocates a
+    bitmap above the limit (``render`` refuses the same way)."""
+    from desk.pdf.render import pixel_size
+
+    def px(d: int) -> int:
+        w, h = pixel_size(pt.width_pt, pt.height_pt, d)
+        return w * h
+
+    dpi = GATE_DPI
+    if px(dpi) > limits.max_render_pixels:
+        dpi = max(int(GATE_DPI * math.sqrt(limits.max_render_pixels / px(GATE_DPI))), GATE_MIN_DPI - 1)
+        while dpi >= GATE_MIN_DPI and px(dpi) > limits.max_render_pixels:
+            dpi -= 1
+    if dpi < GATE_MIN_DPI:
+        need = px(GATE_MIN_DPI)
+        raise _limit(
+            "max_render_pixels",
+            need,
+            limits.max_render_pixels,
+            f"the gate needs {need} px even at {GATE_MIN_DPI} dpi, over the pixel limit",
+            page=pt.page,
+        )
+    return dpi
+
+
+def _set_active(objects: Iterable[int], active: bool) -> None:
+    import pypdfium2.raw as raw
+
+    for key in objects:
+        raw.FPDFPageObj_SetIsActive(ctypes.cast(key, raw.FPDF_PAGEOBJECT), active)
+
+
+def _ink_metrics(page: Any, pt: PageText, limits: PdfLimits) -> tuple[list[GateFinding], dict[str, float]]:
+    """Hidden words and coverage of glyph-like ink, on the open ``page`` that produced ``pt``.
+
+    A visible-mode word is shown only if switching off the text objects that draw it changes some
+    pixel in its box by ``T_VISIBLE_DIFF`` grey levels or more. That one test covers white on white,
+    near-white, transparent, clipped and covered (by a later shape or image) text, wherever it sits,
+    because it compares the page with and without the word instead of judging the box's contrast.
+    An invisible-mode word (render mode 3 or 7) is an OCR layer only over non-text ink (an image or
+    outlined glyphs) covering at least ``T_OCR_INK`` of its box; over blank paper it is hidden text,
+    whatever its share of the page. Off-page and tiny words are hidden outright. ``page`` is modified
+    (its text objects are removed at the end); the caller only closes it."""
     import numpy as np
 
-    from desk.pdf.render import remove_text_objects, render_gray
+    from desk.pdf.render import remove_text_objects, render_gray, render_gray_region
 
-    page = pdf[n - 1]
-    try:
-        full = render_gray(page, GATE_DPI)
-        remove_text_objects(page)
-        notext = render_gray(page, GATE_DPI)
-    finally:
-        page.close()
+    dpi = _gate_dpi(pt, limits)
+    full = render_gray(page, dpi, limits)
     h, w = full.shape
     sx, sy = w / pt.width_pt, h / pt.height_pt
     ink = full < 160
     words_mask = np.zeros_like(ink)
-    hidden = 0
-    hidden_words: list[str] = []
-    for word in pt.words:
+    hidden: list[int] = []
+    rects: dict[int, tuple[int, int, int, int]] = {}
+    invisible: list[int] = []
+    units: dict[tuple[int, ...], list[int]] = {}
+    for i, word in enumerate(pt.words):
         if not any(ch.isalnum() for ch in word.text):
             continue
         x0, y0, x1, y1 = word.box_pt
@@ -999,30 +1074,75 @@ def _ink_metrics(pdf: Any, n: int, pt: PageText) -> tuple[list[GateFinding], dic
         on_page = c1 > c0 and r1 > r0
         if on_page:
             words_mask[max(r0 - 1, 0) : r1 + 1, max(c0 - 1, 0) : c1 + 1] = True
-        if "invisible" in word.flags:
-            continue  # reported as invisible_text; an OCR layer covers the image's ink
+            rects[i] = (c0, r0, c1, r1)
         if not on_page or "off_page" in word.flags or "tiny" in word.flags:
-            hidden += 1
-            hidden_words.append(word.text)
-            continue
-        region = full[r0:r1, c0:c1]
-        if int(region.max()) - int(region.min()) < 48:
-            hidden += 1
-            hidden_words.append(word.text)
+            hidden.append(i)
+        elif "invisible" in word.flags:
+            invisible.append(i)
+        elif not word.objects:  # pragma: no cover - PDFium names an object for every character
+            region = full[r0:r1, c0:c1]
+            if int(region.max()) - int(region.min()) < T_VISIBLE_DIFF:
+                hidden.append(i)
+        else:
+            units.setdefault(word.objects, []).append(i)
+    # One rendering per distinct set of text objects, of just the window its words cover. Past
+    # MAX_VISIBILITY_RENDERS, neighbouring sets (content order) are switched off together.
+    groups = list(units.items())
+    if len(groups) > MAX_VISIBILITY_RENDERS:
+        k = math.ceil(len(groups) / MAX_VISIBILITY_RENDERS)
+        merged = []
+        for j in range(0, len(groups), k):
+            chunk = groups[j : j + k]
+            merged.append(
+                (tuple(sorted({o for objs, _ in chunk for o in objs})), [i for _, ws in chunk for i in ws])
+            )
+        groups = merged
+    renders = 0
+    for objs, idxs in groups:
+        c0 = max(min(rects[i][0] for i in idxs) - 1, 0)
+        r0 = max(min(rects[i][1] for i in idxs) - 1, 0)
+        c1 = min(max(rects[i][2] for i in idxs) + 1, w)
+        r1 = min(max(rects[i][3] for i in idxs) + 1, h)
+        _set_active(objs, False)
+        try:
+            patch = render_gray_region(page, dpi, c0, r0, c1, r1)
+        finally:
+            _set_active(objs, True)
+        renders += 1
+        diff = np.abs(patch.astype(np.int16) - full[r0:r1, c0:c1].astype(np.int16))
+        for i in idxs:
+            a, b, c, d = rects[i]
+            if int(diff[b - r0 : d - r0, a - c0 : c - c0].max()) < T_VISIBLE_DIFF:
+                hidden.append(i)
+    remove_text_objects(page)
+    notext = render_gray(page, dpi, limits)
     other = notext < 160
-    other &= ~_long_lines(other, max(int(0.4 * GATE_DPI), 8))  # table rules and borders are not text
+    other &= ~_long_lines(other, max(int(0.4 * dpi), 8))  # table rules and borders are not text
+    unbacked = 0
+    for i in invisible:
+        c0, r0, c1, r1 = rects[i]
+        if float(other[r0:r1, c0:c1].mean()) < T_OCR_INK:
+            hidden.append(i)
+            unbacked += 1
+    hidden.sort()
+    hidden_words = [pt.words[i].text for i in hidden]
     other &= ~words_mask  # backgrounds under words (highlights, cell fills) are not missing text
     text_ink = int((ink & words_mask).sum())
     other_ink = int(other.sum())
     m: dict[str, float] = {
         "text_ink_px": text_ink,
         "other_ink_px": other_ink,
-        "hidden_words": hidden,
+        "hidden_words": len(hidden),
+        "invisible_unbacked_words": unbacked,
+        "gate_dpi": dpi,
+        "visibility_renders": renders,
     }
     out: list[GateFinding] = []
     if hidden:
         sample = ", ".join(repr(t) for t in hidden_words[:3])
-        out.append(_finding("hidden_text", f"{hidden} words do not show on the page ({sample})", hidden))
+        out.append(
+            _finding("hidden_text", f"{len(hidden)} words do not show on the page ({sample})", len(hidden))
+        )
     page_px = h * w
     coverage = text_ink / (text_ink + other_ink) if (text_ink + other_ink) else 1.0
     m["text_coverage"] = round(coverage, 4)
@@ -1061,9 +1181,13 @@ def _op_gate(data: bytes, password: str | None, limits: PdfLimits, args: dict[st
     with PDFIUM_LOCK:
         pdf = open_pdfium(data, password)
         try:
-            pt = _extract(pdf, n, limits)
-            findings, metrics = assess_text(pt)
-            ink_findings, ink_metrics = _ink_metrics(pdf, n, pt)
+            page = pdf[n - 1]  # one page handle: the words' object handles must stay valid
+            try:
+                pt = _extract_page(page, n, limits)
+                findings, metrics = assess_text(pt)
+                ink_findings, ink_metrics = _ink_metrics(page, pt, limits)
+            finally:
+                page.close()
             findings += ink_findings
             metrics.update(ink_metrics)
         finally:

@@ -28,7 +28,15 @@ from desk.pdf.ingest import (
     run_doc_op,
 )
 
-__all__ = ["MAX_DPI", "MIN_DPI", "pixel_size", "remove_text_objects", "render", "render_gray"]
+__all__ = [
+    "MAX_DPI",
+    "MIN_DPI",
+    "pixel_size",
+    "remove_text_objects",
+    "render",
+    "render_gray",
+    "render_gray_region",
+]
 
 MIN_DPI = 18
 MAX_DPI = 1200
@@ -83,13 +91,43 @@ def _render_raw(page: Any, dpi: float, gray: bool, limits: PdfLimits | None) -> 
     return buf, w, h, stride
 
 
-def render_gray(page: Any, dpi: float) -> Any:
-    """An 8-bit grayscale numpy array of an open PDFium page (used by the gate)."""
+def render_gray(page: Any, dpi: float, limits: PdfLimits | None = None) -> Any:
+    """An 8-bit grayscale numpy array of an open PDFium page (used by the gate).
+
+    With ``limits``, ``max_render_pixels`` is checked before the bitmap is allocated."""
     import numpy as np
 
-    buf, w, h, stride = _render_raw(page, dpi, True, None)
+    buf, w, h, stride = _render_raw(page, dpi, True, limits)
     arr = np.frombuffer(buf, dtype=np.uint8).reshape(h, stride)[:, :w]
     return arr.copy()
+
+
+def render_gray_region(page: Any, dpi: float, c0: int, r0: int, c1: int, r1: int) -> Any:
+    """Pixels ``[r0:r1, c0:c1]`` of ``render_gray(page, dpi)``, rendering only that window.
+
+    The page is laid out exactly as for the full rendering (same size, integer offset), so unchanged
+    content gives identical pixels; the bitmap is only the window's size."""
+    import ctypes
+
+    import numpy as np
+    import pypdfium2.raw as raw
+
+    wpt, hpt = _displayed_size(page)
+    w, h = pixel_size(wpt, hpt, dpi)
+    bw, bh = c1 - c0, r1 - r0
+    if bw <= 0 or bh <= 0 or c0 < 0 or r0 < 0 or c1 > w or r1 > h:
+        raise ValueError(f"window {(c0, r0, c1, r1)} outside the {w}x{h} page")
+    bitmap = raw.FPDFBitmap_CreateEx(bw, bh, raw.FPDFBitmap_Gray, None, 0)
+    if not bitmap:
+        raise MemoryError("PDFium could not allocate the bitmap")
+    try:
+        raw.FPDFBitmap_FillRect(bitmap, 0, 0, bw, bh, 0xFFFFFFFF)
+        raw.FPDF_RenderPageBitmap(bitmap, page, -c0, -r0, w, h, 0, raw.FPDF_ANNOT | raw.FPDF_GRAYSCALE)
+        stride = raw.FPDFBitmap_GetStride(bitmap)
+        buf = ctypes.string_at(raw.FPDFBitmap_GetBuffer(bitmap), stride * bh)
+    finally:
+        raw.FPDFBitmap_Destroy(bitmap)
+    return np.frombuffer(buf, dtype=np.uint8).reshape(bh, stride)[:, :bw].copy()
 
 
 def remove_text_objects(page: Any) -> int:

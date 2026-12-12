@@ -285,11 +285,23 @@ in-process (tests; no timeout possible there).
 `control_characters`, `private_use_characters`, `legacy_encoding_mojibake` (Latin-1 letters, or UTF-8 read as
 Latin-1), `reversed_rtl_order` (Persian/Arabic words that are known words only reversed, or start with teh
 marbuta), `digits_reversed` (dates and grouped amounts valid only reversed), `missing_spaces` (implausibly long
-words), `invisible_text` (render mode 3/7: an OCR layer), `hidden_text` (words without contrast on the rendered
-page, off-page or under 1.5 pt: the prompt-injection pattern), `low_text_coverage` (glyph-like ink at 100 DPI not
-covered by word boxes, after removing text objects and long rules); notes: `presentation_forms_folded`,
-`zwnj_missing_suspected`, `rotated_text`. `GateResult.reasons` holds the blocking codes when not trusted, else
-the notes.
+words), `invisible_text` (over 5% of characters in render mode 3/7: an OCR layer of unknown quality),
+`hidden_text` (the prompt-injection pattern: any word that adds no pixels, at any share of the page),
+`low_text_coverage` (glyph-like ink not covered by word boxes, after removing text objects and long rules);
+notes: `presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`. `GateResult.reasons` holds the
+blocking codes when not trusted, else the notes.
+
+**Hidden text.** A visible-mode word is shown only if switching off the text objects that draw it
+(`FPDFPageObj_SetIsActive`) changes some pixel in its box by at least 48 grey levels. The page is compared with
+and without the word, so white, near-white, transparent, clipped and covered text (under a later shape or image)
+is caught wherever it sits, also over busy backgrounds where a contrast test on the box sees ink. Each distinct
+set of text objects needs one rendering of only the window its words cover, at most 400 per page (past that,
+neighbouring sets in content order are switched off together). An invisible word (render mode 3/7) is an OCR
+layer only where non-text ink (an image, outlined glyphs; long rules excluded) covers at least 3% of its box;
+over blank paper it is hidden text. Off-page words and words under 1.5 pt are hidden outright. Hidden words
+stay in `page_text` (callers act on the gate). The gate renders at 100 DPI, lowered to fit
+`max_render_pixels` (not below 36 DPI, else `PdfLimitExceeded`); `GateReport.metrics` has `gate_dpi`,
+`hidden_words`, `invisible_unbacked_words` and `visibility_renders`.
 
 **Rendering.** RGB on white, annotations drawn, forms not; PNG with IHDR, pHYs, one IDAT (filter 0, zlib 6),
 IEND only; byte-identical across runs, processes and isolated or in-process mode for one PDFium build
@@ -321,4 +333,7 @@ Not built: reading order across columns (lines are read across the page; segment
 the line's direction); in a left-to-right line a number just left of right-to-left words is read as preceding
 them (the visual order cannot tell); vertical and rotated text runs are kept in content order (`rotated_text`);
 glyphs PDFium cannot map are reported, not repaired; a qpdf structural check; per-document caching (P3 caches
-by hash). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`, `tests/test_p1_render.py`.
+by hash); checking that an OCR layer's words match the image ink under them (the gate only requires ink to be
+there); a hidden word drawn exactly under a visible copy of itself counts as shown (PDFium drops such overprints
+as one word). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`, `tests/test_p1_render.py`,
+`tests/test_p1_hidden.py` (the security review's cases, on hand-written synthetic PDFs).
