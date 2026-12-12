@@ -24,6 +24,8 @@ mcp = ["mcp>=1.2"]
 llm = ["httpx>=0.27"]
 # N2: Jalali (33-year rule, checked against it in tests) and Hijri Umm al-Qura (official tables, 1343-1500 AH).
 normalize = ["jdatetime>=5.2,<7", "hijridate>=2.5,<3"]
+evidence = ["boto3>=1.35"]
+audit = ["cryptography>=43", "psycopg[binary]>=3.2"]
 
 [dependency-groups]
 dev = [
@@ -32,6 +34,12 @@ dev = [
   "jsonschema>=4.23",
   "openapi-spec-validator>=0.7",
   "hypothesis>=6.100",
+  # S2: the evidence store is tested in the default run (S3 back-end against moto)
+  "boto3>=1.35",
+  "moto[s3]>=5.1",
+  # S3: audit chain signing and the PostgreSQL back-end
+  "cryptography>=43",
+  "psycopg[binary]>=3.2",
 ]
 
 [build-system]

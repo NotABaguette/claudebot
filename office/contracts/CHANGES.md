@@ -46,6 +46,38 @@ Adding a Python dependency is not a contract change.
   W1-specific extra.
 - **Who is affected.** W3, W5, W8, W9 (readers); W1 (writer).
 
+### S3 audit chain, 12 December 2026
+
+- **Change 1.** Add `ReasonCode.audit_chain_broken` ("the audit chain or a checkpoint failed
+  verification"). **Kind.** additive. **Why.** `AuditChainBroken` must carry a `Reason`; until accepted,
+  `desk/store/audit.py` uses `insufficient_evidence` with `params.check` (`chain`, `signature`,
+  `empty`) and `params.seq`. One constant (`_BROKEN_CODE`) switches it. **Who.** S3, A1, I9 alerts, R0.
+- **Change 2 (clarification, no shape change).** README decision 9 should say that `prev_hash` enters
+  the digest as its 64 lowercase hex characters in ASCII, i.e.
+  `sha256(prev_hash.encode("ascii") + canonical_json_bytes)`. This is what S3 implements and what the
+  PostgreSQL trigger recomputes (`sha256(convert_to(prev_hash || event_json, 'UTF8'))`).
+  The `hash` in `examples/event/valid/AuditEntry.first.json` (`41d6bc...`) matches none of hex, raw
+  bytes or no prefix for that event (hex gives `fe17716b...`); like the `signature` in
+  `Checkpoint.signed.json` it is a placeholder. Proposed: regenerate both examples from S3's code so
+  they are real test vectors. **Kind.** documentation and examples. **Who.** S3, A1 (export), E1.
+- **Change 3 (clarification).** The checkpoint signature covers `f"{seq}:{root_hash}:{at}"` with `at`
+  as serialised in the checkpoint's JSON (pydantic `mode="json"`); S3 truncates `at` to whole seconds
+  in UTC (`...Z`). The evidence-store object is the checkpoint's canonical JSON without
+  `evidence_sha256`. **Kind.** documentation.
+
+### S2 evidence store, 12 December 2026
+
+- **Change.** Add `ReasonCode.evidence_integrity_failed` ("stored or supplied evidence bytes do not
+  match their sha256, or a write-once object would be replaced").
+- **Kind.** additive (new enum value).
+- **Why.** `EvidenceIntegrityError` is a `DeskError` and must carry a `Reason`; no existing code says
+  "integrity". Until accepted, `desk/store/evidence.py` uses `insufficient_evidence` with
+  `params.check` naming the failed check (`forged_hash`, `content_mismatch`, `overwrite_refused`,
+  `invalid_hash`, ...) and `file_too_large` for the size limit. Switching is one constant
+  (`_INTEGRITY_CODE`). Nothing else is blocked.
+- **Who is affected.** S2; readers of evidence (C1, C4, P3, V1) that surface the reason; R0 for the
+  translation.
+
 ## Accepted
 
 ### 1.0.0 - P00, 12 December 2026
