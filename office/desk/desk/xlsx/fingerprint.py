@@ -99,9 +99,6 @@ def fingerprint(path: Path | str, *, limits: ReaderLimits | None = None) -> Fing
 # content fingerprint
 # ---------------------------------------------------------------------------
 
-_US = "\x1f"  # unit separator between fields
-_RS = "\x1e"  # record separator between records
-
 
 def _norm_number(d: Decimal) -> str:
     if d == 0:
@@ -124,8 +121,24 @@ def _norm_value(v: object) -> str:
     return "s:" + str(v)
 
 
+def _encode(fields: Iterable[object]) -> bytes:
+    """An injective encoding of a record: a field count, then each field's UTF-8 bytes length-
+    prefixed, with ``-`` marking None. No cell text can make two different records collide."""
+    parts = [b""]
+    n = 0
+    for f in fields:
+        n += 1
+        if f is None:
+            parts.append(b"-")
+        else:
+            b = str(f).encode("utf-8", "surrogatepass")
+            parts.append(b"%d:" % len(b) + b)
+    parts[0] = b"%d|" % n
+    return b"".join(parts)
+
+
 def _record(h: hashlib._Hash, fields: Iterable[object]) -> None:
-    h.update((_US.join("" if f is None else str(f) for f in fields) + _RS).encode("utf-8"))
+    h.update(_encode(fields))
 
 
 def content_fingerprint(path: Path | str, *, limits: ReaderLimits | None = None) -> ContentFingerprint:
@@ -136,26 +149,25 @@ def content_fingerprint(path: Path | str, *, limits: ReaderLimits | None = None)
         st = details.structure
         tables_by_sheet: dict[str, list[str]] = {}
         for t in st.table_objects:
-            calc = ";".join(f"{k}={v}" for k, v in sorted(t.calculated_columns.items()))
             tables_by_sheet.setdefault(t.sheet, []).append(
-                _US.join(
+                _encode(
                     [
                         t.name,
                         t.display_name,
                         t.ref,
-                        "|".join(t.columns),
-                        str(t.header_row_count),
-                        str(t.totals_row_count),
-                        calc,
+                        _encode(t.columns),
+                        t.header_row_count,
+                        t.totals_row_count,
+                        _encode(x for kv in sorted(t.calculated_columns.items()) for x in kv),
                     ]
-                )
+                ).hex()
             )
         sheet_hashes: dict[str, str] = {}
         for entry, d in zip(wb.sheets, details.sheets, strict=True):
             if d.kind != "worksheet" or not entry.part:
                 continue
             h = hashlib.sha256()
-            _record(h, ["sheet-v1"])
+            _record(h, ["sheet-v2"])
             for c in _iter_sheet_cells(wb, entry, r1c1=False, include_empty=False, ranges=False):
                 serial = c.serial if c.serial is not None else None
                 value = "n:" + _norm_number(serial) if serial is not None else _norm_value(c.value)
@@ -177,13 +189,13 @@ def content_fingerprint(path: Path | str, *, limits: ReaderLimits | None = None)
             sheet_hashes[entry.name] = h.hexdigest()
 
         s = hashlib.sha256()
-        _record(s, ["structure-v1"])
+        _record(s, ["structure-v2"])
         for d in details.sheets:
             _record(s, ["sheet", d.info.name, d.kind, d.info.state, d.info.rtl, d.info.protected])
         for n in st.defined_names:
             _record(s, ["name", n.name, n.scope_sheet, n.refers_to, n.hidden])
         for link in details.external_links:
-            _record(s, ["xlink", link.index, link.kind, link.target, "|".join(link.sheet_names)])
+            _record(s, ["xlink", link.index, link.kind, link.target, _encode(link.sheet_names).hex()])
         _record(s, ["protect", st.protection.workbook_structure])
         vba = ""
         if details.vba_part and pkg.has(details.vba_part):
@@ -195,7 +207,7 @@ def content_fingerprint(path: Path | str, *, limits: ReaderLimits | None = None)
         structure = s.hexdigest()
 
     w = hashlib.sha256()
-    _record(w, ["workbook-v1", structure])
+    _record(w, ["workbook-v2", structure])
     for name in sorted(sheet_hashes):
         _record(w, [name, sheet_hashes[name]])
     return ContentFingerprint(workbook=w.hexdigest(), sheets=sheet_hashes, structure=structure)

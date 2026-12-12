@@ -40,6 +40,7 @@ threaded-comment text (presence counts the legacy comment part, which Excel alwa
 
 from __future__ import annotations
 
+import bisect
 import contextlib
 import datetime as dt
 import hashlib
@@ -97,6 +98,7 @@ GiB = 1024 * MiB
 
 MAX_ROW = 1_048_576
 MAX_COL = 16_384
+MAX_FORMULA_CHARS = 8192  # Excel's own limit on the text of one formula
 
 # ===========================================================================
 # Errors and limits
@@ -145,6 +147,12 @@ class ReaderLimits:
     max_small_part_bytes: int = 64 * MiB  # parts parsed whole (workbook, rels, styles, tables, ...)
     max_shared_strings: int = 5_000_000
     max_prolog_bytes: int = 64 * KiB
+    # per sheet:
+    max_merges: int = 1_000_000
+    max_hyperlinks: int = 1_000_000
+    max_array_formulas: int = 1_000_000
+    max_range_index_work: int = 50_000_000  # range entries touched while sweeping merges/links/arrays
+    max_formula_chars_per_sheet: int = 512 * MiB  # formula text emitted (A1 plus R1C1), in chars
 
 
 DEFAULT_LIMITS = ReaderLimits()
@@ -290,30 +298,95 @@ def _range_text(r1: int, c1: int, r2: int, c2: int) -> str:
     return a if (r1, c1) == (r2, c2) else f"{a}:{cell_ref(r2, c2)}"
 
 
-class _RangeIndex:
-    """Which labelled range (merge, hyperlink, array) contains a cell."""
+_Range = tuple[int, int, int, int, str]  # r1, c1, r2, c2, label
 
-    def __init__(self, ranges: Iterable[tuple[int, int, int, int, str]]) -> None:
-        self._by_row: dict[int, list[tuple[int, int, int, int, str]]] = {}
-        self._big: list[tuple[int, int, int, int, str]] = []
-        self.count = 0
-        for rg in ranges:
-            self.count += 1
-            r1, _, r2, _, _ = rg
-            if r2 - r1 <= 2000:
-                for r in range(r1, r2 + 1):
-                    self._by_row.setdefault(r, []).append(rg)
-            else:
-                self._big.append(rg)
+
+class _RangeIndex:
+    """Which labelled range (merge, hyperlink, array) contains a cell.
+
+    Memory is one tuple per range. Lookups sweep down the rows: ranges sorted by first row enter
+    an active set when the sweep reaches them and leave it after their last row. The active set
+    is kept sorted by first column with a running maximum of last columns, so a lookup is one
+    bisect: some active range starting at or left of ``col`` reaches ``col`` exactly when the
+    widest of them does. Rows are normally visited in order; a row that goes backwards restarts
+    the sweep. Every range entry touched is charged to ``budget``, so crafted overlapping
+    ranges are refused instead of costing time quadratic in their number.
+    """
+
+    def __init__(self, ranges: Iterable[_Range] = (), *, budget: int = 0, what: str = "range") -> None:
+        self._ranges: list[_Range] = sorted(ranges)
+        self.count = len(self._ranges)
+        self._budget = budget or DEFAULT_LIMITS.max_range_index_work
+        self._what = what
+        self._work = 0
+        self._ordered = True
+        self._dirty = bool(self._ranges)
+        self._row = 0
+        self._next = 0  # first range not yet entered
+        self._active: list[_Range] = []
+        self._c1s: list[int] = []
+        self._reach: list[tuple[int, str]] = []  # running (max c2, its label) over _active
+        self._min_r2 = MAX_ROW + 1
+
+    def add(self, rg: _Range) -> None:
+        """Add a range found while sweeping (an array anchor at the current row)."""
+        if self._ranges and rg < self._ranges[-1]:
+            self._ordered = False
+        self._ranges.append(rg)
+        self.count += 1
+        self._dirty = True
 
     def find(self, row: int, col: int) -> str | None:
-        for r1, c1, r2, c2, label in self._by_row.get(row, ()):
-            if c1 <= col <= c2 and r1 <= row <= r2:
-                return label
-        for r1, c1, r2, c2, label in self._big:
-            if r1 <= row <= r2 and c1 <= col <= c2:
-                return label
-        return None
+        if row != self._row or self._dirty:
+            self._sync(row)
+        p = bisect.bisect_right(self._c1s, col) - 1
+        if p < 0:
+            return None
+        c2, label = self._reach[p]
+        return label if c2 >= col else None
+
+    def _spend(self, n: int) -> None:
+        self._work += n
+        if self._work > self._budget:
+            raise _unsafe(
+                f"{self._what} ranges overlap too much to index (budget {self._budget})",
+                cause="range_index",
+            )
+
+    def _sync(self, row: int) -> None:
+        changed = self._dirty
+        if row < self._row or not self._ordered:
+            if not self._ordered:
+                self._spend(len(self._ranges))
+                self._ranges.sort()
+                self._ordered = True
+            self._next, self._active, self._min_r2, changed = 0, [], MAX_ROW + 1, True
+        self._row = row
+        rs, i, n = self._ranges, self._next, len(self._ranges)
+        while i < n and rs[i][0] <= row:
+            if rs[i][2] >= row:
+                self._active.append(rs[i])
+                self._min_r2 = min(self._min_r2, rs[i][2])
+            i += 1
+        if i != self._next:
+            self._spend(i - self._next)
+            self._next, changed = i, True
+        if self._min_r2 < row:
+            self._active = [a for a in self._active if a[2] >= row]
+            changed = True
+        if changed:
+            self._spend(len(self._active) + 1)
+            self._active.sort(key=lambda a: a[1])
+            self._c1s = [a[1] for a in self._active]
+            reach: list[tuple[int, str]] = []
+            best: tuple[int, str] = (0, "")
+            for a in self._active:
+                if a[3] > best[0]:
+                    best = (a[3], a[4])
+                reach.append(best)
+            self._reach = reach
+            self._min_r2 = min((a[2] for a in self._active), default=MAX_ROW + 1)
+        self._dirty = False
 
 
 # ===========================================================================
@@ -1236,11 +1309,16 @@ def _struct_element(el: Any, ln: str, st: _Stats, sheet: str) -> None:
 
 def _scan_structure(wb: _Workbook, entry: _SheetEntry) -> _Stats:
     st = _Stats()
+    lim = wb.pkg.limits
     last_row = 0
     for el in wb.pkg.iterparse(entry.part, _STRUCT_TAGS):
         ln = _local(el.tag)
         if ln != "row":
             _struct_element(el, ln, st, entry.name)
+            if len(st.merges) > lim.max_merges:
+                raise _too_many("merges", lim.max_merges, entry.name)
+            if len(st.hyperlinks) > lim.max_hyperlinks:
+                raise _too_many("hyperlinks", lim.max_hyperlinks, entry.name)
             continue
         prev_col = 0
         try:
@@ -1279,18 +1357,32 @@ def _scan_structure(wb: _Workbook, entry: _SheetEntry) -> _Stats:
     return st
 
 
+def _too_many(kind: str, limit: int, sheet: str) -> UnsafeWorkbook:
+    return _unsafe(
+        f"sheet {sheet} has more than {limit} {kind}", cause="too_many_ranges", sheet=sheet, kind=kind
+    )
+
+
 def _sheet_ranges(wb: _Workbook, entry: _SheetEntry) -> tuple[_RangeIndex, _RangeIndex]:
     """Merges and hyperlinks (they follow sheetData, so a light first pass collects them)."""
-    merges: list[tuple[int, int, int, int, str]] = []
-    links: list[tuple[int, int, int, int, str]] = []
+    lim = wb.pkg.limits
+    merges: list[_Range] = []
+    links: list[_Range] = []
     for el in wb.pkg.iterparse(entry.part, ["{*}row", "{*}mergeCell", "{*}hyperlink"]):
         ln = _local(el.tag)
         ref = (el.get("ref") or "").replace("$", "")
         if ln in ("mergeCell", "hyperlink") and ref:
+            into, cap = (merges, lim.max_merges) if ln == "mergeCell" else (links, lim.max_hyperlinks)
             with contextlib.suppress(ValueError):  # a malformed ref marks no cell
-                (merges if ln == "mergeCell" else links).append((*parse_range(ref), ref))
+                into.append((*parse_range(ref), ref))
+            if len(into) > cap:
+                raise _too_many("merges" if ln == "mergeCell" else "hyperlinks", cap, entry.name)
         _drop(el)
-    return _RangeIndex(merges), _RangeIndex(links)
+    budget = lim.max_range_index_work
+    return (
+        _RangeIndex(merges, budget=budget, what="merge"),
+        _RangeIndex(links, budget=budget, what="hyperlink"),
+    )
 
 
 @dataclass(slots=True)
@@ -1302,6 +1394,8 @@ class _Shared:
 
 
 def _template(text: str, cache: dict[str, FormulaTemplate | None]) -> FormulaTemplate | None:
+    if len(text) > MAX_FORMULA_CHARS:  # longer than Excel allows: never tokenised or shifted
+        return None
     if text in cache:
         return cache[text]
     try:
@@ -1332,9 +1426,11 @@ def _iter_sheet_cells(
         merge_idx, link_idx = _sheet_ranges(wb, entry)
     else:
         merge_idx = link_idx = _RangeIndex(())
+    lim = pkg.limits
     shared: dict[str, _Shared] = {}
     cache: dict[str, FormulaTemplate | None] = {}
-    arrays: list[tuple[int, int, int, int, str]] = []
+    arrays = _RangeIndex(budget=lim.max_range_index_work, what="array formula")
+    formula_chars = 0
     name = entry.name
     last_row = 0
     for el in pkg.iterparse(entry.part, ["{*}row"]):
@@ -1361,8 +1457,6 @@ def _iter_sheet_cells(
                             shared[ch.get("si") or ""] = _Shared(rr, cc, _template(ch.text, cache), None)
             _drop(el)
             continue
-        if arrays:
-            arrays = [a for a in arrays if a[2] >= row]
         prev_col = 0
         for c in el:
             if _local(c.tag) != "c":
@@ -1439,7 +1533,9 @@ def _iter_sheet_cells(
                     try:
                         r1, c1, r2, c2 = parse_range(aref)
                         if (r1, c1) != (r2, c2):
-                            arrays.append((r1, c1, r2, c2, aref))
+                            if arrays.count >= lim.max_array_formulas:
+                                raise _too_many("array formulas", lim.max_array_formulas, name)
+                            arrays.add((r1, c1, r2, c2, aref))
                     except ValueError:
                         pass
                     if r1c1 and text:
@@ -1457,11 +1553,17 @@ def _iter_sheet_cells(
                         tpl = _template(text, cache)
                         if tpl is not None:
                             fr1c1 = "=" + tpl.r1c1(row, col)
-            if array_ref is None and arrays:
-                for a in arrays:
-                    if a[0] <= row <= a[2] and a[1] <= col <= a[3]:
-                        array_ref = a[4]
-                        break
+            if array_ref is None and arrays.count:
+                array_ref = arrays.find(row, col)
+            if formula is not None:
+                formula_chars += len(formula) + len(fr1c1 or "")
+                if formula_chars > lim.max_formula_chars_per_sheet:
+                    raise _unsafe(
+                        f"sheet {name} expands to more than {lim.max_formula_chars_per_sheet} "
+                        "characters of formula text",
+                        cause="formula_budget",
+                        sheet=name,
+                    )
 
             # -- value ----------------------------------------------------
             value: RawValue = None
