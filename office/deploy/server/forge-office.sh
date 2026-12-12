@@ -230,10 +230,12 @@ switch_current() { # switch_current <release-dir>
 # Built-in ONLYOFFICE plugins come from the image; the folder is a bind mount over sdkjs-plugins, so it is
 # refreshed from each release's image, and the bundle's own plugins (Forge AI) are copied in beside them.
 seed_onlyoffice_plugins() { # seed_onlyoffice_plugins <release-dir>
-  local rel=$1 v tmp
-  v=$(tr -d '[:space:]' <"$rel/VERSION")
+  local rel=$1 img tmp
+  # the image this release's compose.yaml runs (its tag is the build version, not necessarily VERSION)
+  img=$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(forge-office-onlyoffice:[^[:space:]]*\).*/\1/p' "$rel/compose.yaml" | head -n 1)
+  [ -n "$img" ] || die "no ONLYOFFICE image in $rel/compose.yaml"
   tmp=$(mktemp -d)
-  docker run --rm --entrypoint tar "forge-office-onlyoffice:$v" -C /var/www/onlyoffice/documentserver/sdkjs-plugins -cf - . |
+  docker run --rm --entrypoint tar "$img" -C /var/www/onlyoffice/documentserver/sdkjs-plugins -cf - . |
     tar -C "$tmp" -xf - || die "could not copy the built-in ONLYOFFICE plugins out of the image"
   cp -a "$tmp"/. "$DATA/onlyoffice-plugins/"
   rm -rf "$tmp"
