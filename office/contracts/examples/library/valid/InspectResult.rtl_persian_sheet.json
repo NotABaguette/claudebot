@@ -1,0 +1,56 @@
+{
+  "file": {
+    "file_id": "fil_kharid",
+    "version_id": "fv_kharid_3",
+    "sha256": "fc21b5a554210b3b64245276345586908140f3a410b064a8deb8a8eb74e05689",
+    "name": "خرید.xlsx"
+  },
+  "sheet": "خرید",
+  "range": "A3:E4",
+  "rtl": true,
+  "cells": [
+    {
+      "cell": "A3",
+      "value": {
+        "type": "text",
+        "value": "شماره سفارش"
+      }
+    },
+    {
+      "cell": "B3",
+      "value": {
+        "type": "text",
+        "value": "تاریخ"
+      }
+    },
+    {
+      "cell": "A4",
+      "value": {
+        "type": "text",
+        "value": "۱۰۴۳"
+      },
+      "table_id": "kharid",
+      "column_id": "col_a"
+    },
+    {
+      "cell": "B4",
+      "value": {
+        "type": "text",
+        "value": "۱۴۰۴/۱۲/۲۳"
+      },
+      "table_id": "kharid",
+      "column_id": "col_b"
+    },
+    {
+      "cell": "E4",
+      "value": {
+        "type": "number",
+        "value": "51000"
+      },
+      "formula": "=C4*D4",
+      "number_format": "#,##0",
+      "table_id": "kharid",
+      "column_id": "col_e"
+    }
+  ]
+}

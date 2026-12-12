@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "itm_01HV98",
+  "desk_id": "dsk_purchasing",
+  "kind": "extraction_ready",
+  "status": "claimed",
+  "priority": 12,
+  "role": "bookkeeper",
+  "title": {
+    "key": "work.extraction_ready",
+    "params": {
+      "document": "INV-88213.pdf"
+    }
+  },
+  "instructions": "Enter the invoice lines into Purchases.xlsx PO_Lines.",
+  "refs": {
+    "file_id": "fil_inv88213",
+    "document_sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+    "extraction_id": "ext_inv88213"
+  },
+  "claimed_by": "emp_bookkeeper",
+  "claim_expires_at": "2026-03-15T10:12:00+04:00",
+  "created_at": "2026-03-15T09:12:00+04:00"
+}

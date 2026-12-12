@@ -1,0 +1,12 @@
+{
+  "name": "Accounts payable",
+  "folder": "attach_existing",
+  "attach_path": "../admin",
+  "approvers": [
+    {
+      "kind": "group",
+      "id": "/finance/approvers",
+      "display_name": "Finance approvers"
+    }
+  ]
+}

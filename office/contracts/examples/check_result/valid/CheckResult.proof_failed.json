@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "chk_01HVB1",
+  "change_set_id": "cs_01HVB0",
+  "check": "proof",
+  "status": "failed",
+  "started_at": "2026-03-15T09:14:30+04:00",
+  "finished_at": "2026-03-15T09:14:30+04:00",
+  "reasons": [
+    {
+      "code": "proof_part_changed",
+      "message": "xl/styles.xml differs but no op touches styles."
+    }
+  ],
+  "proof": {
+    "ok": false,
+    "violations": [
+      {
+        "kind": "part_changed",
+        "file_id": "fil_purchases",
+        "part": "xl/styles.xml",
+        "expected": "90a7578caf8760be75c2b36f8b110073e494adf0a3264e624874098ed93acbab",
+        "actual": "81e766d8978e574dc9655e6143e02bb7826dd82dbe0b84c7c969e91abee021c5"
+      }
+    ]
+  }
+}

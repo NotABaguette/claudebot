@@ -1,0 +1,11 @@
+{
+  "question": "فاکتور INV-88213 به کدام سفارش خرید تعلق دارد؟",
+  "options": [
+    "PO-1043",
+    "PO-1047"
+  ],
+  "refs": {
+    "extraction_id": "ext_inv88213"
+  },
+  "work_item_id": "itm_01HV98"
+}

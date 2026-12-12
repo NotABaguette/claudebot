@@ -1,0 +1,10 @@
+{
+  "raw": "۴٬۸۵۰٬۰۰۰ تومان",
+  "value": "48500000",
+  "currency": "IRR",
+  "unit": "toman",
+  "flags": [
+    "persian_digits",
+    "toman_converted"
+  ]
+}

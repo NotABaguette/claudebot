@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "id": "shc_01HV9G",
+  "desk_id": "dsk_purchasing",
+  "file_id": "fil_purchases",
+  "task_type": "invoice_entry",
+  "change_set_id": "cs_01HV9A",
+  "human_change_id": "hch_01HV9H",
+  "document_sha256": "4c4fd08940ba61c8d0cdd82419b262e83ee629562ff5157dd95c4706e30d73c6",
+  "table_id": "po_lines",
+  "row_key": {
+    "po_number": "PO-1043",
+    "item_code": "ITM-0217"
+  },
+  "cells": [
+    {
+      "column_id": "qty",
+      "address": {
+        "sheet": "PO_Lines",
+        "cell": "C1203"
+      },
+      "ai_value": {
+        "type": "number",
+        "value": "12"
+      },
+      "human_value": {
+        "type": "number",
+        "value": "12"
+      },
+      "equal": true
+    },
+    {
+      "column_id": "unit_price",
+      "address": {
+        "sheet": "PO_Lines",
+        "cell": "D1203"
+      },
+      "ai_value": {
+        "type": "number",
+        "value": "48500000"
+      },
+      "human_value": {
+        "type": "number",
+        "value": "43500000"
+      },
+      "equal": false
+    }
+  ],
+  "compared": 2,
+  "agreed": 1,
+  "model": {
+    "alias": "build",
+    "model": "GLM-5.3-Flash",
+    "family": "glm",
+    "prompt_version": "bookkeeper-2026.03.1"
+  },
+  "question_decision_id": "dec_01HV9J",
+  "created_at": "2026-03-15T10:02:11+04:00"
+}

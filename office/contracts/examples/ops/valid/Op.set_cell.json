@@ -1,0 +1,15 @@
+{
+  "op": "set_cell",
+  "file_id": "fil_purchases",
+  "sheet": "FX",
+  "cell": "B2",
+  "value": {
+    "value": "3.6725",
+    "evidence": [
+      {
+        "kind": "instruction",
+        "decision_id": "dec_fx_rate_q"
+      }
+    ]
+  }
+}

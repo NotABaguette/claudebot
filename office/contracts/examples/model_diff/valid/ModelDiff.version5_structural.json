@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_1",
+  "to_model": "mv_purchases_2",
+  "from_file_version": "fv_purchases_4",
+  "to_file_version": "fv_purchases_5",
+  "classification": "structural",
+  "changes": [
+    {
+      "entity": "column",
+      "change": "added",
+      "id": "incoterm",
+      "table_id": "shipments",
+      "after": {
+        "id": "incoterm",
+        "header": "Incoterm",
+        "letter": "G",
+        "type": "status",
+        "role": "input"
+      },
+      "summary": {
+        "key": "model_diff.column_added",
+        "params": {
+          "column": "Incoterm",
+          "table": "Shipments"
+        }
+      }
+    },
+    {
+      "entity": "region",
+      "change": "changed",
+      "id": "r_summary_total",
+      "fields_changed": [
+        "range"
+      ],
+      "before": {
+        "range": "C2:C44"
+      },
+      "after": {
+        "range": "C2:C45"
+      }
+    }
+  ],
+  "support_changes": [
+    {
+      "rule_id": "rul_po_lines_amount_3f9a",
+      "before": {
+        "held": 1100,
+        "tested": 1106
+      },
+      "after": {
+        "held": 1204,
+        "tested": 1210
+      }
+    }
+  ],
+  "affected_tables": [
+    "shipments"
+  ]
+}

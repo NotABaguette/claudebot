@@ -1,0 +1,13 @@
+{
+  "id": "cs_01HV9B",
+  "state": "rejected_by_checks",
+  "reasons": [
+    {
+      "code": "confirmed_rule_violated",
+      "message": "Amount = Qty × Unit price breaks on row 1203.",
+      "op_index": 0,
+      "column_id": "unit_price"
+    }
+  ],
+  "updated_at": "2026-03-15T10:02:11+04:00"
+}

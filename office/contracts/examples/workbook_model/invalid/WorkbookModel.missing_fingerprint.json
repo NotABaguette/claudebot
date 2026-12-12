@@ -1,0 +1,515 @@
+{
+  "schema_version": 1,
+  "id": "mv_purchases_2",
+  "version_number": 2,
+  "previous_id": "mv_purchases_1",
+  "desk_id": "dsk_purchasing",
+  "file": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+    "name": "Purchases.xlsx",
+    "path": "Books/Purchases.xlsx"
+  },
+  "status": "confirmed",
+  "created_at": "2026-03-15T09:12:00+04:00",
+  "discovery": {
+    "started_at": "2026-03-15T09:02:00+04:00",
+    "finished_at": "2026-03-15T09:11:40+04:00",
+    "component_versions": {
+      "discover": "0.1.0",
+      "libreoffice": "24.8.4",
+      "aspose": "25.3"
+    },
+    "history_versions_used": 6,
+    "linked_file_ids": [
+      "fil_logistics"
+    ]
+  },
+  "sheets": [
+    {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:E41",
+      "table_ids": [
+        "suppliers"
+      ]
+    },
+    {
+      "name": "PO_Lines",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:I1202",
+      "table_ids": [
+        "po_lines"
+      ]
+    },
+    {
+      "name": "Summary",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D45"
+    }
+  ],
+  "tables": [
+    {
+      "id": "suppliers",
+      "name": "tblSuppliers",
+      "sheet": "Suppliers",
+      "range": "A1:E41",
+      "header_rows": [
+        1
+      ],
+      "first_data_row": 2,
+      "last_data_row": 41,
+      "table_object": "tblSuppliers",
+      "source": "table_object",
+      "row_count": 40,
+      "columns": [
+        {
+          "id": "code",
+          "header": "Code",
+          "letter": "A",
+          "type": "identifier",
+          "role": "input",
+          "required": true,
+          "identifier_scheme": "other",
+          "non_empty": 40,
+          "distinct": 40
+        },
+        {
+          "id": "name_fa",
+          "header": "نام تأمین‌کننده",
+          "letter": "B",
+          "type": "text",
+          "role": "input",
+          "required": true,
+          "non_empty": 40,
+          "distinct": 40
+        },
+        {
+          "id": "name_en",
+          "header": "Supplier name",
+          "letter": "C",
+          "type": "text",
+          "role": "input",
+          "non_empty": 38,
+          "distinct": 38
+        },
+        {
+          "id": "currency",
+          "header": "Currency",
+          "letter": "D",
+          "type": "status",
+          "role": "input",
+          "required": true,
+          "non_empty": 40,
+          "distinct": 3
+        },
+        {
+          "id": "iban",
+          "header": "IBAN",
+          "letter": "E",
+          "type": "identifier",
+          "role": "input",
+          "identifier_scheme": "iban",
+          "non_empty": 40,
+          "distinct": 40
+        }
+      ],
+      "keys": [
+        {
+          "id": "k_code",
+          "columns": [
+            "code"
+          ],
+          "kind": "primary",
+          "unique_ratio": 1.0,
+          "stable_across_versions": true
+        }
+      ],
+      "review": {
+        "status": "confirmed",
+        "by": {
+          "kind": "person",
+          "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+          "display_name": "سارا احمدی"
+        },
+        "at": "2026-03-15T09:12:00+04:00"
+      }
+    },
+    {
+      "id": "po_lines",
+      "name": "tblPOLines",
+      "sheet": "PO_Lines",
+      "range": "A1:I1202",
+      "header_rows": [
+        1
+      ],
+      "first_data_row": 2,
+      "last_data_row": 1202,
+      "table_object": "tblPOLines",
+      "source": "table_object",
+      "row_count": 1201,
+      "columns": [
+        {
+          "id": "po_number",
+          "header": "PO",
+          "letter": "A",
+          "type": "identifier",
+          "role": "input",
+          "required": true,
+          "non_empty": 1201,
+          "distinct": 410
+        },
+        {
+          "id": "item_code",
+          "header": "Item",
+          "letter": "B",
+          "type": "identifier",
+          "role": "input",
+          "required": true,
+          "non_empty": 1201,
+          "distinct": 220
+        },
+        {
+          "id": "qty",
+          "header": "Qty",
+          "letter": "C",
+          "type": "integer",
+          "role": "input",
+          "required": true,
+          "non_empty": 1201,
+          "distinct": 90
+        },
+        {
+          "id": "unit_price",
+          "header": "Unit price",
+          "letter": "D",
+          "type": "amount",
+          "role": "input",
+          "required": true,
+          "locale": {
+            "currency_column": "currency",
+            "number_format": "#,##0.00"
+          },
+          "non_empty": 1201,
+          "distinct": 700
+        },
+        {
+          "id": "currency",
+          "header": "Currency",
+          "letter": "E",
+          "type": "status",
+          "role": "input",
+          "required": true,
+          "non_empty": 1201,
+          "distinct": 3
+        },
+        {
+          "id": "amount",
+          "header": "Amount",
+          "letter": "F",
+          "type": "amount",
+          "role": "mixed",
+          "formula_r1c1": "=RC[-3]*RC[-2]",
+          "locale": {
+            "currency_column": "currency"
+          },
+          "non_empty": 1201,
+          "distinct": 1100,
+          "confidence": 0.97
+        },
+        {
+          "id": "rate",
+          "header": "Rate",
+          "letter": "G",
+          "type": "decimal",
+          "role": "calculated",
+          "formula_r1c1": "=XLOOKUP(RC[-2],FX!C1,FX!C2)",
+          "non_empty": 1201,
+          "distinct": 3
+        },
+        {
+          "id": "amount_aed",
+          "header": "Amount AED",
+          "letter": "H",
+          "type": "amount",
+          "role": "calculated",
+          "formula_r1c1": "=RC[-2]*RC[-1]",
+          "locale": {
+            "currency": "AED"
+          },
+          "non_empty": 1201,
+          "distinct": 1100
+        },
+        {
+          "id": "supplier_code",
+          "header": "Supplier",
+          "letter": "I",
+          "type": "identifier",
+          "role": "input",
+          "required": true,
+          "non_empty": 1201,
+          "distinct": 39
+        }
+      ],
+      "keys": [
+        {
+          "id": "k_line",
+          "columns": [
+            "po_number",
+            "item_code"
+          ],
+          "kind": "primary",
+          "unique_ratio": 1.0
+        }
+      ],
+      "display_name": {
+        "en": "Purchase order lines",
+        "fa": "اقلام سفارش خرید",
+        "ar": "بنود أمر الشراء"
+      },
+      "confidence": 0.98
+    }
+  ],
+  "links": [
+    {
+      "id": "l_po_lines_supplier",
+      "kind": "value_inclusion",
+      "source": {
+        "file_id": "fil_purchases",
+        "table_id": "po_lines",
+        "column_ids": [
+          "supplier_code"
+        ]
+      },
+      "target": {
+        "file_id": "fil_purchases",
+        "table_id": "suppliers",
+        "column_ids": [
+          "code"
+        ]
+      },
+      "cross_workbook": false,
+      "coverage": 0.9992,
+      "exceptions": [
+        {
+          "row_key": {
+            "po_number": "PO-0977",
+            "item_code": "ITM-0031"
+          },
+          "value": "SUP-0999",
+          "kind": "orphan"
+        },
+        {
+          "row_key": {
+            "po_number": "PO-1011",
+            "item_code": "ITM-0102"
+          },
+          "value": "SUP-كیان",
+          "kind": "lookalike_mismatch"
+        }
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "defined_names": [
+    {
+      "name": "TotalAED",
+      "refers_to": "Summary!$C$45"
+    }
+  ],
+  "dependency_summary": {
+    "formula_cells": 3640,
+    "region_count": 7,
+    "input_ranges": 12,
+    "edges": 31,
+    "cross_sheet_edges": 9,
+    "cross_workbook_edges": 0,
+    "regions": [
+      {
+        "id": "r_po_lines_amount",
+        "sheet": "PO_Lines",
+        "range": "F2:F1202",
+        "formula_r1c1": "=RC[-3]*RC[-2]",
+        "cell_count": 1200,
+        "table_id": "po_lines",
+        "column_id": "amount",
+        "reads": [
+          {
+            "sheet": "PO_Lines",
+            "range": "C2:D1202"
+          }
+        ]
+      },
+      {
+        "id": "r_summary_total",
+        "sheet": "Summary",
+        "range": "C45",
+        "formula_r1c1": "=SUM(R[-43]C:R[-1]C)",
+        "cell_count": 1,
+        "reads": [
+          {
+            "sheet": "Summary",
+            "range": "C2:C44"
+          }
+        ],
+        "functions": [
+          "SUM"
+        ]
+      },
+      {
+        "id": "r_summary_indirect",
+        "sheet": "Summary",
+        "range": "D2",
+        "formula_r1c1": "=INDIRECT(RC[-1])",
+        "cell_count": 1,
+        "functions": [
+          "INDIRECT"
+        ],
+        "volatile": true,
+        "dynamic": true
+      }
+    ],
+    "verification": [
+      {
+        "engine": "libreoffice",
+        "sampled_cells": 500,
+        "mismatches": 0,
+        "verified_at": "2026-03-15T09:12:00+04:00"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "kind": "row_arithmetic",
+      "id": "rul_po_lines_amount_3f9a",
+      "file_ids": [
+        "fil_purchases"
+      ],
+      "status": "confirmed",
+      "support": {
+        "held": 1204,
+        "tested": 1210
+      },
+      "exceptions": [
+        {
+          "table_id": "po_lines",
+          "row_key": {
+            "line_id": "L-0388"
+          },
+          "row": 390,
+          "cells": [
+            {
+              "sheet": "PO_Lines",
+              "cell": "F390"
+            }
+          ],
+          "expected": {
+            "type": "number",
+            "value": "51000.00"
+          },
+          "actual": {
+            "type": "number",
+            "value": "510000.00"
+          }
+        }
+      ],
+      "exception_count": 6,
+      "source": {
+        "kind": "formula",
+        "detail": "=C2*D2",
+        "region_ids": [
+          "r_po_lines_amount"
+        ]
+      },
+      "template": {
+        "key": "rule.row_arithmetic",
+        "params": {
+          "target": "Amount",
+          "expression": "Qty × Unit price",
+          "table": "PO_Lines"
+        }
+      },
+      "text": {
+        "en": "Amount = Qty × Unit price",
+        "fa": "مبلغ = تعداد × قیمت واحد"
+      },
+      "confidence": 0.99,
+      "review": {
+        "status": "confirmed",
+        "by": {
+          "kind": "person",
+          "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+          "display_name": "سارا احمدی"
+        },
+        "at": "2026-03-15T09:12:00+04:00"
+      },
+      "table_id": "po_lines",
+      "target_column": "amount",
+      "expression": "qty * unit_price",
+      "tolerance": {
+        "absolute": "0.01",
+        "relative": "0"
+      }
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "u_summary_d2",
+      "kind": "indirect",
+      "location": {
+        "sheet": "Summary",
+        "range": "D2"
+      },
+      "formula": "=INDIRECT(C2)",
+      "reaches_everything": true
+    }
+  ],
+  "self_test": {
+    "ok": true,
+    "ran_at": "2026-03-15T09:12:00+04:00",
+    "noop_patch": {
+      "ok": true
+    },
+    "reversible_patch": {
+      "ok": true
+    },
+    "engines": [
+      {
+        "engine": "libreoffice",
+        "version": "24.8.4",
+        "opened": true,
+        "recalculated": true
+      },
+      {
+        "engine": "aspose",
+        "version": "25.3",
+        "opened": true,
+        "recalculated": true,
+        "uncomputed_cells": 0,
+        "disagreements": 0
+      }
+    ]
+  },
+  "ai_access": {
+    "level": "read_write"
+  },
+  "compatibility": {
+    "editor": "onlyoffice",
+    "editor_version": "10.0",
+    "verdict": "browser_ok",
+    "features": [
+      {
+        "feature": "external_link",
+        "count": 0,
+        "support": "supported"
+      }
+    ]
+  }
+}

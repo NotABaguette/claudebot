@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/work_item.schema.json",
+  "title": "WorkItem",
+  "description": "A unit of work for an AI employee, pulled with next_items.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "WorkItem",
+    "NextItemsRequest",
+    "WorkItemList",
+    "CompleteItemRequest",
+    "AskHumanRequest",
+    "AskHumanResult"
+  ],
+  "$ref": "#/$defs/WorkItem",
+  "$defs": {
+    "AiRole": {
+      "description": "Role of an AI employee in a desk team.",
+      "enum": [
+        "desk_manager",
+        "intake_clerk",
+        "bookkeeper",
+        "reconciler",
+        "archivist"
+      ],
+      "title": "AiRole",
+      "type": "string"
+    },
+    "AskHumanRequest": {
+      "additionalProperties": false,
+      "description": "ask_human tool input: raises a question decision.",
+      "properties": {
+        "question": {
+          "description": "The question, in the desk's language if known.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "options": {
+          "description": "Up to six suggested answers.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
+        "refs": {
+          "$ref": "#/$defs/WorkRefs",
+          "description": "Context."
+        },
+        "work_item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkItemId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Item being worked on."
+        },
+        "urgency": {
+          "default": "normal",
+          "description": "Urgency.",
+          "enum": [
+            "normal",
+            "high"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "AskHumanRequest",
+      "type": "object"
+    },
+    "AskHumanResult": {
+      "additionalProperties": false,
+      "description": "ask_human tool output.",
+      "properties": {
+        "decision_id": {
+          "$ref": "#/$defs/DecisionId",
+          "description": "The question decision; the answer comes back as a work item."
+        }
+      },
+      "required": [
+        "decision_id"
+      ],
+      "title": "AskHumanResult",
+      "type": "object"
+    },
+    "ChangeSetId": {
+      "pattern": "^cs_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Change set identifier (prefix cs_).",
+      "title": "ChangeSetId"
+    },
+    "CompleteItemRequest": {
+      "additionalProperties": false,
+      "description": "complete_item tool input.",
+      "properties": {
+        "item_id": {
+          "$ref": "#/$defs/WorkItemId",
+          "description": "Item."
+        },
+        "outcome": {
+          "description": "Outcome.",
+          "enum": [
+            "done",
+            "skipped",
+            "needs_person"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What was done."
+        },
+        "change_set_ids": {
+          "description": "Change sets proposed for it.",
+          "items": {
+            "$ref": "#/$defs/ChangeSetId"
+          },
+          "type": "array"
+        },
+        "finding_ids": {
+          "description": "Findings opened for it.",
+          "items": {
+            "$ref": "#/$defs/FindingId"
+          },
+          "type": "array"
+        },
+        "decision_ids": {
+          "description": "Questions asked for it.",
+          "items": {
+            "$ref": "#/$defs/DecisionId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "outcome"
+      ],
+      "title": "CompleteItemRequest",
+      "type": "object"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "EmployeeId": {
+      "pattern": "^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "AI employee identifier (prefix emp_).",
+      "title": "EmployeeId"
+    },
+    "ExtractionId": {
+      "pattern": "^ext_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Extraction identifier (prefix ext_).",
+      "title": "ExtractionId"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FindingId": {
+      "pattern": "^fnd_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Finding identifier (prefix fnd_).",
+      "title": "FindingId"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "MessageTemplate": {
+      "additionalProperties": false,
+      "description": "A translatable message: a template key from the Desk app's catalogue plus parameters.\nThe app renders it in the user's language using the workbook's own header names in params.",
+      "properties": {
+        "key": {
+          "description": "Dotted template key, e.g. rule.row_arithmetic or finding.orphan_code.",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Template parameters. Header names and values are given as written in the source.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "MessageTemplate",
+      "type": "object"
+    },
+    "NextItemsRequest": {
+      "additionalProperties": false,
+      "description": "next_items tool input: claim up to limit items for the calling employee.",
+      "properties": {
+        "limit": {
+          "default": 5,
+          "description": "Items to claim.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "kinds": {
+          "description": "Only these kinds; empty for any.",
+          "items": {
+            "$ref": "#/$defs/WorkItemKind"
+          },
+          "type": "array"
+        }
+      },
+      "title": "NextItemsRequest",
+      "type": "object"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "WorkItem": {
+      "additionalProperties": false,
+      "description": "A unit of work for an AI employee, pulled with next_items.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/WorkItemId",
+          "description": "Item id."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "kind": {
+          "$ref": "#/$defs/WorkItemKind",
+          "description": "Kind."
+        },
+        "status": {
+          "description": "Status.",
+          "enum": [
+            "queued",
+            "claimed",
+            "done",
+            "skipped",
+            "needs_person"
+          ],
+          "type": "string"
+        },
+        "priority": {
+          "description": "0 (highest) to 9.",
+          "maximum": 9,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiRole"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Role expected to handle it."
+        },
+        "title": {
+          "$ref": "#/$defs/MessageTemplate",
+          "description": "Title."
+        },
+        "instructions": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Instructions for the bot (English)."
+        },
+        "refs": {
+          "$ref": "#/$defs/WorkRefs",
+          "description": "Referenced objects."
+        },
+        "claimed_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EmployeeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Claiming employee."
+        },
+        "claim_expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Claim expiry; then the item returns to the queue."
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desk_id",
+        "kind",
+        "status",
+        "priority",
+        "title",
+        "created_at"
+      ],
+      "title": "WorkItem",
+      "type": "object"
+    },
+    "WorkItemId": {
+      "pattern": "^itm_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Work item identifier (prefix itm_).",
+      "title": "WorkItemId"
+    },
+    "WorkItemKind": {
+      "enum": [
+        "document_received",
+        "extraction_ready",
+        "entry_needed",
+        "change_set_rejected",
+        "decision_returned",
+        "finding_to_investigate",
+        "reconciliation_leftover",
+        "question_answered",
+        "report_due",
+        "other"
+      ],
+      "type": "string",
+      "description": "Kind of work item.",
+      "title": "WorkItemKind"
+    },
+    "WorkItemList": {
+      "additionalProperties": false,
+      "description": "Claimed items.",
+      "properties": {
+        "items": {
+          "description": "Items, highest priority first.",
+          "items": {
+            "$ref": "#/$defs/WorkItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "WorkItemList",
+      "type": "object"
+    },
+    "WorkRefs": {
+      "additionalProperties": false,
+      "description": "Objects a work item or question refers to.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File."
+        },
+        "document_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Document."
+        },
+        "extraction_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtractionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extraction."
+        },
+        "change_set_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSetId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Change set."
+        },
+        "finding_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Finding."
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Decision."
+        }
+      },
+      "title": "WorkRefs",
+      "type": "object"
+    }
+  }
+}

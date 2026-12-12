@@ -1,0 +1,56 @@
+{
+  "kind": "referential",
+  "id": "rul_po_supplier_exists_a771",
+  "file_ids": [
+    "fil_purchases"
+  ],
+  "status": "confirmed",
+  "support": {
+    "held": 1209,
+    "tested": 1210
+  },
+  "exceptions": [
+    {
+      "table_id": "po_lines",
+      "row_key": {
+        "line_id": "L-0977"
+      },
+      "row": 979,
+      "cells": [
+        {
+          "sheet": "PO_Lines",
+          "cell": "I979"
+        }
+      ],
+      "actual": {
+        "type": "text",
+        "value": "SUP-0999"
+      }
+    }
+  ],
+  "exception_count": 1,
+  "source": {
+    "kind": "link",
+    "detail": "XLOOKUP into Suppliers"
+  },
+  "template": {
+    "key": "rule.referential",
+    "params": {
+      "column": "Supplier code",
+      "target": "Suppliers"
+    }
+  },
+  "table_id": "po_lines",
+  "columns": [
+    "supplier_code"
+  ],
+  "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+      "code"
+    ]
+  },
+  "link_id": "l_po_lines_supplier",
+  "match": "match_key"
+}

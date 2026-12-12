@@ -1,0 +1,1301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/desk.schema.json",
+  "title": "Desk",
+  "description": "A team's unit of work: folders, people, workbooks, AI team and settings.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Desk",
+    "AiEmployee",
+    "DeskCreate",
+    "AttachFolderRequest",
+    "Threshold",
+    "AutonomyEntry"
+  ],
+  "$ref": "#/$defs/Desk",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "AiEmployee": {
+      "additionalProperties": false,
+      "description": "An AI employee of a desk (a Forge bot).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/EmployeeId",
+          "description": "Employee id."
+        },
+        "role": {
+          "$ref": "#/$defs/AiRole",
+          "description": "Role."
+        },
+        "display_name": {
+          "description": "Name shown to people.",
+          "type": "string"
+        },
+        "forge_bot_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bot id in Forge."
+        },
+        "model_alias": {
+          "$ref": "#/$defs/ModelAlias",
+          "description": "Default model tier."
+        },
+        "stopped": {
+          "default": false,
+          "description": "Per-employee stop flag; blocks proposals.",
+          "type": "boolean"
+        },
+        "stopped_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why stopped."
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "display_name",
+        "model_alias"
+      ],
+      "title": "AiEmployee",
+      "type": "object"
+    },
+    "AiRole": {
+      "description": "Role of an AI employee in a desk team.",
+      "enum": [
+        "desk_manager",
+        "intake_clerk",
+        "bookkeeper",
+        "reconciler",
+        "archivist"
+      ],
+      "title": "AiRole",
+      "type": "string"
+    },
+    "AiTeam": {
+      "additionalProperties": false,
+      "description": "The desk's AI team in Forge.",
+      "properties": {
+        "forge_instance_id": {
+          "$ref": "#/$defs/ForgeInstanceId",
+          "description": "Forge instance hosting it."
+        },
+        "forge_team_id": {
+          "description": "Team id in Forge.",
+          "type": "string"
+        },
+        "trigger_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Forge trigger receiving batched events."
+        },
+        "employees": {
+          "description": "Employees (at most five).",
+          "items": {
+            "$ref": "#/$defs/AiEmployee"
+          },
+          "maxItems": 5,
+          "type": "array"
+        }
+      },
+      "required": [
+        "forge_instance_id",
+        "forge_team_id",
+        "employees"
+      ],
+      "title": "AiTeam",
+      "type": "object"
+    },
+    "AttachFolderRequest": {
+      "additionalProperties": false,
+      "description": "Attach a folder to the desk.",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/LibraryPath",
+          "description": "Folder to attach, relative to the calling user's Nextcloud root. The server checks the caller can read it, as that user (never as a service account), before attaching; otherwise folder_access_denied."
+        },
+        "create_layout": {
+          "default": false,
+          "description": "Create the standard layout in it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "AttachFolderRequest",
+      "type": "object"
+    },
+    "AutonomyEntry": {
+      "additionalProperties": false,
+      "description": "Autonomy level of one workbook and task type.",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Workbook."
+        },
+        "task_type": {
+          "$ref": "#/$defs/TaskType",
+          "description": "Task type."
+        },
+        "level": {
+          "$ref": "#/$defs/AutonomyLevel",
+          "description": "Level."
+        },
+        "since": {
+          "description": "Since when.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "set_by": {
+          "$ref": "#/$defs/Actor",
+          "description": "Owner (promotion) or service (default, demotion)."
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutonomyEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence at the last change."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reason for a demotion."
+        }
+      },
+      "required": [
+        "file_id",
+        "task_type",
+        "level",
+        "since",
+        "set_by"
+      ],
+      "title": "AutonomyEntry",
+      "type": "object"
+    },
+    "AutonomyEvidence": {
+      "additionalProperties": false,
+      "description": "Measured evidence for an autonomy level (production data only).",
+      "properties": {
+        "shadow_items": {
+          "description": "Shadow items compared.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shadow_agreement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of values equal to what people entered."
+        },
+        "approved_values": {
+          "description": "Approved values observed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unchanged_ratio": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of approved values never corrected."
+        },
+        "weeks_without_error": {
+          "description": "Weeks without an after-the-fact error above materiality.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "canary_catch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Desk canary catch rate."
+        },
+        "mutation_catch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook mutation catch rate."
+        },
+        "measured_at": {
+          "description": "When measured.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shadow_items",
+        "approved_values",
+        "weeks_without_error",
+        "measured_at"
+      ],
+      "title": "AutonomyEvidence",
+      "type": "object"
+    },
+    "AutonomyLevel": {
+      "description": "Autonomy ladder per workbook and task type (DESIGN section 5).",
+      "enum": [
+        "shadow",
+        "assisted",
+        "batch",
+        "auto"
+      ],
+      "title": "AutonomyLevel",
+      "type": "string"
+    },
+    "CellAddress": {
+      "additionalProperties": false,
+      "description": "One cell. file_id is absent when the workbook is clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "A1 reference of the cell."
+        }
+      },
+      "required": [
+        "sheet",
+        "cell"
+      ],
+      "title": "CellAddress",
+      "type": "object"
+    },
+    "CellRef": {
+      "pattern": "^\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}$",
+      "type": "string",
+      "description": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
+      "title": "CellRef"
+    },
+    "ClosedPeriod": {
+      "additionalProperties": false,
+      "description": "A closed accounting period: changes dated within it are T3.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook; None for all."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table."
+        },
+        "date_column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date column deciding the period."
+        },
+        "through": {
+          "description": "Closed through this date, inclusive.",
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "through"
+      ],
+      "title": "ClosedPeriod",
+      "type": "object"
+    },
+    "Currency": {
+      "pattern": "^[A-Z]{3}$",
+      "type": "string",
+      "description": "ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.",
+      "title": "Currency"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "Desk": {
+      "additionalProperties": false,
+      "description": "A team's unit of work: folders, people, workbooks, AI team and settings.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk id."
+        },
+        "name": {
+          "description": "Name, any script.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description."
+        },
+        "state": {
+          "description": "Lifecycle state.",
+          "enum": [
+            "provisioning",
+            "active",
+            "suspended",
+            "archived"
+          ],
+          "type": "string"
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "created_by": {
+          "$ref": "#/$defs/Principal",
+          "description": "Creator."
+        },
+        "roles": {
+          "description": "Roles; at least one owner.",
+          "items": {
+            "$ref": "#/$defs/RoleAssignment"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "single_approver": {
+          "description": "Fewer than two distinct people can approve; recorded on every approval.",
+          "type": "boolean"
+        },
+        "folders": {
+          "description": "Attached folders.",
+          "items": {
+            "$ref": "#/$defs/DeskFolder"
+          },
+          "type": "array"
+        },
+        "thresholds": {
+          "description": "Thresholds, most specific scope wins.",
+          "items": {
+            "$ref": "#/$defs/Threshold"
+          },
+          "type": "array"
+        },
+        "autonomy": {
+          "description": "Autonomy per workbook and task type.",
+          "items": {
+            "$ref": "#/$defs/AutonomyEntry"
+          },
+          "type": "array"
+        },
+        "quotas": {
+          "$ref": "#/$defs/DeskQuotas",
+          "description": "Quotas."
+        },
+        "ai_team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiTeam"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "AI team; None while provisioning or without Forge."
+        },
+        "library_accounts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryAccounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library account names."
+        },
+        "settings": {
+          "$ref": "#/$defs/DeskSettings",
+          "description": "Settings."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state",
+        "created_at",
+        "created_by",
+        "roles",
+        "single_approver"
+      ],
+      "title": "Desk",
+      "type": "object"
+    },
+    "DeskCreate": {
+      "additionalProperties": false,
+      "description": "Create a desk.",
+      "properties": {
+        "name": {
+          "description": "Name.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description."
+        },
+        "owners": {
+          "description": "Owners; defaults to the creator.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "approvers": {
+          "description": "Approvers.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "second_approvers": {
+          "description": "Second approvers.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "folder": {
+          "description": "Create a team folder or attach one.",
+          "enum": [
+            "new_team_folder",
+            "attach_existing"
+          ],
+          "type": "string"
+        },
+        "attach_path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Folder to attach for attach_existing, relative to the creating user's Nextcloud root. The server checks the creating user can read it, as that user, before attaching."
+        }
+      },
+      "required": [
+        "name",
+        "folder"
+      ],
+      "title": "DeskCreate",
+      "type": "object"
+    },
+    "DeskFolder": {
+      "additionalProperties": false,
+      "description": "A folder attached to a desk; the desk works only inside its folders.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/FolderId",
+          "description": "Folder id."
+        },
+        "path": {
+          "$ref": "#/$defs/LibraryPath",
+          "description": "Nextcloud path relative to the attaching user's root (no leading '/')."
+        },
+        "kind": {
+          "description": "team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk.",
+          "enum": [
+            "team_folder",
+            "attached",
+            "shared_in"
+          ],
+          "type": "string"
+        },
+        "layout_created": {
+          "default": false,
+          "description": "Standard layout (Inbox, Documents, Books, Reports, Archive) created.",
+          "type": "boolean"
+        },
+        "attached_at": {
+          "description": "When attached.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "attached_by": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who attached it."
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "kind",
+        "attached_at",
+        "attached_by"
+      ],
+      "title": "DeskFolder",
+      "type": "object"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "DeskQuotas": {
+      "additionalProperties": false,
+      "description": "Quotas set by IT.",
+      "properties": {
+        "max_workbooks": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Onboarded workbooks."
+        },
+        "max_change_sets_per_day": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Proposals per day."
+        },
+        "max_ai_runs_per_day": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Forge runs per day."
+        },
+        "storage_gb": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Team folder size."
+        }
+      },
+      "title": "DeskQuotas",
+      "type": "object"
+    },
+    "DeskRole": {
+      "description": "Role of a person or group on a desk.",
+      "enum": [
+        "owner",
+        "approver",
+        "second_approver",
+        "member",
+        "ai_supervisor"
+      ],
+      "title": "DeskRole",
+      "type": "string"
+    },
+    "DeskSettings": {
+      "additionalProperties": false,
+      "description": "Desk settings.",
+      "properties": {
+        "language": {
+          "$ref": "#/$defs/Lang",
+          "default": "en",
+          "description": "Default language for messages."
+        },
+        "canary_rate": {
+          "$ref": "#/$defs/Ratio",
+          "default": 0.01,
+          "description": "Share of an approver's queue planted as canaries (0.01-0.02)."
+        },
+        "auto_sample_rate": {
+          "$ref": "#/$defs/Ratio",
+          "default": 0.03,
+          "description": "Share of auto-applied work sampled for re-performance."
+        },
+        "approver_queue_cap": {
+          "default": 200,
+          "description": "Open decisions per approver before routing elsewhere.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_resubmissions": {
+          "default": 3,
+          "description": "Resubmissions before a decision is raised.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "closed_periods": {
+          "description": "Closed periods.",
+          "items": {
+            "$ref": "#/$defs/ClosedPeriod"
+          },
+          "type": "array"
+        }
+      },
+      "title": "DeskSettings",
+      "type": "object"
+    },
+    "EmployeeId": {
+      "pattern": "^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "AI employee identifier (prefix emp_).",
+      "title": "EmployeeId"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FolderId": {
+      "pattern": "^fld_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Attached-folder identifier (prefix fld_).",
+      "title": "FolderId"
+    },
+    "ForgeInstanceId": {
+      "pattern": "^fgi_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Registered Forge instance identifier (prefix fgi_).",
+      "title": "ForgeInstanceId"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "Lang": {
+      "description": "User interface and text language: English, Persian (Farsi) or Arabic.",
+      "enum": [
+        "en",
+        "fa",
+        "ar"
+      ],
+      "title": "Lang",
+      "type": "string"
+    },
+    "LibraryAccounts": {
+      "additionalProperties": false,
+      "description": "The desk's two library accounts (names only; credentials never leave the Desk service).",
+      "properties": {
+        "read_account": {
+          "description": "Account used for all AI reading.",
+          "type": "string"
+        },
+        "applier_account": {
+          "description": "Account that writes approved change sets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "read_account",
+        "applier_account"
+      ],
+      "title": "LibraryAccounts",
+      "type": "object"
+    },
+    "LibraryPath": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253}))*$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.",
+      "title": "LibraryPath"
+    },
+    "ModelAlias": {
+      "description": "Model gateway alias (LiteLLM), by function.",
+      "enum": [
+        "fast",
+        "build",
+        "deep",
+        "check",
+        "vlm",
+        "embed",
+        "rerank"
+      ],
+      "title": "ModelAlias",
+      "type": "string"
+    },
+    "Principal": {
+      "additionalProperties": false,
+      "description": "A person or a directory group, as known to Keycloak.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PrincipalKind",
+          "description": "User or group."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id for a user; group path or name for a group."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Principal",
+      "type": "object"
+    },
+    "PrincipalKind": {
+      "description": "A single user or a directory group (Active Directory through Keycloak).",
+      "enum": [
+        "user",
+        "group"
+      ],
+      "title": "PrincipalKind",
+      "type": "string"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
+    },
+    "Ratio": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "type": "number",
+      "description": "Fraction in [0, 1].",
+      "title": "Ratio"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "description": "A machine-readable reason with optional location. Also used as the op issue shape (OpIssue).",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReasonCode",
+          "description": "Reason code."
+        },
+        "message": {
+          "description": "Short English explanation for logs and bots; the app translates by code.",
+          "maxLength": 2000,
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Values the message refers to, e.g. threshold and actual.",
+          "type": "object"
+        },
+        "op_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the operation in the change set this concerns, if any."
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the row within an append_rows operation, if any."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column of the workbook model this concerns, if any."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cell this concerns, if any."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reason. Used for op issues, check failures, tier reasons, rejections and holds.\nThe Desk app translates each code; adding a code is an additive contract change.",
+      "enum": [
+        "unknown_file",
+        "file_not_in_desk",
+        "base_version_mismatch",
+        "workbook_not_onboarded",
+        "workbook_read_only_for_ai",
+        "model_not_confirmed",
+        "table_held_for_drift",
+        "unknown_table",
+        "unknown_column",
+        "unknown_key",
+        "duplicate_key",
+        "key_columns_missing",
+        "calculated_column",
+        "not_input_cell",
+        "formula_cell",
+        "merged_non_anchor",
+        "missing_sheet",
+        "type_mismatch",
+        "unparseable_value",
+        "calendar_mismatch",
+        "ambiguous_calendar",
+        "unit_mismatch",
+        "currency_mismatch",
+        "digit_set_mismatch",
+        "required_missing",
+        "op_not_allowed",
+        "folder_outside_desk",
+        "name_conflict",
+        "file_too_large",
+        "unsupported_media_type",
+        "patch_failed",
+        "proof_extra_cell",
+        "proof_missing_cell",
+        "proof_formula_changed",
+        "proof_style_changed",
+        "proof_part_changed",
+        "proof_count_changed",
+        "proof_value_mismatch",
+        "confirmed_rule_violated",
+        "unconfirmed_rule_warning",
+        "new_error_value",
+        "formula_replaced",
+        "uniformity_broken",
+        "aggregation_not_covering",
+        "reference_to_empty",
+        "unresolved_reached",
+        "engine_disagreement",
+        "uncomputed_cell",
+        "recalc_failed",
+        "linked_file_missing",
+        "protection_changed",
+        "new_external_link",
+        "new_macro",
+        "new_volatile_function",
+        "data_leaking_function",
+        "defined_names_changed",
+        "missing_evidence",
+        "citation_not_found",
+        "citation_value_mismatch",
+        "evidence_outside_desk",
+        "checker_disagrees",
+        "checker_cannot_tell",
+        "checker_failed",
+        "above_m1",
+        "above_m2",
+        "closed_period",
+        "bulk_above_n",
+        "shadow_workbook",
+        "autonomy_level",
+        "file_operation",
+        "file_changed_since_base",
+        "file_locked",
+        "file_open_in_editor",
+        "rebased",
+        "apply_failed",
+        "proof_failed_after_apply",
+        "employee_stopped",
+        "rate_limited",
+        "invalid_library_path",
+        "path_outside_folder",
+        "folder_access_denied",
+        "instruction_not_found",
+        "max_resubmissions",
+        "superseded",
+        "cancelled_by_person",
+        "lookalike_characters",
+        "digits_as_text",
+        "model_drift",
+        "after_the_fact_error",
+        "unreplayed_change",
+        "insufficient_evidence"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "RoleAssignment": {
+      "additionalProperties": false,
+      "description": "A role given to a person or group.",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/DeskRole",
+          "description": "Role."
+        },
+        "principal": {
+          "$ref": "#/$defs/Principal",
+          "description": "Person or group."
+        }
+      },
+      "required": [
+        "role",
+        "principal"
+      ],
+      "title": "RoleAssignment",
+      "type": "object"
+    },
+    "SheetName": {
+      "maxLength": 31,
+      "minLength": 1,
+      "type": "string",
+      "description": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
+      "title": "SheetName"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    },
+    "TaskType": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Kind of work, used for autonomy per workbook and task type, e.g. invoice_entry, filing.",
+      "title": "TaskType"
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "description": "Materiality thresholds: M1 (T1 ceiling), M2 (T3 floor), N (bulk cells for T3).",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/ThresholdScope",
+          "description": "Scope."
+        },
+        "m1": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Values below M1 may be T1."
+        },
+        "m2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Values at or above M2 are T3."
+        },
+        "bulk_n": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Change sets touching more than N cells are T3."
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Currency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Currency of m1 and m2."
+        },
+        "source": {
+          "description": "Set by the owner, or derived (M2 = 95th percentile, N = 50).",
+          "enum": [
+            "owner",
+            "derived"
+          ],
+          "type": "string"
+        },
+        "updated_at": {
+          "description": "Last change.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "source",
+        "updated_at"
+      ],
+      "title": "Threshold",
+      "type": "object"
+    },
+    "ThresholdScope": {
+      "additionalProperties": false,
+      "description": "What a threshold applies to; absent fields widen the scope.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column."
+        }
+      },
+      "title": "ThresholdScope",
+      "type": "object"
+    }
+  }
+}

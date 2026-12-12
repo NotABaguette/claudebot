@@ -1,0 +1,33 @@
+{
+  "kind": "status_transition",
+  "id": "rul_po_status_flow_81c2",
+  "file_ids": [
+    "fil_purchases"
+  ],
+  "status": "inferred",
+  "support": {
+    "held": 1,
+    "tested": 1
+  },
+  "source": {
+    "kind": "version_history"
+  },
+  "template": {
+    "key": "rule.status_transition",
+    "params": {}
+  },
+  "table_id": "po",
+  "column_id": "status",
+  "key_columns": [
+    "po_number"
+  ],
+  "states": [
+    "Ordered"
+  ],
+  "allowed": [
+    {
+      "from_state": "Ordered",
+      "to_state": "Ordered"
+    }
+  ]
+}

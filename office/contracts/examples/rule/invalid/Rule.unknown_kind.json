@@ -1,0 +1,19 @@
+{
+  "kind": "vibes",
+  "id": "rul_x",
+  "file_ids": [
+    "fil_purchases"
+  ],
+  "status": "inferred",
+  "support": {
+    "held": 1,
+    "tested": 1
+  },
+  "source": {
+    "kind": "data_fit"
+  },
+  "template": {
+    "key": "rule.x",
+    "params": {}
+  }
+}

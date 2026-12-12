@@ -1,0 +1,12 @@
+{
+  "desk_id": "dsk_purchasing",
+  "idempotency_key": "dsk_purchasing:2026-03-15T10:00",
+  "items_waiting": 12,
+  "by_kind": {
+    "extraction_ready": 9,
+    "change_set_rejected": 2,
+    "question_answered": 1
+  },
+  "oldest_at": "2026-03-15T09:12:00+04:00",
+  "message": "12 items need attention; call next_items."
+}

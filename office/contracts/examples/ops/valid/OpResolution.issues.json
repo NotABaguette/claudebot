@@ -1,0 +1,19 @@
+{
+  "issues": [
+    {
+      "code": "calculated_column",
+      "message": "Column amount is calculated (=qty*unit_price); it cannot be written.",
+      "op_index": 0,
+      "row_offset": 0,
+      "column_id": "amount"
+    },
+    {
+      "code": "unknown_key",
+      "message": "No row of table po has po_number PO-9999.",
+      "op_index": 1,
+      "params": {
+        "key": "PO-9999"
+      }
+    }
+  ]
+}

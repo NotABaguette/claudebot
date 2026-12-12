@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "id": "dsk_purchasing",
+  "name": "خرید و لجستیک",
+  "description": "Purchasing and logistics",
+  "state": "active",
+  "created_at": "2026-03-01T08:00:00+04:00",
+  "created_by": {
+    "kind": "user",
+    "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+    "display_name": "سارا احمدی"
+  },
+  "roles": [
+    {
+      "role": "owner",
+      "principal": {
+        "kind": "user",
+        "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+        "display_name": "سارا احمدی"
+      }
+    },
+    {
+      "role": "approver",
+      "principal": {
+        "kind": "group",
+        "id": "/finance/approvers",
+        "display_name": "Finance approvers"
+      }
+    },
+    {
+      "role": "second_approver",
+      "principal": {
+        "kind": "user",
+        "id": "0b8e7d6c-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+        "display_name": "عمر الهاشمي"
+      }
+    },
+    {
+      "role": "ai_supervisor",
+      "principal": {
+        "kind": "user",
+        "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+        "display_name": "سارا احمدی"
+      }
+    }
+  ],
+  "single_approver": false,
+  "folders": [
+    {
+      "id": "fld_purchasing",
+      "path": "Team folders/Purchasing",
+      "kind": "team_folder",
+      "layout_created": true,
+      "attached_at": "2026-03-01T08:01:00+04:00",
+      "attached_by": {
+        "kind": "person",
+        "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+        "display_name": "سارا احمدی"
+      }
+    }
+  ],
+  "thresholds": [
+    {
+      "scope": {
+        "file_id": "fil_purchases",
+        "table_id": "po_lines",
+        "column_id": "amount_aed"
+      },
+      "m1": "5000.00",
+      "m2": "250000.00",
+      "bulk_n": 50,
+      "currency": "AED",
+      "source": "derived",
+      "updated_at": "2026-03-15T09:12:00+04:00"
+    }
+  ],
+  "autonomy": [
+    {
+      "file_id": "fil_purchases",
+      "task_type": "invoice_entry",
+      "level": "assisted",
+      "since": "2026-03-15T09:12:00+04:00",
+      "set_by": {
+        "kind": "person",
+        "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+        "display_name": "سارا احمدی"
+      }
+    }
+  ],
+  "quotas": {
+    "max_workbooks": 50
+  },
+  "ai_team": {
+    "forge_instance_id": "fgi_shared1",
+    "forge_team_id": "team_7",
+    "trigger_id": "trg_12",
+    "employees": [
+      {
+        "id": "emp_manager",
+        "role": "desk_manager",
+        "display_name": "Desk Manager",
+        "forge_bot_id": "bot_manager",
+        "model_alias": "build"
+      },
+      {
+        "id": "emp_intake",
+        "role": "intake_clerk",
+        "display_name": "Intake Clerk",
+        "forge_bot_id": "bot_intake",
+        "model_alias": "fast"
+      },
+      {
+        "id": "emp_bookkeeper",
+        "role": "bookkeeper",
+        "display_name": "Bookkeeper",
+        "forge_bot_id": "bot_bookkeeper",
+        "model_alias": "build"
+      },
+      {
+        "id": "emp_reconciler",
+        "role": "reconciler",
+        "display_name": "Reconciler",
+        "forge_bot_id": "bot_reconciler",
+        "model_alias": "fast"
+      },
+      {
+        "id": "emp_archivist",
+        "role": "archivist",
+        "display_name": "Archivist",
+        "forge_bot_id": "bot_archivist",
+        "model_alias": "fast"
+      }
+    ]
+  },
+  "library_accounts": {
+    "read_account": "desk-purchasing-read",
+    "applier_account": "desk-purchasing-apply"
+  },
+  "settings": {
+    "language": "fa",
+    "closed_periods": [
+      {
+        "file_id": "fil_purchases",
+        "through": "2026-02-19"
+      }
+    ]
+  }
+}

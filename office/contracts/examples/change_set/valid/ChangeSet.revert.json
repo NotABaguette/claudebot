@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "cs_01HVA0",
+  "desk_id": "dsk_purchasing",
+  "state": "validating",
+  "purpose": "revert",
+  "title": "Revert cs_01HV8M2K",
+  "task_type": "revert",
+  "maker": {
+    "kind": "service",
+    "id": "desk.pipeline.changeset"
+  },
+  "files": [
+    {
+      "base": {
+        "file_id": "fil_purchases",
+        "version_id": "fv_purchases_7",
+        "sha256": "fc21b5a554210b3b64245276345586908140f3a410b064a8deb8a8eb74e05689",
+        "name": "Purchases.xlsx",
+        "path": "Books/Purchases.xlsx"
+      }
+    }
+  ],
+  "ops": [
+    {
+      "op": "restore_file",
+      "file_id": "fil_purchases",
+      "pre_image_sha256": "107661134f21fc7c02223d50ab9eb3600bc3ffc3712423a1e47bb1f9a9dbf55f",
+      "reverts": "cs_01HV8M2K"
+    }
+  ],
+  "reverts_id": "cs_01HV8M2K",
+  "created_at": "2026-03-15T10:02:11+04:00",
+  "updated_at": "2026-03-15T10:02:11+04:00"
+}

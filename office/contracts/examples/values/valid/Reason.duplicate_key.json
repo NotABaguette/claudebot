@@ -1,0 +1,10 @@
+{
+  "code": "duplicate_key",
+  "message": "Key PO-1043 matches 2 rows in table po.",
+  "params": {
+    "key": "PO-1043",
+    "rows": 2
+  },
+  "op_index": 0,
+  "column_id": "po_number"
+}

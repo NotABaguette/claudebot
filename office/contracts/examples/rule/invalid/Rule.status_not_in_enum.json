@@ -1,0 +1,72 @@
+{
+  "kind": "row_arithmetic",
+  "id": "rul_po_lines_amount_3f9a",
+  "file_ids": [
+    "fil_purchases"
+  ],
+  "status": "approved",
+  "support": {
+    "held": 1204,
+    "tested": 1210
+  },
+  "exceptions": [
+    {
+      "table_id": "po_lines",
+      "row_key": {
+        "line_id": "L-0388"
+      },
+      "row": 390,
+      "cells": [
+        {
+          "sheet": "PO_Lines",
+          "cell": "F390"
+        }
+      ],
+      "expected": {
+        "type": "number",
+        "value": "51000.00"
+      },
+      "actual": {
+        "type": "number",
+        "value": "510000.00"
+      }
+    }
+  ],
+  "exception_count": 6,
+  "source": {
+    "kind": "formula",
+    "detail": "=C2*D2",
+    "region_ids": [
+      "r_po_lines_amount"
+    ]
+  },
+  "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+      "target": "Amount",
+      "expression": "Qty × Unit price",
+      "table": "PO_Lines"
+    }
+  },
+  "text": {
+    "en": "Amount = Qty × Unit price",
+    "fa": "مبلغ = تعداد × قیمت واحد"
+  },
+  "confidence": 0.99,
+  "review": {
+    "status": "confirmed",
+    "by": {
+      "kind": "person",
+      "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
+      "display_name": "سارا احمدی"
+    },
+    "at": "2026-03-15T09:12:00+04:00"
+  },
+  "table_id": "po_lines",
+  "target_column": "amount",
+  "expression": "qty * unit_price",
+  "tolerance": {
+    "absolute": "0.01",
+    "relative": "0"
+  }
+}

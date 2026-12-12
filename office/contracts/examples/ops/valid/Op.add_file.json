@@ -1,0 +1,13 @@
+{
+  "op": "add_file",
+  "folder": {
+    "folder_id": "fld_purchasing",
+    "path": "Reports/2026/03"
+  },
+  "name": "گزارش تطبیق اسفند ۱۴۰۴.csv",
+  "content": {
+    "kind": "inline_base64",
+    "media_type": "text/csv",
+    "data": "c3VwcGxpZXIsZGlmZgpTVVAtMDAxLDAK"
+  }
+}

@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/event.schema.json",
+  "title": "Event",
+  "description": "An event: appended to the audit chain and pushed on the desk's live stream.\ndata carries the event's payload; its fields per type are documented in EventType's catalogue in\noffice/contracts/README.md and never include secrets or document text beyond short labels.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Event",
+    "AuditEntry",
+    "Checkpoint",
+    "ForgeTriggerPayload"
+  ],
+  "$ref": "#/$defs/Event",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "AuditEntry": {
+      "additionalProperties": false,
+      "description": "One row of the hash-linked audit chain (S3).",
+      "properties": {
+        "seq": {
+          "description": "Chain sequence, from 1.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "prev_hash": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the previous entry (64 zeros for the first)."
+        },
+        "hash": {
+          "$ref": "#/$defs/Sha256",
+          "description": "sha256(prev_hash || canonical JSON of event)."
+        },
+        "event": {
+          "$ref": "#/$defs/Event",
+          "description": "The event."
+        }
+      },
+      "required": [
+        "seq",
+        "prev_hash",
+        "hash",
+        "event"
+      ],
+      "title": "AuditEntry",
+      "type": "object"
+    },
+    "Checkpoint": {
+      "additionalProperties": false,
+      "description": "A signed audit checkpoint, written to the evidence store.",
+      "properties": {
+        "seq": {
+          "description": "Last sequence covered.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "root_hash": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the entry at seq."
+        },
+        "at": {
+          "description": "When signed.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "key_id": {
+          "description": "Signing key id.",
+          "type": "string"
+        },
+        "signature": {
+          "description": "Base64 Ed25519 signature over 'seq:root_hash:at'.",
+          "type": "string"
+        },
+        "evidence_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence-store object holding the checkpoint."
+        }
+      },
+      "required": [
+        "seq",
+        "root_hash",
+        "at",
+        "key_id",
+        "signature"
+      ],
+      "title": "Checkpoint",
+      "type": "object"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "description": "An event: appended to the audit chain and pushed on the desk's live stream.\ndata carries the event's payload; its fields per type are documented in EventType's catalogue in\noffice/contracts/README.md and never include secrets or document text beyond short labels.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/EventId",
+          "description": "Event id."
+        },
+        "seq": {
+          "description": "Per-desk stream sequence; clients replay from a cursor (Last-Event-ID).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "$ref": "#/$defs/EventType",
+          "description": "Type."
+        },
+        "at": {
+          "description": "When.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "desk_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeskId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Desk; None for service-wide events."
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who or what caused it."
+        },
+        "subject": {
+          "$ref": "#/$defs/SubjectRef",
+          "description": "Object it is about."
+        },
+        "data": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/JsonScalar"
+              },
+              {
+                "items": {
+                  "$ref": "#/$defs/JsonScalar"
+                },
+                "type": "array"
+              }
+            ]
+          },
+          "description": "Payload: small scalar fields, e.g. from_state, to_state, tier, progress.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "seq",
+        "type",
+        "at",
+        "actor",
+        "subject"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "EventId": {
+      "pattern": "^evt_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Event identifier (prefix evt_).",
+      "title": "EventId"
+    },
+    "EventType": {
+      "description": "Event types on the audit chain and the live stream.",
+      "enum": [
+        "change_set.created",
+        "change_set.state_changed",
+        "decision.created",
+        "decision.updated",
+        "finding.opened",
+        "finding.updated",
+        "file.version_added",
+        "human_change.recorded",
+        "onboarding.progress",
+        "model.version_saved",
+        "model.item_reviewed",
+        "autonomy.changed",
+        "employee.activity",
+        "extraction.completed",
+        "work_item.changed",
+        "desk.changed",
+        "audit.checkpoint"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "ForgeTriggerPayload": {
+      "additionalProperties": false,
+      "description": "Body of the batched event posted to a desk's Forge trigger (B1). At most 256 KB, 120 per hour.",
+      "properties": {
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "idempotency_key": {
+          "description": "Key; duplicates are ignored.",
+          "maxLength": 128,
+          "minLength": 8,
+          "type": "string"
+        },
+        "items_waiting": {
+          "description": "Queued items.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "by_kind": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Queued items per work-item kind.",
+          "type": "object"
+        },
+        "oldest_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Oldest queued item."
+        },
+        "message": {
+          "description": "One line for the bot, e.g. '12 items need attention; call next_items'.",
+          "maxLength": 1000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "desk_id",
+        "idempotency_key",
+        "items_waiting",
+        "message"
+      ],
+      "title": "ForgeTriggerPayload",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "SubjectRef": {
+      "additionalProperties": false,
+      "description": "The object an event is about.",
+      "properties": {
+        "kind": {
+          "description": "Kind.",
+          "enum": [
+            "change_set",
+            "decision",
+            "finding",
+            "file",
+            "workbook_model",
+            "desk",
+            "employee",
+            "extraction",
+            "work_item",
+            "human_change",
+            "audit"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Its id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "SubjectRef",
+      "type": "object"
+    }
+  }
+}

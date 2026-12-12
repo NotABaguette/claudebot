@@ -1,0 +1,11 @@
+{
+  "files": [
+    {
+      "file_id": "fil_purchases",
+      "base_version_id": "fv_purchases_6"
+    }
+  ],
+  "ops": [],
+  "title": "Nothing",
+  "task_type": "invoice_entry"
+}

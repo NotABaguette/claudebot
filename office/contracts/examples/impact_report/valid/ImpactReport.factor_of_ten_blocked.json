@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "id": "imp_01HV9B",
+  "desk_id": "dsk_purchasing",
+  "change_set_id": null,
+  "created_at": "2026-03-15T09:14:30+04:00",
+  "base_files": [
+    {
+      "file_id": "fil_purchases",
+      "version_id": "fv_purchases_6",
+      "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+      "name": "Purchases.xlsx",
+      "path": "Books/Purchases.xlsx"
+    }
+  ],
+  "linked_files": [
+    {
+      "file_id": "fil_logistics",
+      "version_id": "fv_logistics_3",
+      "sha256": "4b96f47f5dbd1d7ef6dc18e31bd22d532bb6720815bae0a5893839e2fa69db5c",
+      "name": "Logistics.xlsx",
+      "path": "Books/Logistics.xlsx"
+    }
+  ],
+  "model_versions": [
+    "mv_purchases_2"
+  ],
+  "engines": {
+    "libreoffice": "24.8.4",
+    "aspose": "25.3"
+  },
+  "direct": [
+    {
+      "address": {
+        "file_id": "fil_purchases",
+        "sheet": "PO_Lines",
+        "cell": "D1203"
+      },
+      "before": {
+        "type": "empty"
+      },
+      "after": {
+        "type": "number",
+        "value": "42500.00"
+      },
+      "op_index": 0,
+      "table_id": "po_lines",
+      "column_id": "unit_price",
+      "row_key": {
+        "po_number": "PO-1043",
+        "item_code": "ITM-0217"
+      }
+    }
+  ],
+  "dependents": [],
+  "rules": {
+    "newly_violated": [
+      {
+        "rule_id": "rul_po_lines_amount_3f9a",
+        "kind": "row_arithmetic",
+        "status": "confirmed",
+        "file_ids": [
+          "fil_purchases"
+        ],
+        "template": {
+          "key": "rule.row_arithmetic",
+          "params": {
+            "target": "Amount",
+            "expression": "Qty × Unit price",
+            "table": "PO_Lines"
+          }
+        },
+        "support_before": {
+          "held": 1204,
+          "tested": 1210
+        },
+        "support_after": {
+          "held": 1204,
+          "tested": 1211
+        },
+        "violations": [
+          {
+            "table_id": "po_lines",
+            "row_key": {
+              "po_number": "PO-1043",
+              "item_code": "ITM-0217"
+            },
+            "row": 1203,
+            "cells": [
+              {
+                "sheet": "PO_Lines",
+                "cell": "F1203"
+              }
+            ],
+            "expected": {
+              "type": "number",
+              "value": "51000.00"
+            },
+            "actual": {
+              "type": "number",
+              "value": "510000.00"
+            }
+          }
+        ],
+        "effect": "blocks"
+      }
+    ]
+  },
+  "formula_integrity": [
+    {
+      "check": "no_formula_replaced",
+      "ok": true
+    },
+    {
+      "check": "uniformity_kept",
+      "ok": true
+    },
+    {
+      "check": "aggregation_covers_rows",
+      "ok": true
+    },
+    {
+      "check": "no_reference_to_empty",
+      "ok": true
+    },
+    {
+      "check": "no_new_error_value",
+      "ok": true
+    }
+  ],
+  "summary": {
+    "direct_cells": 1,
+    "dependent_cells": 0,
+    "moved_cells": 0,
+    "files_affected": 1,
+    "rules_checked": 2,
+    "newly_violated": 1,
+    "unresolved": 1,
+    "engine_disagreements": 0
+  },
+  "blocking": true,
+  "unresolved": [
+    {
+      "item": {
+        "id": "u_summary_d2",
+        "kind": "indirect",
+        "location": {
+          "sheet": "Summary",
+          "range": "D2"
+        },
+        "formula": "=INDIRECT(C2)",
+        "reaches_everything": true
+      },
+      "reached_from": [
+        {
+          "file_id": "fil_purchases",
+          "sheet": "PO_Lines",
+          "cell": "D1203"
+        }
+      ]
+    }
+  ],
+  "reasons": [
+    {
+      "code": "confirmed_rule_violated",
+      "message": "Amount = Qty × Unit price breaks on row 1203.",
+      "op_index": 0,
+      "column_id": "unit_price"
+    },
+    {
+      "code": "unresolved_reached",
+      "message": "Summary!D2 uses INDIRECT and may read this cell."
+    }
+  ]
+}

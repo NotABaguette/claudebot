@@ -1,0 +1,795 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/eval_example.schema.json",
+  "title": "EvalExample",
+  "description": "A labelled example captured from normal use (V1). Production data only.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "EvalExample"
+  ],
+  "$ref": "#/$defs/EvalExample",
+  "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "description": "A rectangle on a page in normalised coordinates: fractions of page width and height, origin at the\ntop-left of the page as displayed (after the page's rotation).",
+      "properties": {
+        "x0": {
+          "description": "Left edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y0": {
+          "description": "Top edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "x1": {
+          "description": "Right edge, 0..1, greater than x0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y1": {
+          "description": "Bottom edge, 0..1, greater than y0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "CellSelection": {
+      "additionalProperties": false,
+      "description": "Part of a change set: an operation, a row of it, or one column of it.",
+      "properties": {
+        "op_index": {
+          "description": "Operation.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row within append_rows; None for all rows."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column; None for all columns."
+        }
+      },
+      "required": [
+        "op_index"
+      ],
+      "title": "CellSelection",
+      "type": "object"
+    },
+    "ChangeSetId": {
+      "pattern": "^cs_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Change set identifier (prefix cs_).",
+      "title": "ChangeSetId"
+    },
+    "ComponentVersions": {
+      "additionalProperties": false,
+      "description": "Versions in force when the example was captured.",
+      "properties": {
+        "models": {
+          "description": "Models.",
+          "items": {
+            "$ref": "#/$defs/ModelInfo"
+          },
+          "type": "array"
+        },
+        "readers": {
+          "description": "Readers.",
+          "items": {
+            "$ref": "#/$defs/ReaderInfo"
+          },
+          "type": "array"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Prompt version."
+        },
+        "skill_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Skill version."
+        },
+        "pipeline_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pipeline version."
+        }
+      },
+      "title": "ComponentVersions",
+      "type": "object"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "EvalExample": {
+      "additionalProperties": false,
+      "description": "A labelled example captured from normal use (V1). Production data only.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/EvalExampleId",
+          "description": "Id."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "data_kind": {
+          "const": "production",
+          "description": "Always production: synthetic data is never stored as examples.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Event that yielded it.",
+          "enum": [
+            "approval_uncorrected",
+            "rejection",
+            "cell_correction",
+            "dispute_resolution",
+            "ai_cell_overwrite",
+            "second_approval",
+            "reperformance",
+            "finding_not_a_problem"
+          ],
+          "type": "string"
+        },
+        "strength": {
+          "description": "weak only for an uncorrected approval.",
+          "enum": [
+            "weak",
+            "strong"
+          ],
+          "type": "string"
+        },
+        "task": {
+          "description": "What it evaluates.",
+          "enum": [
+            "extraction_field",
+            "book_value",
+            "reader_choice",
+            "rule_relaxation"
+          ],
+          "type": "string"
+        },
+        "inputs": {
+          "$ref": "#/$defs/EvalInputs",
+          "description": "Inputs."
+        },
+        "produced": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProducedValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the AI produced."
+        },
+        "label": {
+          "$ref": "#/$defs/EvalLabel",
+          "description": "Label."
+        },
+        "ai_was_correct": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether produced equals the label after normalisation."
+        },
+        "versions": {
+          "$ref": "#/$defs/ComponentVersions",
+          "description": "Component versions."
+        },
+        "created_at": {
+          "description": "Captured.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desk_id",
+        "data_kind",
+        "source",
+        "strength",
+        "task",
+        "inputs",
+        "label",
+        "created_at"
+      ],
+      "title": "EvalExample",
+      "type": "object"
+    },
+    "EvalExampleId": {
+      "pattern": "^evx_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Evaluation example identifier (prefix evx_).",
+      "title": "EvalExampleId"
+    },
+    "EvalInputs": {
+      "additionalProperties": false,
+      "description": "Inputs of an evaluation example, by reference (resolved from the evidence store only).",
+      "properties": {
+        "document_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Document."
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Page."
+        },
+        "box": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Box"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Region."
+        },
+        "extraction_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExtractionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Extraction."
+        },
+        "field_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Field."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileVersionRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook version."
+        },
+        "model_version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook model version."
+        },
+        "change_set_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeSetId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Change set."
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Part of the change set."
+        },
+        "rule_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rule, for rule-relaxation examples."
+        },
+        "finding_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Finding."
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Decision that produced the label."
+        }
+      },
+      "title": "EvalInputs",
+      "type": "object"
+    },
+    "EvalLabel": {
+      "additionalProperties": false,
+      "description": "The label: the right value or choice.",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Right value."
+        },
+        "choice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Right choice, e.g. a reader engine or a verdict."
+        },
+        "by": {
+          "$ref": "#/$defs/Actor",
+          "description": "Who provided it."
+        },
+        "at": {
+          "description": "When.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "at"
+      ],
+      "title": "EvalLabel",
+      "type": "object"
+    },
+    "ExtractionId": {
+      "pattern": "^ext_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Extraction identifier (prefix ext_).",
+      "title": "ExtractionId"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "FileVersionRef": {
+      "additionalProperties": false,
+      "description": "One exact version of a library file.",
+      "properties": {
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Library file."
+        },
+        "version_id": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "Version of that file."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the version's bytes."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name at that version, for display (server-filled)."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path relative to its attached folder at that version, for display (server-filled)."
+        }
+      },
+      "required": [
+        "file_id",
+        "version_id",
+        "sha256"
+      ],
+      "title": "FileVersionRef",
+      "type": "object"
+    },
+    "FindingId": {
+      "pattern": "^fnd_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Finding identifier (prefix fnd_).",
+      "title": "FindingId"
+    },
+    "LibraryPath": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253}))*$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.",
+      "title": "LibraryPath"
+    },
+    "ModelAlias": {
+      "description": "Model gateway alias (LiteLLM), by function.",
+      "enum": [
+        "fast",
+        "build",
+        "deep",
+        "check",
+        "vlm",
+        "embed",
+        "rerank"
+      ],
+      "title": "ModelAlias",
+      "type": "string"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "description": "Which model produced something. Pinned so replay can compare like with like.",
+      "properties": {
+        "alias": {
+          "$ref": "#/$defs/ModelAlias",
+          "description": "Gateway alias the call went through."
+        },
+        "model": {
+          "description": "Served model name, e.g. GLM-5.3-Flash.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "family": {
+          "description": "Model family used for the checker-family rule, e.g. glm, qwen, deepseek, kimi, gemma.",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "type": "string"
+        },
+        "weights_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hash of the served weights, when known."
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Version tag of the prompt or step definition used."
+        }
+      },
+      "required": [
+        "alias",
+        "model",
+        "family"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "ModelVersionId": {
+      "pattern": "^mv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one workbook model version (prefix mv_).",
+      "title": "ModelVersionId"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
+    },
+    "ProducedValue": {
+      "additionalProperties": false,
+      "description": "What the AI produced.",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value (text form)."
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Model."
+        },
+        "reader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReaderInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reader."
+        }
+      },
+      "title": "ProducedValue",
+      "type": "object"
+    },
+    "ReaderEngine": {
+      "description": "Document reader: the PDF text layer, reader A (PaddleOCR-VL), reader B (Qwen-VL), reader C (ABBYY\nFineReader Engine), reader D (Tesseract), or a person who resolved a dispute.",
+      "enum": [
+        "text_layer",
+        "paddleocr_vl",
+        "qwen_vl",
+        "abbyy",
+        "tesseract",
+        "person"
+      ],
+      "title": "ReaderEngine",
+      "type": "string"
+    },
+    "ReaderInfo": {
+      "additionalProperties": false,
+      "description": "Which document reader produced a reading.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/ReaderEngine",
+          "description": "Reader engine."
+        },
+        "version": {
+          "description": "Engine or model version string.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "family": {
+          "description": "Independence family; two readers of one family do not count as independent.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "version",
+        "family"
+      ],
+      "title": "ReaderInfo",
+      "type": "object"
+    },
+    "RuleId": {
+      "pattern": "^rul_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Rule identifier (prefix rul_), derived from the rule's content so it survives re-discovery.",
+      "title": "RuleId"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
+    }
+  }
+}

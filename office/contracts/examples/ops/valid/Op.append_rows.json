@@ -1,0 +1,57 @@
+{
+  "op": "append_rows",
+  "file_id": "fil_purchases",
+  "table": "po_lines",
+  "rows": [
+    {
+      "po_number": {
+        "value": "PO-1043",
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_po"
+          }
+        ]
+      },
+      "item_code": {
+        "value": "ITM-0217",
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_l1_item"
+          }
+        ]
+      },
+      "qty": {
+        "value": 12,
+        "as_written": "۱۲",
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_l1_qty"
+          }
+        ]
+      },
+      "unit_price": {
+        "value": "4250.00",
+        "as_written": "٤٬٢٥٠٫٠٠",
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_l1_price"
+          }
+        ]
+      },
+      "currency": {
+        "value": "AED",
+        "evidence": [
+          {
+            "kind": "citation",
+            "citation_id": "cit_inv1043_currency"
+          }
+        ]
+      }
+    }
+  ],
+  "note": "Line 1 of supplier invoice INV-88213."
+}

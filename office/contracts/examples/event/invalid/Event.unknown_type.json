@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "evt_01HV9D",
+  "seq": 1842,
+  "type": "change_set.deleted",
+  "at": "2026-03-15T10:02:11+04:00",
+  "desk_id": "dsk_purchasing",
+  "actor": {
+    "kind": "service",
+    "id": "desk.pipeline.changeset"
+  },
+  "subject": {
+    "kind": "change_set",
+    "id": "cs_01HV9A"
+  },
+  "data": {
+    "from_state": "validating",
+    "to_state": "waiting_approval",
+    "tier": "T2"
+  }
+}

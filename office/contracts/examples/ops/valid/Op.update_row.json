@@ -1,0 +1,20 @@
+{
+  "op": "update_row",
+  "file_id": "fil_purchases",
+  "table": "po",
+  "key": {
+    "po_number": "PO-1043"
+  },
+  "values": {
+    "status": {
+      "value": "Shipped",
+      "evidence": [
+        {
+          "kind": "citation",
+          "citation_id": "cit_bl7781_status"
+        }
+      ]
+    }
+  },
+  "note": "Bill of lading BL-7781 shows the goods shipped on 2026-03-12."
+}

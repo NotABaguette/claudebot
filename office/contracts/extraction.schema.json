@@ -1,0 +1,963 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/extraction.schema.json",
+  "title": "Extraction",
+  "description": "Everything read from one document, with a citation per accepted value.",
+  "x-contract-version": "1.0.0",
+  "x-named-types": [
+    "Extraction",
+    "ExtractedField"
+  ],
+  "$ref": "#/$defs/Extraction",
+  "$defs": {
+    "Amount": {
+      "additionalProperties": false,
+      "description": "A parsed amount (N1 parse_amount). raw is always kept; value is None when parsing failed.",
+      "properties": {
+        "raw": {
+          "description": "The text exactly as written, any script.",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Parsed value in the currency's base unit after unit and multiplier were applied (Toman amounts become Rial x10). None when it could not be parsed; flags say why."
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Currency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Currency, if known."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Unit as written or detected, e.g. toman, rial, ریال, درهم."
+        },
+        "multiplier": {
+          "$ref": "#/$defs/DecimalStr",
+          "default": "1",
+          "description": "Header multiplier applied (e.g. 1000 for 'in thousands')."
+        },
+        "flags": {
+          "description": "Normalisation flags raised while parsing.",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "Amount",
+      "type": "object"
+    },
+    "AmountFieldValue": {
+      "additionalProperties": false,
+      "description": "An amount field value.",
+      "properties": {
+        "kind": {
+          "const": "amount",
+          "description": "Field value kind.",
+          "type": "string"
+        },
+        "amount": {
+          "$ref": "#/$defs/Amount",
+          "description": "Parsed amount."
+        }
+      },
+      "required": [
+        "kind",
+        "amount"
+      ],
+      "title": "AmountFieldValue",
+      "type": "object"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "description": "A rectangle on a page in normalised coordinates: fractions of page width and height, origin at the\ntop-left of the page as displayed (after the page's rotation).",
+      "properties": {
+        "x0": {
+          "description": "Left edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y0": {
+          "description": "Top edge, 0..1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "x1": {
+          "description": "Right edge, 0..1, greater than x0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "y1": {
+          "description": "Bottom edge, 0..1, greater than y0.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "Calendar": {
+      "description": "Calendar of a date as written. hijri means Umm al-Qura. unknown: could not be decided (never guessed).",
+      "enum": [
+        "gregorian",
+        "jalali",
+        "hijri",
+        "unknown"
+      ],
+      "title": "Calendar",
+      "type": "string"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "description": "Where a value came from: document, page, box and the text as written.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/CitationId",
+          "description": "Citation id."
+        },
+        "document": {
+          "$ref": "#/$defs/DocumentRef",
+          "description": "The source document."
+        },
+        "page": {
+          "description": "1-based page number.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "box": {
+          "$ref": "#/$defs/Box",
+          "description": "Region of the value on the page."
+        },
+        "text_as_written": {
+          "description": "The value's text exactly as it appears, any script.",
+          "type": "string"
+        },
+        "normalized": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Normalised text (ASCII digits, folded separators), if different."
+        },
+        "method": {
+          "description": "How the value was established: trusted text layer, two readers agreeing, a classic reader re-reading the crop, or a person resolving a dispute.",
+          "enum": [
+            "text_layer",
+            "reader_consensus",
+            "classic_reread",
+            "person"
+          ],
+          "type": "string"
+        },
+        "readers": {
+          "description": "Readers whose reading supports this value.",
+          "items": {
+            "$ref": "#/$defs/ReaderInfo"
+          },
+          "type": "array"
+        },
+        "crop_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Evidence-store hash of the cropped region image, if stored."
+        },
+        "created_at": {
+          "description": "When the citation was recorded.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "document",
+        "page",
+        "box",
+        "text_as_written",
+        "method",
+        "created_at"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "CitationId": {
+      "pattern": "^cit_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Citation identifier (prefix cit_).",
+      "title": "CitationId"
+    },
+    "Currency": {
+      "pattern": "^[A-Z]{3}$",
+      "type": "string",
+      "description": "ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.",
+      "title": "Currency"
+    },
+    "DateFieldValue": {
+      "additionalProperties": false,
+      "description": "A date field value.",
+      "properties": {
+        "kind": {
+          "const": "date",
+          "description": "Field value kind.",
+          "type": "string"
+        },
+        "date": {
+          "$ref": "#/$defs/DateValue",
+          "description": "Parsed date."
+        }
+      },
+      "required": [
+        "kind",
+        "date"
+      ],
+      "title": "DateFieldValue",
+      "type": "object"
+    },
+    "DateValue": {
+      "additionalProperties": false,
+      "description": "A parsed date (N2 parse_date). raw is always kept; iso is None when it could not be decided.",
+      "properties": {
+        "raw": {
+          "description": "The text exactly as written, any script and calendar.",
+          "type": "string"
+        },
+        "iso": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ISO Gregorian date, or None when unknown or ambiguous."
+        },
+        "calendar": {
+          "$ref": "#/$defs/Calendar",
+          "description": "Calendar the raw text was written in; unknown when ambiguous."
+        },
+        "flags": {
+          "description": "Normalisation flags raised while parsing.",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "raw",
+        "calendar"
+      ],
+      "title": "DateValue",
+      "type": "object"
+    },
+    "DecimalStr": {
+      "description": "Exact decimal number as a string with ASCII digits, e.g. \"-1250.75\". Never a JSON float.",
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+      "type": "string",
+      "title": "DecimalStr"
+    },
+    "DecisionId": {
+      "pattern": "^dec_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Decision identifier (prefix dec_).",
+      "title": "DecisionId"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "DocumentCheck": {
+      "additionalProperties": false,
+      "description": "A self-consistency gate on the document: arithmetic, checksums, bilingual agreement.",
+      "properties": {
+        "check": {
+          "description": "Which gate.",
+          "enum": [
+            "line_sum",
+            "vat",
+            "total",
+            "running_balance",
+            "bilingual_match",
+            "checksum",
+            "page_count"
+          ],
+          "type": "string"
+        },
+        "ok": {
+          "description": "Whether it passed.",
+          "type": "boolean"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Explanation, e.g. the expected and found totals."
+        }
+      },
+      "required": [
+        "check",
+        "ok"
+      ],
+      "title": "DocumentCheck",
+      "type": "object"
+    },
+    "DocumentRef": {
+      "additionalProperties": false,
+      "description": "A source document (PDF or image) identified by content.",
+      "properties": {
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "Hash of the document bytes; the primary identity of a document."
+        },
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library file it came from, if any."
+        },
+        "version_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileVersionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Library version it came from, if any."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name for display."
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Number of pages."
+        }
+      },
+      "required": [
+        "sha256"
+      ],
+      "title": "DocumentRef",
+      "type": "object"
+    },
+    "ExtractedField": {
+      "additionalProperties": false,
+      "description": "One field of a document as extracted, with its provenance.",
+      "properties": {
+        "name": {
+          "description": "Field name from the document type's schema, e.g. invoice_number, total, vat, issue_date.",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "type": "string"
+        },
+        "status": {
+          "description": "accepted: two independent readers agree and gates pass; disputed: unresolved, a decision is open; missing: not found.",
+          "enum": [
+            "accepted",
+            "disputed",
+            "missing"
+          ],
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Accepted value; None when disputed or missing."
+        },
+        "citation_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CitationId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Citation of the accepted value."
+        },
+        "reads": {
+          "description": "Every reader's reading of this field.",
+          "items": {
+            "$ref": "#/$defs/ReaderRead"
+          },
+          "type": "array"
+        },
+        "flags": {
+          "description": "Flags raised for the field.",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "type": "array"
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Decision opened for a disputed field."
+        }
+      },
+      "required": [
+        "name",
+        "status"
+      ],
+      "title": "ExtractedField",
+      "type": "object"
+    },
+    "ExtractedRow": {
+      "additionalProperties": false,
+      "description": "One row of a repeated section (invoice lines, statement transactions).",
+      "properties": {
+        "section": {
+          "description": "Section name, e.g. lines or transactions.",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "type": "string"
+        },
+        "index": {
+          "description": "0-based row index in the section, in document order.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "description": "Fields of the row.",
+          "items": {
+            "$ref": "#/$defs/ExtractedField"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "section",
+        "index",
+        "fields"
+      ],
+      "title": "ExtractedRow",
+      "type": "object"
+    },
+    "Extraction": {
+      "additionalProperties": false,
+      "description": "Everything read from one document, with a citation per accepted value.",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "default": 1,
+          "description": "Contract schema version of this document.",
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/ExtractionId",
+          "description": "Extraction id."
+        },
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk that owns it."
+        },
+        "document": {
+          "$ref": "#/$defs/DocumentRef",
+          "description": "The document."
+        },
+        "doc_type": {
+          "description": "Classified document type.",
+          "enum": [
+            "invoice",
+            "bank_statement",
+            "letter",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "languages": {
+          "description": "Languages detected on the document.",
+          "items": {
+            "$ref": "#/$defs/Lang"
+          },
+          "type": "array"
+        },
+        "status": {
+          "description": "complete: all required fields accepted; partial: some missing; disputed: at least one decision open; failed: could not be read.",
+          "enum": [
+            "complete",
+            "partial",
+            "disputed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "fields": {
+          "description": "Header-level fields.",
+          "items": {
+            "$ref": "#/$defs/ExtractedField"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "description": "Repeated sections.",
+          "items": {
+            "$ref": "#/$defs/ExtractedRow"
+          },
+          "type": "array"
+        },
+        "checks": {
+          "description": "Self-consistency gates.",
+          "items": {
+            "$ref": "#/$defs/DocumentCheck"
+          },
+          "type": "array"
+        },
+        "citations": {
+          "description": "Citations referenced by citation_id in fields and rows.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array"
+        },
+        "pipeline_version": {
+          "description": "Version of the extraction pipeline; part of the cache key with the hash.",
+          "type": "string"
+        },
+        "created_at": {
+          "description": "When the extraction finished.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desk_id",
+        "document",
+        "doc_type",
+        "status",
+        "pipeline_version",
+        "created_at"
+      ],
+      "title": "Extraction",
+      "type": "object"
+    },
+    "ExtractionId": {
+      "pattern": "^ext_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Extraction identifier (prefix ext_).",
+      "title": "ExtractionId"
+    },
+    "FieldValue": {
+      "discriminator": {
+        "mapping": {
+          "amount": "#/$defs/AmountFieldValue",
+          "date": "#/$defs/DateFieldValue",
+          "identifier": "#/$defs/IdentifierFieldValue",
+          "number": "#/$defs/NumberFieldValue",
+          "text": "#/$defs/TextFieldValue"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextFieldValue"
+        },
+        {
+          "$ref": "#/$defs/AmountFieldValue"
+        },
+        {
+          "$ref": "#/$defs/DateFieldValue"
+        },
+        {
+          "$ref": "#/$defs/NumberFieldValue"
+        },
+        {
+          "$ref": "#/$defs/IdentifierFieldValue"
+        }
+      ],
+      "description": "A typed extracted value: text, amount, date, number or identifier.",
+      "title": "FieldValue"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
+    },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
+    },
+    "FileVersionId": {
+      "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Identifier of one stored version of a library file (prefix fv_).",
+      "title": "FileVersionId"
+    },
+    "Flag": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Normalisation flag slug. Known values: ambiguous_slash, mixed_digit_sets, persian_digits, arabic_digits, bidi_stripped, toman_converted, multiplier_applied, negative_parentheses, trailing_minus, unparseable, ambiguous_calendar, future_date, checksum_failed, lookalike_characters, half_space_removed.",
+      "title": "Flag"
+    },
+    "IdentifierFieldValue": {
+      "additionalProperties": false,
+      "description": "An identifier field value with its checksum result.",
+      "properties": {
+        "kind": {
+          "const": "identifier",
+          "description": "Field value kind.",
+          "type": "string"
+        },
+        "scheme": {
+          "description": "Identifier scheme.",
+          "enum": [
+            "iban",
+            "card",
+            "ir_national_id",
+            "uae_trn",
+            "invoice_number",
+            "other"
+          ],
+          "type": "string"
+        },
+        "raw": {
+          "description": "Text as written.",
+          "type": "string"
+        },
+        "normalized": {
+          "description": "Normalised form (ASCII digits, no spaces) used for matching.",
+          "type": "string"
+        },
+        "valid": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Checksum or format result; None when the scheme has no check."
+        }
+      },
+      "required": [
+        "kind",
+        "scheme",
+        "raw",
+        "normalized"
+      ],
+      "title": "IdentifierFieldValue",
+      "type": "object"
+    },
+    "JsonScalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+      "title": "JsonScalar"
+    },
+    "Lang": {
+      "description": "User interface and text language: English, Persian (Farsi) or Arabic.",
+      "enum": [
+        "en",
+        "fa",
+        "ar"
+      ],
+      "title": "Lang",
+      "type": "string"
+    },
+    "MessageTemplate": {
+      "additionalProperties": false,
+      "description": "A translatable message: a template key from the Desk app's catalogue plus parameters.\nThe app renders it in the user's language using the workbook's own header names in params.",
+      "properties": {
+        "key": {
+          "description": "Dotted template key, e.g. rule.row_arithmetic or finding.orphan_code.",
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Template parameters. Header names and values are given as written in the source.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "MessageTemplate",
+      "type": "object"
+    },
+    "NumberFieldValue": {
+      "additionalProperties": false,
+      "description": "A plain number (quantity, rate) field value.",
+      "properties": {
+        "kind": {
+          "const": "number",
+          "description": "Field value kind.",
+          "type": "string"
+        },
+        "raw": {
+          "description": "Text as written.",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecimalStr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Parsed number, or None when unparseable."
+        },
+        "flags": {
+          "description": "Normalisation flags.",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "raw"
+      ],
+      "title": "NumberFieldValue",
+      "type": "object"
+    },
+    "ReaderEngine": {
+      "description": "Document reader: the PDF text layer, reader A (PaddleOCR-VL), reader B (Qwen-VL), reader C (ABBYY\nFineReader Engine), reader D (Tesseract), or a person who resolved a dispute.",
+      "enum": [
+        "text_layer",
+        "paddleocr_vl",
+        "qwen_vl",
+        "abbyy",
+        "tesseract",
+        "person"
+      ],
+      "title": "ReaderEngine",
+      "type": "string"
+    },
+    "ReaderInfo": {
+      "additionalProperties": false,
+      "description": "Which document reader produced a reading.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/ReaderEngine",
+          "description": "Reader engine."
+        },
+        "version": {
+          "description": "Engine or model version string.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "family": {
+          "description": "Independence family; two readers of one family do not count as independent.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "version",
+        "family"
+      ],
+      "title": "ReaderInfo",
+      "type": "object"
+    },
+    "ReaderRead": {
+      "additionalProperties": false,
+      "description": "One reader's reading of one field.",
+      "properties": {
+        "reader": {
+          "$ref": "#/$defs/ReaderInfo",
+          "description": "The reader."
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the reader read, as written; None if it read nothing."
+        },
+        "normalized": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The reading after normalisation."
+        },
+        "agrees": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether it agrees with the accepted value; None if no value accepted."
+        }
+      },
+      "required": [
+        "reader"
+      ],
+      "title": "ReaderRead",
+      "type": "object"
+    },
+    "Sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string",
+      "description": "Lower-case hex SHA-256 of exact bytes.",
+      "title": "Sha256"
+    },
+    "TextFieldValue": {
+      "additionalProperties": false,
+      "description": "A text field value.",
+      "properties": {
+        "kind": {
+          "const": "text",
+          "description": "Field value kind.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The text as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "TextFieldValue",
+      "type": "object"
+    }
+  }
+}

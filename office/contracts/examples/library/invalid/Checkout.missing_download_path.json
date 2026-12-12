@@ -1,0 +1,13 @@
+{
+  "id": "cko_01HV97",
+  "file": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+    "name": "Purchases.xlsx",
+    "path": "Books/Purchases.xlsx"
+  },
+  "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "size": 1843221,
+  "expires_at": "2026-03-15T10:14:30+04:00"
+}
