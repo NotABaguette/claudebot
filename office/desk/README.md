@@ -582,6 +582,16 @@ without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1
 `tests/test_p1_hidden_review3.py`, `tests/test_p1_hidden_review4.py` and `tests/test_p1_hidden_review5.py` (the
 five security reviews' cases, on hand-written synthetic PDFs).
 
+## W4 structure discovery (`desk/model/discover.py`, `discover_layout.py`, `discover_columns.py`)
+
+`discover_structure(source, structure)` returns the workbook's tables as `TableModel`s. `discover()` also returns candidate and foreign keys (with orphans and N3 lookalikes), formula regions per column (W3), cross-sheet and cross-workbook references (W1), unresolved items, and per-finding confidence and evidence. It is pure code over the X1 `CellSource` and `WorkbookStructure`, and its output is deterministic.
+
+- **Layout.** Excel table objects are taken as declared, clamped to the sheet's filled extent. Other blocks are split by empty rows and columns, and a header (up to 3 rows: merged, group or bilingual, including right-to-left Persian and Arabic sheets) is found under any title block. Totals rows come from aggregate formulas or a total label.
+- **Columns.** Types use N1-N3: serial or text dates (calendar from N2 or the workbook's own serial dates), amounts with currency, identifiers, statuses from validation lists or formula comparisons, mixed digit sets. Roles (input, calculated, mixed) come from R1C1 patterns.
+- **Limits.** `DiscoveryLimits` bounds cells read per sheet and workbook, merged area, blocks, table size and table count. Past a bound the sheet, block or table is left out and covered by an unresolved item plus a `not_discovered` finding naming the limit (fail closed). Hostile merges, block counts and table objects finish in well under a second.
+
+Acceptance: the three T1 variants equal `expected/model_{en,fa,ar}.json` apart from documented fixture differences (the generator's internal English ids; its whole-column R1C1 bug in three formulas), about 0.7 s per workbook. Tests: `tests/test_w4_t1.py`, `tests/test_w4_synthetic.py`, `tests/test_w4_limits.py`.
+
 ## W7 model store and model diff (`desk/model/store.py`, `desk/model/modeldiff.py`)
 
 `PgModelStore(engine, desk_id, *, person=None, audit=None)` implements `ModelStore` over S1's `workbook_models`, `model_versions` and `model_rules`. The default service path runs as `desk_worker`; `person=(sub, groups)` runs on `desk_app` acting as that person.
