@@ -27,6 +27,32 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### S1 database schema and work queue, 12 December 2026 (not blocking)
+
+- **Change 1.** `interfaces.Queue` gains what `PgQueue` already provides: `heartbeat(job_id, worker,
+  lease_s=300.0) -> bool`; `signal(event, desk) -> int` (resume jobs parked on `event`); keyword
+  `worker: str | None = None` on `complete`, `fail` and `park` (refuses with `LeaseLost` when the job was
+  reclaimed by another worker after its lease expired, so a job is never finished twice); keyword
+  `permanent: bool = False` on `fail`. **Kind.** additive (new Protocol methods and optional keywords).
+  **Why.** "A killed worker's job is reclaimed" needs a lease that a live worker can extend and a fence
+  against the old worker finishing late; "park until event" needs a way to raise the event. Until
+  accepted they are extras on `PgQueue`; `PgQueue` passes `isinstance(q, Queue)` either way.
+  **Who.** S1 (implements); every worker loop (C1, C4, NC2, P3, W9, B1).
+- **Change 2 (clarification).** `Job.priority`: lower runs first, 0-9, like `WorkItem.priority`; the
+  database refuses other values. `interfaces.Queue.enqueue` documents only the default 5. **Kind.**
+  documentation.
+- **Change 3 (question for the coordinator).** `WorkItem` (`itm_`) has no table in S1's list, but
+  `next_items`/`complete_item` (M1, B1) and security rule 8 ("an instruction reference is accepted only
+  for a work item the proposing employee has claimed") need one, with the claim held in the database. S1
+  can add `work_items` (same tenancy and queue mechanics) in a follow-up revision, or B1 can own it.
+  Nothing in S1 is blocked. **Who.** B1, M1, C1.
+- **Change 4 (clarification, no shape change).** How the database learns who is acting: A1 (and any
+  service acting for a person) sets the Keycloak subject id and group paths of the authenticated caller per
+  transaction with `desk.store.models.acting_as` / `set_actor`; row-level security keys on them. Workers
+  scope a transaction to the job's desk with `as_service`. This is the database half of security rule 5:
+  the values come from the verified token or the stored record, never from bot input. **Kind.**
+  documentation. **Who.** A1, M1, DK1, every package writing desk data.
+
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
 - **Change 1.** `Reason` gains `table_id: Slug | None = None` and `row_key: RowKey | None = None`.
