@@ -27,6 +27,36 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### X3 calculation engines, 12 December 2026 (not blocking)
+
+- **Change 1 (settles the open T1 gap "no Aspose values"; convention, no shape change).** Aspose values
+  are carried exactly like LibreOffice values: one `EngineValue` with `source="aspose"` next to the
+  `source="libreoffice"` one in `DependentCell.values` and `EngineDisagreement.values`, and
+  `ImpactReport.engines["aspose"] = "Aspose.Cells <version>"`. Both engines' values are read back by
+  the X1 reader from the engine's own throwaway saved copy, so they have the same `CellValue` shapes and
+  numbers are exact decimals of the stored text (Aspose's doubles as Aspose writes them). An engine that
+  could not compute a cell gives `before`/`after` `None` for its source (the cell is in
+  `RecalcResult.uncomputed`). When Aspose is not available the report has no `aspose` entries and no
+  `engines["aspose"]`; `engines_agree` then means "no disagreement among the engines that ran", and a
+  reader must look at `engines` to know whether a second engine checked the value. The T1 reports
+  (LibreOffice only) are therefore valid as they are; Aspose values are added when T1 is regenerated on
+  a machine with the licence. Disagreement means `desk.xlsx.recalc.same_value` fails: numbers and dates
+  (by serial) within `|a-b| <= max(1e-9, 1e-9 * max(|a|,|b|))` by default, text exactly, empty equals
+  empty text. **Who.** X3 (writes), W8, X4, C1, R4 (read).
+- **Change 2.** `Recalculator.recalculate(files, main, timeout_s=120.0, *, key: str | None = None)`:
+  the workbook key used in the result's `CellKey`s (W8 passes the file id; default the file name).
+  **Kind.** additive (keyword with a default). X3 also offers `recalculate_many(files, mains, ...)`
+  (a linked workbook recalculated once for several mains) and returns `RecalcDetails`, a `RecalcResult`
+  subclass with `provenance`, `linked`, `unresolved_links`, `duration_s`. **Who.** X3, W8, W9.
+- **Change 3.** New `ReasonCode` values `recalc_timeout` and `engine_unavailable`. **Kind.** additive.
+  **Why.** Until accepted X3 raises `RecalcTimeout` and `EngineUnavailable` with `recalc_failed` and
+  `params.cause` (`timeout`, `not_installed`, `unavailable`, `start`; also `crashed`, `exit`,
+  `no_output`, `output_too_large`, `duplicate_name`, ...). **Who.** X3, W8, W9 (self-test), R0.
+- **Change 4 (documentation of `PrecedentTracer`).** References are sheet-qualified Excel-style text:
+  `'Sheet'!A1:B2`, whole columns `'Sheet'!J:J`, external `'[Book.xlsx]Sheet'!A1` (file name only);
+  defined names and structured references resolved; direct, static precedents only (`INDIRECT` and
+  `OFFSET` targets are not evaluated). W3 `verify` already accepts this form. **Who.** X3, W3.
+
 ### W3 formula dependency graph, 12 December 2026 (not blocking)
 
 - **Change 1.** Add `ReasonCode.graph_limit_exceeded` ("a dependency-graph build or query went past
