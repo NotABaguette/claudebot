@@ -43,8 +43,10 @@ def _functions(conn) -> set[str]:  # type: ignore[no-untyped-def]
 
 
 def test_models_declare_exactly_the_plan_tables() -> None:
-    assert set(M.Base.metadata.tables) == set(M.TABLES)
+    assert set(M.Base.metadata.tables) == set(M.ALL_TABLES)
     assert len(M.TABLES) == 27
+    assert len(M.S4_TABLES) == len(set(M.S4_TABLES)) == 18
+    assert not set(M.TABLES) & set(M.S4_TABLES)
 
 
 def test_every_table_has_a_desk_id_except_documented_exceptions() -> None:
@@ -97,9 +99,25 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
         migrate(fresh_db, "head")
         with engine.connect() as c:
             tables = _tables(c)
-            assert set(M.TABLES) | {"audit_chain", "alembic_version"} == tables
+            assert set(M.ALL_TABLES) | {"audit_chain", "alembic_version"} == tables
             assert {"desk_actor_desks", "approvals_enforce", "audit_chain_check_link"} <= _functions(c)
             assert c.execute(text("SELECT count(*) FROM pg_policies")).scalar_one() > 50
+
+        downgrade(fresh_db, "0005_approval_gate")  # S4 tables, policies and function gone; roles kept
+        with engine.connect() as c:
+            assert set(M.TABLES) | {"audit_chain", "alembic_version"} == _tables(c)
+            assert "employee_token_resolve" not in _functions(c)
+            src = c.execute(
+                text("SELECT prosrc FROM pg_proc WHERE proname = 'desk_caller_kind'")
+            ).scalar_one()
+            assert "desk_identity" not in src
+            assert not c.execute(
+                text("SELECT count(*) FROM pg_policies WHERE policyname = 'jobs_ops_select'")
+            ).scalar_one()
+            assert not c.execute(
+                text("SELECT has_any_column_privilege('desk_ops', 'jobs', 'SELECT')")
+            ).scalar_one()
+            assert {r[0] for r in c.execute(text("SELECT rolname FROM pg_roles"))} >= set(M.S4_ROLES)
 
         downgrade(fresh_db, "0004_authz")  # 0005's column gone, 0004's transition and guard back
         with engine.connect() as c:
@@ -171,8 +189,7 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
         migrate(fresh_db, "head")  # roles already exist on the cluster: still applies
         with engine.connect() as c:
             assert (
-                c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0005_approval_gate"
+                c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006_one_package"
             )
             assert {"decision_close_approval", "change_set_transition", "desk_grant_role"} <= _functions(c)
             assert not c.execute(
@@ -212,7 +229,7 @@ def test_migrated_check_constraints_match_models(engines) -> None:
                     "SELECT t.relname, k.conname, pg_get_constraintdef(k.oid) FROM pg_constraint k "
                     "JOIN pg_class t ON t.oid = k.conrelid WHERE k.contype = 'c' AND t.relname = ANY(:t)"
                 ),
-                {"t": list(M.TABLES)},
+                {"t": list(M.ALL_TABLES)},
             )
         }
         declared: dict[tuple[str, str], str] = {}
@@ -254,7 +271,7 @@ def test_audit_chain_works_under_the_migrated_roles(s1_db: S1Db) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_row_security_is_on_for_every_s1_table_and_owned_by_neither_role(s1_db: S1Db, engines) -> None:
+def test_row_security_is_on_for_every_table_and_owned_by_no_service_role(s1_db: S1Db, engines) -> None:
     with engines["owner"].connect() as c:
         rows = c.execute(
             text(
@@ -263,9 +280,9 @@ def test_row_security_is_on_for_every_s1_table_and_owned_by_neither_role(s1_db: 
             )
         ).all()
     by_name = {r[0]: r for r in rows}
-    for t in M.TABLES:
+    for t in M.ALL_TABLES:
         assert by_name[t][1], f"{t} has no row-level security"
-        assert by_name[t][2] not in ("desk_app", "desk_worker", "s1_app", "s1_worker")
+        assert by_name[t][2] not in ("desk_app", "desk_worker", "s1_app", "s1_worker", *M.S4_ROLES)
 
 
 def test_live_schema_has_no_floats_and_no_naive_times(engines) -> None:
