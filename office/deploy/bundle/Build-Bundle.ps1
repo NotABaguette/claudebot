@@ -1,46 +1,44 @@
 <#
 .SYNOPSIS
-  Build the Forge Office offline bundle forge-office-<version>/ (PLAN.md R4.6, U1).
+  Build the Forge Office offline bundle folder forge-office-<version>/.
 
 .DESCRIPTION
-  Builds the images from the lock files (server/package-lock.json with npm ci, office/desk/uv.lock with
-  uv sync --frozen), pulls and retags postgres and caddy under local names, saves every image with docker save,
-  cuts each tar into parts (256 MB by default) with a SHA-256 for every part, adds compose.yaml (with the version
-  written in), caddy/Caddyfile, bin/ (U2's forge-office-update when it exists, and the verifier), docker/ (Docker
-  Engine and Compose plugin packages for Ubuntu 24.04 amd64, optional), RUNBOOK.md and CHANGELOG.md, writes
-  manifest.json and signs it with ssh-keygen -Y sign (namespace forge-office-bundle).
+  Builds forge-server and forge-workspace from this repository, pulls Caddy, PostgreSQL, Redis, Nextcloud and
+  ONLYOFFICE Docs pinned by digest, retags every image as forge-office-<name>:<version>, saves each one with
+  docker save (gzip), and adds:
+    compose.yaml (version written in), caddy/Caddyfile, forge-office.sh, README.md, windows/*.ps1,
+    debs/      Docker Engine + Compose plugin for Ubuntu 24.04 amd64 (install works without internet),
+    apps/      the Nextcloud ONLYOFFICE connector matching the bundled Nextcloud (from the Nextcloud app store),
+    onlyoffice-plugins/forge-ai   when office/onlyoffice-plugin/forge-ai exists,
+    VERSION, manifest.json, SHA256SUMS (every file), SHA256SUMS.sig + SIGNING.
 
-  Signing: with -SigningKey and -Release the manifest says signing.status=release. Without a key an ephemeral
-  key is generated, the manifest says unsigned-test, and the matching allowed-signers file is written NEXT TO the
-  bundle folder (never inside it). A test bundle is never presented as release-signed.
+  Signing: this script signs SHA256SUMS with an ephemeral key only, and SIGNING says "unsigned-test". The release
+  signature is made by a separate CI job for v* tags (environment "release"), which replaces SHA256SUMS.sig and
+  SIGNING; both are outside SHA256SUMS on purpose. The test allowed-signers file is written next to the bundle
+  folder, never inside it.
 
-  Runs on Windows PowerShell 5.1 and PowerShell 7 (Windows with Docker Desktop, or pwsh on Linux CI). Needs
-  docker (with BuildKit), ssh-keygen and, for the change log, git.
+  Runs on Windows PowerShell 5.1 and PowerShell 7 (CI uses pwsh on Ubuntu). Needs docker, ssh-keygen, git.
 
 .EXAMPLE
   pwsh office/deploy/bundle/Build-Bundle.ps1 -OutDir /mnt/bundle
-.EXAMPLE
-  .\office\deploy\bundle\Build-Bundle.ps1 -SigningKey C:\keys\forge-office-release -Release -OutDir D:\bundles
 #>
 [CmdletBinding()]
 param(
     [string]$Version,
     [string]$OutDir,
-    [string]$SigningKey,
-    [switch]$Release,
-    [string]$Principal,
+    [string]$Commit,
     [switch]$SkipDockerDebs,
-    [string]$DockerDebDir,
     [switch]$SkipBuild,
-    [int]$PartSizeMB = 256,
-    [string]$PostgresImage = 'postgres:16-bookworm',
-    [string]$CaddyImage = 'caddy:2.10-alpine',
-    [string]$UpdateFromMin = '0.1.0',
-    [string]$Commit
+    [string]$CaddyImage = 'caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0',
+    [string]$PostgresImage = 'postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7',
+    [string]$RedisImage = 'redis:7.4.12-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738',
+    [string]$NextcloudImage = 'nextcloud:35.0.4-apache@sha256:44580008a8e335bcaff0d0c4342e011389576b84c8593d01c1f335c158520447',
+    [string]$OnlyofficeImage = 'onlyoffice/documentserver:9.4.0@sha256:e3da62a847b9a5d51a11f73cfea1d9c13c3be3809614490d4edddcf01dcf919b'
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $Namespace = 'forge-office-bundle'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
@@ -57,7 +55,7 @@ function ConvertTo-QuotedArg([string]$Arg) {
 
 # Runs a program with exact arguments (empty strings included) on 5.1 and 7, returns stdout; throws on failure.
 function Invoke-Tool {
-    param([string]$File, [string[]]$ArgList, [switch]$AllowFailure)
+    param([string]$File, [string[]]$ArgList)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $File
     $psi.Arguments = (($ArgList | ForEach-Object { ConvertTo-QuotedArg $_ }) -join ' ')
@@ -68,9 +66,7 @@ function Invoke-Tool {
     $out = $p.StandardOutput.ReadToEndAsync()
     $err = $p.StandardError.ReadToEndAsync()
     $p.WaitForExit()
-    if ($p.ExitCode -ne 0 -and -not $AllowFailure) {
-        throw ("{0} {1} failed ({2}): {3}" -f $File, $psi.Arguments, $p.ExitCode, $err.Result.Trim())
-    }
+    if ($p.ExitCode -ne 0) { throw ("{0} {1} failed ({2}): {3}" -f $File, $psi.Arguments, $p.ExitCode, $err.Result.Trim()) }
     return $out.Result
 }
 
@@ -81,71 +77,25 @@ function Invoke-Native {
     if ($LASTEXITCODE -ne 0) { throw ("{0} {1} failed ({2})" -f $File, ($ArgList -join ' '), $LASTEXITCODE) }
 }
 
-function Get-HexString([byte[]]$Bytes) {
-    return ([System.BitConverter]::ToString($Bytes) -replace '-', '').ToLowerInvariant()
-}
+function Get-Sha256([string]$Path) { return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() }
 
-function Get-Sha256([string]$Path) {
-    return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
-}
+function Write-Utf8([string]$Path, [string]$Text) { [System.IO.File]::WriteAllText($Path, $Text, $Utf8NoBom) }
 
-function Write-Utf8([string]$Path, [string]$Text) {
-    [System.IO.File]::WriteAllText($Path, $Text, $Utf8NoBom)
-}
+function Initialize-Folder([string]$Path) { $null = New-Item -ItemType Directory -Force -Path $Path }
 
-# Copies $Source into parts <DestPrefix>.partNNN of at most $PartBytes; one pass, hashing each part and the whole.
-function Split-FileWithHash {
-    param([string]$Source, [string]$DestPrefix, [long]$PartBytes)
-    $whole = [System.Security.Cryptography.SHA256]::Create()
-    $buffer = New-Object byte[] (4MB)
-    $parts = @()
-    $index = 0
-    $total = 0L
-    $in = [System.IO.File]::OpenRead($Source)
+# docker save, then gzip with .NET (no gzip binary needed on Windows); docker load reads .tar.gz directly.
+function Save-Image([string]$Ref, [string]$Dest) {
+    $tar = $Dest + '.tmp.tar'
+    Invoke-Native 'docker' @('save', '-o', $tar, $Ref)
+    $in = [System.IO.File]::OpenRead($tar)
     try {
-        while ($true) {
-            $partPath = '{0}.part{1:D3}' -f $DestPrefix, $index
-            $partHash = [System.Security.Cryptography.SHA256]::Create()
-            $written = 0L
-            $out = [System.IO.File]::Create($partPath)
-            try {
-                while ($written -lt $PartBytes) {
-                    $want = [int][Math]::Min([long]$buffer.Length, $PartBytes - $written)
-                    $n = $in.Read($buffer, 0, $want)
-                    if ($n -le 0) { break }
-                    $out.Write($buffer, 0, $n)
-                    [void]$partHash.TransformBlock($buffer, 0, $n, $null, 0)
-                    [void]$whole.TransformBlock($buffer, 0, $n, $null, 0)
-                    $written += $n
-                }
-            } finally { $out.Dispose() }
-            [void]$partHash.TransformFinalBlock((New-Object byte[] 0), 0, 0)
-            if ($written -eq 0 -and $index -gt 0) { Remove-Item -LiteralPath $partPath; break }
-            $parts += New-Object psobject -Property @{ Path = $partPath; Size = $written; Sha256 = (Get-HexString $partHash.Hash) }
-            $total += $written
-            $index++
-            if ($written -lt $PartBytes) { break }
-        }
+        $out = [System.IO.File]::Create($Dest)
+        try {
+            $gz = New-Object System.IO.Compression.GZipStream($out, [System.IO.Compression.CompressionLevel]::Fastest)
+            try { $in.CopyTo($gz, 4MB) } finally { $gz.Dispose() }
+        } finally { $out.Dispose() }
     } finally { $in.Dispose() }
-    [void]$whole.TransformFinalBlock((New-Object byte[] 0), 0, 0)
-    return New-Object psobject -Property @{ Parts = $parts; Size = $total; Sha256 = (Get-HexString $whole.Hash) }
-}
-
-# The single Alembic head: the revision no other revision names as its down_revision.
-function Get-AlembicHead([string]$VersionsDir) {
-    $revs = @{}
-    $downs = @{}
-    foreach ($f in Get-ChildItem -LiteralPath $VersionsDir -Filter '*.py') {
-        $text = [System.IO.File]::ReadAllText($f.FullName)
-        $m = [regex]::Match($text, '(?m)^revision\s*(?::[^=]*)?=\s*["'']([^"'']+)["'']')
-        if (-not $m.Success) { continue }
-        $revs[$m.Groups[1].Value] = $true
-        $d = [regex]::Match($text, '(?m)^down_revision\s*(?::[^=]*)?=\s*["'']([^"'']+)["'']')
-        if ($d.Success) { $downs[$d.Groups[1].Value] = $true }
-    }
-    $heads = @($revs.Keys | Where-Object { -not $downs.ContainsKey($_) })
-    if ($heads.Count -ne 1) { throw ('expected one Alembic head, found: ' + ($heads -join ', ')) }
-    return $heads[0]
+    Remove-Item -LiteralPath $tar -Force
 }
 
 function Compare-DebVersion([string]$A, [string]$B) {
@@ -189,9 +139,20 @@ function Get-DockerDeb([string]$Dest) {
         $file = Join-Path $Dest ([System.IO.Path]::GetFileName($f['Filename']))
         Invoke-WebRequest -UseBasicParsing -Uri ("$base/" + $f['Filename']) -OutFile $file
         if ((Get-Sha256 $file) -ne $f['SHA256'].ToLowerInvariant()) { throw "checksum mismatch for $file" }
-        $out += New-Object psobject -Property @{ Package = $name; Version = $f['Version']; FileName = [System.IO.Path]::GetFileName($file) }
+        $out += [ordered]@{ package = $name; version = $f['Version']; file = 'debs/' + [System.IO.Path]::GetFileName($file) }
     }
     return $out
+}
+
+# The ONLYOFFICE connector release the Nextcloud app store lists as compatible with this Nextcloud version.
+function Get-OnlyofficeConnector([string]$NextcloudVersion, [string]$Dest) {
+    $apps = Invoke-RestMethod -Uri "https://apps.nextcloud.com/api/v1/platform/$NextcloudVersion/apps.json"
+    $app = @($apps | Where-Object { $_.id -eq 'onlyoffice' })
+    if ($app.Count -eq 0 -or @($app[0].releases).Count -eq 0) { throw "no ONLYOFFICE connector for Nextcloud $NextcloudVersion" }
+    $rel = @($app[0].releases)[0]
+    $file = Join-Path $Dest 'onlyoffice.tar.gz'
+    Invoke-WebRequest -UseBasicParsing -Uri $rel.download -OutFile $file
+    return [ordered]@{ version = $rel.version; source = $rel.download; file = 'apps/onlyoffice.tar.gz' }
 }
 
 # ------------------------------------------------------------------------------------------------------------
@@ -200,175 +161,123 @@ if (-not $Version) { $Version = ([System.IO.File]::ReadAllText((Join-Path $RepoR
 if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$') { throw "bad version: $Version" }
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'dist/office-bundle' }
 if (-not $Commit) { $Commit = (Invoke-Tool 'git' @('-C', $RepoRoot, 'rev-parse', 'HEAD')).Trim() }
-if ($Release -and -not $SigningKey) { throw '-Release needs -SigningKey (the release key)' }
-if (-not $Principal) { if ($Release) { $Principal = 'forge-office-release' } else { $Principal = 'forge-office-test' } }
 
-$null = New-Item -ItemType Directory -Force -Path $OutDir
+Initialize-Folder $OutDir
 $OutDir = (Resolve-Path $OutDir).Path
 $BundleName = 'forge-office-' + $Version
 $Bundle = Join-Path $OutDir $BundleName
 if (Test-Path -LiteralPath $Bundle) { Remove-Item -LiteralPath $Bundle -Recurse -Force }
-foreach ($d in @('images', 'bin', 'caddy')) { $null = New-Item -ItemType Directory -Force -Path (Join-Path $Bundle $d) }
-$PartBytes = [long]$PartSizeMB * 1MB
+foreach ($d in @('images', 'caddy', 'apps', 'windows')) { Initialize-Folder (Join-Path $Bundle $d) }
 
 # ---- images
-$support = Join-Path $DeployDir 'images/support'
-$images = @(
-    @{ Name = 'forge-office-postgres'; Ref = "forge-office-postgres:$Version"; Source = $PostgresImage },
-    @{ Name = 'forge-office-caddy'; Ref = "forge-office-caddy:$Version"; Source = $CaddyImage },
-    @{ Name = 'forge-server'; Ref = "forge-server:$Version"; Dockerfile = 'office/deploy/images/forge-server.Dockerfile'; Context = 'server' },
-    @{ Name = 'forge-office-desk'; Ref = "forge-office-desk:$Version"; Dockerfile = 'office/deploy/images/desk.Dockerfile'; Context = 'office/desk' },
-    @{ Name = 'forge-workspace'; Ref = "forge-workspace:$Version"; Dockerfile = 'server/deploy/workspace.Dockerfile'; Context = 'server/deploy' }
-)
+$images = @()
+if (-not $SkipBuild) {
+    Write-Step 'build forge-server'
+    Invoke-Native 'docker' @('build', '-f', "$DeployDir/images/forge-server.Dockerfile",
+        '--build-context', "support=$DeployDir/images/support", '-t', "forge-office-server:$Version", "$RepoRoot/server")
+    Write-Step 'build forge-workspace (team machines)'
+    Invoke-Native 'docker' @('build', '-f', "$RepoRoot/server/deploy/workspace.Dockerfile",
+        '-t', "forge-office-workspace:$Version", "$RepoRoot/server/deploy")
+}
+$images += [ordered]@{ name = 'server'; source = 'built from server/' }
+$images += [ordered]@{ name = 'workspace'; source = 'built from server/deploy/workspace.Dockerfile' }
+$upstream = [ordered]@{ caddy = $CaddyImage; postgres = $PostgresImage; redis = $RedisImage; nextcloud = $NextcloudImage; onlyoffice = $OnlyofficeImage }
+foreach ($name in $upstream.Keys) {
+    $src = $upstream[$name]
+    if ($src -notmatch '@sha256:[0-9a-f]{64}$') { throw "$name image is not pinned by digest: $src" }
+    Write-Step "pull $src"
+    Invoke-Native 'docker' @('pull', '--platform', 'linux/amd64', $src)
+    Invoke-Native 'docker' @('tag', $src, "forge-office-${name}:$Version")
+    $images += [ordered]@{ name = $name; source = $src }
+}
 foreach ($img in $images) {
-    if ($img.ContainsKey('Source')) {
-        Write-Step ('pull ' + $img.Source + ' as ' + $img.Ref)
-        Invoke-Native 'docker' @('pull', '--platform', 'linux/amd64', $img.Source)
-        Invoke-Native 'docker' @('tag', $img.Source, $img.Ref)
-        $digest = (Invoke-Tool 'docker' @('image', 'inspect', '--format', '{{index .RepoDigests 0}}', $img.Source)).Trim()
-        $img.SourceDigest = $digest
-    } elseif (-not $SkipBuild) {
-        Write-Step ('build ' + $img.Ref)
-        Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-f', (Join-Path $RepoRoot $img.Dockerfile),
-            '--build-context', ('support=' + $support), '-t', $img.Ref, (Join-Path $RepoRoot $img.Context))
-    }
+    $ref = 'forge-office-' + $img.name + ':' + $Version
+    $file = 'images/' + $img.name + '.tar.gz'
+    Write-Step "save $ref"
+    Save-Image $ref (Join-Path $Bundle $file)
+    $img['ref'] = $ref
+    $img['id'] = (Invoke-Tool 'docker' @('image', 'inspect', '-f', '{{.Id}}', $ref)).Trim()
+    $img['file'] = $file
 }
 
-$imageEntries = @()
-$fileEntries = @()
-$imagesBytes = 0L
-foreach ($img in $images) {
-    Write-Step ('save ' + $img.Ref)
-    $id = (Invoke-Tool 'docker' @('image', 'inspect', '--format', '{{.Id}}', $img.Ref)).Trim()
-    $tmpTar = Join-Path $OutDir ($img.Name + '.tar.tmp')
-    Invoke-Native 'docker' @('save', '-o', $tmpTar, $img.Ref)
-    $split = Split-FileWithHash -Source $tmpTar -DestPrefix (Join-Path $Bundle ('images/' + $img.Name + '.tar')) -PartBytes $PartBytes
-    Remove-Item -LiteralPath $tmpTar
-    $partPaths = @()
-    foreach ($p in $split.Parts) {
-        $rel = 'images/' + [System.IO.Path]::GetFileName($p.Path)
-        $partPaths += $rel
-    }
-    $entry = [ordered]@{ name = $img.Name; ref = $img.Ref; id = $id }
-    if ($img.ContainsKey('SourceDigest')) { $entry.source = $img.SourceDigest }
-    $entry.size = $split.Size
-    $entry.sha256 = $split.Sha256
-    $entry.parts = $partPaths
-    $imageEntries += $entry
-    $imagesBytes += $split.Size
-}
+# ---- Nextcloud ONLYOFFICE connector, matching the bundled Nextcloud
+$ncEnv = Invoke-Tool 'docker' @('image', 'inspect', '-f', '{{range .Config.Env}}{{println .}}{{end}}', "forge-office-nextcloud:$Version")
+$ncVersion = ([regex]::Match($ncEnv, '(?m)^NEXTCLOUD_VERSION=(\S+)')).Groups[1].Value
+if (-not $ncVersion) { throw 'cannot read NEXTCLOUD_VERSION from the Nextcloud image' }
+Write-Step "ONLYOFFICE connector for Nextcloud $ncVersion"
+$connector = Get-OnlyofficeConnector $ncVersion (Join-Path $Bundle 'apps')
 
-# ---- compose, Caddyfile, bin, docs
-Write-Step 'compose.yaml, Caddyfile, bin, runbook, change log'
-$compose = [System.IO.File]::ReadAllText((Join-Path $DeployDir 'compose.yaml'))
-$compose = [regex]::Replace($compose, '\$\{FORGE_OFFICE_VERSION(:[?-][^}]*)?\}', $Version)
-if ($compose -match 'FORGE_OFFICE_VERSION') { throw 'compose.yaml still mentions FORGE_OFFICE_VERSION after rendering' }
-Write-Utf8 (Join-Path $Bundle 'compose.yaml') $compose
-Copy-Item -LiteralPath (Join-Path $DeployDir 'caddy/Caddyfile') -Destination (Join-Path $Bundle 'caddy/Caddyfile')
-Copy-Item -LiteralPath (Join-Path $DeployDir 'bundle/verify_bundle.py') -Destination (Join-Path $Bundle 'bin/verify_bundle.py')
-Copy-Item -LiteralPath (Join-Path $DeployDir 'bundle/manifest.schema.json') -Destination (Join-Path $Bundle 'bin/manifest.schema.json')
-$updater = Join-Path $DeployDir 'server/forge-office-update'
-if (Test-Path -LiteralPath $updater) {
-    Copy-Item -LiteralPath $updater -Destination (Join-Path $Bundle 'bin/forge-office-update')
-    $selfcheck = Join-Path $DeployDir 'server/selfcheck.py'
-    if (Test-Path -LiteralPath $selfcheck) { Copy-Item -LiteralPath $selfcheck -Destination (Join-Path $Bundle 'bin/selfcheck.py') }
-} else {
-    Write-Utf8 (Join-Path $Bundle 'bin/README.txt') "forge-office-update (U2) is not built yet: this bundle cannot install itself.`nLoad the images and start compose.yaml by hand (RUNBOOK.md, 'Manual start').`n"
-}
-$runbook = [System.IO.File]::ReadAllText((Join-Path $DeployDir 'RUNBOOK.md'))
-Write-Utf8 (Join-Path $Bundle 'RUNBOOK.md') ($runbook.Replace('{{VERSION}}', $Version).Replace('{{COMMIT}}', $Commit))
-$log = Invoke-Tool 'git' @('-C', $RepoRoot, 'log', '--no-merges', '-n', '60', '--pretty=format:- %h %s', '--', 'office', 'server') -AllowFailure
-if (-not $log.Trim()) { $log = '- (no git history available)' }
-Write-Utf8 (Join-Path $Bundle 'CHANGELOG.md') ("# Forge Office $Version`n`nBuilt from commit $Commit. Recent changes to office/ and server/:`n`n" + $log.Trim() + "`n")
-
-# ---- Docker packages for a first install
-$dockerPackages = $null
+# ---- Docker Engine packages
+$debs = @()
 if (-not $SkipDockerDebs) {
-    $dockerDir = Join-Path $Bundle 'docker'
-    $null = New-Item -ItemType Directory -Force -Path $dockerDir
-    if ($DockerDebDir) {
-        Write-Step ('Docker packages from ' + $DockerDebDir)
-        $dockerPackages = @()
-        foreach ($deb in Get-ChildItem -LiteralPath $DockerDebDir -Filter '*.deb') {
-            Copy-Item -LiteralPath $deb.FullName -Destination $dockerDir
-            $parts = $deb.BaseName -split '_'
-            $dockerPackages += New-Object psobject -Property @{ Package = $parts[0]; Version = $parts[1]; FileName = $deb.Name }
-        }
-    } else {
-        Write-Step 'Docker packages from download.docker.com (Ubuntu 24.04 amd64)'
-        $dockerPackages = Get-DockerDeb $dockerDir
-    }
+    Write-Step 'Docker Engine packages (Ubuntu 24.04 amd64)'
+    Initialize-Folder (Join-Path $Bundle 'debs')
+    $debs = @(Get-DockerDeb (Join-Path $Bundle 'debs'))
 }
 
-# ---- versions inside the images (informational)
-$components = [ordered]@{}
-$versions = Invoke-Tool 'docker' @('run', '--rm', '--network', 'none', '--entrypoint', 'cat', "forge-office-desk:$Version", '/opt/forge-office/versions') -AllowFailure
-foreach ($line in ($versions -split "`n")) {
-    $m = [regex]::Match($line.Trim(), '^([A-Za-z0-9._-]+)=(.+)$')
-    if ($m.Success) { $components[$m.Groups[1].Value] = $m.Groups[2].Value }
+# ---- Forge AI plugin for ONLYOFFICE (built by its own package; copied when present)
+$pluginSrc = Join-Path $RepoRoot 'office/onlyoffice-plugin/forge-ai'
+$plugins = @()
+if (Test-Path -LiteralPath (Join-Path $pluginSrc 'config.json')) {
+    Write-Step 'ONLYOFFICE plugin forge-ai'
+    Initialize-Folder (Join-Path $Bundle 'onlyoffice-plugins')
+    Copy-Item -LiteralPath $pluginSrc -Destination (Join-Path $Bundle 'onlyoffice-plugins/forge-ai') -Recurse
+    $plugins += 'forge-ai'
+} else {
+    Write-Step 'no office/onlyoffice-plugin/forge-ai/config.json: bundle has no Forge AI plugin'
 }
-$node = (Invoke-Tool 'docker' @('run', '--rm', '--network', 'none', '--entrypoint', 'node', "forge-server:$Version", '--version') -AllowFailure).Trim()
-if ($node) { $components['node'] = $node }
 
-# ---- file list
-foreach ($f in (Get-ChildItem -LiteralPath $Bundle -Recurse -File)) {
-    $rel = $f.FullName.Substring($Bundle.Length + 1).Replace('\', '/')
-    $fileEntries += [ordered]@{ path = $rel; size = $f.Length; sha256 = (Get-Sha256 $f.FullName) }
+# ---- compose, Caddyfile, scripts
+$compose = [System.IO.File]::ReadAllText((Join-Path $DeployDir 'compose.yaml'))
+if (-not $compose.Contains('__VERSION__')) { throw 'compose.yaml has no __VERSION__ placeholder' }
+Write-Utf8 (Join-Path $Bundle 'compose.yaml') ($compose.Replace('__VERSION__', $Version))
+Copy-Item -LiteralPath (Join-Path $DeployDir 'caddy/Caddyfile') -Destination (Join-Path $Bundle 'caddy/Caddyfile')
+Copy-Item -LiteralPath (Join-Path $DeployDir 'server/forge-office.sh') -Destination (Join-Path $Bundle 'forge-office.sh')
+Copy-Item -LiteralPath (Join-Path $DeployDir 'README.md') -Destination (Join-Path $Bundle 'README.md')
+Get-ChildItem -LiteralPath (Join-Path $DeployDir 'windows') -Filter '*.ps1' | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $Bundle ('windows/' + $_.Name))
 }
-# Ordinal order by path, the same as Python's sorted() (Sort-Object is culture-aware).
-$paths = [string[]]($fileEntries | ForEach-Object { $_.path })
-[System.Array]::Sort($paths, [System.StringComparer]::Ordinal)
-$byPath = @{}
-foreach ($e in $fileEntries) { $byPath[$e.path] = $e }
-$fileEntries = @($paths | ForEach-Object { $byPath[$_] })
-$bundleBytes = 0L
-foreach ($e in $fileEntries) { $bundleBytes += [long]$e.size }
-
-# ---- signing key
-$tempKeyDir = $null
-if (-not $SigningKey) {
-    Write-Step 'no signing key given: ephemeral key, bundle marked unsigned-test'
-    $tempKeyDir = Join-Path $OutDir ('.signing-' + [guid]::NewGuid().ToString('N'))
-    $null = New-Item -ItemType Directory -Path $tempKeyDir
-    $SigningKey = Join-Path $tempKeyDir 'forge-office-test'
-    $null = Invoke-Tool 'ssh-keygen' @('-q', '-t', 'ed25519', '-N', '', '-C', 'forge-office-test (ephemeral, not a release key)', '-f', $SigningKey)
-}
-$status = 'unsigned-test'
-if ($Release) { $status = 'release' }
-$fingerprintLine = (Invoke-Tool 'ssh-keygen' @('-l', '-E', 'sha256', '-f', $SigningKey)).Trim()
-$fingerprint = ($fingerprintLine -split '\s+')[1]
-$pubKey = (Invoke-Tool 'ssh-keygen' @('-y', '-f', $SigningKey)).Trim()
+Write-Utf8 (Join-Path $Bundle 'VERSION') ($Version + "`n")
 
 # ---- manifest
 $manifest = [ordered]@{
-    schema      = 'forge-office-bundle/1'
-    version     = $Version
-    commit      = $Commit
-    built_at    = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    target      = [ordered]@{ os = 'ubuntu-24.04'; arch = 'amd64' }
-    signing     = [ordered]@{ status = $status; namespace = $Namespace; principal = $Principal; key_fingerprint = $fingerprint }
-    images      = $imageEntries
-    files       = $fileEntries
-    migrations  = [ordered]@{
-        alembic_head = (Get-AlembicHead (Join-Path $RepoRoot 'office/desk/migrations/versions'))
-        forge_head   = ([System.IO.Path]::GetFileNameWithoutExtension((Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'server/migrations') -Filter '*.sql' | Sort-Object Name | Select-Object -Last 1).Name))
-    }
-    disk        = [ordered]@{ bundle_bytes = $bundleBytes; images_bytes = $imagesBytes; required_bytes = ($bundleBytes + 2 * $imagesBytes + 2GB) }
-    update_from = [ordered]@{ min_version = $UpdateFromMin }
-    components  = $components
+    format     = 'forge-office-bundle/2'
+    version    = $Version
+    commit     = $Commit
+    built_at   = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    target     = [ordered]@{ os = 'ubuntu-24.04'; arch = 'amd64' }
+    images     = $images
+    components = [ordered]@{ nextcloud = $ncVersion; onlyoffice_connector = $connector; onlyoffice_plugins = $plugins }
+    docker_debs = $debs
 }
-if ($null -ne $dockerPackages) {
-    $manifest.docker_packages = @($dockerPackages | ForEach-Object { [ordered]@{ package = $_.Package; version = $_.Version; file = ('docker/' + $_.FileName) } })
+Write-Utf8 (Join-Path $Bundle 'manifest.json') (($manifest | ConvertTo-Json -Depth 8) + "`n")
+
+# ---- SHA256SUMS over every file (sha256sum -c format), sorted by path
+Write-Step 'SHA256SUMS'
+$prefix = $Bundle.Length + 1
+$exclude = @('SHA256SUMS', 'SHA256SUMS.sig', 'SIGNING')
+$rels = @(Get-ChildItem -LiteralPath $Bundle -Recurse -File | ForEach-Object { $_.FullName.Substring($prefix).Replace('\', '/') } |
+    Where-Object { $exclude -notcontains $_ })
+[Array]::Sort($rels, [StringComparer]::Ordinal)
+$sb = New-Object System.Text.StringBuilder
+foreach ($r in $rels) { [void]$sb.Append((Get-Sha256 (Join-Path $Bundle $r)) + '  ' + $r + "`n") }
+$sums = Join-Path $Bundle 'SHA256SUMS'
+Write-Utf8 $sums $sb.ToString()
+
+# ---- ephemeral test signature (release signatures come from the tag-only CI job)
+$keyDir = Join-Path ([System.IO.Path]::GetTempPath()) ('fo-key-' + [guid]::NewGuid().ToString('N'))
+Initialize-Folder $keyDir
+try {
+    $key = Join-Path $keyDir 'forge-office-test'
+    $null = Invoke-Tool 'ssh-keygen' @('-q', '-t', 'ed25519', '-N', '', '-C', 'forge-office-test (ephemeral, not a release key)', '-f', $key)
+    $null = Invoke-Tool 'ssh-keygen' @('-Y', 'sign', '-f', $key, '-n', $Namespace, $sums)
+    $fp = ((Invoke-Tool 'ssh-keygen' @('-l', '-E', 'sha256', '-f', $key)).Trim() -split '\s+')[1]
+    $pub = (Invoke-Tool 'ssh-keygen' @('-y', '-f', $key)).Trim()
+    Write-Utf8 (Join-Path $Bundle 'SIGNING') ("unsigned-test $fp`n")
+    Write-Utf8 (Join-Path $OutDir ($BundleName + '.test_allowed_signers')) ('forge-office-test namespaces="' + $Namespace + '" ' + $pub + "`n")
+} finally {
+    Remove-Item -LiteralPath $keyDir -Recurse -Force
 }
-$manifestPath = Join-Path $Bundle 'manifest.json'
-Write-Utf8 $manifestPath (($manifest | ConvertTo-Json -Depth 12) + "`n")
 
-Write-Step ('sign manifest.json (' + $status + ', ' + $fingerprint + ')')
-$null = Invoke-Tool 'ssh-keygen' @('-Y', 'sign', '-f', $SigningKey, '-n', $Namespace, $manifestPath)
-$allowed = Join-Path $OutDir ($BundleName + '.allowed_signers')
-Write-Utf8 $allowed ($Principal + ' namespaces="' + $Namespace + '" ' + $pubKey + "`n")
-if ($tempKeyDir) { Remove-Item -LiteralPath $tempKeyDir -Recurse -Force }
-
-Write-Step ('done: ' + $Bundle)
-Write-Host ('    {0} files, {1:N0} MB; images {2:N0} MB; signing {3}' -f $fileEntries.Count, ($bundleBytes / 1MB), ($imagesBytes / 1MB), $status)
-Write-Host ('    allowed signers for this key: ' + $allowed + ' (outside the bundle)')
+$size = (Get-ChildItem -LiteralPath $Bundle -Recurse -File | Measure-Object -Property Length -Sum).Sum
+Write-Step ('bundle ready: {0} ({1:N0} MB, signing: unsigned-test)' -f $Bundle, ($size / 1MB))

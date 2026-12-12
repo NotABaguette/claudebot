@@ -1,64 +1,52 @@
-# Forge Office, the one package (PLAN.md R4.2, U1). Project name: forge-office.
+# Forge Office: Forge, Nextcloud, ONLYOFFICE Docs and Caddy on one Ubuntu 24.04 server, without internet.
 #
-# Every image is a local tag loaded from the bundle (`docker load`), never pulled: `pull_policy: never`
-# everywhere, and no image name carries a registry. Build-Bundle.ps1 writes this file into the bundle with the
-# version variable in every tag replaced by the release version, so a release folder names its own images and
-# rolling back is starting the previous release's compose.yaml.
-#
-# Run (U2's forge-office-update does this):
+# Every image is a local tag loaded from the bundle (`docker load`) and never pulled: `pull_policy: never`
+# everywhere, no image name carries a registry. Build-Bundle.ps1 writes this file into the bundle with
+# __VERSION__ replaced by the release version, so a release folder names its own images and rolling back is
+# starting the previous release's compose.yaml. forge-office.sh runs it as:
 #   docker compose --project-name forge-office --env-file /etc/forge-office/office.env -f compose.yaml up -d
-# The same file is the forge-server container's env_file. Other services get only the variables they need.
 #
-# Networks. forge-server and caddy use the host network: Forge binds its internal listener (model proxy, MCP hub,
-# egress proxy) to the gateway address of the `forge` Docker network it creates for team machines, and reaches a
-# team machine's preview port at its container address; both need the host's network namespace with Forge's code
-# as it is (see README.md, "forge-server in a container"). Everything else sits on compose networks; PostgreSQL
-# and desk-recalc have no route out.
+# One host name (FORGE_OFFICE_HOST, the LAN address or DNS name), served by Caddy with its internal CA:
+#   https://HOST/        Nextcloud (the file library)
+#   https://HOST/ds/     ONLYOFFICE Docs (live co-editing of .xlsx/.docx inside Nextcloud)
+#   https://HOST:8443/   Forge. Forge has no base-path setting (its web app is built for /app/ and its API sits
+#                        at the root), so it gets its own port. Cookies are not port-scoped, so the Nextcloud
+#                        session cookie reaches Forge too.
 #
-# Host paths and owners (U2 creates them; see README.md "Host layout"):
-#   /srv/forge                      root      Forge data; mounted at the same path (team-machine bind mounts)
-#   /srv/forge-office/pg            999:999   PostgreSQL data, mode 700
-#   /srv/forge-office/library       10010     file library (desk)
-#   /srv/forge-office/evidence      10010     evidence store (desk)
-#   /srv/forge-office/logs/desk     10010     desk logs
-#   /srv/forge-office/caddy         10020     Caddy's internal CA and certificates, mode 700
-#   /etc/forge-office/tls           root      optional company certificate (read-only)
+# forge-server and caddy use the host network: Forge binds its internal listener to the gateway address of the
+# `forge` Docker network it creates for team machines, and reaches a team machine's preview port at its container
+# address (README.md). Everything else sits on compose networks; the databases have no route out.
+#
+# Host paths (forge-office.sh install creates them):
+#   /srv/forge                       root      Forge data, mounted at the same path (team-machine bind mounts)
+#   /srv/forge/config/forge.env      root 600  Forge settings: app token, model provider URL and key
+#   /etc/forge-office/office.env     root 600  host name and the generated Nextcloud/ONLYOFFICE secrets
+#   /srv/forge-office/nextcloud      33        Nextcloud code, config and user files
+#   /srv/forge-office/nextcloud-db   999       Nextcloud's PostgreSQL
+#   /srv/forge-office/onlyoffice     root      ONLYOFFICE data, cache, internal database, logs
+#   /srv/forge-office/onlyoffice-plugins       ONLYOFFICE's sdkjs-plugins folder (built-in plugins + Forge AI)
+#   /srv/forge-office/shared         33 + ACL  "AI Workspace": Nextcloud external storage and Forge's shared folder
+#   /srv/forge-office/caddy          10020     Caddy's internal CA and certificates (keep it: clients trust it)
 
 name: forge-office
 
-x-desk: &desk
-  image: forge-office-desk:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+x-common: &common
   pull_policy: never
   restart: unless-stopped
-  read_only: true
-  tmpfs:
-    - /tmp:rw,nosuid,nodev,size=2g
   security_opt:
     - no-new-privileges:true
-  cap_drop: [ALL]
-  environment: &desk-env
-    HOME: /tmp
-    DESK_DATABASE_HOST: postgres
-    DESK_DATABASE_NAME: ${DESK_DATABASE_NAME:-forge_office}
-    DESK_LIBRARY_ROOT: /srv/forge-office/library
-    DESK_EVIDENCE_ROOT: /srv/forge-office/evidence
-    DESK_LOG_DIR: /srv/forge-office/logs/desk
-  volumes: &desk-volumes
-    - /srv/forge-office/library:/srv/forge-office/library
-    - /srv/forge-office/evidence:/srv/forge-office/evidence
-    - /srv/forge-office/logs/desk:/srv/forge-office/logs/desk
-  depends_on:
-    postgres:
-      condition: service_healthy
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
 
 services:
   caddy:
-    image: forge-office-caddy:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
-    pull_policy: never
-    restart: unless-stopped
+    <<: *common
+    image: forge-office-caddy:__VERSION__
     network_mode: host
-    # Non-root. The upstream binary carries the cap_net_bind_service file capability for 80/443, which is why
-    # no-new-privileges is not set here (it would discard file capabilities).
+    # Non-root. The upstream binary carries the cap_net_bind_service file capability for 80/443, which
+    # no-new-privileges would discard, so this service does not set it.
+    security_opt: []
     user: "10020:10020"
     read_only: true
     cap_drop: [ALL]
@@ -66,13 +54,10 @@ services:
     environment:
       XDG_DATA_HOME: /data
       XDG_CONFIG_HOME: /config
-      FORGE_OFFICE_SITE: ${FORGE_OFFICE_SITE:?FORGE_OFFICE_SITE is not set (host name or IP the department uses)}
-      # "internal" (Caddy's own CA) or "<cert.pem> <key.pem>" under /etc/caddy/tls (the company's certificate)
-      FORGE_OFFICE_TLS: ${FORGE_OFFICE_TLS:-internal}
+      FORGE_OFFICE_HOST: ${FORGE_OFFICE_HOST:?FORGE_OFFICE_HOST is not set}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/forge-office/caddy:/data
-      - /etc/forge-office/tls:/etc/caddy/tls:ro
     tmpfs:
       - /config:rw,nosuid,nodev,size=16m,uid=10020,gid=10020
     healthcheck:
@@ -81,43 +66,34 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
-    depends_on:
-      forge-server:
-        condition: service_healthy
 
   forge-server:
-    image: forge-server:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
-    pull_policy: never
-    restart: unless-stopped
+    <<: *common
+    image: forge-office-server:__VERSION__
     network_mode: host
-    # Runs as uid 0 inside its container, by design: the Docker socket is root on the host whatever the uid, and
-    # team machines write as root into /srv/forge, which Forge's own file tools must then edit (README.md).
+    # uid 0 inside its container by design: the Docker socket is root on the host whatever the uid, and team
+    # machines write as root into /srv/forge, which Forge's own file tools must then edit.
     user: "0:0"
-    security_opt:
-      - no-new-privileges:true
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
-    env_file:
-      - ${FORGE_OFFICE_ENV_FILE:-/etc/forge-office/office.env}
     environment:
       FORGE_RUNTIME: docker
       FORGE_DATA_DIR: /srv/forge
       FORGE_HOST: 127.0.0.1
       FORGE_PORT: "8787"
-      # Settings Forge writes from the app (Settings -> Model provider ...) persist with its data.
+      # App token, model provider and everything set from Forge's Settings screen live here (mode 600).
       FORGE_ENV_FILE: /srv/forge/config/forge.env
-      FORGE_WORKSPACE_IMAGE: forge-workspace:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
-      FORGE_DESK_URL: http://desk-api:8790
+      FORGE_WORKSPACE_IMAGE: forge-office-workspace:__VERSION__
       FORGE_OFFLINE: "1"
+      # The model provider is the on-prem LLM gateway, a private address.
       FORGE_ALLOW_PRIVATE_PROVIDER: "1"
-    # desk-api publishes 127.0.0.1:8790; on the host network its name is that address.
-    extra_hosts:
-      - desk-api:127.0.0.1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # The same path inside and out: Forge passes host paths (teams/<chat>, brain/..., agent-bin) to the
       # Docker daemon as bind-mount sources for team machines, and the daemon resolves them on the host.
       - /srv/forge:/srv/forge
+      # "AI Workspace", the folder Nextcloud shows as external storage.
+      - /srv/forge-office/shared:/srv/forge-office/shared
     healthcheck:
       test: ["CMD", "node", "/opt/forge-office/forge-healthcheck.mjs"]
       interval: 15s
@@ -125,91 +101,109 @@ services:
       retries: 5
       start_period: 60s
 
-  desk-api:
-    <<: *desk
-    # Until A1a lands the image's health stub answers /health and refuses /api/* with 503 (README.md).
-    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "api", "--port", "8790"]
+  nextcloud-db:
+    <<: *common
+    image: forge-office-postgres:__VERSION__
     environment:
-      <<: *desk-env
-      DESK_ROLE: api
-      DESK_DATABASE_USER: ${DESK_APP_DB_USER:-desk_app_login}
-      DESK_DATABASE_PASSWORD: ${DESK_APP_DB_PASSWORD:-}
-      FORGE_PUBLIC_URL: ${FORGE_PUBLIC_URL:-}
-    ports:
-      - "127.0.0.1:8790:8790"
-    networks: [office-db, office-front]
-    healthcheck:
-      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "api"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-
-  desk-worker:
-    <<: *desk
-    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "worker", "--role", "worker"]
-    environment:
-      <<: *desk-env
-      DESK_ROLE: worker
-      DESK_DATABASE_USER: ${DESK_WORKER_DB_USER:-desk_worker_login}
-      DESK_DATABASE_PASSWORD: ${DESK_WORKER_DB_PASSWORD:-}
-      OFFICE_MODEL_BASE_URL: ${OFFICE_MODEL_BASE_URL:-}
-      OFFICE_MODEL_API_KEY: ${OFFICE_MODEL_API_KEY:-}
-    # office-egress reaches the owner's model gateway on the LAN.
-    networks: [office-db, office-egress]
-    healthcheck:
-      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "worker"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-
-  desk-recalc:
-    <<: *desk
-    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "worker", "--role", "recalc"]
-    environment:
-      <<: *desk-env
-      DESK_ROLE: recalc
-      DESK_DATABASE_USER: ${DESK_WORKER_DB_USER:-desk_worker_login}
-      DESK_DATABASE_PASSWORD: ${DESK_WORKER_DB_PASSWORD:-}
-    # Opens untrusted workbooks with LibreOffice: reaches PostgreSQL and nothing else.
-    networks: [office-db]
-    healthcheck:
-      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "recalc"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-
-  postgres:
-    image: forge-office-postgres:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
-    pull_policy: never
-    restart: unless-stopped
-    user: "999:999"
-    shm_size: 256m
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}
-      POSTGRES_DB: ${DESK_DATABASE_NAME:-forge_office}
-      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?NEXTCLOUD_DB_PASSWORD is not set}
     volumes:
-      - /srv/forge-office/pg:/var/lib/postgresql/data
-    networks: [office-db]
+      - /srv/forge-office/nextcloud-db:/var/lib/postgresql/data
+    networks: [nc-db]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d \"$$POSTGRES_DB\" -h 127.0.0.1"]
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s
+
+  redis:
+    <<: *common
+    image: forge-office-redis:__VERSION__
+    # Sessions and file locks only; nothing to persist.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is not set}", "--save", "", "--appendonly", "no"]
+    networks: [nc-db]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  nextcloud:
+    <<: *common
+    image: forge-office-nextcloud:__VERSION__
+    # The image's entrypoint installs on first start (admin from NEXTCLOUD_ADMIN_*) and upgrades when a newer
+    # image starts on older data; it needs to start as root and drops to www-data (uid 33).
+    security_opt: []
+    environment:
+      POSTGRES_HOST: nextcloud-db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_HOST_PASSWORD: ${REDIS_PASSWORD}
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?NEXTCLOUD_ADMIN_PASSWORD is not set}
+      # "nextcloud" is the name ONLYOFFICE uses to fetch and save files (StorageUrl).
+      NEXTCLOUD_TRUSTED_DOMAINS: ${FORGE_OFFICE_HOST} nextcloud
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://${FORGE_OFFICE_HOST}
+      # Caddy reaches the published port through Docker's proxy, so requests arrive from a bridge address.
+      TRUSTED_PROXIES: 127.0.0.1 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+      PHP_UPLOAD_LIMIT: 16G
+      PHP_MEMORY_LIMIT: 1G
+      APACHE_BODY_LIMIT: "0"
+    volumes:
+      - /srv/forge-office/nextcloud:/var/www/html
+      - /srv/forge-office/shared:/srv/forge-office/shared
+    ports:
+      - "127.0.0.1:8080:80"
+    networks: [nc-db, office]
+    depends_on:
+      nextcloud-db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/status.php | grep -q '\"installed\":true'"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      # first start copies the code and installs: allow for it
+      start_period: 600s
+
+  onlyoffice:
+    <<: *common
+    image: forge-office-onlyoffice:__VERSION__
+    # Runs its own supervisor, PostgreSQL, RabbitMQ and Redis inside, starting as root.
+    security_opt: []
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:?ONLYOFFICE_JWT_SECRET is not set}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      # Nextcloud is reached at http://nextcloud/ on the compose network, a private address.
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+    volumes:
+      - /srv/forge-office/onlyoffice/data:/var/www/onlyoffice/Data
+      - /srv/forge-office/onlyoffice/lib:/var/lib/onlyoffice
+      - /srv/forge-office/onlyoffice/db:/var/lib/postgresql
+      - /srv/forge-office/onlyoffice/logs:/var/log/onlyoffice
+      # Seeded from the image at install/update (built-in plugins) plus Forge AI when the bundle carries it.
+      - /srv/forge-office/onlyoffice-plugins:/var/www/onlyoffice/documentserver/sdkjs-plugins
+    ports:
+      - "127.0.0.1:8088:80"
+    networks: [office]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -q true"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 180s
 
 networks:
-  # PostgreSQL and every desk service. No route out.
-  office-db:
+  # PostgreSQL and Redis: no route out.
+  nc-db:
     internal: true
-  # desk-api's published port (127.0.0.1:8790) for forge-server. Port publishing needs a non-internal network.
-  office-front: {}
-  # desk-worker to the owner's model gateway.
-  office-egress: {}
+  # Nextcloud <-> ONLYOFFICE, and the published loopback ports Caddy uses.
+  office: {}

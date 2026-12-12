@@ -1,165 +1,158 @@
-# Forge Office deployment: the one package (U1)
+# Forge Office: install and update guide
 
-The offline bundle and its images, from `docs/office/PLAN.md` revision 4, R4.2 and R4.6. U2 (server updater) and
-U3 (Windows script and air-gap test) consume what is here.
+One package for the air-gapped Ubuntu 24.04 (x86-64) server. It contains:
 
-```
-office/VERSION                         release version (images are tagged with it)
-office/deploy/
-  compose.yaml                         the stack: caddy, forge-server, desk-api, desk-worker, desk-recalc, postgres
-  caddy/Caddyfile                      the one HTTPS address
-  images/forge-server.Dockerfile       Node 22, built server + web app, Docker CLI      (context: server/)
-  images/desk.Dockerfile               Python 3.12 + desk (uv.lock), LibreOffice, fonts (context: office/desk/)
-  images/support/                      forge-healthcheck.mjs, desk_stub.py (named build context "support")
-  bundle/Build-Bundle.ps1              builds forge-office-<version>/ (Windows PowerShell 5.1, PowerShell 7)
-  bundle/manifest.schema.json          manifest.json format (forge-office-bundle/1)
-  bundle/verify_bundle.py              verifier, standard library only (also shipped in the bundle's bin/)
-  bundle/Verify-Bundle.ps1             the same checks for a Windows PC without Python (U3)
-  RUNBOOK.md                           operator runbook template, copied into every bundle
-  tests/                               pytest (verifier, schema, compose rules), CI probe and air-gap scripts
-.github/workflows/office-bundle.yml    CI: checks, the team-machine probe, build + verify + tamper + air-gap
-```
+- **Nextcloud**, the file library, with its own PostgreSQL and Redis: `https://<server>/`
+- **ONLYOFFICE Docs** inside Nextcloud: .xlsx/.docx/.pptx open in the browser with live co-editing (`/ds/`)
+- **Forge**, the AI: `https://<server>:8443/`. Forge has no base-path setting, so it has its own port. Cookies
+  are not port-scoped, so the Nextcloud session cookie also reaches Forge.
+- **AI Workspace**: one folder, `/srv/forge-office/shared`. Every Nextcloud user sees it as "AI Workspace", and
+  Forge sees it at the same path. A file written on either side shows up on the other side straight away.
+- **Caddy** for HTTPS, using its own certificate authority (no internet needed)
+- the Docker Engine packages, so the server needs nothing from the internet
 
-The team-machine image `forge-workspace` is built from `server/deploy/workspace.Dockerfile` unchanged.
+The Desk image (`office/desk`) is **not** included. It has never been built or tested in CI, and its API does
+not exist yet.
 
-## Build a bundle
+You need:
 
-```
-pwsh office/deploy/bundle/Build-Bundle.ps1 -OutDir /mnt/bundles                      # test bundle
-.\office\deploy\bundle\Build-Bundle.ps1 -SigningKey C:\keys\release -Release -OutDir D:\bundles
-```
+- a Windows PC with internet access
+- SSH access to the server with a key, as a user that can `sudo`
+- the address of your LLM gateway (URL and API key), if you want to enter it during the install
 
-Needs Docker with BuildKit (Docker Desktop on Windows), `ssh-keygen`, `git`, and internet access at build time: it
-runs `npm ci` and `uv sync --frozen` inside the image builds, pulls `postgres:16-bookworm` and `caddy:2.10-alpine`
-(retagged `forge-office-postgres:<version>` and `forge-office-caddy:<version>`, upstream digest recorded in the
-manifest), and downloads the Docker packages unless `-SkipDockerDebs` (or `-DockerDebDir` with your own .debs).
+## First install
 
-Bundle layout:
+### Option A: from the Windows PC (recommended)
 
-```
-forge-office-<version>/
-  manifest.json            version, commit, build time, target, signing, images (ref, id, size, sha256, parts),
-                           every file's size and SHA-256, Alembic head, Forge migration head, disk needed,
-                           update_from.min_version, component versions, Docker packages
-  manifest.json.sig        ssh-keygen -Y sign, namespace forge-office-bundle
-  images/<name>.tar.partNNN    docker save output cut into 256 MB parts (cat the parts | docker load)
-  compose.yaml             the version written into every tag; no variables left for it
-  caddy/Caddyfile
-  bin/                     verify_bundle.py, manifest.schema.json, forge-office-update + selfcheck.py once U2
-                           exists (until then bin/README.txt says so)
-  docker/                  containerd.io, docker-ce, docker-ce-cli, buildx and compose plugin .debs (Ubuntu 24.04 amd64)
-  RUNBOOK.md, CHANGELOG.md
+Open PowerShell in `office\deploy\windows` (from this repository, or from the bundle's `windows\` folder) and run:
+
+```powershell
+.\Install-ForgeOffice.ps1 -Server 192.168.1.20 -User admin -KeyFile $HOME\.ssh\id_ed25519
 ```
 
-`<OutDir>/forge-office-<version>.allowed_signers` (outside the bundle) is the allowed-signers line for the key that
-signed it.
+The script does the following:
 
-### Signing
+1. Asks for, in order:
+   - the server's **sudo password** (hidden)
+   - the **address** people will type in the browser (the server's LAN IP or DNS name)
+   - the **LLM gateway URL** and **API key** (hidden). Either can be left blank and set later under Forge >
+     Settings.
+2. Downloads the newest bundle from this repository's GitHub Actions. It asks for a GitHub token, unless
+   `gh` is installed and signed in. To use a bundle you already have, pass `-Bundle D:\forge-office-x.y.z`
+   (a folder or the downloaded `.zip`).
+3. Copies the bundle with `scp` and runs the installer on the server. The sudo password and the answers travel
+   only over the SSH connection's input. They are never placed on a command line or in a file on either machine.
+4. Prints the addresses, the **Nextcloud admin password** and the **Forge app token**. Store them in your
+   password manager.
 
-- **Release.** `-SigningKey <ed25519 private key> -Release`. In CI the key comes from the repository secret
-  `FORGE_OFFICE_SIGNING_KEY` (the OpenSSH private key text); principal `forge-office-release`. The server pins the
-  public key at first install (U2) and the Windows script keeps its own copy (U3). Only such a bundle says
-  `signing.status: release`.
-- **Test.** Without a key, Build-Bundle makes an ephemeral key, signs with it, and writes
-  `signing.status: unsigned-test`, principal `forge-office-test`. `verify_bundle.py --require-release` and an
-  installer refuse it. CI builds are test bundles until the secret exists. Never present one as release-signed.
+On the first connection, SSH saves the server's host key. Check the fingerprint it shows once against the
+server's `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
-Verify: `python3 bin/verify_bundle.py forge-office-<v> --allowed-signers /etc/forge-office/allowed_signers
---require-release` (exit 0 verified, 1 not, 2 usage). The trust anchor must come from outside the bundle; the
-verifier refuses an allowed-signers file inside it.
+### Option B: USB stick
 
-## forge-server in a container (the first task of U1)
+1. Copy the bundle folder `forge-office-x.y.z` to the server. To get it, unzip the `forge-office-bundle`
+   artifact from the newest "Office bundle" run in GitHub Actions.
+2. On the server, run:
 
-**Design.** `forge-server` runs from its image with:
+   ```bash
+   sudo bash forge-office-x.y.z/forge-office.sh install forge-office-x.y.z
+   ```
 
-1. **The host's Docker socket** mounted at `/var/run/docker.sock`, and the Docker CLI in the image. Forge's
-   `DockerRuntime` (`server/src/machine.ts`) shells out to `docker`, so it talks to the host daemon unchanged.
-2. **`/srv/forge` bind-mounted at the same path** (`/srv/forge:/srv/forge`, `FORGE_DATA_DIR=/srv/forge`). Forge
-   hands the daemon host paths as bind-mount sources for every team machine (`/srv/forge/teams/<slug>:/workspace`,
-   the brain's stores under `/mnt/memory`, `/srv/forge/agent-bin:/opt/forge/bin:ro`). The daemon resolves them on
-   the host; because the paths are identical inside and outside, what Forge writes is what the team machine sees
-   and the reverse.
-3. **uid 0 inside the container; no docker group id needed.** Access to the socket is root on the host whatever
-   the uid, so a non-root user (with `group_add: [<docker gid>]`) would add no isolation, and it would break
-   Forge's file tools: team machines run as root and create root-owned files under `/srv/forge/teams` and the
-   brain, which Forge must later edit. This matches today's `forge.service` (`User=root`). The container drops
-   every capability except `CHOWN`, `DAC_OVERRIDE`, `FOWNER` and sets `no-new-privileges`. All other services run
-   non-root (desk 10010, postgres 999, caddy 10020).
-4. **Host network** for forge-server (and therefore caddy). At boot Forge creates the `forge` bridge network and
-   binds its internal listener (model proxy, MCP hub, egress proxy, port 8788) to that network's **gateway
-   address**, which team machines reach; previews connect to a team machine's container address. On a compose
-   bridge network the gateway address is not local to the container, so `listen()` fails (EADDRNOTAVAIL) and Forge
-   would not start. With `network_mode: host` both work with Forge's code as it is. Forge listens on
-   127.0.0.1:8787 and Caddy (also host network) proxies 443 to it. desk-api publishes `127.0.0.1:8790` and
-   forge-server resolves `desk-api` to 127.0.0.1 (`extra_hosts`), so `FORGE_DESK_URL=http://desk-api:8790` holds.
+   It asks the same questions. The first start of Nextcloud and ONLYOFFICE takes a few minutes.
 
-**How CI proves it** (job "forge-server drives a team machine through the host socket", and again inside the
-air-gap run with the images loaded from the bundle): forge-server is started from `compose.yaml`; it must reach
-healthy (so `ensureNetwork` and the gateway listener worked); then `tests/ci/probe-team-machine.mjs` runs inside the
-forge-server container and uses Forge's own `DockerRuntime` from `dist/machine.js` to create a team machine, exec in
-it, read a memory mount, see the staged agent binary, write `/workspace/u1-probe.txt` and read it back at
-`/srv/forge/teams/<slug>/` from forge-server, run a command through `spawnIn` (the agent-run path), reach Forge's
-internal listener on the gateway from the team machine, and reach a server started in the team machine through
-`previewTarget`. From the runner, the job checks the team machine's mount sources are host paths under
-`/srv/forge` and reads the file the team machine wrote. Outcome: reported by the coordinator from that CI run.
+### After the install
 
-**If it fails**, R4.2's fallback stays available: Forge as a prebuilt tarball under the existing `forge.service`,
-still delivered in the bundle. **Cleaner later option** (needs a small Forge change, not part of U1): an
-environment variable for the internal listener's bind address and the address advertised to team machines (for
-example `FORGE_INTERNAL_HOST=0.0.0.0`, `FORGE_INTERNAL_ADVERTISE=forge-server`), with forge-server joined to the
-`forge` network; then forge-server and caddy could leave the host network.
+1. **Trust the certificate** on each PC. Copy `/srv/forge-office/caddy/caddy/pki/authorities/local/root.crt`
+   from the server, double-click it, then choose Install Certificate > Local Machine > "Trusted Root
+   Certification Authorities". Do not delete `/srv/forge-office/caddy`: it holds that authority.
+2. Open `https://<server>/` and sign in to Nextcloud as `admin`. Then create the users under Accounts.
+3. Open `https://<server>:8443/` and paste the Forge app token. If you left the LLM gateway blank, set it under
+   Settings > Model provider.
 
-## Host layout (contract for U2)
+Where the secrets are kept on the server (root only, mode 600; never in the repository):
 
-| Path | Owner | Mode | Used by |
-|---|---|---|---|
-| `/srv/forge` | root | 755 | forge-server (same path), team machines |
-| `/srv/forge/config/forge.env` | root | 600 | settings Forge writes from the app (`FORGE_ENV_FILE`) |
-| `/srv/forge-office/pg` | 999:999 | 700 | postgres data |
-| `/srv/forge-office/library`, `evidence`, `logs/desk` | 10010:10010 | 750 | desk-api, desk-worker, desk-recalc |
-| `/srv/forge-office/caddy` | 10020:10020 | 700 | Caddy's internal CA and certificates |
-| `/srv/forge-office/backups` | root | 700 | U2 |
-| `/etc/forge-office/office.env` | root | 600 | `docker compose --env-file` and forge-server's `env_file` |
-| `/etc/forge-office/tls/` | root | 755 | optional company certificate (`FORGE_OFFICE_TLS="<cert> <key>"`) |
+- `/etc/forge-office/office.env`: the host name and the generated Nextcloud and ONLYOFFICE secrets
+- `/srv/forge/config/forge.env`: the Forge app token and the model provider
 
-`tests/ci/prepare-host.sh` creates exactly this. Compose is always run as
-`docker compose --project-name forge-office --env-file /etc/forge-office/office.env -f <release>/compose.yaml`.
+## Updating
 
-`office.env` keys: `FORGE_OFFICE_SITE` (host name or IP), `FORGE_OFFICE_TLS` (`internal` or the certificate pair),
-`FORGE_PUBLIC_URL` (`https://<site>`), `APP_TOKEN` (24+ characters), `POSTGRES_PASSWORD`, `DESK_APP_DB_PASSWORD`,
-`DESK_WORKER_DB_PASSWORD`, `OFFICE_MODEL_BASE_URL`, `OFFICE_MODEL_API_KEY`, and Forge's model settings
-(`MODEL_BASE_URL`, `MODEL_API_KEY`, `MODEL_FAST`/`BUILD`/`DEEP`). forge-server receives the whole file (it is
-root-equivalent anyway); every other service receives only the variables compose names for it.
-`tests/airgap/office.env.ci` is a throwaway example.
+From the Windows PC:
 
-Networks: `office-db` (internal: postgres, all desk services; no route out), `office-front` (desk-api's published
-loopback port), `office-egress` (desk-worker to the model gateway). desk-recalc, which opens workbooks with
-LibreOffice, is on `office-db` only.
+```powershell
+.\Update-ForgeOffice.ps1 -Server 192.168.1.20 -User admin -KeyFile $HOME\.ssh\id_ed25519
+```
 
-## What is a stub until later packages land
+From a USB stick:
 
-- **desk-api, desk-worker, desk-recalc** run `images/support/desk_stub.py`: desk-api answers `/health` and refuses
-  `/api/*` with 503; the workers idle with a heartbeat. Their healthchecks prove the image starts as its user with
-  the locked environment (`import desk`), and for recalc that LibreOffice and the Vazirmatn, Noto Naskh Arabic and
-  Noto Sans Arabic fonts are present. When A1a and the workers exist, replace the three `command:` lines (and the
-  healthchecks) with the real entry points.
-- **`bin/forge-office-update`** is U2's; Build-Bundle includes it from `office/deploy/server/` once it exists.
-- **`FORGE_OFFLINE=1`** is set for forge-server; F13 implements what it turns off. The air-gap job counts every
-  outbound attempt from the stack and fails on any (workflow input `egress_must_be_zero` can relax it).
-- **Migrations** are not run by anything here: U2 runs Alembic to `manifest.migrations.alembic_head`; Forge applies
-  its own SQL migrations at start.
+```bash
+sudo forge-office update forge-office-x.y.z
+```
 
-## CI (`.github/workflows/office-bundle.yml`)
+An update runs these steps in order:
 
-Runs on pushes to `claude/lucid-davinci-oc9mhf` touching `office/deploy/**`, `office/VERSION`, `server/**`,
-`office/desk/**` (and the workflow), and by hand (`workflow_dispatch`: Docker packages on/off, upload the whole
-bundle, strict egress).
+1. Checks the SHA-256 of every file in the bundle. It refuses the bundle if any byte differs or if a file is
+   not listed.
+2. Takes a backup. This means:
+   - a Nextcloud database dump
+   - then, with the stack stopped, a copy of every data folder into `/srv/forge-office/backups/` (the newest 3
+     are kept)
+3. Loads the new images and starts them.
+4. Waits until every service is healthy and Nextcloud, ONLYOFFICE and Forge answer through HTTPS.
+5. If anything fails, it **rolls back automatically**: it restores the backup and starts the previous version.
 
-| Job | What it proves |
-|---|---|
-| `Office bundle: checks (shellcheck, pytest, PSScriptAnalyzer, compose config)` | scripts lint clean; verifier, schema and compose rules; compose parses |
-| `Office bundle: forge-server drives a team machine through the host socket (first task)` | the design above, on a real daemon |
-| `Office bundle: build, verify, tamper check, air-gapped install` | Build-Bundle under pwsh; both verifiers and the full JSON Schema pass; a test bundle fails `--require-release`; no image names a registry in the rendered compose; one changed byte in a part, compose.yaml, manifest.json or the signature is caught by both verifiers; then a wiped daemon whose registry access goes to a dead proxy loads the parts, `compose up` reaches healthy for all six services, HTTPS through Caddy serves the web app, the team-machine probe passes with the bundle's images, and the egress counter is read |
+Other commands on the server:
 
-Locally (no Docker needed): `uv run --no-project --with jsonschema --with pytest --with pyyaml pytest office/deploy/tests -q`
-and `shellcheck -x office/deploy/tests/**/*.sh`.
+```bash
+sudo forge-office status      # version, health of each service, backups, disk
+sudo forge-office backup      # backup now (the services stop for the copy)
+sudo forge-office rollback    # back to the newest backup and the version it was taken on
+```
+
+## Release signatures (optional)
+
+Every bundle carries `SHA256SUMS`, signed with a throwaway key. Its `SIGNING` file says `unsigned-test`.
+Bundles built from a `v*` tag also get a release signature, attached to that tag's GitHub release
+(`SHA256SUMS.sig`, `SIGNING`, `allowed_signers`). `Update-ForgeOffice.ps1` fetches it automatically.
+
+To make the server require the release signature:
+
+1. Copy `allowed_signers` from the release to `/etc/forge-office/allowed_signers`.
+2. From then on, `install` and `update` refuse any bundle that is not release-signed.
+
+Repository setup, done once by the owner:
+
+1. Create the GitHub environment **`release`** under Settings > Environments, with a **required reviewer**.
+2. Add the secret `FORGE_OFFICE_SIGNING_KEY` to it. This is an ssh ed25519 private key, made with
+   `ssh-keygen -t ed25519 -f forge-office-release`.
+
+Only the tag-only `release-sign` job can read the secret. That job runs no third-party actions.
+
+## How it fits together (for maintainers)
+
+- `compose.yaml` runs six services:
+  - `caddy` and `forge-server` on the host network. Forge binds its internal listener to the gateway of the
+    `forge` Docker network it creates for team machines.
+  - `nextcloud`, `nextcloud-db` and `redis`. The databases sit on an internal network with no route out.
+  - `onlyoffice`, with JWT enabled.
+- Every image is a local tag, `forge-office-<name>:<version>`, loaded from the bundle and never pulled. The
+  upstream images are pinned by digest in `bundle/Build-Bundle.ps1`.
+- forge-server mounts the Docker socket and `/srv/forge` at the same path, so the bind mounts it asks Docker
+  for, for team machines, resolve on the host. It runs as uid 0 by design.
+- The ONLYOFFICE plugin folder `/srv/forge-office/onlyoffice-plugins` is mounted over ONLYOFFICE's
+  `sdkjs-plugins`:
+  - It is refreshed from the image on every install and update.
+  - When `office/onlyoffice-plugin/forge-ai/config.json` exists at build time, the bundle carries that plugin.
+    It is copied in under its GUID and added to ONLYOFFICE's plugin autostart list.
+- The ONLYOFFICE connector app for Nextcloud is fetched at build time from the Nextcloud app store, in the
+  release that matches the bundled Nextcloud. It is installed offline with `occ`.
+- Team machines (the per-chat containers) do not mount the shared folder. Forge's own process does, at
+  `/srv/forge-office/shared`.
+- CI (`.github/workflows/office-bundle.yml`) runs these checks:
+  - builds the bundle
+  - installs it on a clean Docker
+  - checks Nextcloud, ONLYOFFICE and AI Workspace in both directions
+  - has forge-server drive a team machine
+  - confirms that a tampered bundle is refused
+  - confirms that a broken update rolls back
+  - runs update, backup and rollback
+  - uploads the bundle as the `forge-office-bundle` artifact

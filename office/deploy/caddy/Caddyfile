@@ -1,41 +1,51 @@
-# Forge Office: the one HTTPS address (PLAN.md R4.2). Caddy runs on the host network (compose.yaml) and is the
-# only service listening on a public interface: 443, and 80 for the redirect to HTTPS.
-#
-# FORGE_OFFICE_SITE  host name or IP the department types, e.g. office.company.local or 10.0.0.20
-# FORGE_OFFICE_TLS   "internal" (default): certificates from Caddy's own CA, kept in /data (back it up; install its
-#                    root on the department's PCs), or "<cert> <key>": the company's certificate, mounted read-only
-#                    from /etc/forge-office/tls, e.g. FORGE_OFFICE_TLS=/etc/caddy/tls/office.crt /etc/caddy/tls/office.key
-#
-# Nothing here reaches the internet: no ACME (internal or company certificates only), no OCSP fetches, no admin API.
-
+# Forge Office front door. One host name ({$FORGE_OFFICE_HOST}: the LAN IP or DNS name), Caddy's internal CA.
+# Clients trust /srv/forge-office/caddy/caddy/pki/authorities/local/root.crt once (README.md).
 {
 	admin off
 	persist_config off
 	skip_install_trust
 	ocsp_stapling off
-	# certificates and the internal CA live in $XDG_DATA_HOME/caddy = /data/caddy (host: /srv/forge-office/caddy)
 }
 
-{$FORGE_OFFICE_SITE} {
-	tls {$FORGE_OFFICE_TLS:internal}
+# Nextcloud at /, ONLYOFFICE Docs at /ds/.
+{$FORGE_OFFICE_HOST} {
+	tls internal
+	request_body {
+		max_size 16GB
+	}
+	header Strict-Transport-Security "max-age=31536000"
 
-	# Office uploads are capped by Forge at OFFICE_MAX_UPLOAD_MB (default 100); leave headroom for the envelope.
+	# ONLYOFFICE under a sub-path: strip /ds and tell it its public base in X-Forwarded-Host (its documented
+	# reverse-proxy convention), so the URLs it hands the browser carry /ds/.
+	handle_path /ds/* {
+		reverse_proxy 127.0.0.1:8088 {
+			header_up X-Forwarded-Host {hostport}/ds
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		redir /.well-known/carddav /remote.php/dav/ 301
+		redir /.well-known/caldav /remote.php/dav/ 301
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+		}
+	}
+}
+
+# Forge on its own port: it has no base-path setting.
+{$FORGE_OFFICE_HOST}:8443 {
+	tls internal
 	request_body {
 		max_size 110MB
 	}
-
-	# the web app's files compress well; the API and live streams are left alone
-	@app path /app/*
-	encode @app zstd gzip
-
 	reverse_proxy 127.0.0.1:8787 {
 		flush_interval -1
 	}
 }
 
-# Health, for the container's healthcheck only: loopback, plain HTTP.
+# Local health endpoint for the container healthcheck.
 http://127.0.0.1:2080 {
 	bind 127.0.0.1
 	respond /healthz "ok" 200
-	respond 404
 }
