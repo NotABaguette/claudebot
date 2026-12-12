@@ -52,12 +52,14 @@ x14 extended conditional formats, pivot caches, inline and rich-text strings, RT
 comments with their VML drawing, and the XML-bomb part. `_lib/vba.py` writes a real VBA project
 (MS-CFB compound file with MS-OVBA compressed module source; oletools parses it).
 
-## Manifest shapes are provisional
+## Manifest shapes and the P00 contracts
 
-P00 (contracts) is being written in parallel. The manifests use the documented JSON shapes
-below; each manifest's `schema` field says so. Once `office/contracts/` lands, the expected
-model, rule, model-diff and impact-report objects must be aligned to `workbook_model.schema.json`,
-`rule.schema.json`, `model_diff.schema.json` and `impact_report.schema.json` (PLAN T1 acceptance).
+The T0 manifest uses its own documented shape (its `schema` field says so). In T1 every expected
+model, rule, model diff, op and impact report is written in the `office/contracts` v1 shape as
+merged in P00 (security-revised) and validates against `workbook_model.schema.json`,
+`model_diff.schema.json`, `ops.schema.json` and `impact_report.schema.json` (33 objects, 0 errors).
+Fixed fixture identifiers (`dsk_fixture`, `fil_purchases`, `mv_purchases_v6`, ...) and one fixed
+timestamp keep the output deterministic. Gaps against the contracts are listed in the T1 section.
 
 ## T0 structure fixtures (`structure/`)
 
@@ -114,3 +116,74 @@ Findings from building T0:
 
 Not built: an Excel-authored round trip (no Excel on the build machine), Aspose.Cells checks
 (X3's job), and a signed VBA project.
+
+## T1 purchases and logistics fixtures (`purchases/`)
+
+A fictional Dubai trading company buying from 30 suppliers (AED, USD, EUR, IRR and Toman) across
+six months. `dataset.py` holds the records and seeded faults, `build.py` writes the workbooks,
+`analysis.py` computes the rules, the dependency graph and value diffs, `contract.py` converts to
+the P00 shapes, and `generate.py` writes everything. Expected values, rule results and impact
+reports are computed from the same records the workbooks are built from. LibreOffice recomputes
+every formula in all ten workbooks to the cached values (lo_smoke).
+
+| File | Content |
+|---|---|
+| `Purchases.xlsx` | Suppliers, Items, Categories, FX, PO, PO_Lines, Shipments, Invoices, Payments, Summary. 6,262 formulas; tables `tblLines` (1,210 lines: Amount = Qty x Price, Rate by XLOOKUP into `tblFX`, Amount_AED), `tblPO` (COUNTIFS/SUMIFS by structured reference), `tblFX`; per-supplier running balance in Payments; Summary by SUMIFS with defined names (`OrderedTotal`, `SupplierCodes`, `ReportDate`, `SelectedCurrency`, `VATRate`), a check cell and an INDIRECT currency selector |
+| `خرید.xlsx` | same book, Persian sheet names and headers, RTL, Jalali PO dates as text in Persian digits, Jalali invoice dates in Latin digits, Persian status words |
+| `مشتريات.xlsx` | same book, Arabic, RTL, Hijri (Umm al-Qura) dates as text in Arabic-Indic and Latin digits |
+| `Logistics.xlsx` | Carriers, Freight (INDEX/MATCH and SUMPRODUCT into `[1]PO`, `[1]PO_Lines`, `[1]Shipments`; landed cost), Dashboard (`[1]Summary!$C$35`); one external link to `Purchases.xlsx` with cached sheet data |
+| `history/Purchases.v1..v6.xlsx` | month-end versions: rows added, statuses advancing; column Incoterm inserted into `tblPO` in v5. `Purchases.xlsx` is a byte copy of v6 |
+| `expected/model_{en,fa,ar,logistics}.json` | WorkbookModel: sheets, tables and columns (type, role, locale, R1C1), keys, links with orphan and lookalike exceptions, defined names, formula regions with reads, unresolved items, 58 rules with support and exceptions, fingerprint |
+| `expected/model_diffs.json` | five ModelDiffs: v1 to v4 and v5 to v6 `rows_only`; v4 to v5 `structural` (Incoterm added, Lines and Total_AED regions moved, new rule) |
+| `expected/precedents_dependents.json` | precedents of 22 listed cells (structured references and names resolved, cross-workbook included), direct dependents, and transitive dependents of five input cells |
+| `expected/scenario_S01..S12.json` | change sets as contract ops, with the expected ImpactReport or the expected refusal |
+| `manifest.json` | file inventory with SHA-256 and structure counts, faults, variants, history and status transitions, scenario index, sample check values |
+
+Seeded faults (`manifest.json` `faults`) and the rule or check that must catch each one:
+
+| Fault | Where (English book) | Caught by |
+|---|---|---|
+| 6 invoice Totals that are not Net + VAT | Invoices!H, 6 rows | `rul_r10` row arithmetic, 6 exceptions |
+| orphan supplier code SUP-031 on a draft PO | PO!C309 | `rul_r50` referential; link exception `orphan` |
+| delivery 3 days before ship | Shipments!E14 | `rul_r70` date order |
+| duplicate invoice number SI-25-0005 | Invoices!A5, A224 | `rul_r41` unique; `rul_r23` (the ledger's MATCH finds the first invoice twice); `duplicate_key` refusal in S12 |
+| constant typed over a calculated cell (stale rate 3.67) | PO_Lines!J49 | `rul_u03` formula uniformity; `rul_r02` row arithmetic |
+| SUM missing the last row | Shipments!K1 | `rul_r32` total coverage |
+| category key with Arabic ي where the list has Persian ی (swapped in the Arabic book) | Items!D7 | `rul_r58` with a lookalike note; link exception `lookalike_mismatch` (VLOOKUP gives #N/A) |
+| INDIRECT | Summary!C3 | model `unresolved`; ImpactReport `unresolved` when a change reaches FX column B (S04) |
+
+Scenarios: S01 line on an open USD order (Summary, totals and Logistics move; Logistics SUMPRODUCT
+ranges do not cover the new row); S02 invoice with Total x10 (R10, R23); S03 line with an unknown
+supplier (R24, R25, R30 check cell, R53); S04 USD rate change (1,292 moved cells across both
+workbooks, INDIRECT unresolved); S05 Received back to Ordered (R85); S06 shipment appended under the
+short SUM (R32); S07 payment appended at the ledger end (running balance restarts: R20); S08 reused
+invoice number (R41, R22); S09 constant over a calculated cell, S11 unknown key and S12 duplicated
+key, each refused with its reason code; S10 quantity change on an invoiced order (R22, Logistics
+moves).
+
+Findings from building T1:
+
+- LibreOffice 26.2 cannot read a shared formula that holds an external-workbook reference: every
+  cell gives `#REF!`. The writer therefore emits such formulas one per cell, as Excel does. A
+  patcher that writes shared formulas must do the same.
+- Logistics formulas keep fixed external ranges (`[1]PO_Lines!$A$2:$A$1211`): appending to
+  Purchases silently leaves them short. The impact reports flag this as
+  `aggregation_covers_rows` across workbooks, which is the behaviour X5 must reproduce.
+
+Gaps against the P00 contracts (fixture-side choices, for the contracts owner to confirm):
+
+- `ColumnModel.identifier_scheme` is an enum; the ID patterns (`^PO-2025-\d{4}$` ...) are
+  written as `other` and kept in the generator's internal model only. A pattern field would help.
+- `CompatibilityFeature.feature` slugs used here (`dynamic_array`, `table_object`, `indirect`,
+  `jalali_format`, `hijri_format`, `external_link`, `closed_workbook_formula`) are not an enum in
+  the contract; the Desk should publish the list.
+- Rule expressions (`row_arithmetic.expression`, `running_balance.expression`) use column slugs in
+  a small infix syntax (`total == net + vat`, `prev(balance_aed)`); the contract leaves the
+  grammar open. Status-transition `allowed` lists the forward order, not only observed pairs.
+- Engine values in the impact reports carry only `libreoffice` (computed by the generator and
+  confirmed by lo_smoke for the base files); there are no Aspose values.
+- Op evidence uses a placeholder work item `itm_fixture_scenario`.
+
+Not built: an Excel-authored copy, Aspose values, and the `uniformity_kept` and
+`no_reference_to_empty` integrity failures (no scenario breaks them; the checks are present and
+pass).

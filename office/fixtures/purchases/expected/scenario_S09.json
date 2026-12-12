@@ -1,0 +1,48 @@
+{
+ "id": "S09",
+ "title": "Type a constant over a calculated cell (refused)",
+ "base_files": [
+  "Purchases.xlsx",
+  "Logistics.xlsx"
+ ],
+ "base_version": 6,
+ "ops": [
+  {
+   "op": "set_cell",
+   "file_id": "fil_purchases",
+   "sheet": "PO_Lines",
+   "cell": "J6",
+   "value": {
+    "value": 123,
+    "evidence": [
+     {
+      "kind": "instruction",
+      "work_item_id": "itm_fixture_scenario"
+     }
+    ]
+   }
+  }
+ ],
+ "expectation": "refused by the resolver (X6): calculated column",
+ "expected_outcome": "refused",
+ "op_resolution": {
+  "resolved": [],
+  "issues": [
+   {
+    "code": "calculated_column",
+    "message": "PO_Lines!J6 is in calculated column Amount_AED",
+    "params": {
+     "table_id": "po_lines",
+     "column_id": "amount_aed"
+    },
+    "op_index": 0,
+    "column_id": "amount_aed",
+    "address": {
+     "sheet": "PO_Lines",
+     "cell": "J6",
+     "file_id": "fil_purchases"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,6086 @@
+{
+ "schema_version": 1,
+ "id": "mv_purchases_v6",
+ "version_number": 1,
+ "previous_id": null,
+ "desk_id": "dsk_fixture",
+ "file": {
+  "file_id": "fil_purchases",
+  "version_id": "fv_purchases_v6",
+  "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+  "name": "Purchases.xlsx",
+  "path": "Purchases.xlsx"
+ },
+ "status": "draft",
+ "created_at": "2026-01-01T00:00:00Z",
+ "discovery": {
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "component_versions": {
+   "generator": "T1 fixture"
+  },
+  "history_versions_used": 6,
+  "linked_file_ids": [
+   "fil_logistics"
+  ]
+ },
+ "sheets": [
+  {
+   "name": "Suppliers",
+   "index": 0,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:H31",
+   "protected": false,
+   "table_ids": [
+    "suppliers"
+   ]
+  },
+  {
+   "name": "Items",
+   "index": 1,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:F81",
+   "protected": false,
+   "table_ids": [
+    "items"
+   ]
+  },
+  {
+   "name": "Categories",
+   "index": 2,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:D9",
+   "protected": false,
+   "table_ids": [
+    "categories"
+   ]
+  },
+  {
+   "name": "FX",
+   "index": 3,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:D7",
+   "protected": false,
+   "table_ids": [
+    "fx"
+   ]
+  },
+  {
+   "name": "PO",
+   "index": 4,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:H309",
+   "protected": false,
+   "table_ids": [
+    "po"
+   ]
+  },
+  {
+   "name": "PO_Lines",
+   "index": 5,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:J1211",
+   "protected": false,
+   "table_ids": [
+    "po_lines"
+   ]
+  },
+  {
+   "name": "Shipments",
+   "index": 6,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:K295",
+   "protected": false,
+   "table_ids": [
+    "shipments"
+   ]
+  },
+  {
+   "name": "Invoices",
+   "index": 7,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:K290",
+   "protected": false,
+   "table_ids": [
+    "invoices"
+   ]
+  },
+  {
+   "name": "Payments",
+   "index": 8,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:H586",
+   "protected": false,
+   "table_ids": [
+    "payments"
+   ]
+  },
+  {
+   "name": "Summary",
+   "index": 9,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:G38",
+   "protected": false,
+   "table_ids": [
+    "summary"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "id": "suppliers",
+   "name": "Suppliers",
+   "sheet": "Suppliers",
+   "range": "A1:H31",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 31,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "code",
+     "header": "Code",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_en",
+     "header": "Name_EN",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_local",
+     "header": "Name_FA",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "country",
+     "header": "Country",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "Currency",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "iban",
+     "header": "IBAN",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": false,
+     "identifier_scheme": "iban",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 21,
+     "distinct": 21,
+     "confidence": 1.0
+    },
+    {
+     "id": "phone",
+     "header": "Phone",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "terms_days",
+     "header": "Terms_Days",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "days"
+     },
+     "non_empty": 30,
+     "distinct": 3,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 30,
+   "confidence": 1.0
+  },
+  {
+   "id": "categories",
+   "name": "Categories",
+   "sheet": "Categories",
+   "range": "A1:D9",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 9,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "category",
+     "header": "Category",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "category_en",
+     "header": "Category_EN",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "gl_account",
+     "header": "GL_Account",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "budget_aed",
+     "header": "Budget_AED",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "category"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 8,
+   "confidence": 1.0
+  },
+  {
+   "id": "items",
+   "name": "Items",
+   "sheet": "Items",
+   "range": "A1:F81",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 81,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "item_code",
+     "header": "Item_Code",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_en",
+     "header": "Name_EN",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_local",
+     "header": "Name_FA",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "category",
+     "header": "Category",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 9,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit",
+     "header": "Unit",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 7,
+     "confidence": 1.0
+    },
+    {
+     "id": "gl_account",
+     "header": "GL_Account",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "integer",
+     "role": "calculated",
+     "formula_r1c1": "=VLOOKUP(RC[-2],Categories!R2C1:R9C3,3,FALSE)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 9,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "item_code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 80,
+   "confidence": 1.0
+  },
+  {
+   "id": "fx",
+   "name": "tblFX",
+   "sheet": "FX",
+   "range": "A1:D7",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 7,
+   "totals_rows": [],
+   "table_object": "tblFX",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "currency",
+     "header": "Currency",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate_aed",
+     "header": "Rate_AED",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "decimal",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit",
+     "header": "Unit",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "source",
+     "header": "Source",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 1,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "currency"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 6,
+   "confidence": 1.0
+  },
+  {
+   "id": "po_lines",
+   "name": "tblLines",
+   "sheet": "PO_Lines",
+   "range": "A1:J1211",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 1211,
+   "totals_rows": [],
+   "table_object": "tblLines",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "po_no",
+     "header": "PO_No",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 307,
+     "confidence": 1.0
+    },
+    {
+     "id": "line_no",
+     "header": "Line_No",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "item_code",
+     "header": "Item_Code",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "Supplier",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "quantity",
+     "header": "Quantity",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 15,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit_price",
+     "header": "Unit_Price",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 1210,
+     "distinct": 1118,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "Currency",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "amount",
+     "header": "Amount",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]*RC[-2]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 1210,
+     "distinct": 1193,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate",
+     "header": "Rate",
+     "header_cells": [
+      "I1"
+     ],
+     "letter": "I",
+     "type": "decimal",
+     "role": "calculated",
+     "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 1210,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "amount_aed",
+     "header": "Amount_AED",
+     "header_cells": [
+      "J1"
+     ],
+     "letter": "J",
+     "type": "amount",
+     "role": "mixed",
+     "formula_r1c1": "=RC[-2]*RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 1210,
+     "distinct": 1205,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "po_no",
+      "line_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 1210,
+   "confidence": 1.0
+  },
+  {
+   "id": "po",
+   "name": "tblPO",
+   "sheet": "PO",
+   "range": "A1:H309",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 309,
+   "totals_rows": [],
+   "table_object": "tblPO",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "po_no",
+     "header": "PO_No",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 308,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_date",
+     "header": "PO_Date",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 308,
+     "distinct": 250,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "Supplier",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 31,
+     "confidence": 1.0
+    },
+    {
+     "id": "status",
+     "header": "Status",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "buyer",
+     "header": "Buyer",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "incoterm",
+     "header": "Incoterm",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "lines",
+     "header": "Lines",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "integer",
+     "role": "calculated",
+     "formula_r1c1": "=COUNTIFS(tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "total_aed",
+     "header": "Total_AED",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(tblLines[Amount_AED],tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 308,
+     "distinct": 308,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "po_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 308,
+   "confidence": 1.0
+  },
+  {
+   "id": "shipments",
+   "name": "Shipments",
+   "sheet": "Shipments",
+   "range": "A1:H295",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 295,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "ship_id",
+     "header": "Ship_ID",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_no",
+     "header": "PO_No",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "carrier",
+     "header": "Carrier",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "ship_date",
+     "header": "Ship_Date",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 294,
+     "distinct": 189,
+     "confidence": 1.0
+    },
+    {
+     "id": "delivery_date",
+     "header": "Delivery_Date",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": false,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 274,
+     "distinct": 175,
+     "confidence": 1.0
+    },
+    {
+     "id": "status",
+     "header": "Status",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "container",
+     "header": "Container",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "freight_aed",
+     "header": "Freight_AED",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 216,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "ship_id"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 294,
+   "confidence": 1.0
+  },
+  {
+   "id": "invoices",
+   "name": "Invoices",
+   "sheet": "Invoices",
+   "range": "A1:K290",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 290,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "inv_no",
+     "header": "Inv_No",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 288,
+     "confidence": 1.0
+    },
+    {
+     "id": "inv_date",
+     "header": "Inv_Date",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 289,
+     "distinct": 185,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "Supplier",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_no",
+     "header": "PO_No",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "Currency",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "net",
+     "header": "Net",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "vat",
+     "header": "VAT",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "total",
+     "header": "Total",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate",
+     "header": "Rate",
+     "header_cells": [
+      "I1"
+     ],
+     "letter": "I",
+     "type": "decimal",
+     "role": "calculated",
+     "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],FX!R2C1:R7C1,FX!R2C2:R7C2)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 289,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "total_aed",
+     "header": "Total_AED",
+     "header_cells": [
+      "J1"
+     ],
+     "letter": "J",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-2]*RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier_ref",
+     "header": "Supplier_Ref",
+     "header_cells": [
+      "K1"
+     ],
+     "letter": "K",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 288,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "inv_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 0.99654,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 289,
+   "confidence": 1.0
+  },
+  {
+   "id": "payments",
+   "name": "Payments",
+   "sheet": "Payments",
+   "range": "A1:H586",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 586,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "entry_no",
+     "header": "Entry_No",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 585,
+     "confidence": 1.0
+    },
+    {
+     "id": "date",
+     "header": "Date",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 585,
+     "distinct": 260,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "Supplier",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "type",
+     "header": "Type",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 2,
+     "confidence": 1.0
+    },
+    {
+     "id": "reference",
+     "header": "Reference",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 288,
+     "confidence": 1.0
+    },
+    {
+     "id": "debit_aed",
+     "header": "Debit_AED",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX(Invoices!R[8]C[-3],MATCH(RC[-1],Invoices!R[-1]C[-3],0)),0)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "credit_aed",
+     "header": "Credit_AED",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 277,
+     "confidence": 1.0
+    },
+    {
+     "id": "balance_aed",
+     "header": "Balance_AED",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 571,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "entry_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 585,
+   "confidence": 1.0
+  },
+  {
+   "id": "summary",
+   "name": "Summary",
+   "sheet": "Summary",
+   "range": "A4:G34",
+   "header_rows": [
+    4
+   ],
+   "first_data_row": 5,
+   "last_data_row": 34,
+   "totals_rows": [
+    35
+   ],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "code",
+     "header": "Code",
+     "header_cells": [
+      "A4"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name",
+     "header": "Name",
+     "header_cells": [
+      "B4"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "calculated",
+     "formula_r1c1": "=INDEX(Suppliers!R2C2:R31C2,MATCH(RC1,Suppliers!R2C1:R31C1,0))",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "ordered_aed",
+     "header": "Ordered_AED",
+     "header_cells": [
+      "C4"
+     ],
+     "letter": "C",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "invoiced_aed",
+     "header": "Invoiced_AED",
+     "header_cells": [
+      "D4"
+     ],
+     "letter": "D",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(Invoices!R[5]C[-1],Invoices!R[-2]C[-1],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "paid_aed",
+     "header": "Paid_AED",
+     "header_cells": [
+      "E4"
+     ],
+     "letter": "E",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(Payments!R[2]C[-2],Payments!R[-2]C[-2],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "open_commitment_aed",
+     "header": "Open_Commitment_AED",
+     "header_cells": [
+      "F4"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]-RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "payable_aed",
+     "header": "Payable_AED",
+     "header_cells": [
+      "G4"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]-RC[-2]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 29,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 30,
+   "confidence": 1.0
+  }
+ ],
+ "links": [
+  {
+   "id": "link_01",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "XLOOKUP",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "XLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_02",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "XLOOKUP",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "XLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_03",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "items",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "categories",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "VLOOKUP",
+   "coverage": 0.9875,
+   "exceptions": [
+    {
+     "value": "قطعات يدکی",
+     "kind": "lookalike_mismatch"
+    }
+   ],
+   "evidence": [
+    "VLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_04",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "payments",
+    "column_ids": [
+     "reference"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "inv_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "INDEX/MATCH",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_05",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "INDEX/MATCH",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_06",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_07",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_08",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "payments",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_09",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "COUNTIFS/SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "COUNTIFS/SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_10",
+   "kind": "validation_list",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "data validation list =SupplierCodes",
+   "coverage": 0.996753,
+   "exceptions": [
+    {
+     "value": "SUP-031",
+     "kind": "orphan"
+    }
+   ],
+   "evidence": [
+    "data validation list =SupplierCodes"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_11",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_12",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "items",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_13",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_14",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_15",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_16",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "shipments",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_17",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "payments",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_18",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases",
+    "table_id": "shipments",
+    "column_ids": [
+     "carrier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_logistics",
+    "table_id": "carriers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": true,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  }
+ ],
+ "defined_names": [
+  {
+   "name": "OrderedTotal",
+   "refers_to": "=Summary!$C$35",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "ReportDate",
+   "refers_to": "=Summary!$B$2",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "SelectedCurrency",
+   "refers_to": "=Summary!$B$3",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "SupplierCodes",
+   "refers_to": "=Suppliers!$A$2:$A$31",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "VATRate",
+   "refers_to": "=0.05",
+   "scope_sheet": null,
+   "hidden": false
+  }
+ ],
+ "dependency_summary": {
+  "formula_cells": 6262,
+  "region_count": 25,
+  "input_ranges": 0,
+  "edges": 17371,
+  "cross_sheet_edges": 5415,
+  "cross_workbook_edges": 0,
+  "regions": [
+   {
+    "id": "invoices_rate",
+    "sheet": "Invoices",
+    "range": "I2:I290",
+    "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],FX!R2C1:R7C1,FX!R2C2:R7C2)",
+    "cell_count": 289,
+    "table_id": "invoices",
+    "column_id": "rate",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "FX",
+      "range": "A2:A7"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "FX",
+      "range": "B2:B7"
+     }
+    ],
+    "functions": [
+     ".XLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "invoices_total_aed",
+    "sheet": "Invoices",
+    "range": "J2:J290",
+    "formula_r1c1": "=RC[-2]*RC[-1]",
+    "cell_count": 289,
+    "table_id": "invoices",
+    "column_id": "total_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "H2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "I2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "items_gl_account",
+    "sheet": "Items",
+    "range": "F2:F81",
+    "formula_r1c1": "=VLOOKUP(RC[-2],Categories!R2C1:R9C3,3,FALSE)",
+    "cell_count": 80,
+    "table_id": "items",
+    "column_id": "gl_account",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Items",
+      "range": "D2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Categories",
+      "range": "A2:C9"
+     }
+    ],
+    "functions": [
+     "VLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines",
+    "sheet": "PO",
+    "range": "G2:G309",
+    "formula_r1c1": "=COUNTIFS(tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+    "cell_count": 308,
+    "table_id": "po",
+    "column_id": "lines",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "A2:A1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO",
+      "range": "A2"
+     }
+    ],
+    "functions": [
+     "COUNTIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_total_aed",
+    "sheet": "PO",
+    "range": "H2:H309",
+    "formula_r1c1": "=SUMIFS(tblLines[Amount_AED],tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+    "cell_count": 308,
+    "table_id": "po",
+    "column_id": "total_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "A2:A1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO",
+      "range": "A2"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_amount",
+    "sheet": "PO_Lines",
+    "range": "H2:H1211",
+    "formula_r1c1": "=RC[-3]*RC[-2]",
+    "cell_count": 1210,
+    "table_id": "po_lines",
+    "column_id": "amount",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "F2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_amount_aed",
+    "sheet": "PO_Lines",
+    "range": "J2:J1211",
+    "formula_r1c1": "=RC[-2]*RC[-1]",
+    "cell_count": 1209,
+    "table_id": "po_lines",
+    "column_id": "amount_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "H2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "I2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_rate",
+    "sheet": "PO_Lines",
+    "range": "I2:I1211",
+    "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])",
+    "cell_count": 1210,
+    "table_id": "po_lines",
+    "column_id": "rate",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "G2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "FX",
+      "range": "A2:A7"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "FX",
+      "range": "B2:B7"
+     }
+    ],
+    "functions": [
+     ".XLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "payments_balance_aed",
+    "sheet": "Payments",
+    "range": "H2:H586",
+    "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]",
+    "cell_count": 585,
+    "table_id": "payments",
+    "column_id": "balance_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "C2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "C1"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "H1"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "F2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "G2"
+     }
+    ],
+    "functions": [
+     "IF"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "payments_debit_aed",
+    "sheet": "Payments",
+    "range": "F2:F586",
+    "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX(Invoices!R[8]C[-3],MATCH(RC[-1],Invoices!R[-1]C[-3],0)),0)",
+    "cell_count": 585,
+    "table_id": "payments",
+    "column_id": "debit_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "D2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "J:J"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "A:A"
+     }
+    ],
+    "functions": [
+     "IF",
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "shipments_freighttotal",
+    "sheet": "Shipments",
+    "range": "K1",
+    "formula_r1c1": "=SUM(R[1]C[-3]:R[293]C[-3])",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Shipments",
+      "range": "H2:H294"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_check",
+    "sheet": "Summary",
+    "range": "C37",
+    "formula_r1c1": "=ROUND(SUM(tblLines[Amount_AED])-OrderedTotal,2)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C35"
+     }
+    ],
+    "functions": [
+     "ROUND",
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_inselected",
+    "sheet": "Summary",
+    "range": "C38",
+    "formula_r1c1": "=R[-3]C/R[-35]C",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C35"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C3"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_invoiced_aed",
+    "sheet": "Summary",
+    "range": "D5:D34",
+    "formula_r1c1": "=SUMIFS(Invoices!R[5]C[-1],Invoices!R[-2]C[-1],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "invoiced_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "J:J"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Invoices",
+      "range": "C:C"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_name",
+    "sheet": "Summary",
+    "range": "B5:B34",
+    "formula_r1c1": "=INDEX(Suppliers!R2C2:R31C2,MATCH(RC1,Suppliers!R2C1:R31C1,0))",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "name",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Suppliers",
+      "range": "B2:B31"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "A5"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Suppliers",
+      "range": "A2:A31"
+     }
+    ],
+    "functions": [
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_open_commitment_aed",
+    "sheet": "Summary",
+    "range": "F5:F34",
+    "formula_r1c1": "=RC[-3]-RC[-1]",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "open_commitment_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C5"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "E5"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_ordered_aed",
+    "sheet": "Summary",
+    "range": "C5:C34",
+    "formula_r1c1": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "ordered_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "D2:D1211"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_paid_aed",
+    "sheet": "Summary",
+    "range": "E5:E34",
+    "formula_r1c1": "=SUMIFS(Payments!R[2]C[-2],Payments!R[-2]C[-2],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "paid_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "G:G"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Payments",
+      "range": "C:C"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_payable_aed",
+    "sheet": "Summary",
+    "range": "G5:G34",
+    "formula_r1c1": "=RC[-3]-RC[-2]",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "payable_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "D5"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "E5"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_selectedrate",
+    "sheet": "Summary",
+    "range": "C3",
+    "formula_r1c1": "=INDIRECT(\"FX!B\"&MATCH(RC[-1],FX!R1C1:R10C1,0))",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "B3"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "FX",
+      "range": "A1:A10"
+     }
+    ],
+    "functions": [
+     "INDIRECT",
+     "MATCH"
+    ],
+    "volatile": true,
+    "dynamic": true
+   },
+   {
+    "id": "summary_total_c",
+    "sheet": "Summary",
+    "range": "C35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C5:C34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_d",
+    "sheet": "Summary",
+    "range": "D35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "D5:D34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_e",
+    "sheet": "Summary",
+    "range": "E35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "E5:E34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_f",
+    "sheet": "Summary",
+    "range": "F35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "F5:F34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_g",
+    "sheet": "Summary",
+    "range": "G35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "G5:G34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   }
+  ],
+  "external_workbooks": [],
+  "verification": []
+ },
+ "rules": [
+  {
+   "id": "rul_r01",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Amount == Quantity * Unit_Price"
+    }
+   },
+   "text": {
+    "en": "Amount == Quantity * Unit_Price",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "po_lines",
+   "target_column": "amount",
+   "expression": "amount == quantity * unit_price"
+  },
+  {
+   "id": "rul_r02",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1209,
+    "tested": 1210
+   },
+   "exceptions": [
+    {
+     "table_id": "po_lines",
+     "row_key": {
+      "po_no": "PO-2025-0012",
+      "line_no": 3
+     },
+     "row": 49,
+     "cells": [
+      {
+       "sheet": "PO_Lines",
+       "cell": "J49"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "100.99374999999999"
+     },
+     "actual": {
+      "type": "number",
+      "value": "100.92"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Amount_AED == Amount * Rate"
+    }
+   },
+   "text": {
+    "en": "Amount_AED == Amount * Rate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.999174,
+   "kind": "row_arithmetic",
+   "table_id": "po_lines",
+   "target_column": "amount_aed",
+   "expression": "amount_aed == amount * rate"
+  },
+  {
+   "id": "rul_r10",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 283,
+    "tested": 289
+   },
+   "exceptions": [
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0007"
+     },
+     "row": 9,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H9"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "151176.09"
+     },
+     "actual": {
+      "type": "number",
+      "value": "143977.23"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0058"
+     },
+     "row": 59,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H59"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "14209.23"
+     },
+     "actual": {
+      "type": "number",
+      "value": "14290.23"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0112"
+     },
+     "row": 112,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H112"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "57364.02"
+     },
+     "actual": {
+      "type": "number",
+      "value": "57464.02"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0164"
+     },
+     "row": 161,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H161"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "293.12"
+     },
+     "actual": {
+      "type": "number",
+      "value": "292.62"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0205"
+     },
+     "row": 207,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H207"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "2317.09"
+     },
+     "actual": {
+      "type": "number",
+      "value": "2427.43"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0257"
+     },
+     "row": 259,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "H259"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "3456.18"
+     },
+     "actual": {
+      "type": "number",
+      "value": "3456"
+     }
+    }
+   ],
+   "exception_count": 6,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Total == Net + VAT"
+    }
+   },
+   "text": {
+    "en": "Total == Net + VAT",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.979239,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "total",
+   "expression": "total == net + vat",
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r11",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "VAT == Net * VATRate"
+    }
+   },
+   "text": {
+    "en": "VAT == Net * VATRate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "vat",
+   "expression": "vat == net * vatrate",
+   "tolerance": {
+    "absolute": "0.5",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r12",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Total_AED == Total * Rate"
+    }
+   },
+   "text": {
+    "en": "Total_AED == Total * Rate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "total_aed",
+   "expression": "total_aed == total * rate"
+  },
+  {
+   "id": "rul_u01",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Amount carries the region formula (PO_Lines.Amount)"
+    }
+   },
+   "text": {
+    "en": "every row of Amount carries the region formula (PO_Lines.Amount)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "amount",
+   "formula_r1c1": "=RC[-3]*RC[-2]"
+  },
+  {
+   "id": "rul_u02",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Rate carries the region formula (PO_Lines.Rate)"
+    }
+   },
+   "text": {
+    "en": "every row of Rate carries the region formula (PO_Lines.Rate)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "rate",
+   "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])"
+  },
+  {
+   "id": "rul_u03",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1209,
+    "tested": 1210
+   },
+   "exceptions": [
+    {
+     "table_id": "po_lines",
+     "row_key": {
+      "po_no": "PO-2025-0012",
+      "line_no": 3
+     },
+     "row": 49,
+     "cells": [
+      {
+       "sheet": "PO_Lines",
+       "cell": "J49"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "formula"
+     },
+     "actual": {
+      "type": "text",
+      "value": "constant"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "value typed over a calculated cell"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.999174,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "amount_aed",
+   "formula_r1c1": "=RC[-2]*RC[-1]"
+  },
+  {
+   "id": "rul_u04",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Lines carries the region formula (PO.Lines)"
+    }
+   },
+   "text": {
+    "en": "every row of Lines carries the region formula (PO.Lines)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po",
+   "column_id": "lines",
+   "formula_r1c1": "=COUNTIFS(tblLines[PO_No],tblPO[[#This Row],[PO_No]])"
+  },
+  {
+   "id": "rul_u05",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Total_AED carries the region formula (PO.Total_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Total_AED carries the region formula (PO.Total_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po",
+   "column_id": "total_aed",
+   "formula_r1c1": "=SUMIFS(tblLines[Amount_AED],tblLines[PO_No],tblPO[[#This Row],[PO_No]])"
+  },
+  {
+   "id": "rul_u06",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 80,
+    "tested": 80
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of GL_Account carries the region formula (Items.GL_Account)"
+    }
+   },
+   "text": {
+    "en": "every row of GL_Account carries the region formula (Items.GL_Account)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "items",
+   "column_id": "gl_account",
+   "formula_r1c1": "=VLOOKUP(RC[-2],Categories!R2C1:R9C3,3,FALSE)"
+  },
+  {
+   "id": "rul_u07",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Rate carries the region formula (Invoices.Rate)"
+    }
+   },
+   "text": {
+    "en": "every row of Rate carries the region formula (Invoices.Rate)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "invoices",
+   "column_id": "rate",
+   "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],FX!R2C1:R7C1,FX!R2C2:R7C2)"
+  },
+  {
+   "id": "rul_u08",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Total_AED carries the region formula (Invoices.Total_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Total_AED carries the region formula (Invoices.Total_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "invoices",
+   "column_id": "total_aed",
+   "formula_r1c1": "=RC[-2]*RC[-1]"
+  },
+  {
+   "id": "rul_u09",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Debit_AED carries the region formula (Payments.Debit_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Debit_AED carries the region formula (Payments.Debit_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "payments",
+   "column_id": "debit_aed",
+   "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX(Invoices!R[8]C[-3],MATCH(RC[-1],Invoices!R[-1]C[-3],0)),0)"
+  },
+  {
+   "id": "rul_u10",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Balance_AED carries the region formula (Payments.Balance_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Balance_AED carries the region formula (Payments.Balance_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "payments",
+   "column_id": "balance_aed",
+   "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]"
+  },
+  {
+   "id": "rul_r20",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.running_balance",
+    "params": {
+     "expression": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED"
+    }
+   },
+   "text": {
+    "en": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "running_balance",
+   "table_id": "payments",
+   "balance_column": "balance_aed",
+   "expression": "balance_aed == prev(balance_aed) + debit_aed - credit_aed",
+   "partition_by": [
+    "supplier"
+   ],
+   "order_by": [],
+   "opening_balance": "0",
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r21",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)"
+    }
+   },
+   "text": {
+    "en": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_id": "ordered_aed",
+    "key_column": "code"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_id": "amount_aed",
+    "function": "sum",
+    "group_by": "supplier"
+   }
+  },
+  {
+   "id": "rul_r22",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)"
+    }
+   },
+   "text": {
+    "en": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_id": "net",
+    "key_column": "po_no"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_id": "amount",
+    "function": "sum",
+    "group_by": "po_no"
+   },
+   "tolerance": {
+    "absolute": "0.01",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r23",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 29,
+    "tested": 30
+   },
+   "exceptions": [
+    {
+     "table_id": "summary",
+     "row_key": {
+      "code": "SUP-001"
+     },
+     "row": 5,
+     "cells": [
+      {
+       "sheet": "Summary",
+       "cell": "D5"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "1261472.4200000002"
+     },
+     "actual": {
+      "type": "number",
+      "value": "1136769.1199999999"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)"
+    }
+   },
+   "text": {
+    "en": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.966667,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases",
+    "table_id": "summary",
+    "column_id": "invoiced_aed",
+    "key_column": "code"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases",
+    "table_id": "payments",
+    "column_id": "debit_aed",
+    "function": "sum",
+    "group_by": "supplier"
+   },
+   "tolerance": {
+    "absolute": "0.01",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r24",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "tblLines.Supplier == tblPO.Supplier of the line's PO_No"
+    }
+   },
+   "text": {
+    "en": "tblLines.Supplier == tblPO.Supplier of the line's PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_id": "supplier",
+    "key_column": "po_no"
+   },
+   "right": {
+    "kind": "column",
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_id": "supplier",
+    "key_column": "po_no"
+   }
+  },
+  {
+   "id": "rul_r25",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unit_consistency",
+    "params": {
+     "expression": "tblLines.Currency == Suppliers.Currency of Supplier"
+    }
+   },
+   "text": {
+    "en": "tblLines.Currency == Suppliers.Currency of Supplier",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unit_consistency",
+   "table_id": "po_lines",
+   "column_ids": [
+    "unit_price",
+    "amount",
+    "amount_aed"
+   ],
+   "selector_column": "currency"
+  },
+  {
+   "id": "rul_r26",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unit_consistency",
+    "params": {
+     "expression": "Invoices.Currency == Suppliers.Currency of Supplier"
+    }
+   },
+   "text": {
+    "en": "Invoices.Currency == Suppliers.Currency of Supplier",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unit_consistency",
+   "table_id": "invoices",
+   "column_ids": [
+    "net",
+    "vat",
+    "total",
+    "total_aed"
+   ],
+   "selector_column": "currency"
+  },
+  {
+   "id": "rul_r30",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1,
+    "tested": 1
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "label",
+    "detail": "formula+label"
+   },
+   "template": {
+    "key": "rule.check_cell",
+    "params": {
+     "expression": "Summary!C37 == 0"
+    }
+   },
+   "text": {
+    "en": "Summary!C37 == 0",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "check_cell",
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C37"
+   },
+   "expected": {
+    "type": "number",
+    "value": "0"
+   },
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r31c",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Summary!C35 sums every Ordered_AED row"
+    }
+   },
+   "text": {
+    "en": "Summary!C35 sums every Ordered_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Summary",
+    "cell": "C35"
+   },
+   "table_id": "summary",
+   "column_id": "ordered_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31d",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Summary!D35 sums every Invoiced_AED row"
+    }
+   },
+   "text": {
+    "en": "Summary!D35 sums every Invoiced_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Summary",
+    "cell": "D35"
+   },
+   "table_id": "summary",
+   "column_id": "invoiced_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31e",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Summary!E35 sums every Paid_AED row"
+    }
+   },
+   "text": {
+    "en": "Summary!E35 sums every Paid_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Summary",
+    "cell": "E35"
+   },
+   "table_id": "summary",
+   "column_id": "paid_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31f",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Summary!F35 sums every Open_Commitment_AED row"
+    }
+   },
+   "text": {
+    "en": "Summary!F35 sums every Open_Commitment_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Summary",
+    "cell": "F35"
+   },
+   "table_id": "summary",
+   "column_id": "open_commitment_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31g",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Summary!G35 sums every Payable_AED row"
+    }
+   },
+   "text": {
+    "en": "Summary!G35 sums every Payable_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Summary",
+    "cell": "G35"
+   },
+   "table_id": "summary",
+   "column_id": "payable_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r32",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 293,
+    "tested": 294
+   },
+   "exceptions": [
+    {
+     "table_id": "shipments",
+     "row_key": {
+      "ship_id": "SH-0294"
+     },
+     "row": 295,
+     "cells": [
+      {
+       "sheet": "Shipments",
+       "cell": "H295"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "covered by Shipments!K1"
+     },
+     "actual": {
+      "type": "text",
+      "value": "not covered"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "total range SUM(H2:H294) ends at row 294"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "Shipments!K1 sums every Freight_AED row"
+    }
+   },
+   "text": {
+    "en": "Shipments!K1 sums every Freight_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.996599,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "Shipments",
+    "cell": "K1"
+   },
+   "table_id": "shipments",
+   "column_id": "freight_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r40",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(PO_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(PO_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "po",
+   "columns": [
+    "po_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r41",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 287,
+    "tested": 289
+   },
+   "exceptions": [
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0005"
+     },
+     "row": 5,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "A5"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "unique"
+     },
+     "actual": {
+      "type": "text",
+      "value": "duplicate"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "SI-25-0005 appears 2 times"
+      }
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0005"
+     },
+     "row": 224,
+     "cells": [
+      {
+       "sheet": "Invoices",
+       "cell": "A224"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "unique"
+     },
+     "actual": {
+      "type": "text",
+      "value": "duplicate"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "SI-25-0005 appears 2 times"
+      }
+     }
+    }
+   ],
+   "exception_count": 2,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Inv_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(Inv_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.99308,
+   "kind": "unique",
+   "table_id": "invoices",
+   "columns": [
+    "inv_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r42",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Ship_ID) is unique"
+    }
+   },
+   "text": {
+    "en": "(Ship_ID) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "shipments",
+   "columns": [
+    "ship_id"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r43",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Code) is unique"
+    }
+   },
+   "text": {
+    "en": "(Code) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "suppliers",
+   "columns": [
+    "code"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r44",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 80,
+    "tested": 80
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Item_Code) is unique"
+    }
+   },
+   "text": {
+    "en": "(Item_Code) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "items",
+   "columns": [
+    "item_code"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r45",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(PO_No, Line_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(PO_No, Line_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no",
+    "line_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r46",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Entry_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(Entry_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "payments",
+   "columns": [
+    "entry_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r47",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.sequence",
+    "params": {
+     "expression": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)"
+    }
+   },
+   "text": {
+    "en": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "sequence",
+   "table_id": "po",
+   "column_id": "po_no",
+   "order": "strictly_increasing",
+   "gaps_allowed": false,
+   "pattern": "^PO-2025-\\d{4}$"
+  },
+  {
+   "id": "rul_r50",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 307,
+    "tested": 308
+   },
+   "exceptions": [
+    {
+     "table_id": "po",
+     "row_key": {
+      "po_no": "PO-2025-0308"
+     },
+     "row": 309,
+     "cells": [
+      {
+       "sheet": "PO",
+       "cell": "C309"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "existing key"
+     },
+     "actual": {
+      "type": "text",
+      "value": "SUP-031"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "validation_list",
+    "detail": "validation_list+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblPO.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "tblPO.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.996753,
+   "kind": "referential",
+   "table_id": "po",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r51",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "tblLines.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r52",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Item_Code in Items.Item_Code"
+    }
+   },
+   "text": {
+    "en": "tblLines.Item_Code in Items.Item_Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "item_code"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "items",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r53",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "tblLines.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r54",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "Invoices.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r55",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "Invoices.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r56",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Shipments.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "Shipments.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "shipments",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r57",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Payments.Reference in Invoices.Inv_No"
+    }
+   },
+   "text": {
+    "en": "Payments.Reference in Invoices.Inv_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "payments",
+   "columns": [
+    "reference"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "invoices",
+    "column_ids": [
+     "inv_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r58",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 79,
+    "tested": 80
+   },
+   "exceptions": [
+    {
+     "table_id": "items",
+     "row_key": {
+      "item_code": "ITM-0006"
+     },
+     "row": 7,
+     "cells": [
+      {
+       "sheet": "Items",
+       "cell": "D7"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "existing key"
+     },
+     "actual": {
+      "type": "text",
+      "value": "قطعات يدکی"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "lookalike of existing key 'قطعات یدکی' (Arabic/Persian yeh or kaf)"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Items.Category in Categories.Category"
+    }
+   },
+   "text": {
+    "en": "Items.Category in Categories.Category",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.9875,
+   "kind": "referential",
+   "table_id": "items",
+   "columns": [
+    "category"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "categories",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r59",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Currency in tblFX.Currency"
+    }
+   },
+   "text": {
+    "en": "tblLines.Currency in tblFX.Currency",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "currency"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r60",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.Currency in tblFX.Currency"
+    }
+   },
+   "text": {
+    "en": "Invoices.Currency in tblFX.Currency",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "currency"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r61",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Payments.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "Payments.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "payments",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r70",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 273,
+    "tested": 274
+   },
+   "exceptions": [
+    {
+     "table_id": "shipments",
+     "row_key": {
+      "ship_id": "SH-0013"
+     },
+     "row": 14,
+     "cells": [
+      {
+       "sheet": "Shipments",
+       "cell": "D14"
+      },
+      {
+       "sheet": "Shipments",
+       "cell": "E14"
+      }
+     ],
+     "expected": {
+      "type": "date",
+      "value": "2025-02-05",
+      "serial": "45693"
+     },
+     "actual": {
+      "type": "date",
+      "value": "2025-02-08",
+      "serial": "45696"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "Ship_Date is after Delivery_Date"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.date_order",
+    "params": {
+     "expression": "Ship_Date <= Delivery_Date"
+    }
+   },
+   "text": {
+    "en": "Ship_Date <= Delivery_Date",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.99635,
+   "kind": "date_order",
+   "table_id": "shipments",
+   "columns": [
+    "ship_date",
+    "delivery_date"
+   ],
+   "allow_equal": true,
+   "skip_empty": true
+  },
+  {
+   "id": "rul_r80",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Status in Draft|Approved|Ordered|Shipped|Received|Closed|Cancelled"
+    }
+   },
+   "text": {
+    "en": "Status in Draft|Approved|Ordered|Shipped|Received|Closed|Cancelled",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "po",
+   "column_id": "status",
+   "values": [
+    "Draft",
+    "Approved",
+    "Ordered",
+    "Shipped",
+    "Received",
+    "Closed",
+    "Cancelled"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r81",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Status in Booked|In_Transit|Customs|Delivered"
+    }
+   },
+   "text": {
+    "en": "Status in Booked|In_Transit|Customs|Delivered",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "shipments",
+   "column_id": "status",
+   "values": [
+    "Booked",
+    "In_Transit",
+    "Customs",
+    "Delivered"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r82",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Incoterm in EXW|FOB|CIF|DAP"
+    }
+   },
+   "text": {
+    "en": "Incoterm in EXW|FOB|CIF|DAP",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "po",
+   "column_id": "incoterm",
+   "values": [
+    "EXW",
+    "FOB",
+    "CIF",
+    "DAP"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r90",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "all input columns are filled"
+    }
+   },
+   "text": {
+    "en": "all input columns are filled",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no",
+    "line_no",
+    "item_code",
+    "supplier",
+    "quantity",
+    "unit_price",
+    "currency"
+   ]
+  },
+  {
+   "id": "rul_r91",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 274,
+    "tested": 274
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "Delivery_Date is filled when Status is Delivered"
+    }
+   },
+   "text": {
+    "en": "Delivery_Date is filled when Status is Delivered",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "shipments",
+   "columns": [
+    "delivery_date"
+   ],
+   "when": "status == 'Delivered'"
+  },
+  {
+   "id": "rul_r92",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "all input columns are filled"
+    }
+   },
+   "text": {
+    "en": "all input columns are filled",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "invoices",
+   "columns": [
+    "inv_no",
+    "inv_date",
+    "supplier",
+    "po_no",
+    "currency",
+    "net",
+    "vat",
+    "total"
+   ]
+  },
+  {
+   "id": "rul_r85",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 341,
+    "tested": 341
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "version_history",
+    "detail": "history"
+   },
+   "template": {
+    "key": "rule.status_transition",
+    "params": {
+     "expression": "Status moves forward along Draft -> Approved -> Ordered -> Shipped -> Received -> Closed; Draft or Approved may move to Cancelled; never backwards"
+    }
+   },
+   "text": {
+    "en": "Status moves forward along Draft -> Approved -> Ordered -> Shipped -> Received -> Closed; Draft or Approved may move to Cancelled; never backwards",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_transition",
+   "table_id": "po",
+   "column_id": "status",
+   "key_columns": [
+    "po_no"
+   ],
+   "states": [
+    "Draft",
+    "Approved",
+    "Ordered",
+    "Shipped",
+    "Received",
+    "Closed",
+    "Cancelled"
+   ],
+   "allowed": [
+    {
+     "from_state": "Draft",
+     "to_state": "Approved"
+    },
+    {
+     "from_state": "Draft",
+     "to_state": "Ordered"
+    },
+    {
+     "from_state": "Draft",
+     "to_state": "Shipped"
+    },
+    {
+     "from_state": "Draft",
+     "to_state": "Received"
+    },
+    {
+     "from_state": "Draft",
+     "to_state": "Closed"
+    },
+    {
+     "from_state": "Draft",
+     "to_state": "Cancelled"
+    },
+    {
+     "from_state": "Approved",
+     "to_state": "Ordered"
+    },
+    {
+     "from_state": "Approved",
+     "to_state": "Shipped"
+    },
+    {
+     "from_state": "Approved",
+     "to_state": "Received"
+    },
+    {
+     "from_state": "Approved",
+     "to_state": "Closed"
+    },
+    {
+     "from_state": "Approved",
+     "to_state": "Cancelled"
+    },
+    {
+     "from_state": "Ordered",
+     "to_state": "Shipped"
+    },
+    {
+     "from_state": "Ordered",
+     "to_state": "Received"
+    },
+    {
+     "from_state": "Ordered",
+     "to_state": "Closed"
+    },
+    {
+     "from_state": "Shipped",
+     "to_state": "Received"
+    },
+    {
+     "from_state": "Shipped",
+     "to_state": "Closed"
+    },
+    {
+     "from_state": "Received",
+     "to_state": "Closed"
+    }
+   ],
+   "allow_unchanged": true
+  },
+  {
+   "id": "rul_r86",
+   "file_ids": [
+    "fil_purchases"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 156,
+    "tested": 156
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "version_history",
+    "detail": "history"
+   },
+   "template": {
+    "key": "rule.status_transition",
+    "params": {
+     "expression": "Status moves forward along Booked -> In_Transit -> Customs -> Delivered"
+    }
+   },
+   "text": {
+    "en": "Status moves forward along Booked -> In_Transit -> Customs -> Delivered",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_transition",
+   "table_id": "shipments",
+   "column_id": "status",
+   "key_columns": [
+    "ship_id"
+   ],
+   "states": [
+    "Booked",
+    "In_Transit",
+    "Customs",
+    "Delivered"
+   ],
+   "allowed": [
+    {
+     "from_state": "Booked",
+     "to_state": "In_Transit"
+    },
+    {
+     "from_state": "Booked",
+     "to_state": "Customs"
+    },
+    {
+     "from_state": "Booked",
+     "to_state": "Delivered"
+    },
+    {
+     "from_state": "In_Transit",
+     "to_state": "Customs"
+    },
+    {
+     "from_state": "In_Transit",
+     "to_state": "Delivered"
+    },
+    {
+     "from_state": "Customs",
+     "to_state": "Delivered"
+    }
+   ],
+   "allow_unchanged": true
+  }
+ ],
+ "unresolved": [
+  {
+   "id": "summary_c3",
+   "kind": "indirect",
+   "location": {
+    "file_id": "fil_purchases",
+    "sheet": "Summary",
+    "range": "C3"
+   },
+   "formula": "=INDIRECT(\"FX!B\"&MATCH(B3,FX!$A$1:$A$10,0))",
+   "reach": [
+    {
+     "file_id": "fil_purchases",
+     "sheet": "FX",
+     "range": "B1:B10"
+    }
+   ],
+   "reaches_everything": false,
+   "detail": "possible reach bounded by MATCH over FX!A1:A10; treat as unresolved"
+  }
+ ],
+ "self_test": null,
+ "ai_access": {
+  "level": "read_write",
+  "reasons": []
+ },
+ "compatibility": {
+  "editor": "browser editor (unspecified)",
+  "editor_version": null,
+  "verdict": "browser_with_care",
+  "features": [
+   {
+    "feature": "dynamic_array",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "XLOOKUP needs Excel 2021/365 or LibreOffice 24.8+"
+     }
+    }
+   },
+   {
+    "feature": "table_object",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "structured references and table objects (tblLines, tblPO, tblFX)"
+     }
+    }
+   },
+   {
+    "feature": "indirect",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "INDIRECT in Summary!C3 is volatile and dynamic"
+     }
+    }
+   }
+  ]
+ },
+ "fingerprint": {
+  "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+  "parts": {
+   "[Content_Types].xml": "7e2c972b13cb7d7c69d0e70e647b55ad5033e71d9d462bb3b05049489360bc68",
+   "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+   "xl/workbook.xml": "b6d565f776935866d390e7ab7d2fc2810b95096ba3de7c9cd32f99e4c6431923",
+   "xl/worksheets/sheet1.xml": "780f0313108e8ac4c9e2d3898a74ee95d8936614cbf83783413bb634bc97dc83",
+   "xl/worksheets/sheet2.xml": "f72b3728f8a0f3b4bb850070cea7eec59388a5c5492e2587c37fedcb31e63d96",
+   "xl/worksheets/sheet3.xml": "fa27dd6f17c14d826cc3a6367e57f0cc0501d1680ccb20a3fa265f31f0d159b7",
+   "xl/worksheets/sheet4.xml": "81262bd3f273df1814b8acc124bb7348ffeda8f244ec9a89b7d3f63dbf0f1515",
+   "xl/worksheets/sheet5.xml": "26060f46f21d08367092da74b8841924bb01dcbc3f1629a8aa10dd7d93b50c13",
+   "xl/worksheets/sheet6.xml": "7fa7933bd7cd5d005e7e5888f10d093614f7f5dee507334c825b9d75cb5d7e8b",
+   "xl/worksheets/sheet7.xml": "d2aa824f067f69c9f21acaee377bc4065c69e06ca56087570b890fe1ed1fdf56",
+   "xl/worksheets/sheet8.xml": "b45688dbd64bd4f7159ae9ae93b83badcc4380ee2ee3d4f29a8bff34add9581f",
+   "xl/worksheets/sheet9.xml": "24d3076b45054f949d79843897a6c9f84f1491e600eb92d366a1f5357e22a926",
+   "xl/worksheets/sheet10.xml": "9bdae4230457ef24315b1f1edc19cb36fca029ea8cb12a4d3538a548af5b1e16",
+   "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+   "docProps/core.xml": "694e01c5b9e52560cf83a00e34020c69f13a8bc4c258e035a619fdeb124c85b1",
+   "xl/_rels/workbook.xml.rels": "f0bdab7a57c093f91216ffa2081bc73872c5dd718d3854f7b405b416cc1d888a",
+   "xl/sharedStrings.xml": "355b8cf8bab3819c9fea56f5dba33d3bce74eac156ae55dd4d9b701cd10224f5",
+   "xl/styles.xml": "1c081d5b71cf0ad31adb2f7843301f5e70dfaa5e64d7e2d24a479a8d238c2362",
+   "xl/tables/table1.xml": "cb17d3daf925d0e606a7a653c9915d0223ebdd929cfb2fb373eac6c7ee195b6b",
+   "xl/tables/table2.xml": "152a8b6a9b2ffc1af938517b9a9b2d794f9914140a19090d740165a9dffcd4b6",
+   "xl/tables/table3.xml": "3deae1cd4343aa7328c176860c0528b7934af29c3b8523ed40bc499465b851e5",
+   "xl/worksheets/_rels/sheet4.xml.rels": "3a87ad85611e2468f6d41946f7c82f708dfdcf8c1185e6f89f63beff38e941f0",
+   "xl/worksheets/_rels/sheet5.xml.rels": "fb8f68dbbc61baf38744822c77b3ebfc6a3bbef556c402c2d4515e10b3c81211",
+   "xl/worksheets/_rels/sheet6.xml.rels": "c0707b6683dcfd9bc0284578b3ce7f502cf147acbaad643c919a7914a42220bc"
+  },
+  "sheets": [
+   {
+    "sheet": "Suppliers",
+    "cells": 248,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Items",
+    "cells": 486,
+    "formulas": 80,
+    "errors": 1,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Categories",
+    "cells": 36,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "FX",
+    "cells": 28,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "PO",
+    "cells": 2472,
+    "formulas": 616,
+    "errors": 0,
+    "merges": 0,
+    "validations": 3,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "PO_Lines",
+    "cells": 12110,
+    "formulas": 3629,
+    "errors": 0,
+    "merges": 0,
+    "validations": 1,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Shipments",
+    "cells": 2342,
+    "formulas": 1,
+    "errors": 0,
+    "merges": 0,
+    "validations": 1,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Invoices",
+    "cells": 3190,
+    "formulas": 578,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Payments",
+    "cells": 4688,
+    "formulas": 1170,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Summary",
+    "cells": 234,
+    "formulas": 188,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 1,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   }
+  ],
+  "defined_names": 5,
+  "external_links": 0,
+  "has_macros": false,
+  "workbook_protected": false
+ }
+}

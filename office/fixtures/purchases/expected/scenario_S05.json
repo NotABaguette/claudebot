@@ -1,0 +1,1946 @@
+{
+ "id": "S05",
+ "title": "Move a Received order back to Ordered",
+ "base_files": [
+  "Purchases.xlsx",
+  "Logistics.xlsx"
+ ],
+ "base_version": 6,
+ "ops": [
+  {
+   "op": "update_row",
+   "file_id": "fil_purchases",
+   "table": "po",
+   "key": {
+    "po_no": "PO-2025-0240"
+   },
+   "values": {
+    "status": {
+     "value": "Ordered",
+     "evidence": [
+      {
+       "kind": "instruction",
+       "work_item_id": "itm_fixture_scenario"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "expectation": "R85 status transition newly violated (Received -> Ordered).",
+ "expected_outcome": "impact_report",
+ "resolved_ops": [],
+ "impact_report": {
+  "schema_version": 1,
+  "id": "imp_s05",
+  "desk_id": "dsk_fixture",
+  "change_set_id": "cs_s05",
+  "created_at": "2026-01-01T00:00:00Z",
+  "base_files": [
+   {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_v6",
+    "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+    "name": "Purchases.xlsx",
+    "path": "Purchases.xlsx"
+   }
+  ],
+  "linked_files": [
+   {
+    "file_id": "fil_logistics",
+    "version_id": "fv_logistics_v6",
+    "sha256": "1a16ac4e1fee4b0494124d271d7f1c38d8ef4be1d748b8f1332c4275e185371c",
+    "name": "Logistics.xlsx",
+    "path": "Logistics.xlsx"
+   }
+  ],
+  "model_versions": [
+   "mv_purchases_v6"
+  ],
+  "engines": {
+   "libreoffice": "expected (generator-computed)"
+  },
+  "direct": [
+   {
+    "address": {
+     "sheet": "PO",
+     "cell": "D241",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "text",
+     "value": "Received"
+    },
+    "after": {
+     "type": "text",
+     "value": "Ordered"
+    },
+    "op_index": 0,
+    "table_id": "po",
+    "column_id": "status",
+    "row_key": {
+     "po_no": "PO-2025-0240"
+    }
+   }
+  ],
+  "dependents": [],
+  "rules": {
+   "held": [
+    {
+     "rule_id": "rul_r01",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Amount == Quantity * Unit_Price"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r11",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "VAT == Net * VATRate"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r12",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Total_AED == Total * Rate"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r20",
+     "kind": "running_balance",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.running_balance",
+      "params": {
+       "expression": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r21",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r22",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r24",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "tblLines.Supplier == tblPO.Supplier of the line's PO_No"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r25",
+     "kind": "unit_consistency",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unit_consistency",
+      "params": {
+       "expression": "tblLines.Currency == Suppliers.Currency of Supplier"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r26",
+     "kind": "unit_consistency",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unit_consistency",
+      "params": {
+       "expression": "Invoices.Currency == Suppliers.Currency of Supplier"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r30",
+     "kind": "check_cell",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.check_cell",
+      "params": {
+       "expression": "Summary!C37 == 0"
+      }
+     },
+     "support_before": {
+      "held": 1,
+      "tested": 1
+     },
+     "support_after": {
+      "held": 1,
+      "tested": 1
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31c",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!C35 sums every Ordered_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31d",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!D35 sums every Invoiced_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31e",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!E35 sums every Paid_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31f",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!F35 sums every Open_Commitment_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31g",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!G35 sums every Payable_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r40",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(PO_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r42",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Ship_ID) is unique"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 294,
+      "tested": 294
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r43",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Code) is unique"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r44",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Item_Code) is unique"
+      }
+     },
+     "support_before": {
+      "held": 80,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 80,
+      "tested": 80
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r45",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(PO_No, Line_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r46",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Entry_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r47",
+     "kind": "sequence",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.sequence",
+      "params": {
+       "expression": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r51",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r52",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Item_Code in Items.Item_Code"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r53",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r54",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r55",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r56",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Shipments.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 294,
+      "tested": 294
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r57",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Payments.Reference in Invoices.Inv_No"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r59",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Currency in tblFX.Currency"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r60",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.Currency in tblFX.Currency"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r61",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Payments.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r80",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Status in Draft|Approved|Ordered|Shipped|Received|Closed|Cancelled"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r81",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Status in Booked|In_Transit|Customs|Delivered"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 294,
+      "tested": 294
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r82",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Incoterm in EXW|FOB|CIF|DAP"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r86",
+     "kind": "status_transition",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_transition",
+      "params": {
+       "expression": "Status moves forward along Booked -> In_Transit -> Customs -> Delivered"
+      }
+     },
+     "support_before": {
+      "held": 156,
+      "tested": 156
+     },
+     "support_after": {
+      "held": 156,
+      "tested": 156
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r90",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "all input columns are filled"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r91",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "Delivery_Date is filled when Status is Delivered"
+      }
+     },
+     "support_before": {
+      "held": 274,
+      "tested": 274
+     },
+     "support_after": {
+      "held": 274,
+      "tested": 274
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r92",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "all input columns are filled"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u01",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Amount carries the region formula (PO_Lines.Amount)"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u02",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Rate carries the region formula (PO_Lines.Rate)"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u04",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Lines carries the region formula (PO.Lines)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u05",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Total_AED carries the region formula (PO.Total_AED)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u06",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of GL_Account carries the region formula (Items.GL_Account)"
+      }
+     },
+     "support_before": {
+      "held": 80,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 80,
+      "tested": 80
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u07",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Rate carries the region formula (Invoices.Rate)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u08",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Total_AED carries the region formula (Invoices.Total_AED)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u09",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Debit_AED carries the region formula (Payments.Debit_AED)"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u10",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Balance_AED carries the region formula (Payments.Balance_AED)"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    }
+   ],
+   "newly_violated": [
+    {
+     "rule_id": "rul_r85",
+     "kind": "status_transition",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_transition",
+      "params": {
+       "expression": "Status moves forward along Draft -> Approved -> Ordered -> Shipped -> Received -> Closed; Draft or Approved may move to Cancelled; never backwards"
+      }
+     },
+     "support_before": {
+      "held": 341,
+      "tested": 341
+     },
+     "support_after": {
+      "held": 0,
+      "tested": 1
+     },
+     "violations": [
+      {
+       "table_id": "po",
+       "row_key": {
+        "po_no": "PO-2025-0240"
+       },
+       "row": 241,
+       "cells": [
+        {
+         "sheet": "PO",
+         "cell": "D241"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "a status after Received"
+       },
+       "actual": {
+        "type": "text",
+        "value": "Ordered"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "backward transition Received -> Ordered"
+        }
+       }
+      }
+     ],
+     "effect": "warns"
+    }
+   ],
+   "newly_satisfied": [],
+   "pre_existing": [
+    {
+     "rule_id": "rul_r02",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Amount_AED == Amount * Rate"
+      }
+     },
+     "support_before": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "violations": [
+      {
+       "table_id": "po_lines",
+       "row_key": {
+        "po_no": "PO-2025-0012",
+        "line_no": 3
+       },
+       "row": 49,
+       "cells": [
+        {
+         "sheet": "PO_Lines",
+         "cell": "J49"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "100.99374999999999"
+       },
+       "actual": {
+        "type": "number",
+        "value": "100.92"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r10",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Total == Net + VAT"
+      }
+     },
+     "support_before": {
+      "held": 283,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 283,
+      "tested": 289
+     },
+     "violations": [
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0007"
+       },
+       "row": 9,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H9"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "151176.09"
+       },
+       "actual": {
+        "type": "number",
+        "value": "143977.23"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0058"
+       },
+       "row": 59,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H59"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "14209.23"
+       },
+       "actual": {
+        "type": "number",
+        "value": "14290.23"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0112"
+       },
+       "row": 112,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H112"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "57364.02"
+       },
+       "actual": {
+        "type": "number",
+        "value": "57464.02"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0164"
+       },
+       "row": 161,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H161"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "293.12"
+       },
+       "actual": {
+        "type": "number",
+        "value": "292.62"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0205"
+       },
+       "row": 207,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H207"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "2317.09"
+       },
+       "actual": {
+        "type": "number",
+        "value": "2427.43"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0257"
+       },
+       "row": 259,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H259"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "3456.18"
+       },
+       "actual": {
+        "type": "number",
+        "value": "3456"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r23",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)"
+      }
+     },
+     "support_before": {
+      "held": 29,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 29,
+      "tested": 30
+     },
+     "violations": [
+      {
+       "table_id": "summary",
+       "row_key": {
+        "code": "SUP-001"
+       },
+       "row": 5,
+       "cells": [
+        {
+         "sheet": "Summary",
+         "cell": "D5"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "1261472.4200000002"
+       },
+       "actual": {
+        "type": "number",
+        "value": "1136769.1199999999"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r32",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Shipments!K1 sums every Freight_AED row"
+      }
+     },
+     "support_before": {
+      "held": 293,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 293,
+      "tested": 294
+     },
+     "violations": [
+      {
+       "table_id": "shipments",
+       "row_key": {
+        "ship_id": "SH-0294"
+       },
+       "row": 295,
+       "cells": [
+        {
+         "sheet": "Shipments",
+         "cell": "H295"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "covered by Shipments!K1"
+       },
+       "actual": {
+        "type": "text",
+        "value": "not covered"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "total range SUM(H2:H294) ends at row 294"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r41",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Inv_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 287,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 287,
+      "tested": 289
+     },
+     "violations": [
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0005"
+       },
+       "row": 5,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "A5"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "unique"
+       },
+       "actual": {
+        "type": "text",
+        "value": "duplicate"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "SI-25-0005 appears 2 times"
+        }
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0005"
+       },
+       "row": 224,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "A224"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "unique"
+       },
+       "actual": {
+        "type": "text",
+        "value": "duplicate"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "SI-25-0005 appears 2 times"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r50",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblPO.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 307,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 307,
+      "tested": 308
+     },
+     "violations": [
+      {
+       "table_id": "po",
+       "row_key": {
+        "po_no": "PO-2025-0308"
+       },
+       "row": 309,
+       "cells": [
+        {
+         "sheet": "PO",
+         "cell": "C309"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "existing key"
+       },
+       "actual": {
+        "type": "text",
+        "value": "SUP-031"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r58",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Items.Category in Categories.Category"
+      }
+     },
+     "support_before": {
+      "held": 79,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 79,
+      "tested": 80
+     },
+     "violations": [
+      {
+       "table_id": "items",
+       "row_key": {
+        "item_code": "ITM-0006"
+       },
+       "row": 7,
+       "cells": [
+        {
+         "sheet": "Items",
+         "cell": "D7"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "existing key"
+       },
+       "actual": {
+        "type": "text",
+        "value": "قطعات يدکی"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "lookalike of existing key 'قطعات یدکی' (Arabic/Persian yeh or kaf)"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r70",
+     "kind": "date_order",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.date_order",
+      "params": {
+       "expression": "Ship_Date <= Delivery_Date"
+      }
+     },
+     "support_before": {
+      "held": 273,
+      "tested": 274
+     },
+     "support_after": {
+      "held": 273,
+      "tested": 274
+     },
+     "violations": [
+      {
+       "table_id": "shipments",
+       "row_key": {
+        "ship_id": "SH-0013"
+       },
+       "row": 14,
+       "cells": [
+        {
+         "sheet": "Shipments",
+         "cell": "D14"
+        },
+        {
+         "sheet": "Shipments",
+         "cell": "E14"
+        }
+       ],
+       "expected": {
+        "type": "date",
+        "value": "2025-02-05",
+        "serial": "45693"
+       },
+       "actual": {
+        "type": "date",
+        "value": "2025-02-08",
+        "serial": "45696"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "Ship_Date is after Delivery_Date"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u03",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)"
+      }
+     },
+     "support_before": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "violations": [
+      {
+       "table_id": "po_lines",
+       "row_key": {
+        "po_no": "PO-2025-0012",
+        "line_no": 3
+       },
+       "row": 49,
+       "cells": [
+        {
+         "sheet": "PO_Lines",
+         "cell": "J49"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "formula"
+       },
+       "actual": {
+        "type": "text",
+        "value": "constant"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "value typed over a calculated cell"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    }
+   ]
+  },
+  "formula_integrity": [
+   {
+    "check": "no_formula_replaced",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "uniformity_kept",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "aggregation_covers_rows",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "no_reference_to_empty",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "no_new_error_value",
+    "ok": true,
+    "issues": []
+   }
+  ],
+  "unresolved": [],
+  "engine_disagreements": [],
+  "uncomputed": [],
+  "summary": {
+   "direct_cells": 1,
+   "dependent_cells": 0,
+   "moved_cells": 0,
+   "files_affected": 1,
+   "rules_checked": 58,
+   "newly_violated": 1,
+   "unresolved": 0,
+   "engine_disagreements": 0
+  },
+  "blocking": false,
+  "reasons": [
+   {
+    "code": "unconfirmed_rule_warning",
+    "message": "inferred rule rul_r85 newly violated",
+    "params": {
+     "rule_id": "rul_r85"
+    }
+   }
+  ]
+ },
+ "values_moved": [
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "PO",
+   "cell": "D241",
+   "before": "Received",
+   "after": "Ordered",
+   "formula": null
+  }
+ ],
+ "moved_outside_dependents": []
+}

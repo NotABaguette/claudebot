@@ -1,0 +1,951 @@
+{
+ "note": "precedents are what each formula reads, resolved to A1 ranges (structured references and defined names resolved; 'via' is the reference as written). Dependents are formula cells, grouped by workbook, sheet and column runs. Dynamic (INDIRECT) reach is flagged.",
+ "precedents": [
+  {
+   "cell": {
+    "sheet": "PO_Lines",
+    "cell": "H2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=E2*F2",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "E2",
+     "via": "E2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "F2",
+     "via": "F2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "PO_Lines": [
+      "J2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "PO_Lines",
+    "cell": "I2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "G2",
+     "via": "tblLines[[#This Row],[Currency]]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "A2:A7",
+     "via": "tblFX[Currency]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "B2:B7",
+     "via": "tblFX[Rate_AED]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "PO_Lines": [
+      "J2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "PO_Lines",
+    "cell": "J2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=H2*I2",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "H2",
+     "via": "H2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "I2",
+     "via": "I2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Logistics.xlsx": {
+     "Freight": [
+      "D2:D295"
+     ]
+    },
+    "Purchases.xlsx": {
+     "PO": [
+      "H2:H309"
+     ],
+     "Summary": [
+      "C5:C34",
+      "C37"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "PO",
+    "cell": "G2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=COUNTIFS(tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "A2:A1211",
+     "via": "tblLines[PO_No]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO",
+     "range": "A2",
+     "via": "tblPO[[#This Row],[PO_No]]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "PO",
+    "cell": "H2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[PO_No],tblPO[[#This Row],[PO_No]])",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "J2:J1211",
+     "via": "tblLines[Amount_AED]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "A2:A1211",
+     "via": "tblLines[PO_No]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO",
+     "range": "A2",
+     "via": "tblPO[[#This Row],[PO_No]]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Items",
+    "cell": "F2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=VLOOKUP(D2,Categories!$A$2:$C$9,3,FALSE)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Items",
+     "range": "D2",
+     "via": "D2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Categories",
+     "range": "A2:C9",
+     "via": "Categories!$A$2:$C$9",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Invoices",
+    "cell": "I2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=_xlfn.XLOOKUP(E2,FX!$A$2:$A$7,FX!$B$2:$B$7)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "E2",
+     "via": "E2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "A2:A7",
+     "via": "FX!$A$2:$A$7",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "B2:B7",
+     "via": "FX!$B$2:$B$7",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Invoices": [
+      "J2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Invoices",
+    "cell": "J2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=H2*I2",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "H2",
+     "via": "H2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "I2",
+     "via": "I2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Payments": [
+      "F2:F586"
+     ],
+     "Summary": [
+      "D5:D34"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Payments",
+    "cell": "F2",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=IF(D2=\"INV\",INDEX(Invoices!$J:$J,MATCH(E2,Invoices!$A:$A,0)),0)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "D2",
+     "via": "D2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "E2",
+     "via": "E2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "J:J",
+     "via": "Invoices!$J:$J",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "A:A",
+     "via": "Invoices!$A:$A",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Payments": [
+      "H2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Payments",
+    "cell": "H3",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=IF(C3=C2,H2,0)+F3-G3",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "C3",
+     "via": "C3",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "C2",
+     "via": "C2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "H2",
+     "via": "H2",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "F3",
+     "via": "F3",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Payments",
+     "range": "G3",
+     "via": "G3",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Payments": [
+      "H4"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Shipments",
+    "cell": "K1",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=SUM(H2:H294)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Shipments",
+     "range": "H2:H294",
+     "via": "H2:H294",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "B5",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A5,Suppliers!$A$2:$A$31,0))",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Suppliers",
+     "range": "B2:B31",
+     "via": "Suppliers!$B$2:$B$31",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "A5",
+     "via": "$A5",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Suppliers",
+     "range": "A2:A31",
+     "via": "Suppliers!$A$2:$A$31",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C5",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A5)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "J2:J1211",
+     "via": "tblLines[Amount_AED]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "D2:D1211",
+     "via": "tblLines[Supplier]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "A5",
+     "via": "$A5",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Summary": [
+      "C35",
+      "F5"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "D5",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A5)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "J:J",
+     "via": "Invoices!$J:$J",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Invoices",
+     "range": "C:C",
+     "via": "Invoices!$C:$C",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "A5",
+     "via": "$A5",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Summary": [
+      "D35",
+      "G5"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C35",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=SUM(C5:C34)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "C5:C34",
+     "via": "C5:C34",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Logistics.xlsx": {
+     "Dashboard": [
+      "B2"
+     ]
+    },
+    "Purchases.xlsx": {
+     "Summary": [
+      "C37:C38"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C37",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=ROUND(SUM(tblLines[Amount_AED])-OrderedTotal,2)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "J2:J1211",
+     "via": "tblLines[Amount_AED]",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "C35",
+     "via": "OrderedTotal",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C3",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=INDIRECT(\"FX!B\"&MATCH(B3,FX!$A$1:$A$10,0))",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "B3",
+     "via": "B3",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "A1:A10",
+     "via": "FX!$A$1:$A$10",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "FX",
+     "range": "B1:B10",
+     "via": "INDIRECT target (possible reach)",
+     "dynamic": true,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Purchases.xlsx": {
+     "Summary": [
+      "C38"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Summary",
+    "cell": "C38",
+    "file_id": "fil_purchases"
+   },
+   "formula": "=C35/C3",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "C35",
+     "via": "C35",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "C3",
+     "via": "C3",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Freight",
+    "cell": "C2",
+    "file_id": "fil_logistics"
+   },
+   "formula": "=INDEX([1]PO!$C$2:$C$309,MATCH(B2,[1]PO!$A$2:$A$309,0))",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO",
+     "range": "C2:C309",
+     "via": "[1]PO!$C$2:$C$309",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Logistics.xlsx",
+     "sheet": "Freight",
+     "range": "B2",
+     "via": "B2",
+     "dynamic": false,
+     "file_id": "fil_logistics"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO",
+     "range": "A2:A309",
+     "via": "[1]PO!$A$2:$A$309",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  },
+  {
+   "cell": {
+    "sheet": "Freight",
+    "cell": "D2",
+    "file_id": "fil_logistics"
+   },
+   "formula": "=SUMPRODUCT(([1]PO_Lines!$A$2:$A$1211=B2)*[1]PO_Lines!$J$2:$J$1211)",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "A2:A1211",
+     "via": "[1]PO_Lines!$A$2:$A$1211",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Logistics.xlsx",
+     "sheet": "Freight",
+     "range": "B2",
+     "via": "B2",
+     "dynamic": false,
+     "file_id": "fil_logistics"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "PO_Lines",
+     "range": "J2:J1211",
+     "via": "[1]PO_Lines!$J$2:$J$1211",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Logistics.xlsx": {
+     "Freight": [
+      "H2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Freight",
+    "cell": "F2",
+    "file_id": "fil_logistics"
+   },
+   "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A2,[1]Shipments!$A$2:$A$295,0))",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Shipments",
+     "range": "H2:H295",
+     "via": "[1]Shipments!$H$2:$H$295",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    },
+    {
+     "workbook": "Logistics.xlsx",
+     "sheet": "Freight",
+     "range": "A2",
+     "via": "A2",
+     "dynamic": false,
+     "file_id": "fil_logistics"
+    },
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Shipments",
+     "range": "A2:A295",
+     "via": "[1]Shipments!$A$2:$A$295",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {
+    "Logistics.xlsx": {
+     "Dashboard": [
+      "B3"
+     ],
+     "Freight": [
+      "H2"
+     ]
+    }
+   }
+  },
+  {
+   "cell": {
+    "sheet": "Dashboard",
+    "cell": "B2",
+    "file_id": "fil_logistics"
+   },
+   "formula": "=[1]Summary!$C$35",
+   "precedents": [
+    {
+     "workbook": "Purchases.xlsx",
+     "sheet": "Summary",
+     "range": "C35",
+     "via": "[1]Summary!$C$35",
+     "dynamic": false,
+     "file_id": "fil_purchases"
+    }
+   ],
+   "direct_dependents": {}
+  }
+ ],
+ "dependents": [
+  {
+   "cell": {
+    "sheet": "PO_Lines",
+    "cell": "E2",
+    "file_id": "fil_purchases"
+   },
+   "transitive_dependents": {
+    "Logistics.xlsx": {
+     "Dashboard": [
+      "B2",
+      "B5"
+     ],
+     "Freight": [
+      "D2:D295",
+      "H2:H295"
+     ]
+    },
+    "Purchases.xlsx": {
+     "PO": [
+      "H2:H309"
+     ],
+     "PO_Lines": [
+      "H2",
+      "J2"
+     ],
+     "Summary": [
+      "C5:C35",
+      "C37:C38",
+      "F5:F35"
+     ]
+    }
+   },
+   "count": 964,
+   "unresolved": []
+  },
+  {
+   "cell": {
+    "sheet": "FX",
+    "cell": "B3",
+    "file_id": "fil_purchases"
+   },
+   "transitive_dependents": {
+    "Logistics.xlsx": {
+     "Dashboard": [
+      "B2",
+      "B5"
+     ],
+     "Freight": [
+      "D2:D295",
+      "H2:H295"
+     ]
+    },
+    "Purchases.xlsx": {
+     "Invoices": [
+      "I2:I290",
+      "J2:J290"
+     ],
+     "PO": [
+      "H2:H309"
+     ],
+     "PO_Lines": [
+      "I2:I1211",
+      "J2:J48",
+      "J50:J1211"
+     ],
+     "Payments": [
+      "F2:F586",
+      "H2:H586"
+     ],
+     "Summary": [
+      "C3",
+      "C5:C35",
+      "C37:C38",
+      "D5:D35",
+      "F5:F35",
+      "G5:G35"
+     ]
+    }
+   },
+   "count": 5192,
+   "unresolved": [
+    {
+     "sheet": "Summary",
+     "cell": "C3",
+     "file_id": "fil_purchases"
+    }
+   ]
+  },
+  {
+   "cell": {
+    "sheet": "Shipments",
+    "cell": "H2",
+    "file_id": "fil_purchases"
+   },
+   "transitive_dependents": {
+    "Logistics.xlsx": {
+     "Dashboard": [
+      "B3",
+      "B5"
+     ],
+     "Freight": [
+      "F2:F295",
+      "H2:H295"
+     ]
+    },
+    "Purchases.xlsx": {
+     "Shipments": [
+      "K1"
+     ]
+    }
+   },
+   "count": 591,
+   "unresolved": []
+  },
+  {
+   "cell": {
+    "sheet": "Invoices",
+    "cell": "H2",
+    "file_id": "fil_purchases"
+   },
+   "transitive_dependents": {
+    "Purchases.xlsx": {
+     "Invoices": [
+      "J2"
+     ],
+     "Payments": [
+      "F2:F586",
+      "H2:H586"
+     ],
+     "Summary": [
+      "D5:D35",
+      "G5:G35"
+     ]
+    }
+   },
+   "count": 1233,
+   "unresolved": []
+  },
+  {
+   "cell": {
+    "sheet": "Categories",
+    "cell": "A2",
+    "file_id": "fil_purchases"
+   },
+   "transitive_dependents": {
+    "Purchases.xlsx": {
+     "Items": [
+      "F2:F81"
+     ]
+    }
+   },
+   "count": 80,
+   "unresolved": []
+  }
+ ]
+}

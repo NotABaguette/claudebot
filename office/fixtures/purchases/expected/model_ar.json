@@ -1,0 +1,6069 @@
+{
+ "schema_version": 1,
+ "id": "mv_purchases_ar_v6",
+ "version_number": 1,
+ "previous_id": null,
+ "desk_id": "dsk_fixture",
+ "file": {
+  "file_id": "fil_purchases_ar",
+  "version_id": "fv_purchases_ar_v6",
+  "sha256": "9eaedddda7cfe4e5d13b0bc20d629f53399945995314ec91a57c6e51d19fdb14",
+  "name": "مشتريات.xlsx",
+  "path": "مشتريات.xlsx"
+ },
+ "status": "draft",
+ "created_at": "2026-01-01T00:00:00Z",
+ "discovery": {
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "component_versions": {
+   "generator": "T1 fixture"
+  },
+  "history_versions_used": 0,
+  "linked_file_ids": []
+ },
+ "sheets": [
+  {
+   "name": "الموردون",
+   "index": 0,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:H31",
+   "protected": false,
+   "table_ids": [
+    "suppliers"
+   ]
+  },
+  {
+   "name": "الأصناف",
+   "index": 1,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:F81",
+   "protected": false,
+   "table_ids": [
+    "items"
+   ]
+  },
+  {
+   "name": "الفئات",
+   "index": 2,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:D9",
+   "protected": false,
+   "table_ids": [
+    "categories"
+   ]
+  },
+  {
+   "name": "أسعار_الصرف",
+   "index": 3,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:D7",
+   "protected": false,
+   "table_ids": [
+    "fx"
+   ]
+  },
+  {
+   "name": "أوامر_الشراء",
+   "index": 4,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:H309",
+   "protected": false,
+   "table_ids": [
+    "po"
+   ]
+  },
+  {
+   "name": "بنود_الأوامر",
+   "index": 5,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:J1211",
+   "protected": false,
+   "table_ids": [
+    "po_lines"
+   ]
+  },
+  {
+   "name": "الشحنات",
+   "index": 6,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:K295",
+   "protected": false,
+   "table_ids": [
+    "shipments"
+   ]
+  },
+  {
+   "name": "الفواتير",
+   "index": 7,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:K290",
+   "protected": false,
+   "table_ids": [
+    "invoices"
+   ]
+  },
+  {
+   "name": "المدفوعات",
+   "index": 8,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:H586",
+   "protected": false,
+   "table_ids": [
+    "payments"
+   ]
+  },
+  {
+   "name": "الملخص",
+   "index": 9,
+   "state": "visible",
+   "rtl": true,
+   "used_range": "A1:G38",
+   "protected": false,
+   "table_ids": [
+    "summary"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "id": "suppliers",
+   "name": "Suppliers",
+   "sheet": "الموردون",
+   "range": "A1:H31",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 31,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "code",
+     "header": "الرمز",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_en",
+     "header": "الاسم_الإنجليزي",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_local",
+     "header": "الاسم_العربي",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "country",
+     "header": "البلد",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "العملة",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "iban",
+     "header": "الآيبان",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": false,
+     "identifier_scheme": "iban",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 21,
+     "distinct": 21,
+     "confidence": 1.0
+    },
+    {
+     "id": "phone",
+     "header": "الهاتف",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "arabic_indic",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "terms_days",
+     "header": "مدة_السداد",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "days"
+     },
+     "non_empty": 30,
+     "distinct": 3,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 30,
+   "confidence": 1.0
+  },
+  {
+   "id": "categories",
+   "name": "Categories",
+   "sheet": "الفئات",
+   "range": "A1:D9",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 9,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "category",
+     "header": "الفئة",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "category_en",
+     "header": "الفئة_بالإنجليزية",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "gl_account",
+     "header": "الحساب",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "budget_aed",
+     "header": "الميزانية_درهم",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 8,
+     "distinct": 8,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "category"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 8,
+   "confidence": 1.0
+  },
+  {
+   "id": "items",
+   "name": "Items",
+   "sheet": "الأصناف",
+   "range": "A1:F81",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 81,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "item_code",
+     "header": "رمز_الصنف",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_en",
+     "header": "الاسم_الإنجليزي",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_local",
+     "header": "الاسم_العربي",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "category",
+     "header": "الفئة",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 9,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit",
+     "header": "الوحدة",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 7,
+     "confidence": 1.0
+    },
+    {
+     "id": "gl_account",
+     "header": "الحساب",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "integer",
+     "role": "calculated",
+     "formula_r1c1": "=VLOOKUP(RC[-2],'الفئات'!R2C1:R9C3,3,FALSE)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 80,
+     "distinct": 9,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "item_code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 80,
+   "confidence": 1.0
+  },
+  {
+   "id": "fx",
+   "name": "tblFX",
+   "sheet": "أسعار_الصرف",
+   "range": "A1:D7",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 7,
+   "totals_rows": [],
+   "table_object": "tblFX",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "currency",
+     "header": "العملة",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate_aed",
+     "header": "السعر_درهم",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "decimal",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit",
+     "header": "الوحدة",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "source",
+     "header": "المصدر",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 6,
+     "distinct": 1,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "currency"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 6,
+   "confidence": 1.0
+  },
+  {
+   "id": "po_lines",
+   "name": "tblLines",
+   "sheet": "بنود_الأوامر",
+   "range": "A1:J1211",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 1211,
+   "totals_rows": [],
+   "table_object": "tblLines",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "po_no",
+     "header": "رقم_الأمر",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 307,
+     "confidence": 1.0
+    },
+    {
+     "id": "line_no",
+     "header": "البند",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "item_code",
+     "header": "رمز_الصنف",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 80,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "المورد",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "quantity",
+     "header": "الكمية",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "integer",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 15,
+     "confidence": 1.0
+    },
+    {
+     "id": "unit_price",
+     "header": "سعر_الوحدة",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 1210,
+     "distinct": 1118,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "العملة",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 1210,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "amount",
+     "header": "المبلغ",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]*RC[-2]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 1210,
+     "distinct": 1193,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate",
+     "header": "السعر",
+     "header_cells": [
+      "I1"
+     ],
+     "letter": "I",
+     "type": "decimal",
+     "role": "calculated",
+     "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[العملة]],tblFX[العملة],tblFX[السعر_درهم])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 1210,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "amount_aed",
+     "header": "المبلغ_درهم",
+     "header_cells": [
+      "J1"
+     ],
+     "letter": "J",
+     "type": "amount",
+     "role": "mixed",
+     "formula_r1c1": "=RC[-2]*RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 1210,
+     "distinct": 1205,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "po_no",
+      "line_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 1210,
+   "confidence": 1.0
+  },
+  {
+   "id": "po",
+   "name": "tblPO",
+   "sheet": "أوامر_الشراء",
+   "range": "A1:H309",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 309,
+   "totals_rows": [],
+   "table_object": "tblPO",
+   "source": "table_object",
+   "columns": [
+    {
+     "id": "po_no",
+     "header": "رقم_الأمر",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 308,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_date",
+     "header": "تاريخ_الأمر",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "arabic_indic",
+      "multiplier": "1",
+      "calendar": "hijri",
+      "date_storage": "text"
+     },
+     "non_empty": 308,
+     "distinct": 250,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "المورد",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 31,
+     "confidence": 1.0
+    },
+    {
+     "id": "status",
+     "header": "الحالة",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 6,
+     "confidence": 1.0
+    },
+    {
+     "id": "buyer",
+     "header": "المشتري",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "incoterm",
+     "header": "شروط_التسليم",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "lines",
+     "header": "عدد_البنود",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "integer",
+     "role": "calculated",
+     "formula_r1c1": "=COUNTIFS(tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 308,
+     "distinct": 8,
+     "confidence": 1.0
+    },
+    {
+     "id": "total_aed",
+     "header": "الإجمالي_درهم",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(tblLines[المبلغ_درهم],tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 308,
+     "distinct": 308,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "po_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 308,
+   "confidence": 1.0
+  },
+  {
+   "id": "shipments",
+   "name": "Shipments",
+   "sheet": "الشحنات",
+   "range": "A1:H295",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 295,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "ship_id",
+     "header": "رقم_الشحنة",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_no",
+     "header": "رقم_الأمر",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "carrier",
+     "header": "الناقل",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "ship_date",
+     "header": "تاريخ_الشحن",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 294,
+     "distinct": 189,
+     "confidence": 1.0
+    },
+    {
+     "id": "delivery_date",
+     "header": "تاريخ_التسليم",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": false,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 274,
+     "distinct": 175,
+     "confidence": 1.0
+    },
+    {
+     "id": "status",
+     "header": "الحالة",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "container",
+     "header": "الحاوية",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "freight_aed",
+     "header": "الشحن_درهم",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 216,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "ship_id"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 294,
+   "confidence": 1.0
+  },
+  {
+   "id": "invoices",
+   "name": "Invoices",
+   "sheet": "الفواتير",
+   "range": "A1:K290",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 290,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "inv_no",
+     "header": "رقم_الفاتورة",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 288,
+     "confidence": 1.0
+    },
+    {
+     "id": "inv_date",
+     "header": "تاريخ_الفاتورة",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "hijri",
+      "date_storage": "text"
+     },
+     "non_empty": 289,
+     "distinct": 185,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "المورد",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_no",
+     "header": "رقم_الأمر",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "currency",
+     "header": "العملة",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "net",
+     "header": "الصافي",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "vat",
+     "header": "الضريبة",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "total",
+     "header": "الإجمالي",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency_column": "currency"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "rate",
+     "header": "السعر",
+     "header_cells": [
+      "I1"
+     ],
+     "letter": "I",
+     "type": "decimal",
+     "role": "calculated",
+     "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],'أسعار_الصرف'!R2C1:R7C1,'أسعار_الصرف'!R2C2:R7C2)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "unit": "AED per unit of Currency"
+     },
+     "non_empty": 289,
+     "distinct": 5,
+     "confidence": 1.0
+    },
+    {
+     "id": "total_aed",
+     "header": "الإجمالي_درهم",
+     "header_cells": [
+      "J1"
+     ],
+     "letter": "J",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-2]*RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 289,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier_ref",
+     "header": "مرجع_المورد",
+     "header_cells": [
+      "K1"
+     ],
+     "letter": "K",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "mixed",
+      "multiplier": "1"
+     },
+     "non_empty": 289,
+     "distinct": 288,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "inv_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 0.99654,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 289,
+   "confidence": 1.0
+  },
+  {
+   "id": "payments",
+   "name": "Payments",
+   "sheet": "المدفوعات",
+   "range": "A1:H586",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 586,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "entry_no",
+     "header": "رقم_القيد",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": "other",
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 585,
+     "confidence": 1.0
+    },
+    {
+     "id": "date",
+     "header": "التاريخ",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "date",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "calendar": "gregorian",
+      "date_storage": "serial"
+     },
+     "non_empty": 585,
+     "distinct": 260,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "المورد",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "type",
+     "header": "النوع",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "status",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 2,
+     "confidence": 1.0
+    },
+    {
+     "id": "reference",
+     "header": "المرجع",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 585,
+     "distinct": 288,
+     "confidence": 1.0
+    },
+    {
+     "id": "debit_aed",
+     "header": "مدين_درهم",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX('الفواتير'!R[8]C[-3],MATCH(RC[-1],'الفواتير'!R[-1]C[-3],0)),0)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 289,
+     "confidence": 1.0
+    },
+    {
+     "id": "credit_aed",
+     "header": "دائن_درهم",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 277,
+     "confidence": 1.0
+    },
+    {
+     "id": "balance_aed",
+     "header": "الرصيد_درهم",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 585,
+     "distinct": 571,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "entry_no"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 585,
+   "confidence": 1.0
+  },
+  {
+   "id": "summary",
+   "name": "Summary",
+   "sheet": "الملخص",
+   "range": "A4:G34",
+   "header_rows": [
+    4
+   ],
+   "first_data_row": 5,
+   "last_data_row": 34,
+   "totals_rows": [
+    35
+   ],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "code",
+     "header": "الرمز",
+     "header_cells": [
+      "A4"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "name",
+     "header": "الاسم",
+     "header_cells": [
+      "B4"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "calculated",
+     "formula_r1c1": "=INDEX('الموردون'!R2C3:R31C3,MATCH(RC1,'الموردون'!R2C1:R31C1,0))",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "ordered_aed",
+     "header": "الطلبات_درهم",
+     "header_cells": [
+      "C4"
+     ],
+     "letter": "C",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS(tblLines[المبلغ_درهم],tblLines[المورد],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "invoiced_aed",
+     "header": "الفواتير_درهم",
+     "header_cells": [
+      "D4"
+     ],
+     "letter": "D",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS('الفواتير'!R[5]C[-1],'الفواتير'!R[-2]C[-1],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "paid_aed",
+     "header": "المدفوع_درهم",
+     "header_cells": [
+      "E4"
+     ],
+     "letter": "E",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMIFS('المدفوعات'!R[2]C[-2],'المدفوعات'!R[-2]C[-2],RC1)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "open_commitment_aed",
+     "header": "الالتزام_المفتوح_درهم",
+     "header_cells": [
+      "F4"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]-RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "payable_aed",
+     "header": "المستحق_درهم",
+     "header_cells": [
+      "G4"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-3]-RC[-2]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 30,
+     "distinct": 29,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 30,
+   "confidence": 1.0
+  }
+ ],
+ "links": [
+  {
+   "id": "link_01",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "XLOOKUP",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "XLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_02",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "XLOOKUP",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "XLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_03",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "items",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "categories",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "VLOOKUP",
+   "coverage": 0.9875,
+   "exceptions": [
+    {
+     "value": "قطع غیار",
+     "kind": "lookalike_mismatch"
+    }
+   ],
+   "evidence": [
+    "VLOOKUP"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_04",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "payments",
+    "column_ids": [
+     "reference"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "inv_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "INDEX/MATCH",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_05",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "INDEX/MATCH",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_06",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_07",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_08",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "payments",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_09",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "COUNTIFS/SUMIFS criteria",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "COUNTIFS/SUMIFS criteria"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_10",
+   "kind": "validation_list",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "data validation list =SupplierCodes",
+   "coverage": 0.996753,
+   "exceptions": [
+    {
+     "value": "SUP-031",
+     "kind": "orphan"
+    }
+   ],
+   "evidence": [
+    "data validation list =SupplierCodes"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_11",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_12",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "items",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_13",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_14",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_15",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_16",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "shipments",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_17",
+   "kind": "value_inclusion",
+   "source": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "payments",
+    "column_ids": [
+     "supplier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values"
+   ],
+   "confidence": 1.0
+  }
+ ],
+ "defined_names": [
+  {
+   "name": "OrderedTotal",
+   "refers_to": "='الملخص'!$C$35",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "ReportDate",
+   "refers_to": "='الملخص'!$B$2",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "SelectedCurrency",
+   "refers_to": "='الملخص'!$B$3",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "SupplierCodes",
+   "refers_to": "='الموردون'!$A$2:$A$31",
+   "scope_sheet": null,
+   "hidden": false
+  },
+  {
+   "name": "VATRate",
+   "refers_to": "=0.05",
+   "scope_sheet": null,
+   "hidden": false
+  }
+ ],
+ "dependency_summary": {
+  "formula_cells": 6262,
+  "region_count": 25,
+  "input_ranges": 0,
+  "edges": 17371,
+  "cross_sheet_edges": 5415,
+  "cross_workbook_edges": 0,
+  "regions": [
+   {
+    "id": "invoices_rate",
+    "sheet": "الفواتير",
+    "range": "I2:I290",
+    "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],'أسعار_الصرف'!R2C1:R7C1,'أسعار_الصرف'!R2C2:R7C2)",
+    "cell_count": 289,
+    "table_id": "invoices",
+    "column_id": "rate",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أسعار_الصرف",
+      "range": "A2:A7"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أسعار_الصرف",
+      "range": "B2:B7"
+     }
+    ],
+    "functions": [
+     ".XLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "invoices_total_aed",
+    "sheet": "الفواتير",
+    "range": "J2:J290",
+    "formula_r1c1": "=RC[-2]*RC[-1]",
+    "cell_count": 289,
+    "table_id": "invoices",
+    "column_id": "total_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "H2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "I2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "items_gl_account",
+    "sheet": "الأصناف",
+    "range": "F2:F81",
+    "formula_r1c1": "=VLOOKUP(RC[-2],'الفئات'!R2C1:R9C3,3,FALSE)",
+    "cell_count": 80,
+    "table_id": "items",
+    "column_id": "gl_account",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الأصناف",
+      "range": "D2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفئات",
+      "range": "A2:C9"
+     }
+    ],
+    "functions": [
+     "VLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines",
+    "sheet": "أوامر_الشراء",
+    "range": "G2:G309",
+    "formula_r1c1": "=COUNTIFS(tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])",
+    "cell_count": 308,
+    "table_id": "po",
+    "column_id": "lines",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "A2:A1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أوامر_الشراء",
+      "range": "A2"
+     }
+    ],
+    "functions": [
+     "COUNTIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_total_aed",
+    "sheet": "أوامر_الشراء",
+    "range": "H2:H309",
+    "formula_r1c1": "=SUMIFS(tblLines[المبلغ_درهم],tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])",
+    "cell_count": 308,
+    "table_id": "po",
+    "column_id": "total_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "A2:A1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أوامر_الشراء",
+      "range": "A2"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_amount",
+    "sheet": "بنود_الأوامر",
+    "range": "H2:H1211",
+    "formula_r1c1": "=RC[-3]*RC[-2]",
+    "cell_count": 1210,
+    "table_id": "po_lines",
+    "column_id": "amount",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "F2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_amount_aed",
+    "sheet": "بنود_الأوامر",
+    "range": "J2:J1211",
+    "formula_r1c1": "=RC[-2]*RC[-1]",
+    "cell_count": 1209,
+    "table_id": "po_lines",
+    "column_id": "amount_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "H2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "I2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "po_lines_rate",
+    "sheet": "بنود_الأوامر",
+    "range": "I2:I1211",
+    "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[العملة]],tblFX[العملة],tblFX[السعر_درهم])",
+    "cell_count": 1210,
+    "table_id": "po_lines",
+    "column_id": "rate",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "G2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أسعار_الصرف",
+      "range": "A2:A7"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أسعار_الصرف",
+      "range": "B2:B7"
+     }
+    ],
+    "functions": [
+     ".XLOOKUP"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "payments_balance_aed",
+    "sheet": "المدفوعات",
+    "range": "H2:H586",
+    "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]",
+    "cell_count": 585,
+    "table_id": "payments",
+    "column_id": "balance_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "C2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "C1"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "H1"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "F2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "G2"
+     }
+    ],
+    "functions": [
+     "IF"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "payments_debit_aed",
+    "sheet": "المدفوعات",
+    "range": "F2:F586",
+    "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX('الفواتير'!R[8]C[-3],MATCH(RC[-1],'الفواتير'!R[-1]C[-3],0)),0)",
+    "cell_count": 585,
+    "table_id": "payments",
+    "column_id": "debit_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "D2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "E2"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "J:J"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "A:A"
+     }
+    ],
+    "functions": [
+     "IF",
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "shipments_freighttotal",
+    "sheet": "الشحنات",
+    "range": "K1",
+    "formula_r1c1": "=SUM(R[1]C[-3]:R[293]C[-3])",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الشحنات",
+      "range": "H2:H294"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_check",
+    "sheet": "الملخص",
+    "range": "C37",
+    "formula_r1c1": "=ROUND(SUM(tblLines[المبلغ_درهم])-OrderedTotal,2)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "C35"
+     }
+    ],
+    "functions": [
+     "ROUND",
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_inselected",
+    "sheet": "الملخص",
+    "range": "C38",
+    "formula_r1c1": "=R[-3]C/R[-35]C",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "C35"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "C3"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_invoiced_aed",
+    "sheet": "الملخص",
+    "range": "D5:D34",
+    "formula_r1c1": "=SUMIFS('الفواتير'!R[5]C[-1],'الفواتير'!R[-2]C[-1],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "invoiced_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "J:J"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الفواتير",
+      "range": "C:C"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_name",
+    "sheet": "الملخص",
+    "range": "B5:B34",
+    "formula_r1c1": "=INDEX('الموردون'!R2C3:R31C3,MATCH(RC1,'الموردون'!R2C1:R31C1,0))",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "name",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الموردون",
+      "range": "C2:C31"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "A5"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الموردون",
+      "range": "A2:A31"
+     }
+    ],
+    "functions": [
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_open_commitment_aed",
+    "sheet": "الملخص",
+    "range": "F5:F34",
+    "formula_r1c1": "=RC[-3]-RC[-1]",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "open_commitment_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "C5"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "E5"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_ordered_aed",
+    "sheet": "الملخص",
+    "range": "C5:C34",
+    "formula_r1c1": "=SUMIFS(tblLines[المبلغ_درهم],tblLines[المورد],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "ordered_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "J2:J1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "بنود_الأوامر",
+      "range": "D2:D1211"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_paid_aed",
+    "sheet": "الملخص",
+    "range": "E5:E34",
+    "formula_r1c1": "=SUMIFS('المدفوعات'!R[2]C[-2],'المدفوعات'!R[-2]C[-2],RC1)",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "paid_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "G:G"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "المدفوعات",
+      "range": "C:C"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "A5"
+     }
+    ],
+    "functions": [
+     "SUMIFS"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_payable_aed",
+    "sheet": "الملخص",
+    "range": "G5:G34",
+    "formula_r1c1": "=RC[-3]-RC[-2]",
+    "cell_count": 30,
+    "table_id": "summary",
+    "column_id": "payable_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "D5"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "E5"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_selectedrate",
+    "sheet": "الملخص",
+    "range": "C3",
+    "formula_r1c1": "=INDIRECT(\"'أسعار_الصرف'!B\"&MATCH(RC[-1],'أسعار_الصرف'!R1C1:R10C1,0))",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "B3"
+     },
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "أسعار_الصرف",
+      "range": "A1:A10"
+     }
+    ],
+    "functions": [
+     "INDIRECT",
+     "MATCH"
+    ],
+    "volatile": true,
+    "dynamic": true
+   },
+   {
+    "id": "summary_total_c",
+    "sheet": "الملخص",
+    "range": "C35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "C5:C34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_d",
+    "sheet": "الملخص",
+    "range": "D35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "D5:D34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_e",
+    "sheet": "الملخص",
+    "range": "E35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "E5:E34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_f",
+    "sheet": "الملخص",
+    "range": "F35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "F5:F34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "summary_total_g",
+    "sheet": "الملخص",
+    "range": "G35",
+    "formula_r1c1": "=SUM(R[-30]C:R[-1]C)",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases_ar",
+      "sheet": "الملخص",
+      "range": "G5:G34"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   }
+  ],
+  "external_workbooks": [],
+  "verification": []
+ },
+ "rules": [
+  {
+   "id": "rul_r01",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Amount == Quantity * Unit_Price"
+    }
+   },
+   "text": {
+    "en": "Amount == Quantity * Unit_Price",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "po_lines",
+   "target_column": "amount",
+   "expression": "amount == quantity * unit_price"
+  },
+  {
+   "id": "rul_r02",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1209,
+    "tested": 1210
+   },
+   "exceptions": [
+    {
+     "table_id": "po_lines",
+     "row_key": {
+      "po_no": "PO-2025-0012",
+      "line_no": 3
+     },
+     "row": 49,
+     "cells": [
+      {
+       "sheet": "بنود_الأوامر",
+       "cell": "J49"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "100.99374999999999"
+     },
+     "actual": {
+      "type": "number",
+      "value": "100.92"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Amount_AED == Amount * Rate"
+    }
+   },
+   "text": {
+    "en": "Amount_AED == Amount * Rate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.999174,
+   "kind": "row_arithmetic",
+   "table_id": "po_lines",
+   "target_column": "amount_aed",
+   "expression": "amount_aed == amount * rate"
+  },
+  {
+   "id": "rul_r10",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 283,
+    "tested": 289
+   },
+   "exceptions": [
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0007"
+     },
+     "row": 9,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H9"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "151176.09"
+     },
+     "actual": {
+      "type": "number",
+      "value": "143977.23"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0058"
+     },
+     "row": 59,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H59"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "14209.23"
+     },
+     "actual": {
+      "type": "number",
+      "value": "14290.23"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0112"
+     },
+     "row": 112,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H112"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "57364.02"
+     },
+     "actual": {
+      "type": "number",
+      "value": "57464.02"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0164"
+     },
+     "row": 161,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H161"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "293.12"
+     },
+     "actual": {
+      "type": "number",
+      "value": "292.62"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0205"
+     },
+     "row": 207,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H207"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "2317.09"
+     },
+     "actual": {
+      "type": "number",
+      "value": "2427.43"
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0257"
+     },
+     "row": 259,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "H259"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "3456.18"
+     },
+     "actual": {
+      "type": "number",
+      "value": "3456"
+     }
+    }
+   ],
+   "exception_count": 6,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Total == Net + VAT"
+    }
+   },
+   "text": {
+    "en": "Total == Net + VAT",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.979239,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "total",
+   "expression": "total == net + vat",
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r11",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "VAT == Net * VATRate"
+    }
+   },
+   "text": {
+    "en": "VAT == Net * VATRate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "vat",
+   "expression": "vat == net * vatrate",
+   "tolerance": {
+    "absolute": "0.5",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r12",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.row_arithmetic",
+    "params": {
+     "expression": "Total_AED == Total * Rate"
+    }
+   },
+   "text": {
+    "en": "Total_AED == Total * Rate",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "row_arithmetic",
+   "table_id": "invoices",
+   "target_column": "total_aed",
+   "expression": "total_aed == total * rate"
+  },
+  {
+   "id": "rul_u01",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Amount carries the region formula (PO_Lines.Amount)"
+    }
+   },
+   "text": {
+    "en": "every row of Amount carries the region formula (PO_Lines.Amount)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "amount",
+   "formula_r1c1": "=RC[-3]*RC[-2]"
+  },
+  {
+   "id": "rul_u02",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Rate carries the region formula (PO_Lines.Rate)"
+    }
+   },
+   "text": {
+    "en": "every row of Rate carries the region formula (PO_Lines.Rate)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "rate",
+   "formula_r1c1": "=_xlfn.XLOOKUP(tblLines[[#This Row],[العملة]],tblFX[العملة],tblFX[السعر_درهم])"
+  },
+  {
+   "id": "rul_u03",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1209,
+    "tested": 1210
+   },
+   "exceptions": [
+    {
+     "table_id": "po_lines",
+     "row_key": {
+      "po_no": "PO-2025-0012",
+      "line_no": 3
+     },
+     "row": 49,
+     "cells": [
+      {
+       "sheet": "بنود_الأوامر",
+       "cell": "J49"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "formula"
+     },
+     "actual": {
+      "type": "text",
+      "value": "constant"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "value typed over a calculated cell"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.999174,
+   "kind": "formula_uniformity",
+   "table_id": "po_lines",
+   "column_id": "amount_aed",
+   "formula_r1c1": "=RC[-2]*RC[-1]"
+  },
+  {
+   "id": "rul_u04",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Lines carries the region formula (PO.Lines)"
+    }
+   },
+   "text": {
+    "en": "every row of Lines carries the region formula (PO.Lines)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po",
+   "column_id": "lines",
+   "formula_r1c1": "=COUNTIFS(tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])"
+  },
+  {
+   "id": "rul_u05",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Total_AED carries the region formula (PO.Total_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Total_AED carries the region formula (PO.Total_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "po",
+   "column_id": "total_aed",
+   "formula_r1c1": "=SUMIFS(tblLines[المبلغ_درهم],tblLines[رقم_الأمر],tblPO[[#This Row],[رقم_الأمر]])"
+  },
+  {
+   "id": "rul_u06",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 80,
+    "tested": 80
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of GL_Account carries the region formula (Items.GL_Account)"
+    }
+   },
+   "text": {
+    "en": "every row of GL_Account carries the region formula (Items.GL_Account)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "items",
+   "column_id": "gl_account",
+   "formula_r1c1": "=VLOOKUP(RC[-2],'الفئات'!R2C1:R9C3,3,FALSE)"
+  },
+  {
+   "id": "rul_u07",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Rate carries the region formula (Invoices.Rate)"
+    }
+   },
+   "text": {
+    "en": "every row of Rate carries the region formula (Invoices.Rate)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "invoices",
+   "column_id": "rate",
+   "formula_r1c1": "=_xlfn.XLOOKUP(RC[-4],'أسعار_الصرف'!R2C1:R7C1,'أسعار_الصرف'!R2C2:R7C2)"
+  },
+  {
+   "id": "rul_u08",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Total_AED carries the region formula (Invoices.Total_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Total_AED carries the region formula (Invoices.Total_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "invoices",
+   "column_id": "total_aed",
+   "formula_r1c1": "=RC[-2]*RC[-1]"
+  },
+  {
+   "id": "rul_u09",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Debit_AED carries the region formula (Payments.Debit_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Debit_AED carries the region formula (Payments.Debit_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "payments",
+   "column_id": "debit_aed",
+   "formula_r1c1": "=IF(RC[-2]=\"INV\",INDEX('الفواتير'!R[8]C[-3],MATCH(RC[-1],'الفواتير'!R[-1]C[-3],0)),0)"
+  },
+  {
+   "id": "rul_u10",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.formula_uniformity",
+    "params": {
+     "expression": "every row of Balance_AED carries the region formula (Payments.Balance_AED)"
+    }
+   },
+   "text": {
+    "en": "every row of Balance_AED carries the region formula (Payments.Balance_AED)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "formula_uniformity",
+   "table_id": "payments",
+   "column_id": "balance_aed",
+   "formula_r1c1": "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)+RC[-2]-RC[-1]"
+  },
+  {
+   "id": "rul_r20",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.running_balance",
+    "params": {
+     "expression": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED"
+    }
+   },
+   "text": {
+    "en": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "running_balance",
+   "table_id": "payments",
+   "balance_column": "balance_aed",
+   "expression": "balance_aed == prev(balance_aed) + debit_aed - credit_aed",
+   "partition_by": [
+    "supplier"
+   ],
+   "order_by": [],
+   "opening_balance": "0",
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r21",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)"
+    }
+   },
+   "text": {
+    "en": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_id": "ordered_aed",
+    "key_column": "code"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_id": "amount_aed",
+    "function": "sum",
+    "group_by": "supplier"
+   }
+  },
+  {
+   "id": "rul_r22",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)"
+    }
+   },
+   "text": {
+    "en": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_id": "net",
+    "key_column": "po_no"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_id": "amount",
+    "function": "sum",
+    "group_by": "po_no"
+   },
+   "tolerance": {
+    "absolute": "0.01",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r23",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 29,
+    "tested": 30
+   },
+   "exceptions": [
+    {
+     "table_id": "summary",
+     "row_key": {
+      "code": "SUP-001"
+     },
+     "row": 5,
+     "cells": [
+      {
+       "sheet": "الملخص",
+       "cell": "D5"
+      }
+     ],
+     "expected": {
+      "type": "number",
+      "value": "1261472.4200000002"
+     },
+     "actual": {
+      "type": "number",
+      "value": "1136769.1199999999"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)"
+    }
+   },
+   "text": {
+    "en": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.966667,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases_ar",
+    "table_id": "summary",
+    "column_id": "invoiced_aed",
+    "key_column": "code"
+   },
+   "right": {
+    "kind": "aggregate",
+    "file_id": "fil_purchases_ar",
+    "table_id": "payments",
+    "column_id": "debit_aed",
+    "function": "sum",
+    "group_by": "supplier"
+   },
+   "tolerance": {
+    "absolute": "0.01",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r24",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.cross_equality",
+    "params": {
+     "expression": "tblLines.Supplier == tblPO.Supplier of the line's PO_No"
+    }
+   },
+   "text": {
+    "en": "tblLines.Supplier == tblPO.Supplier of the line's PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "cross_equality",
+   "left": {
+    "kind": "column",
+    "file_id": "fil_purchases_ar",
+    "table_id": "po_lines",
+    "column_id": "supplier",
+    "key_column": "po_no"
+   },
+   "right": {
+    "kind": "column",
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_id": "supplier",
+    "key_column": "po_no"
+   }
+  },
+  {
+   "id": "rul_r25",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unit_consistency",
+    "params": {
+     "expression": "tblLines.Currency == Suppliers.Currency of Supplier"
+    }
+   },
+   "text": {
+    "en": "tblLines.Currency == Suppliers.Currency of Supplier",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unit_consistency",
+   "table_id": "po_lines",
+   "column_ids": [
+    "unit_price",
+    "amount",
+    "amount_aed"
+   ],
+   "selector_column": "currency"
+  },
+  {
+   "id": "rul_r26",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unit_consistency",
+    "params": {
+     "expression": "Invoices.Currency == Suppliers.Currency of Supplier"
+    }
+   },
+   "text": {
+    "en": "Invoices.Currency == Suppliers.Currency of Supplier",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unit_consistency",
+   "table_id": "invoices",
+   "column_ids": [
+    "net",
+    "vat",
+    "total",
+    "total_aed"
+   ],
+   "selector_column": "currency"
+  },
+  {
+   "id": "rul_r30",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1,
+    "tested": 1
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "label",
+    "detail": "formula+label"
+   },
+   "template": {
+    "key": "rule.check_cell",
+    "params": {
+     "expression": "'الملخص'!C37 == 0"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!C37 == 0",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "check_cell",
+   "cell": {
+    "sheet": "الملخص",
+    "cell": "C37"
+   },
+   "expected": {
+    "type": "number",
+    "value": "0"
+   },
+   "tolerance": {
+    "absolute": "0.005",
+    "relative": "0"
+   }
+  },
+  {
+   "id": "rul_r31c",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الملخص'!C35 sums every Ordered_AED row"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!C35 sums every Ordered_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الملخص",
+    "cell": "C35"
+   },
+   "table_id": "summary",
+   "column_id": "ordered_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31d",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الملخص'!D35 sums every Invoiced_AED row"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!D35 sums every Invoiced_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الملخص",
+    "cell": "D35"
+   },
+   "table_id": "summary",
+   "column_id": "invoiced_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31e",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الملخص'!E35 sums every Paid_AED row"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!E35 sums every Paid_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الملخص",
+    "cell": "E35"
+   },
+   "table_id": "summary",
+   "column_id": "paid_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31f",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الملخص'!F35 sums every Open_Commitment_AED row"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!F35 sums every Open_Commitment_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الملخص",
+    "cell": "F35"
+   },
+   "table_id": "summary",
+   "column_id": "open_commitment_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r31g",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الملخص'!G35 sums every Payable_AED row"
+    }
+   },
+   "text": {
+    "en": "'الملخص'!G35 sums every Payable_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الملخص",
+    "cell": "G35"
+   },
+   "table_id": "summary",
+   "column_id": "payable_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r32",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 293,
+    "tested": 294
+   },
+   "exceptions": [
+    {
+     "table_id": "shipments",
+     "row_key": {
+      "ship_id": "SH-0294"
+     },
+     "row": 295,
+     "cells": [
+      {
+       "sheet": "الشحنات",
+       "cell": "H295"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "covered by Shipments!K1"
+     },
+     "actual": {
+      "type": "text",
+      "value": "not covered"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "total range SUM(H2:H294) ends at row 294"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.total_coverage",
+    "params": {
+     "expression": "'الشحنات'!K1 sums every Freight_AED row"
+    }
+   },
+   "text": {
+    "en": "'الشحنات'!K1 sums every Freight_AED row",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.996599,
+   "kind": "total_coverage",
+   "total": {
+    "sheet": "الشحنات",
+    "cell": "K1"
+   },
+   "table_id": "shipments",
+   "column_id": "freight_aed",
+   "function": "sum"
+  },
+  {
+   "id": "rul_r40",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(PO_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(PO_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "po",
+   "columns": [
+    "po_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r41",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 287,
+    "tested": 289
+   },
+   "exceptions": [
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0005"
+     },
+     "row": 5,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "A5"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "unique"
+     },
+     "actual": {
+      "type": "text",
+      "value": "duplicate"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "SI-25-0005 appears 2 times"
+      }
+     }
+    },
+    {
+     "table_id": "invoices",
+     "row_key": {
+      "inv_no": "SI-25-0005"
+     },
+     "row": 224,
+     "cells": [
+      {
+       "sheet": "الفواتير",
+       "cell": "A224"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "unique"
+     },
+     "actual": {
+      "type": "text",
+      "value": "duplicate"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "SI-25-0005 appears 2 times"
+      }
+     }
+    }
+   ],
+   "exception_count": 2,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Inv_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(Inv_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.99308,
+   "kind": "unique",
+   "table_id": "invoices",
+   "columns": [
+    "inv_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r42",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Ship_ID) is unique"
+    }
+   },
+   "text": {
+    "en": "(Ship_ID) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "shipments",
+   "columns": [
+    "ship_id"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r43",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 30,
+    "tested": 30
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Code) is unique"
+    }
+   },
+   "text": {
+    "en": "(Code) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "suppliers",
+   "columns": [
+    "code"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r44",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 80,
+    "tested": 80
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Item_Code) is unique"
+    }
+   },
+   "text": {
+    "en": "(Item_Code) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "items",
+   "columns": [
+    "item_code"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r45",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(PO_No, Line_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(PO_No, Line_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no",
+    "line_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r46",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.unique",
+    "params": {
+     "expression": "(Entry_No) is unique"
+    }
+   },
+   "text": {
+    "en": "(Entry_No) is unique",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "unique",
+   "table_id": "payments",
+   "columns": [
+    "entry_no"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r47",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.sequence",
+    "params": {
+     "expression": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)"
+    }
+   },
+   "text": {
+    "en": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "sequence",
+   "table_id": "po",
+   "column_id": "po_no",
+   "order": "strictly_increasing",
+   "gaps_allowed": false,
+   "pattern": "^PO-2025-\\d{4}$"
+  },
+  {
+   "id": "rul_r50",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 307,
+    "tested": 308
+   },
+   "exceptions": [
+    {
+     "table_id": "po",
+     "row_key": {
+      "po_no": "PO-2025-0308"
+     },
+     "row": 309,
+     "cells": [
+      {
+       "sheet": "أوامر_الشراء",
+       "cell": "C309"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "existing key"
+     },
+     "actual": {
+      "type": "text",
+      "value": "SUP-031"
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "validation_list",
+    "detail": "validation_list+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblPO.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "tblPO.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.996753,
+   "kind": "referential",
+   "table_id": "po",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r51",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "tblLines.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r52",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Item_Code in Items.Item_Code"
+    }
+   },
+   "text": {
+    "en": "tblLines.Item_Code in Items.Item_Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "item_code"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "items",
+    "column_ids": [
+     "item_code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r53",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "tblLines.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r54",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "Invoices.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r55",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "Invoices.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r56",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Shipments.PO_No in tblPO.PO_No"
+    }
+   },
+   "text": {
+    "en": "Shipments.PO_No in tblPO.PO_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "shipments",
+   "columns": [
+    "po_no"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r57",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Payments.Reference in Invoices.Inv_No"
+    }
+   },
+   "text": {
+    "en": "Payments.Reference in Invoices.Inv_No",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "payments",
+   "columns": [
+    "reference"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "invoices",
+    "column_ids": [
+     "inv_no"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r58",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 79,
+    "tested": 80
+   },
+   "exceptions": [
+    {
+     "table_id": "items",
+     "row_key": {
+      "item_code": "ITM-0006"
+     },
+     "row": 7,
+     "cells": [
+      {
+       "sheet": "الأصناف",
+       "cell": "D7"
+      }
+     ],
+     "expected": {
+      "type": "text",
+      "value": "existing key"
+     },
+     "actual": {
+      "type": "text",
+      "value": "قطع غیار"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "lookalike of existing key 'قطع غيار' (Arabic/Persian yeh or kaf)"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Items.Category in Categories.Category"
+    }
+   },
+   "text": {
+    "en": "Items.Category in Categories.Category",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.9875,
+   "kind": "referential",
+   "table_id": "items",
+   "columns": [
+    "category"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "categories",
+    "column_ids": [
+     "category"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r59",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "tblLines.Currency in tblFX.Currency"
+    }
+   },
+   "text": {
+    "en": "tblLines.Currency in tblFX.Currency",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "po_lines",
+   "columns": [
+    "currency"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r60",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Invoices.Currency in tblFX.Currency"
+    }
+   },
+   "text": {
+    "en": "Invoices.Currency in tblFX.Currency",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "invoices",
+   "columns": [
+    "currency"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "fx",
+    "column_ids": [
+     "currency"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r61",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 585,
+    "tested": 585
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "formula",
+    "detail": "formula+data"
+   },
+   "template": {
+    "key": "rule.referential",
+    "params": {
+     "expression": "Payments.Supplier in Suppliers.Code"
+    }
+   },
+   "text": {
+    "en": "Payments.Supplier in Suppliers.Code",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "referential",
+   "table_id": "payments",
+   "columns": [
+    "supplier"
+   ],
+   "target": {
+    "file_id": "fil_purchases_ar",
+    "table_id": "suppliers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "match": "exact"
+  },
+  {
+   "id": "rul_r70",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 273,
+    "tested": 274
+   },
+   "exceptions": [
+    {
+     "table_id": "shipments",
+     "row_key": {
+      "ship_id": "SH-0013"
+     },
+     "row": 14,
+     "cells": [
+      {
+       "sheet": "الشحنات",
+       "cell": "D14"
+      },
+      {
+       "sheet": "الشحنات",
+       "cell": "E14"
+      }
+     ],
+     "expected": {
+      "type": "date",
+      "value": "2025-02-05",
+      "serial": "45693"
+     },
+     "actual": {
+      "type": "date",
+      "value": "2025-02-08",
+      "serial": "45696"
+     },
+     "detail": {
+      "key": "fixture.note",
+      "params": {
+       "text": "Ship_Date is after Delivery_Date"
+      }
+     }
+    }
+   ],
+   "exception_count": 1,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.date_order",
+    "params": {
+     "expression": "Ship_Date <= Delivery_Date"
+    }
+   },
+   "text": {
+    "en": "Ship_Date <= Delivery_Date",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 0.99635,
+   "kind": "date_order",
+   "table_id": "shipments",
+   "columns": [
+    "ship_date",
+    "delivery_date"
+   ],
+   "allow_equal": true,
+   "skip_empty": true
+  },
+  {
+   "id": "rul_r80",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Status in مسودة|معتمد|مطلوب|مشحون|مستلم|مغلق|ملغى"
+    }
+   },
+   "text": {
+    "en": "Status in مسودة|معتمد|مطلوب|مشحون|مستلم|مغلق|ملغى",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "po",
+   "column_id": "status",
+   "values": [
+    "مسودة",
+    "معتمد",
+    "مطلوب",
+    "مشحون",
+    "مستلم",
+    "مغلق",
+    "ملغى"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r81",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 294,
+    "tested": 294
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Status in محجوز|في_الطريق|في_الجمارك|تم_التسليم"
+    }
+   },
+   "text": {
+    "en": "Status in محجوز|في_الطريق|في_الجمارك|تم_التسليم",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "shipments",
+   "column_id": "status",
+   "values": [
+    "محجوز",
+    "في_الطريق",
+    "في_الجمارك",
+    "تم_التسليم"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r82",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 308,
+    "tested": 308
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "validation_list",
+    "detail": "data+validation_list"
+   },
+   "template": {
+    "key": "rule.status_domain",
+    "params": {
+     "expression": "Incoterm in EXW|FOB|CIF|DAP"
+    }
+   },
+   "text": {
+    "en": "Incoterm in EXW|FOB|CIF|DAP",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_domain",
+   "table_id": "po",
+   "column_id": "incoterm",
+   "values": [
+    "EXW",
+    "FOB",
+    "CIF",
+    "DAP"
+   ],
+   "match": "exact"
+  },
+  {
+   "id": "rul_r90",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 1210,
+    "tested": 1210
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "all input columns are filled"
+    }
+   },
+   "text": {
+    "en": "all input columns are filled",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "po_lines",
+   "columns": [
+    "po_no",
+    "line_no",
+    "item_code",
+    "supplier",
+    "quantity",
+    "unit_price",
+    "currency"
+   ]
+  },
+  {
+   "id": "rul_r91",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 274,
+    "tested": 274
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "Delivery_Date is filled when Status is Delivered"
+    }
+   },
+   "text": {
+    "en": "Delivery_Date is filled when Status is Delivered",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "shipments",
+   "columns": [
+    "delivery_date"
+   ],
+   "when": "status == 'تم_التسليم'"
+  },
+  {
+   "id": "rul_r92",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 289,
+    "tested": 289
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "data_fit",
+    "detail": "data"
+   },
+   "template": {
+    "key": "rule.required",
+    "params": {
+     "expression": "all input columns are filled"
+    }
+   },
+   "text": {
+    "en": "all input columns are filled",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "required",
+   "table_id": "invoices",
+   "columns": [
+    "inv_no",
+    "inv_date",
+    "supplier",
+    "po_no",
+    "currency",
+    "net",
+    "vat",
+    "total"
+   ]
+  },
+  {
+   "id": "rul_r85",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 341,
+    "tested": 341
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "version_history",
+    "detail": "history"
+   },
+   "template": {
+    "key": "rule.status_transition",
+    "params": {
+     "expression": "Status moves forward along مسودة -> معتمد -> مطلوب -> مشحون -> مستلم -> مغلق; مسودة or معتمد may move to ملغى; never backwards"
+    }
+   },
+   "text": {
+    "en": "Status moves forward along مسودة -> معتمد -> مطلوب -> مشحون -> مستلم -> مغلق; مسودة or معتمد may move to ملغى; never backwards",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_transition",
+   "table_id": "po",
+   "column_id": "status",
+   "key_columns": [
+    "po_no"
+   ],
+   "states": [
+    "مسودة",
+    "معتمد",
+    "مطلوب",
+    "مشحون",
+    "مستلم",
+    "مغلق",
+    "ملغى"
+   ],
+   "allowed": [
+    {
+     "from_state": "مسودة",
+     "to_state": "معتمد"
+    },
+    {
+     "from_state": "مسودة",
+     "to_state": "مطلوب"
+    },
+    {
+     "from_state": "مسودة",
+     "to_state": "مشحون"
+    },
+    {
+     "from_state": "مسودة",
+     "to_state": "مستلم"
+    },
+    {
+     "from_state": "مسودة",
+     "to_state": "مغلق"
+    },
+    {
+     "from_state": "مسودة",
+     "to_state": "ملغى"
+    },
+    {
+     "from_state": "معتمد",
+     "to_state": "مطلوب"
+    },
+    {
+     "from_state": "معتمد",
+     "to_state": "مشحون"
+    },
+    {
+     "from_state": "معتمد",
+     "to_state": "مستلم"
+    },
+    {
+     "from_state": "معتمد",
+     "to_state": "مغلق"
+    },
+    {
+     "from_state": "معتمد",
+     "to_state": "ملغى"
+    },
+    {
+     "from_state": "مطلوب",
+     "to_state": "مشحون"
+    },
+    {
+     "from_state": "مطلوب",
+     "to_state": "مستلم"
+    },
+    {
+     "from_state": "مطلوب",
+     "to_state": "مغلق"
+    },
+    {
+     "from_state": "مشحون",
+     "to_state": "مستلم"
+    },
+    {
+     "from_state": "مشحون",
+     "to_state": "مغلق"
+    },
+    {
+     "from_state": "مستلم",
+     "to_state": "مغلق"
+    }
+   ],
+   "allow_unchanged": true
+  },
+  {
+   "id": "rul_r86",
+   "file_ids": [
+    "fil_purchases_ar"
+   ],
+   "status": "inferred",
+   "support": {
+    "held": 156,
+    "tested": 156
+   },
+   "exceptions": [],
+   "exception_count": 0,
+   "source": {
+    "kind": "version_history",
+    "detail": "history"
+   },
+   "template": {
+    "key": "rule.status_transition",
+    "params": {
+     "expression": "Status moves forward along محجوز -> في_الطريق -> في_الجمارك -> تم_التسليم"
+    }
+   },
+   "text": {
+    "en": "Status moves forward along محجوز -> في_الطريق -> في_الجمارك -> تم_التسليم",
+    "fa": null,
+    "ar": null
+   },
+   "confidence": 1.0,
+   "kind": "status_transition",
+   "table_id": "shipments",
+   "column_id": "status",
+   "key_columns": [
+    "ship_id"
+   ],
+   "states": [
+    "محجوز",
+    "في_الطريق",
+    "في_الجمارك",
+    "تم_التسليم"
+   ],
+   "allowed": [
+    {
+     "from_state": "محجوز",
+     "to_state": "في_الطريق"
+    },
+    {
+     "from_state": "محجوز",
+     "to_state": "في_الجمارك"
+    },
+    {
+     "from_state": "محجوز",
+     "to_state": "تم_التسليم"
+    },
+    {
+     "from_state": "في_الطريق",
+     "to_state": "في_الجمارك"
+    },
+    {
+     "from_state": "في_الطريق",
+     "to_state": "تم_التسليم"
+    },
+    {
+     "from_state": "في_الجمارك",
+     "to_state": "تم_التسليم"
+    }
+   ],
+   "allow_unchanged": true
+  }
+ ],
+ "unresolved": [
+  {
+   "id": "summary_c3",
+   "kind": "indirect",
+   "location": {
+    "file_id": "fil_purchases_ar",
+    "sheet": "الملخص",
+    "range": "C3"
+   },
+   "formula": "=INDIRECT(\"'أسعار_الصرف'!B\"&MATCH(B3,'أسعار_الصرف'!$A$1:$A$10,0))",
+   "reach": [
+    {
+     "file_id": "fil_purchases_ar",
+     "sheet": "أسعار_الصرف",
+     "range": "B1:B10"
+    }
+   ],
+   "reaches_everything": false,
+   "detail": "possible reach bounded by MATCH over FX!A1:A10; treat as unresolved"
+  }
+ ],
+ "self_test": null,
+ "ai_access": {
+  "level": "read_write",
+  "reasons": []
+ },
+ "compatibility": {
+  "editor": "browser editor (unspecified)",
+  "editor_version": null,
+  "verdict": "browser_with_care",
+  "features": [
+   {
+    "feature": "dynamic_array",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "XLOOKUP needs Excel 2021/365 or LibreOffice 24.8+"
+     }
+    }
+   },
+   {
+    "feature": "table_object",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "structured references and table objects (tblLines, tblPO, tblFX)"
+     }
+    }
+   },
+   {
+    "feature": "indirect",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "INDIRECT in Summary!C3 is volatile and dynamic"
+     }
+    }
+   },
+   {
+    "feature": "hijri_format",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "dates in some columns are stored as text in the Hijri (Umm al-Qura) calendar"
+     }
+    }
+   }
+  ]
+ },
+ "fingerprint": {
+  "sha256": "9eaedddda7cfe4e5d13b0bc20d629f53399945995314ec91a57c6e51d19fdb14",
+  "parts": {
+   "[Content_Types].xml": "7e2c972b13cb7d7c69d0e70e647b55ad5033e71d9d462bb3b05049489360bc68",
+   "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+   "xl/workbook.xml": "87066f5ab8424a4fac9a3c68322b8f1b41ff18cbea2c19eb70c1c75861a94f4d",
+   "xl/worksheets/sheet1.xml": "a25136bdcbe0e60f9a501b9f8f4b30f3b782abd9d275e64e647e1671068f8943",
+   "xl/worksheets/sheet2.xml": "b9cd85319dd3e65ace0fb9880ecc8249d4b8d774291271deca056ce904142baa",
+   "xl/worksheets/sheet3.xml": "38ae6010ab3f951bca7998b3b2048ae647b5df472627c146264f838ea8f618a5",
+   "xl/worksheets/sheet4.xml": "6a5b7c74c1f4a5284f9492a257ca0eaae7a977143d8992d808d69c5676d0ce07",
+   "xl/worksheets/sheet5.xml": "5b1f0ad83be45f6e1d3ca6429e46a8546246237fd1125b7d47c4025e60826a78",
+   "xl/worksheets/sheet6.xml": "cca91c4cc999b57955219c9b4da10102daa86930d579dcb4d73cdfa48c22c950",
+   "xl/worksheets/sheet7.xml": "6ff3de6db10acccc60c019fb732dfb7a26f9ab3272b5665f23669e95f23c5caa",
+   "xl/worksheets/sheet8.xml": "b9babe7eb97d202212496cbab01b33f868c55cb5ae0643d334379c8de082cdb3",
+   "xl/worksheets/sheet9.xml": "385fb63fe906328d2d97b2b7700ba8466e061f6a223df9e10112b927641991de",
+   "xl/worksheets/sheet10.xml": "9a0d0eb48571c576ebdd68089b5e9dcdfe698bfd471b170d96ed8a6924b7eeab",
+   "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+   "docProps/core.xml": "577a529e483a360081f644759bc1f7ff6608d9f60325b0070f30e1b6370cd36d",
+   "xl/_rels/workbook.xml.rels": "f0bdab7a57c093f91216ffa2081bc73872c5dd718d3854f7b405b416cc1d888a",
+   "xl/sharedStrings.xml": "5cdf0f365e520f988e1e9110da88a8851482b61add05e3f6c57cf3791e9b436b",
+   "xl/styles.xml": "85200b9e55261b5ee06bf509d0b8eb4ba63af567f8de5a4a431657ac98459c65",
+   "xl/tables/table1.xml": "b01a69fc95c1f8f373100346f4903c1e59311286d1358db9d4cd916a37120ec5",
+   "xl/tables/table2.xml": "5c9622213b7810039764dbfdbb70cd4cf0f71483de6916039ebb151f703e5c9c",
+   "xl/tables/table3.xml": "eea283626c2390b133c01589f955fc735b4cf63ef758ded258e14c330aff5356",
+   "xl/worksheets/_rels/sheet4.xml.rels": "3a87ad85611e2468f6d41946f7c82f708dfdcf8c1185e6f89f63beff38e941f0",
+   "xl/worksheets/_rels/sheet5.xml.rels": "fb8f68dbbc61baf38744822c77b3ebfc6a3bbef556c402c2d4515e10b3c81211",
+   "xl/worksheets/_rels/sheet6.xml.rels": "c0707b6683dcfd9bc0284578b3ce7f502cf147acbaad643c919a7914a42220bc"
+  },
+  "sheets": [
+   {
+    "sheet": "الموردون",
+    "cells": 248,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "الأصناف",
+    "cells": 486,
+    "formulas": 80,
+    "errors": 1,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "الفئات",
+    "cells": 36,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "أسعار_الصرف",
+    "cells": 28,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "أوامر_الشراء",
+    "cells": 2472,
+    "formulas": 616,
+    "errors": 0,
+    "merges": 0,
+    "validations": 3,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "بنود_الأوامر",
+    "cells": 12110,
+    "formulas": 3629,
+    "errors": 0,
+    "merges": 0,
+    "validations": 1,
+    "conditional_formats": 0,
+    "tables": 1,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "الشحنات",
+    "cells": 2342,
+    "formulas": 1,
+    "errors": 0,
+    "merges": 0,
+    "validations": 1,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "الفواتير",
+    "cells": 3190,
+    "formulas": 578,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "المدفوعات",
+    "cells": 4688,
+    "formulas": 1170,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "الملخص",
+    "cells": 234,
+    "formulas": 188,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 1,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   }
+  ],
+  "defined_names": 5,
+  "external_links": 0,
+  "has_macros": false,
+  "workbook_protected": false
+ }
+}

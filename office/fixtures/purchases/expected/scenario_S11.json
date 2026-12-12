@@ -1,0 +1,45 @@
+{
+ "id": "S11",
+ "title": "Update a PO that does not exist (refused)",
+ "base_files": [
+  "Purchases.xlsx",
+  "Logistics.xlsx"
+ ],
+ "base_version": 6,
+ "ops": [
+  {
+   "op": "update_row",
+   "file_id": "fil_purchases",
+   "table": "po",
+   "key": {
+    "po_no": "PO-2025-9999"
+   },
+   "values": {
+    "status": {
+     "value": "Approved",
+     "evidence": [
+      {
+       "kind": "instruction",
+       "work_item_id": "itm_fixture_scenario"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "expectation": "refused: unknown key",
+ "expected_outcome": "refused",
+ "op_resolution": {
+  "resolved": [],
+  "issues": [
+   {
+    "code": "unknown_key",
+    "message": "no row in po with po_no = PO-2025-9999",
+    "params": {
+     "table_id": "po"
+    },
+    "op_index": 0
+   }
+  ]
+ }
+}
