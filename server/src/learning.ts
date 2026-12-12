@@ -14,6 +14,7 @@ import {
   findSkill,
   forgetMemory,
   getSnapshot,
+  isForgeSkill,
   listFiles,
   listSkills,
   memoryId as memIdOf,
@@ -211,8 +212,9 @@ async function skillChange(ctx: Ctx, op: SkillOp): Promise<{ name: string; files
     files = { ...(prev ?? {}), [SKILL_FILE]: renderSkill({ name, description: op.description, whenToUse: op.whenToUse, body: op.body }) };
   }
   files[SKILL_LOG] = renderLog(log);
-  const problem =
-    installed && !op.folder
+  const problem = isForgeSkill(ctx.brain, name)
+    ? `${name} is one of Forge's built-in, read-only skills: it can't be edited or replaced. Record the lesson as a memory, or publish your own skill under another name`
+    : installed && !op.folder
       ? `${name} is an installed skill and can't be edited. Record the lesson as a memory, or publish your own skill under another name`
       : validateSkillFiles(name, files);
   return { name, files, prev, prevVersion: prev ? await saveSnapshot(ctx.brain, name, prev) : null, problem };

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { type Db, kvGet, kvSet, newId } from "./db.ts";
 import { bad, nowIso, slug } from "./http.ts";
@@ -312,6 +312,8 @@ export const SKILL_FILE = "SKILL.md";
 export const SKILL_LOG = "CHANGELOG.md";
 export const SKILL_SERVER = "mcp.json";
 export const PACKS_DIR = ".packs";
+/** The pack folder Forge installs its own read-only skills in: the team uses them but cannot change or replace them. */
+export const FORGE_PACK = "forge";
 export const MAX_SKILL_FILE_BYTES = 64_000;
 export const MAX_SKILL_TOTAL_BYTES = 256_000;
 export const MAX_SKILL_FILES = 40;
@@ -447,6 +449,11 @@ export function findSkill(brain: Brain, name: string): SkillInfo | null {
   return listSkills(brain).find((s) => s.name === n) ?? null;
 }
 
+/** Whether this name is one of Forge's own read-only skills, which no learned skill may replace. */
+export function isForgeSkill(brain: Brain, name: string): boolean {
+  return existsSync(join(brain.dir(SKILLS), PACKS_DIR, FORGE_PACK, skillSlug(name), SKILL_FILE));
+}
+
 /** One file of a skill as text (null when missing, binary or outside the folder). */
 export function readSkillFile(brain: Brain, skill: SkillInfo, file = SKILL_FILE, maxBytes = 200_000): string | null {
   if (!/^[A-Za-z0-9._\-]+(\/[A-Za-z0-9._\-]+)*$/.test(file) || file.split("/").some((seg) => seg.startsWith("."))) return null;
@@ -517,7 +524,15 @@ export function parseLog(text: string | undefined): string[] {
 
 /** Replace a learned skill's folder with exactly these files. */
 export function writeSkillFolder(brain: Brain, name: string, files: SkillFiles): void {
-  const base = join(brain.dir(SKILLS), skillSlug(name));
+  writeFolder(join(brain.dir(SKILLS), skillSlug(name)), files);
+}
+
+/** Replace one of Forge's own read-only skills (skills/.packs/forge/<name>/) with exactly these files. */
+export function writeForgeSkill(brain: Brain, name: string, files: SkillFiles): void {
+  writeFolder(join(brain.dir(SKILLS), PACKS_DIR, FORGE_PACK, skillSlug(name)), files);
+}
+
+function writeFolder(base: string, files: SkillFiles): void {
   rmSync(base, { recursive: true, force: true });
   for (const [rel, content] of Object.entries(files)) {
     const full = join(base, rel);

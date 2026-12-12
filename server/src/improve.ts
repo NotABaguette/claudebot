@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { audit } from "./audit.ts";
 import {
   type Brain,
+  FORGE_PACK,
   MAX_SKILL_FILES,
   MAX_SKILL_FILE_BYTES,
   SKILL_FILE,
@@ -18,6 +19,7 @@ import {
   skillSlug,
   skillVersion,
   validateSkillFiles,
+  writeForgeSkill,
   writeSkillFolder,
 } from "./brain.ts";
 import type { Ctx } from "./context.ts";
@@ -502,6 +504,7 @@ function seedFiles(name: string): SkillFiles {
   const files: SkillFiles = {};
   const walk = (sub: string) => {
     for (const n of readdirSync(join(base, sub))) {
+      if (n === "__pycache__") continue; // left by running a seed's Python in place (tests); never shipped
       const rel = sub ? `${sub}/${n}` : n;
       if (lstatSync(join(base, rel)).isDirectory()) walk(rel);
       else files[rel] = readFileSync(join(base, rel), "utf8");
@@ -512,18 +515,30 @@ function seedFiles(name: string): SkillFiles {
 }
 
 /**
+ * Starter skills the team uses but cannot change, by seed folder: the skill name they are installed under.
+ * They sit with the installed packs (skills/.packs/forge/), always as shipped.
+ */
+const READ_ONLY_SEEDS: Record<string, string> = { "desk-files": "desk" };
+
+/**
  * Put Forge's starter skills in the library. A skill the team has since changed is left alone; one that is
- * still as shipped follows the shipped version.
+ * still as shipped follows the shipped version. Read-only ones always follow it.
  */
 export async function seedSkills(brain: Brain): Promise<string[]> {
   const done: string[] = [];
   let names: string[];
   try {
-    names = readdirSync(SEED_DIR).filter((n) => lstatSync(join(SEED_DIR, n)).isDirectory());
+    names = readdirSync(SEED_DIR)
+      .filter((n) => lstatSync(join(SEED_DIR, n)).isDirectory())
+      .sort();
   } catch {
     return done;
   }
   for (const name of names) {
+    if (Object.hasOwn(READ_ONLY_SEEDS, name)) {
+      if (await seedReadOnly(brain, name, READ_ONLY_SEEDS[name])) done.push(READ_ONLY_SEEDS[name]);
+      continue;
+    }
     const files = seedFiles(name);
     if (!files[SKILL_FILE] || validateSkillFiles(name, files)) continue;
     const version = skillVersion(files);
@@ -544,4 +559,19 @@ export async function seedSkills(brain: Brain): Promise<string[]> {
   }
   if (done.length) await rebuildSkillIndex(brain);
   return done;
+}
+
+/** Install or refresh one read-only starter skill; true when its files were (re)written. */
+async function seedReadOnly(brain: Brain, dir: string, name: string): Promise<boolean> {
+  const files = seedFiles(dir);
+  if (!files[SKILL_FILE] || validateSkillFiles(name, files)) return false;
+  const version = skillVersion(files);
+  const key = `seed:${name}`;
+  const installed = listSkills(brain).find((s) => s.packId === FORGE_PACK && s.name === name);
+  const now = installed ? readSkillFiles(brain, installed.dir) : null;
+  if (now && skillVersion(now) === version && (await kvGet(brain.db, key)) === version) return false;
+  writeForgeSkill(brain, name, files);
+  await brain.db.prepare("INSERT OR IGNORE INTO skill_stats (skill, version_id, prev_version_id, created_at) VALUES (?, ?, NULL, ?)").bind(name, version, nowIso()).run();
+  await kvSet(brain.db, key, version);
+  return true;
 }
