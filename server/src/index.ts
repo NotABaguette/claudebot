@@ -17,6 +17,7 @@ import { type Envelope, type PublicEntry, abort as abortTurn, busyChats, dropCha
 import { type LaneEntry, clearThread, entrySeq, getPage, listPages } from "./chatlane.ts";
 import { type ConnectionPatch, type NewConnection, addConnection, approveTools, finishOAuth, getConnection, listConnections, refreshConnection, removeConnection, updateConnection } from "./mcphub.ts";
 import { serveWeb } from "./webapp.ts";
+import { OFFICE_METHODS, proxyOffice } from "./office.ts";
 import { type ImproveSettings, type Problem, getImprove, listProblems, setImprove, setProblemStatus } from "./improve.ts";
 import { type PackInput, installPack, listPacks, previewPack, removePack, updatePack } from "./packs.ts";
 import { practice } from "./outcomes.ts";
@@ -819,6 +820,10 @@ for (const method of ["GET", "HEAD"]) {
   route(method, "/app", async ({ req, ctx, url }) => serveWeb(ctx, req, url.pathname), { public: true });
   route(method, "/app/:rest*", async ({ req, ctx, url }) => serveWeb(ctx, req, url.pathname), { public: true });
 }
+
+// ---- Forge Office: /office/api/* is forwarded to the Desk API, which signs people in itself (office.ts) ----
+// public (Forge's token and cookie grant nothing here); no :param, so nothing is decoded before office.ts checks the raw path
+for (const method of OFFICE_METHODS) route(method, "/office/api/.+", async ({ req, ctx, url }) => proxyOffice(ctx, req, url), { public: true });
 
 // ---- bots and chats as the server knows them (the web app and Telegram) ----
 async function isDeleted(ctx: Ctx, kind: "bot" | "chat", id: string): Promise<boolean> {
