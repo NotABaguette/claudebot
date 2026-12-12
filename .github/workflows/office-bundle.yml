@@ -89,8 +89,9 @@ jobs:
         env:
           SKIP_DOCKER_DEBS: ${{ (github.event_name == 'workflow_dispatch' && !inputs.docker_debs) && '1' || '0' }}
         run: |
-          $buildArgs = @('-Version', $env:BUNDLE_VERSION, '-OutDir', $env:OUT)
-          if ($env:SKIP_DOCKER_DEBS -eq '1') { $buildArgs += '-SkipDockerDebs' }
+          # Splat a hashtable: an array would bind '-Version' positionally.
+          $buildArgs = @{ Version = $env:BUNDLE_VERSION; OutDir = $env:OUT }
+          if ($env:SKIP_DOCKER_DEBS -eq '1') { $buildArgs.SkipDockerDebs = $true }
           & ./office/deploy/bundle/Build-Bundle.ps1 @buildArgs
       - name: Verify sums and the test signature
         run: |
