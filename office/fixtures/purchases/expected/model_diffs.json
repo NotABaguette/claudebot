@@ -1,0 +1,2579 @@
+[
+ {
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_v1",
+  "to_model": null,
+  "from_file_version": "fv_purchases_v1",
+  "to_file_version": "fv_purchases_v2",
+  "classification": "rows_only",
+  "changes": [],
+  "support_changes": [
+   {
+    "rule_id": "rul_r01",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r02",
+    "before": {
+     "held": 474,
+     "tested": 475
+    },
+    "after": {
+     "held": 671,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r10",
+    "before": {
+     "held": 90,
+     "tested": 92
+    },
+    "after": {
+     "held": 134,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r11",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r12",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r20",
+    "before": {
+     "held": 142,
+     "tested": 142
+    },
+    "after": {
+     "held": 242,
+     "tested": 242
+    }
+   },
+   {
+    "rule_id": "rul_r22",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r24",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r25",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r26",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r32",
+    "before": {
+     "held": 101,
+     "tested": 102
+    },
+    "after": {
+     "held": 143,
+     "tested": 144
+    }
+   },
+   {
+    "rule_id": "rul_r40",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_r41",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r42",
+    "before": {
+     "held": 102,
+     "tested": 102
+    },
+    "after": {
+     "held": 144,
+     "tested": 144
+    }
+   },
+   {
+    "rule_id": "rul_r45",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r46",
+    "before": {
+     "held": 142,
+     "tested": 142
+    },
+    "after": {
+     "held": 242,
+     "tested": 242
+    }
+   },
+   {
+    "rule_id": "rul_r47",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_r50",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_r51",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r52",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r53",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r54",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r55",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r56",
+    "before": {
+     "held": 102,
+     "tested": 102
+    },
+    "after": {
+     "held": 144,
+     "tested": 144
+    }
+   },
+   {
+    "rule_id": "rul_r57",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r59",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r60",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_r61",
+    "before": {
+     "held": 142,
+     "tested": 142
+    },
+    "after": {
+     "held": 242,
+     "tested": 242
+    }
+   },
+   {
+    "rule_id": "rul_r70",
+    "before": {
+     "held": 68,
+     "tested": 69
+    },
+    "after": {
+     "held": 113,
+     "tested": 114
+    }
+   },
+   {
+    "rule_id": "rul_r80",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_r81",
+    "before": {
+     "held": 102,
+     "tested": 102
+    },
+    "after": {
+     "held": 144,
+     "tested": 144
+    }
+   },
+   {
+    "rule_id": "rul_r90",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_r91",
+    "before": {
+     "held": 69,
+     "tested": 69
+    },
+    "after": {
+     "held": 114,
+     "tested": 114
+    }
+   },
+   {
+    "rule_id": "rul_r92",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_u01",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_u02",
+    "before": {
+     "held": 475,
+     "tested": 475
+    },
+    "after": {
+     "held": 672,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_u03",
+    "before": {
+     "held": 474,
+     "tested": 475
+    },
+    "after": {
+     "held": 671,
+     "tested": 672
+    }
+   },
+   {
+    "rule_id": "rul_u04",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_u05",
+    "before": {
+     "held": 116,
+     "tested": 116
+    },
+    "after": {
+     "held": 164,
+     "tested": 164
+    }
+   },
+   {
+    "rule_id": "rul_u07",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_u08",
+    "before": {
+     "held": 92,
+     "tested": 92
+    },
+    "after": {
+     "held": 137,
+     "tested": 137
+    }
+   },
+   {
+    "rule_id": "rul_u09",
+    "before": {
+     "held": 142,
+     "tested": 142
+    },
+    "after": {
+     "held": 242,
+     "tested": 242
+    }
+   },
+   {
+    "rule_id": "rul_u10",
+    "before": {
+     "held": 142,
+     "tested": 142
+    },
+    "after": {
+     "held": 242,
+     "tested": 242
+    }
+   }
+  ],
+  "affected_tables": []
+ },
+ {
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_v2",
+  "to_model": null,
+  "from_file_version": "fv_purchases_v2",
+  "to_file_version": "fv_purchases_v3",
+  "classification": "rows_only",
+  "changes": [],
+  "support_changes": [
+   {
+    "rule_id": "rul_r01",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r02",
+    "before": {
+     "held": 671,
+     "tested": 672
+    },
+    "after": {
+     "held": 855,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r10",
+    "before": {
+     "held": 134,
+     "tested": 137
+    },
+    "after": {
+     "held": 175,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r11",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r12",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r20",
+    "before": {
+     "held": 242,
+     "tested": 242
+    },
+    "after": {
+     "held": 339,
+     "tested": 339
+    }
+   },
+   {
+    "rule_id": "rul_r22",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r24",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r25",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r26",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r32",
+    "before": {
+     "held": 143,
+     "tested": 144
+    },
+    "after": {
+     "held": 188,
+     "tested": 189
+    }
+   },
+   {
+    "rule_id": "rul_r40",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_r41",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r42",
+    "before": {
+     "held": 144,
+     "tested": 144
+    },
+    "after": {
+     "held": 189,
+     "tested": 189
+    }
+   },
+   {
+    "rule_id": "rul_r45",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r46",
+    "before": {
+     "held": 242,
+     "tested": 242
+    },
+    "after": {
+     "held": 339,
+     "tested": 339
+    }
+   },
+   {
+    "rule_id": "rul_r47",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_r50",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_r51",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r52",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r53",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r54",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r55",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r56",
+    "before": {
+     "held": 144,
+     "tested": 144
+    },
+    "after": {
+     "held": 189,
+     "tested": 189
+    }
+   },
+   {
+    "rule_id": "rul_r57",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r59",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r60",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_r61",
+    "before": {
+     "held": 242,
+     "tested": 242
+    },
+    "after": {
+     "held": 339,
+     "tested": 339
+    }
+   },
+   {
+    "rule_id": "rul_r70",
+    "before": {
+     "held": 113,
+     "tested": 114
+    },
+    "after": {
+     "held": 157,
+     "tested": 158
+    }
+   },
+   {
+    "rule_id": "rul_r80",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_r81",
+    "before": {
+     "held": 144,
+     "tested": 144
+    },
+    "after": {
+     "held": 189,
+     "tested": 189
+    }
+   },
+   {
+    "rule_id": "rul_r90",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_r91",
+    "before": {
+     "held": 114,
+     "tested": 114
+    },
+    "after": {
+     "held": 158,
+     "tested": 158
+    }
+   },
+   {
+    "rule_id": "rul_r92",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_u01",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_u02",
+    "before": {
+     "held": 672,
+     "tested": 672
+    },
+    "after": {
+     "held": 856,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_u03",
+    "before": {
+     "held": 671,
+     "tested": 672
+    },
+    "after": {
+     "held": 855,
+     "tested": 856
+    }
+   },
+   {
+    "rule_id": "rul_u04",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_u05",
+    "before": {
+     "held": 164,
+     "tested": 164
+    },
+    "after": {
+     "held": 211,
+     "tested": 211
+    }
+   },
+   {
+    "rule_id": "rul_u07",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_u08",
+    "before": {
+     "held": 137,
+     "tested": 137
+    },
+    "after": {
+     "held": 179,
+     "tested": 179
+    }
+   },
+   {
+    "rule_id": "rul_u09",
+    "before": {
+     "held": 242,
+     "tested": 242
+    },
+    "after": {
+     "held": 339,
+     "tested": 339
+    }
+   },
+   {
+    "rule_id": "rul_u10",
+    "before": {
+     "held": 242,
+     "tested": 242
+    },
+    "after": {
+     "held": 339,
+     "tested": 339
+    }
+   }
+  ],
+  "affected_tables": []
+ },
+ {
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_v3",
+  "to_model": null,
+  "from_file_version": "fv_purchases_v3",
+  "to_file_version": "fv_purchases_v4",
+  "classification": "rows_only",
+  "changes": [],
+  "support_changes": [
+   {
+    "rule_id": "rul_r01",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r02",
+    "before": {
+     "held": 855,
+     "tested": 856
+    },
+    "after": {
+     "held": 997,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r10",
+    "before": {
+     "held": 175,
+     "tested": 179
+    },
+    "after": {
+     "held": 215,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r11",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r12",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r20",
+    "before": {
+     "held": 339,
+     "tested": 339
+    },
+    "after": {
+     "held": 432,
+     "tested": 432
+    }
+   },
+   {
+    "rule_id": "rul_r22",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r24",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r25",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r26",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r32",
+    "before": {
+     "held": 188,
+     "tested": 189
+    },
+    "after": {
+     "held": 226,
+     "tested": 227
+    }
+   },
+   {
+    "rule_id": "rul_r40",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_r41",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r42",
+    "before": {
+     "held": 189,
+     "tested": 189
+    },
+    "after": {
+     "held": 227,
+     "tested": 227
+    }
+   },
+   {
+    "rule_id": "rul_r45",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r46",
+    "before": {
+     "held": 339,
+     "tested": 339
+    },
+    "after": {
+     "held": 432,
+     "tested": 432
+    }
+   },
+   {
+    "rule_id": "rul_r47",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_r50",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_r51",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r52",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r53",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r54",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r55",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r56",
+    "before": {
+     "held": 189,
+     "tested": 189
+    },
+    "after": {
+     "held": 227,
+     "tested": 227
+    }
+   },
+   {
+    "rule_id": "rul_r57",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r59",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r60",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_r61",
+    "before": {
+     "held": 339,
+     "tested": 339
+    },
+    "after": {
+     "held": 432,
+     "tested": 432
+    }
+   },
+   {
+    "rule_id": "rul_r70",
+    "before": {
+     "held": 157,
+     "tested": 158
+    },
+    "after": {
+     "held": 198,
+     "tested": 199
+    }
+   },
+   {
+    "rule_id": "rul_r80",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_r81",
+    "before": {
+     "held": 189,
+     "tested": 189
+    },
+    "after": {
+     "held": 227,
+     "tested": 227
+    }
+   },
+   {
+    "rule_id": "rul_r90",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_r91",
+    "before": {
+     "held": 158,
+     "tested": 158
+    },
+    "after": {
+     "held": 199,
+     "tested": 199
+    }
+   },
+   {
+    "rule_id": "rul_r92",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_u01",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_u02",
+    "before": {
+     "held": 856,
+     "tested": 856
+    },
+    "after": {
+     "held": 998,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_u03",
+    "before": {
+     "held": 855,
+     "tested": 856
+    },
+    "after": {
+     "held": 997,
+     "tested": 998
+    }
+   },
+   {
+    "rule_id": "rul_u04",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_u05",
+    "before": {
+     "held": 211,
+     "tested": 211
+    },
+    "after": {
+     "held": 248,
+     "tested": 248
+    }
+   },
+   {
+    "rule_id": "rul_u07",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_u08",
+    "before": {
+     "held": 179,
+     "tested": 179
+    },
+    "after": {
+     "held": 220,
+     "tested": 220
+    }
+   },
+   {
+    "rule_id": "rul_u09",
+    "before": {
+     "held": 339,
+     "tested": 339
+    },
+    "after": {
+     "held": 432,
+     "tested": 432
+    }
+   },
+   {
+    "rule_id": "rul_u10",
+    "before": {
+     "held": 339,
+     "tested": 339
+    },
+    "after": {
+     "held": 432,
+     "tested": 432
+    }
+   }
+  ],
+  "affected_tables": []
+ },
+ {
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_v4",
+  "to_model": "mv_purchases_v5",
+  "from_file_version": "fv_purchases_v4",
+  "to_file_version": "fv_purchases_v5",
+  "classification": "structural",
+  "changes": [
+   {
+    "entity": "column",
+    "change": "added",
+    "id": "incoterm",
+    "table_id": "po",
+    "after": {
+     "letter": "F",
+     "header": "Incoterm",
+     "type": "status",
+     "role": "input",
+     "values": [
+      "CIF",
+      "DAP",
+      "EXW",
+      "FOB"
+     ]
+    },
+    "summary": {
+     "key": "model_diff.column_added",
+     "params": {
+      "column": "Incoterm",
+      "table": "po"
+     }
+    }
+   },
+   {
+    "entity": "column",
+    "change": "changed",
+    "id": "lines",
+    "table_id": "po",
+    "fields_changed": [
+     "letter"
+    ],
+    "before": {
+     "letter": "F"
+    },
+    "after": {
+     "letter": "G"
+    }
+   },
+   {
+    "entity": "region",
+    "change": "changed",
+    "id": "po_lines",
+    "table_id": "po",
+    "fields_changed": [
+     "range"
+    ],
+    "before": {
+     "column": "F"
+    },
+    "after": {
+     "column": "G"
+    },
+    "summary": {
+     "key": "model_diff.region_moved",
+     "params": {
+      "formula_text_unchanged": true
+     }
+    }
+   },
+   {
+    "entity": "column",
+    "change": "changed",
+    "id": "total_aed",
+    "table_id": "po",
+    "fields_changed": [
+     "letter"
+    ],
+    "before": {
+     "letter": "G"
+    },
+    "after": {
+     "letter": "H"
+    }
+   },
+   {
+    "entity": "region",
+    "change": "changed",
+    "id": "po_total_aed",
+    "table_id": "po",
+    "fields_changed": [
+     "range"
+    ],
+    "before": {
+     "column": "G"
+    },
+    "after": {
+     "column": "H"
+    },
+    "summary": {
+     "key": "model_diff.region_moved",
+     "params": {
+      "formula_text_unchanged": true
+     }
+    }
+   },
+   {
+    "entity": "table",
+    "change": "changed",
+    "id": "po",
+    "table_id": "po",
+    "fields_changed": [
+     "range",
+     "columns"
+    ],
+    "before": {
+     "columns": 7
+    },
+    "after": {
+     "columns": 8
+    }
+   },
+   {
+    "entity": "rule",
+    "change": "added",
+    "id": "rul_r82",
+    "table_id": "po",
+    "after": {
+     "kind": "status_domain"
+    }
+   }
+  ],
+  "support_changes": [
+   {
+    "rule_id": "rul_r01",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r02",
+    "before": {
+     "held": 997,
+     "tested": 998
+    },
+    "after": {
+     "held": 1166,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r10",
+    "before": {
+     "held": 215,
+     "tested": 220
+    },
+    "after": {
+     "held": 256,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r11",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r12",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r20",
+    "before": {
+     "held": 432,
+     "tested": 432
+    },
+    "after": {
+     "held": 522,
+     "tested": 522
+    }
+   },
+   {
+    "rule_id": "rul_r22",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r23",
+    "before": {
+     "held": 30,
+     "tested": 30
+    },
+    "after": {
+     "held": 29,
+     "tested": 30
+    }
+   },
+   {
+    "rule_id": "rul_r24",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r25",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r26",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r32",
+    "before": {
+     "held": 226,
+     "tested": 227
+    },
+    "after": {
+     "held": 274,
+     "tested": 275
+    }
+   },
+   {
+    "rule_id": "rul_r40",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r41",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 260,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r42",
+    "before": {
+     "held": 227,
+     "tested": 227
+    },
+    "after": {
+     "held": 275,
+     "tested": 275
+    }
+   },
+   {
+    "rule_id": "rul_r45",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r46",
+    "before": {
+     "held": 432,
+     "tested": 432
+    },
+    "after": {
+     "held": 522,
+     "tested": 522
+    }
+   },
+   {
+    "rule_id": "rul_r47",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r50",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r51",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r52",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r53",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r54",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r55",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r56",
+    "before": {
+     "held": 227,
+     "tested": 227
+    },
+    "after": {
+     "held": 275,
+     "tested": 275
+    }
+   },
+   {
+    "rule_id": "rul_r57",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r59",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r60",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_r61",
+    "before": {
+     "held": 432,
+     "tested": 432
+    },
+    "after": {
+     "held": 522,
+     "tested": 522
+    }
+   },
+   {
+    "rule_id": "rul_r70",
+    "before": {
+     "held": 198,
+     "tested": 199
+    },
+    "after": {
+     "held": 240,
+     "tested": 241
+    }
+   },
+   {
+    "rule_id": "rul_r80",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r81",
+    "before": {
+     "held": 227,
+     "tested": 227
+    },
+    "after": {
+     "held": 275,
+     "tested": 275
+    }
+   },
+   {
+    "rule_id": "rul_r90",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_r91",
+    "before": {
+     "held": 199,
+     "tested": 199
+    },
+    "after": {
+     "held": 241,
+     "tested": 241
+    }
+   },
+   {
+    "rule_id": "rul_r92",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_u01",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_u02",
+    "before": {
+     "held": 998,
+     "tested": 998
+    },
+    "after": {
+     "held": 1167,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_u03",
+    "before": {
+     "held": 997,
+     "tested": 998
+    },
+    "after": {
+     "held": 1166,
+     "tested": 1167
+    }
+   },
+   {
+    "rule_id": "rul_u04",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_u05",
+    "before": {
+     "held": 248,
+     "tested": 248
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_u07",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_u08",
+    "before": {
+     "held": 220,
+     "tested": 220
+    },
+    "after": {
+     "held": 262,
+     "tested": 262
+    }
+   },
+   {
+    "rule_id": "rul_u09",
+    "before": {
+     "held": 432,
+     "tested": 432
+    },
+    "after": {
+     "held": 522,
+     "tested": 522
+    }
+   },
+   {
+    "rule_id": "rul_u10",
+    "before": {
+     "held": 432,
+     "tested": 432
+    },
+    "after": {
+     "held": 522,
+     "tested": 522
+    }
+   }
+  ],
+  "affected_tables": [
+   "po"
+  ]
+ },
+ {
+  "schema_version": 1,
+  "file_id": "fil_purchases",
+  "from_model": "mv_purchases_v5",
+  "to_model": null,
+  "from_file_version": "fv_purchases_v5",
+  "to_file_version": "fv_purchases_v6",
+  "classification": "rows_only",
+  "changes": [],
+  "support_changes": [
+   {
+    "rule_id": "rul_r01",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r02",
+    "before": {
+     "held": 1166,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1209,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r10",
+    "before": {
+     "held": 256,
+     "tested": 262
+    },
+    "after": {
+     "held": 283,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r11",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r12",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r20",
+    "before": {
+     "held": 522,
+     "tested": 522
+    },
+    "after": {
+     "held": 585,
+     "tested": 585
+    }
+   },
+   {
+    "rule_id": "rul_r22",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r24",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r25",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r26",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r32",
+    "before": {
+     "held": 274,
+     "tested": 275
+    },
+    "after": {
+     "held": 293,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r40",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_r41",
+    "before": {
+     "held": 260,
+     "tested": 262
+    },
+    "after": {
+     "held": 287,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r42",
+    "before": {
+     "held": 275,
+     "tested": 275
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r45",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r46",
+    "before": {
+     "held": 522,
+     "tested": 522
+    },
+    "after": {
+     "held": 585,
+     "tested": 585
+    }
+   },
+   {
+    "rule_id": "rul_r47",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_r50",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 307,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_r51",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r52",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r53",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r54",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r55",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r56",
+    "before": {
+     "held": 275,
+     "tested": 275
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r57",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r59",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r60",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_r61",
+    "before": {
+     "held": 522,
+     "tested": 522
+    },
+    "after": {
+     "held": 585,
+     "tested": 585
+    }
+   },
+   {
+    "rule_id": "rul_r70",
+    "before": {
+     "held": 240,
+     "tested": 241
+    },
+    "after": {
+     "held": 273,
+     "tested": 274
+    }
+   },
+   {
+    "rule_id": "rul_r80",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_r81",
+    "before": {
+     "held": 275,
+     "tested": 275
+    },
+    "after": {
+     "held": 294,
+     "tested": 294
+    }
+   },
+   {
+    "rule_id": "rul_r82",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_r90",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_r91",
+    "before": {
+     "held": 241,
+     "tested": 241
+    },
+    "after": {
+     "held": 274,
+     "tested": 274
+    }
+   },
+   {
+    "rule_id": "rul_r92",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_u01",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_u02",
+    "before": {
+     "held": 1167,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1210,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_u03",
+    "before": {
+     "held": 1166,
+     "tested": 1167
+    },
+    "after": {
+     "held": 1209,
+     "tested": 1210
+    }
+   },
+   {
+    "rule_id": "rul_u04",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_u05",
+    "before": {
+     "held": 294,
+     "tested": 294
+    },
+    "after": {
+     "held": 308,
+     "tested": 308
+    }
+   },
+   {
+    "rule_id": "rul_u07",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_u08",
+    "before": {
+     "held": 262,
+     "tested": 262
+    },
+    "after": {
+     "held": 289,
+     "tested": 289
+    }
+   },
+   {
+    "rule_id": "rul_u09",
+    "before": {
+     "held": 522,
+     "tested": 522
+    },
+    "after": {
+     "held": 585,
+     "tested": 585
+    }
+   },
+   {
+    "rule_id": "rul_u10",
+    "before": {
+     "held": 522,
+     "tested": 522
+    },
+    "after": {
+     "held": 585,
+     "tested": 585
+    }
+   }
+  ],
+  "affected_tables": []
+ }
+]

@@ -1,0 +1,6621 @@
+{
+ "id": "S06",
+ "title": "Append a shipment next to the short SUM range",
+ "base_files": [
+  "Purchases.xlsx",
+  "Logistics.xlsx"
+ ],
+ "base_version": 6,
+ "ops": [
+  {
+   "op": "append_rows",
+   "file_id": "fil_purchases",
+   "table": "shipments",
+   "rows": [
+    {
+     "ship_id": {
+      "value": "SH-9001",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "po_no": {
+      "value": "PO-2025-0306",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "carrier": {
+      "value": "CR-02",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "ship_date": {
+      "value": "2025-11-29",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "status": {
+      "value": "Booked",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "container": {
+      "value": "CONT7000001",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     },
+     "freight_aed": {
+      "value": "640",
+      "evidence": [
+       {
+        "kind": "instruction",
+        "work_item_id": "itm_fixture_scenario"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "expectation": "Shipments!K1 does not cover the new row: R32 gains a new exception (the old one stays pre-existing) and aggregation_covers_rows fails.",
+ "expected_outcome": "impact_report",
+ "resolved_ops": [],
+ "impact_report": {
+  "schema_version": 1,
+  "id": "imp_s06",
+  "desk_id": "dsk_fixture",
+  "change_set_id": "cs_s06",
+  "created_at": "2026-01-01T00:00:00Z",
+  "base_files": [
+   {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_v6",
+    "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+    "name": "Purchases.xlsx",
+    "path": "Purchases.xlsx"
+   }
+  ],
+  "linked_files": [
+   {
+    "file_id": "fil_logistics",
+    "version_id": "fv_logistics_v6",
+    "sha256": "1a16ac4e1fee4b0494124d271d7f1c38d8ef4be1d748b8f1332c4275e185371c",
+    "name": "Logistics.xlsx",
+    "path": "Logistics.xlsx"
+   }
+  ],
+  "model_versions": [
+   "mv_purchases_v6"
+  ],
+  "engines": {
+   "libreoffice": "expected (generator-computed)"
+  },
+  "direct": [
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "A296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "text",
+     "value": "SH-9001"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "ship_id",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "B296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "text",
+     "value": "PO-2025-0306"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "po_no",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "C296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "text",
+     "value": "CR-02"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "carrier",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "D296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "number",
+     "value": "45990"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "ship_date",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "F296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "text",
+     "value": "Booked"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "status",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "G296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "text",
+     "value": "CONT7000001"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "container",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   },
+   {
+    "address": {
+     "sheet": "Shipments",
+     "cell": "H296",
+     "file_id": "fil_purchases"
+    },
+    "before": {
+     "type": "empty"
+    },
+    "after": {
+     "type": "number",
+     "value": "640"
+    },
+    "op_index": 0,
+    "table_id": "shipments",
+    "column_id": "freight_aed",
+    "row_key": {
+     "ship_id": "SH-9001"
+    }
+   }
+  ],
+  "dependents": [],
+  "rules": {
+   "held": [
+    {
+     "rule_id": "rul_r01",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Amount == Quantity * Unit_Price"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r11",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "VAT == Net * VATRate"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r12",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Total_AED == Total * Rate"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r20",
+     "kind": "running_balance",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.running_balance",
+      "params": {
+       "expression": "Balance_AED == previous Balance_AED of the same Supplier (0 for its first row) + Debit_AED - Credit_AED"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r21",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Summary.Ordered_AED[Code] == SUM(tblLines.Amount_AED where Supplier == Code)"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r22",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Invoices.Net == SUM(tblLines.Amount where PO_No == Invoices.PO_No)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r24",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "tblLines.Supplier == tblPO.Supplier of the line's PO_No"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r25",
+     "kind": "unit_consistency",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unit_consistency",
+      "params": {
+       "expression": "tblLines.Currency == Suppliers.Currency of Supplier"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r26",
+     "kind": "unit_consistency",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unit_consistency",
+      "params": {
+       "expression": "Invoices.Currency == Suppliers.Currency of Supplier"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r30",
+     "kind": "check_cell",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.check_cell",
+      "params": {
+       "expression": "Summary!C37 == 0"
+      }
+     },
+     "support_before": {
+      "held": 1,
+      "tested": 1
+     },
+     "support_after": {
+      "held": 1,
+      "tested": 1
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31c",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!C35 sums every Ordered_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31d",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!D35 sums every Invoiced_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31e",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!E35 sums every Paid_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31f",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!F35 sums every Open_Commitment_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r31g",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Summary!G35 sums every Payable_AED row"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r40",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(PO_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r42",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Ship_ID) is unique"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 295,
+      "tested": 295
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r43",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Code) is unique"
+      }
+     },
+     "support_before": {
+      "held": 30,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 30,
+      "tested": 30
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r44",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Item_Code) is unique"
+      }
+     },
+     "support_before": {
+      "held": 80,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 80,
+      "tested": 80
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r45",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(PO_No, Line_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r46",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Entry_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r47",
+     "kind": "sequence",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.sequence",
+      "params": {
+       "expression": "PO_No increases by 1 per row with no gaps (PO-2025-0001, ...)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r51",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r52",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Item_Code in Items.Item_Code"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r53",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r54",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r55",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r56",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Shipments.PO_No in tblPO.PO_No"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 295,
+      "tested": 295
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r57",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Payments.Reference in Invoices.Inv_No"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r59",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblLines.Currency in tblFX.Currency"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r60",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Invoices.Currency in tblFX.Currency"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r61",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Payments.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r80",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Status in Draft|Approved|Ordered|Shipped|Received|Closed|Cancelled"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r81",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Status in Booked|In_Transit|Customs|Delivered"
+      }
+     },
+     "support_before": {
+      "held": 294,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 295,
+      "tested": 295
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r82",
+     "kind": "status_domain",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_domain",
+      "params": {
+       "expression": "Incoterm in EXW|FOB|CIF|DAP"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r85",
+     "kind": "status_transition",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_transition",
+      "params": {
+       "expression": "Status moves forward along Draft -> Approved -> Ordered -> Shipped -> Received -> Closed; Draft or Approved may move to Cancelled; never backwards"
+      }
+     },
+     "support_before": {
+      "held": 341,
+      "tested": 341
+     },
+     "support_after": {
+      "held": 341,
+      "tested": 341
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r86",
+     "kind": "status_transition",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.status_transition",
+      "params": {
+       "expression": "Status moves forward along Booked -> In_Transit -> Customs -> Delivered"
+      }
+     },
+     "support_before": {
+      "held": 156,
+      "tested": 156
+     },
+     "support_after": {
+      "held": 156,
+      "tested": 156
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r90",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "all input columns are filled"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r91",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "Delivery_Date is filled when Status is Delivered"
+      }
+     },
+     "support_before": {
+      "held": 274,
+      "tested": 274
+     },
+     "support_after": {
+      "held": 274,
+      "tested": 274
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r92",
+     "kind": "required",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.required",
+      "params": {
+       "expression": "all input columns are filled"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u01",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Amount carries the region formula (PO_Lines.Amount)"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u02",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Rate carries the region formula (PO_Lines.Rate)"
+      }
+     },
+     "support_before": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1210,
+      "tested": 1210
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u04",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Lines carries the region formula (PO.Lines)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u05",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Total_AED carries the region formula (PO.Total_AED)"
+      }
+     },
+     "support_before": {
+      "held": 308,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 308,
+      "tested": 308
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u06",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of GL_Account carries the region formula (Items.GL_Account)"
+      }
+     },
+     "support_before": {
+      "held": 80,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 80,
+      "tested": 80
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u07",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Rate carries the region formula (Invoices.Rate)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u08",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Total_AED carries the region formula (Invoices.Total_AED)"
+      }
+     },
+     "support_before": {
+      "held": 289,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 289,
+      "tested": 289
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u09",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Debit_AED carries the region formula (Payments.Debit_AED)"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u10",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Balance_AED carries the region formula (Payments.Balance_AED)"
+      }
+     },
+     "support_before": {
+      "held": 585,
+      "tested": 585
+     },
+     "support_after": {
+      "held": 585,
+      "tested": 585
+     },
+     "violations": [],
+     "effect": "none"
+    }
+   ],
+   "newly_violated": [
+    {
+     "rule_id": "rul_r32",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Shipments!K1 sums every Freight_AED row"
+      }
+     },
+     "support_before": {
+      "held": 293,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 293,
+      "tested": 295
+     },
+     "violations": [
+      {
+       "table_id": "shipments",
+       "row_key": {
+        "ship_id": "SH-9001"
+       },
+       "row": 296,
+       "cells": [
+        {
+         "sheet": "Shipments",
+         "cell": "H296"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "covered by Shipments!K1"
+       },
+       "actual": {
+        "type": "text",
+        "value": "not covered"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "total range SUM(H2:H294) ends at row 294"
+        }
+       }
+      }
+     ],
+     "effect": "warns"
+    }
+   ],
+   "newly_satisfied": [],
+   "pre_existing": [
+    {
+     "rule_id": "rul_r02",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Amount_AED == Amount * Rate"
+      }
+     },
+     "support_before": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "violations": [
+      {
+       "table_id": "po_lines",
+       "row_key": {
+        "po_no": "PO-2025-0012",
+        "line_no": 3
+       },
+       "row": 49,
+       "cells": [
+        {
+         "sheet": "PO_Lines",
+         "cell": "J49"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "100.99374999999999"
+       },
+       "actual": {
+        "type": "number",
+        "value": "100.92"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r10",
+     "kind": "row_arithmetic",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.row_arithmetic",
+      "params": {
+       "expression": "Total == Net + VAT"
+      }
+     },
+     "support_before": {
+      "held": 283,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 283,
+      "tested": 289
+     },
+     "violations": [
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0007"
+       },
+       "row": 9,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H9"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "151176.09"
+       },
+       "actual": {
+        "type": "number",
+        "value": "143977.23"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0058"
+       },
+       "row": 59,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H59"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "14209.23"
+       },
+       "actual": {
+        "type": "number",
+        "value": "14290.23"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0112"
+       },
+       "row": 112,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H112"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "57364.02"
+       },
+       "actual": {
+        "type": "number",
+        "value": "57464.02"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0164"
+       },
+       "row": 161,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H161"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "293.12"
+       },
+       "actual": {
+        "type": "number",
+        "value": "292.62"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0205"
+       },
+       "row": 207,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H207"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "2317.09"
+       },
+       "actual": {
+        "type": "number",
+        "value": "2427.43"
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0257"
+       },
+       "row": 259,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "H259"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "3456.18"
+       },
+       "actual": {
+        "type": "number",
+        "value": "3456"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r23",
+     "kind": "cross_equality",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.cross_equality",
+      "params": {
+       "expression": "Summary.Invoiced_AED[Code] == SUM(Payments.Debit_AED where Supplier == Code)"
+      }
+     },
+     "support_before": {
+      "held": 29,
+      "tested": 30
+     },
+     "support_after": {
+      "held": 29,
+      "tested": 30
+     },
+     "violations": [
+      {
+       "table_id": "summary",
+       "row_key": {
+        "code": "SUP-001"
+       },
+       "row": 5,
+       "cells": [
+        {
+         "sheet": "Summary",
+         "cell": "D5"
+        }
+       ],
+       "expected": {
+        "type": "number",
+        "value": "1261472.4200000002"
+       },
+       "actual": {
+        "type": "number",
+        "value": "1136769.1199999999"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r32",
+     "kind": "total_coverage",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.total_coverage",
+      "params": {
+       "expression": "Shipments!K1 sums every Freight_AED row"
+      }
+     },
+     "support_before": {
+      "held": 293,
+      "tested": 294
+     },
+     "support_after": {
+      "held": 293,
+      "tested": 295
+     },
+     "violations": [
+      {
+       "table_id": "shipments",
+       "row_key": {
+        "ship_id": "SH-0294"
+       },
+       "row": 295,
+       "cells": [
+        {
+         "sheet": "Shipments",
+         "cell": "H295"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "covered by Shipments!K1"
+       },
+       "actual": {
+        "type": "text",
+        "value": "not covered"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "total range SUM(H2:H294) ends at row 294"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r41",
+     "kind": "unique",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.unique",
+      "params": {
+       "expression": "(Inv_No) is unique"
+      }
+     },
+     "support_before": {
+      "held": 287,
+      "tested": 289
+     },
+     "support_after": {
+      "held": 287,
+      "tested": 289
+     },
+     "violations": [
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0005"
+       },
+       "row": 5,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "A5"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "unique"
+       },
+       "actual": {
+        "type": "text",
+        "value": "duplicate"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "SI-25-0005 appears 2 times"
+        }
+       }
+      },
+      {
+       "table_id": "invoices",
+       "row_key": {
+        "inv_no": "SI-25-0005"
+       },
+       "row": 224,
+       "cells": [
+        {
+         "sheet": "Invoices",
+         "cell": "A224"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "unique"
+       },
+       "actual": {
+        "type": "text",
+        "value": "duplicate"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "SI-25-0005 appears 2 times"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r50",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "tblPO.Supplier in Suppliers.Code"
+      }
+     },
+     "support_before": {
+      "held": 307,
+      "tested": 308
+     },
+     "support_after": {
+      "held": 307,
+      "tested": 308
+     },
+     "violations": [
+      {
+       "table_id": "po",
+       "row_key": {
+        "po_no": "PO-2025-0308"
+       },
+       "row": 309,
+       "cells": [
+        {
+         "sheet": "PO",
+         "cell": "C309"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "existing key"
+       },
+       "actual": {
+        "type": "text",
+        "value": "SUP-031"
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r58",
+     "kind": "referential",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.referential",
+      "params": {
+       "expression": "Items.Category in Categories.Category"
+      }
+     },
+     "support_before": {
+      "held": 79,
+      "tested": 80
+     },
+     "support_after": {
+      "held": 79,
+      "tested": 80
+     },
+     "violations": [
+      {
+       "table_id": "items",
+       "row_key": {
+        "item_code": "ITM-0006"
+       },
+       "row": 7,
+       "cells": [
+        {
+         "sheet": "Items",
+         "cell": "D7"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "existing key"
+       },
+       "actual": {
+        "type": "text",
+        "value": "قطعات يدکی"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "lookalike of existing key 'قطعات یدکی' (Arabic/Persian yeh or kaf)"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_r70",
+     "kind": "date_order",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.date_order",
+      "params": {
+       "expression": "Ship_Date <= Delivery_Date"
+      }
+     },
+     "support_before": {
+      "held": 273,
+      "tested": 274
+     },
+     "support_after": {
+      "held": 273,
+      "tested": 274
+     },
+     "violations": [
+      {
+       "table_id": "shipments",
+       "row_key": {
+        "ship_id": "SH-0013"
+       },
+       "row": 14,
+       "cells": [
+        {
+         "sheet": "Shipments",
+         "cell": "D14"
+        },
+        {
+         "sheet": "Shipments",
+         "cell": "E14"
+        }
+       ],
+       "expected": {
+        "type": "date",
+        "value": "2025-02-05",
+        "serial": "45693"
+       },
+       "actual": {
+        "type": "date",
+        "value": "2025-02-08",
+        "serial": "45696"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "Ship_Date is after Delivery_Date"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    },
+    {
+     "rule_id": "rul_u03",
+     "kind": "formula_uniformity",
+     "status": "inferred",
+     "file_ids": [
+      "fil_purchases"
+     ],
+     "template": {
+      "key": "rule.formula_uniformity",
+      "params": {
+       "expression": "every row of Amount_AED carries the region formula (PO_Lines.Amount_AED)"
+      }
+     },
+     "support_before": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "support_after": {
+      "held": 1209,
+      "tested": 1210
+     },
+     "violations": [
+      {
+       "table_id": "po_lines",
+       "row_key": {
+        "po_no": "PO-2025-0012",
+        "line_no": 3
+       },
+       "row": 49,
+       "cells": [
+        {
+         "sheet": "PO_Lines",
+         "cell": "J49"
+        }
+       ],
+       "expected": {
+        "type": "text",
+        "value": "formula"
+       },
+       "actual": {
+        "type": "text",
+        "value": "constant"
+       },
+       "detail": {
+        "key": "fixture.note",
+        "params": {
+         "text": "value typed over a calculated cell"
+        }
+       }
+      }
+     ],
+     "effect": "none"
+    }
+   ]
+  },
+  "formula_integrity": [
+   {
+    "check": "no_formula_replaced",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "uniformity_kept",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "aggregation_covers_rows",
+    "ok": false,
+    "issues": [
+     {
+      "address": {
+       "sheet": "Shipments",
+       "cell": "K1",
+       "file_id": "fil_purchases"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H294",
+        "appended_row": 296,
+        "formula": "=SUM(H2:H294)"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F2",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A2,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F3",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A3,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F4",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A4,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F5",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A5,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F6",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A6,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F7",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A7,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F8",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A8,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F9",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A9,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F10",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A10,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F11",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A11,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F12",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A12,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F13",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A13,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F14",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A14,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F15",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A15,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F16",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A16,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F17",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A17,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F18",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A18,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F19",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A19,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F20",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A20,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F21",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A21,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F22",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A22,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F23",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A23,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F24",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A24,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F25",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A25,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F26",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A26,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F27",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A27,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F28",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A28,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F29",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A29,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F30",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A30,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F31",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A31,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F32",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A32,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F33",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A33,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F34",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A34,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F35",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A35,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F36",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A36,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F37",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A37,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F38",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A38,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F39",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A39,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F40",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A40,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F41",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A41,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F42",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A42,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F43",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A43,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F44",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A44,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F45",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A45,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F46",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A46,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F47",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A47,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F48",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A48,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F49",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A49,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F50",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A50,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F51",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A51,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F52",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A52,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F53",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A53,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F54",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A54,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F55",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A55,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F56",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A56,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F57",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A57,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F58",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A58,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F59",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A59,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F60",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A60,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F61",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A61,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F62",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A62,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F63",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A63,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F64",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A64,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F65",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A65,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F66",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A66,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F67",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A67,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F68",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A68,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F69",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A69,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F70",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A70,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F71",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A71,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F72",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A72,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F73",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A73,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F74",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A74,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F75",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A75,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F76",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A76,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F77",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A77,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F78",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A78,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F79",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A79,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F80",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A80,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F81",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A81,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F82",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A82,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F83",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A83,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F84",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A84,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F85",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A85,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F86",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A86,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F87",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A87,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F88",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A88,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F89",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A89,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F90",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A90,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F91",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A91,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F92",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A92,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F93",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A93,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F94",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A94,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F95",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A95,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F96",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A96,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F97",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A97,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F98",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A98,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F99",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A99,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F100",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A100,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F101",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A101,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F102",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A102,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F103",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A103,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F104",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A104,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F105",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A105,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F106",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A106,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F107",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A107,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F108",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A108,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F109",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A109,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F110",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A110,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F111",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A111,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F112",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A112,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F113",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A113,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F114",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A114,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F115",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A115,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F116",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A116,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F117",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A117,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F118",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A118,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F119",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A119,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F120",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A120,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F121",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A121,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F122",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A122,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F123",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A123,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F124",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A124,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F125",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A125,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F126",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A126,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F127",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A127,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F128",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A128,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F129",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A129,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F130",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A130,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F131",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A131,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F132",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A132,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F133",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A133,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F134",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A134,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F135",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A135,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F136",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A136,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F137",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A137,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F138",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A138,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F139",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A139,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F140",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A140,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F141",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A141,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F142",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A142,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F143",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A143,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F144",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A144,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F145",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A145,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F146",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A146,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F147",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A147,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F148",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A148,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F149",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A149,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F150",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A150,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F151",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A151,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F152",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A152,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F153",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A153,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F154",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A154,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F155",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A155,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F156",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A156,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F157",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A157,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F158",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A158,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F159",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A159,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F160",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A160,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F161",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A161,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F162",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A162,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F163",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A163,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F164",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A164,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F165",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A165,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F166",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A166,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F167",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A167,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F168",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A168,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F169",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A169,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F170",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A170,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F171",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A171,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F172",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A172,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F173",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A173,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F174",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A174,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F175",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A175,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F176",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A176,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F177",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A177,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F178",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A178,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F179",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A179,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F180",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A180,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F181",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A181,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F182",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A182,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F183",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A183,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F184",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A184,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F185",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A185,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F186",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A186,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F187",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A187,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F188",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A188,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F189",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A189,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F190",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A190,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F191",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A191,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F192",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A192,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F193",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A193,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F194",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A194,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F195",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A195,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F196",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A196,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F197",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A197,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F198",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A198,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F199",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A199,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F200",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A200,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F201",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A201,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F202",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A202,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F203",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A203,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F204",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A204,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F205",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A205,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F206",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A206,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F207",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A207,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F208",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A208,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F209",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A209,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F210",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A210,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F211",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A211,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F212",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A212,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F213",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A213,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F214",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A214,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F215",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A215,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F216",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A216,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F217",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A217,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F218",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A218,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F219",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A219,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F220",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A220,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F221",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A221,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F222",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A222,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F223",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A223,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F224",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A224,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F225",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A225,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F226",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A226,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F227",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A227,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F228",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A228,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F229",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A229,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F230",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A230,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F231",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A231,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F232",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A232,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F233",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A233,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F234",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A234,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F235",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A235,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F236",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A236,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F237",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A237,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F238",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A238,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F239",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A239,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F240",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A240,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F241",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A241,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F242",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A242,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F243",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A243,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F244",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A244,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F245",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A245,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F246",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A246,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F247",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A247,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F248",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A248,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F249",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A249,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F250",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A250,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F251",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A251,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F252",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A252,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F253",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A253,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F254",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A254,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F255",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A255,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F256",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A256,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F257",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A257,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F258",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A258,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F259",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A259,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F260",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A260,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F261",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A261,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F262",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A262,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F263",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A263,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F264",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A264,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F265",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A265,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F266",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A266,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F267",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A267,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F268",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A268,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F269",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A269,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F270",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A270,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F271",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A271,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F272",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A272,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F273",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A273,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F274",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A274,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F275",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A275,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F276",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A276,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F277",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A277,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F278",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A278,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F279",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A279,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F280",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A280,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F281",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A281,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F282",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A282,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F283",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A283,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F284",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A284,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F285",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A285,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F286",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A286,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F287",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A287,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F288",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A288,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F289",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A289,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F290",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A290,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F291",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A291,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F292",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A292,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F293",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A293,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F294",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A294,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     },
+     {
+      "address": {
+       "sheet": "Freight",
+       "cell": "F295",
+       "file_id": "fil_logistics"
+      },
+      "detail": {
+       "key": "integrity.aggregation_misses_row",
+       "params": {
+        "range": "Shipments!H2:H295",
+        "appended_row": 296,
+        "formula": "=INDEX([1]Shipments!$H$2:$H$295,MATCH(A295,[1]Shipments!$A$2:$A$295,0))"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "check": "no_reference_to_empty",
+    "ok": true,
+    "issues": []
+   },
+   {
+    "check": "no_new_error_value",
+    "ok": true,
+    "issues": []
+   }
+  ],
+  "unresolved": [],
+  "engine_disagreements": [],
+  "uncomputed": [],
+  "summary": {
+   "direct_cells": 7,
+   "dependent_cells": 0,
+   "moved_cells": 0,
+   "files_affected": 1,
+   "rules_checked": 58,
+   "newly_violated": 1,
+   "unresolved": 0,
+   "engine_disagreements": 0
+  },
+  "blocking": false,
+  "reasons": [
+   {
+    "code": "unconfirmed_rule_warning",
+    "message": "inferred rule rul_r32 newly violated",
+    "params": {
+     "rule_id": "rul_r32"
+    }
+   },
+   {
+    "code": "aggregation_not_covering",
+    "message": "formula integrity check aggregation_covers_rows failed",
+    "params": {}
+   }
+  ]
+ },
+ "values_moved": [
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "A296",
+   "before": null,
+   "after": "SH-9001",
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "B296",
+   "before": null,
+   "after": "PO-2025-0306",
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "C296",
+   "before": null,
+   "after": "CR-02",
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "D296",
+   "before": null,
+   "after": 45990,
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "F296",
+   "before": null,
+   "after": "Booked",
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "G296",
+   "before": null,
+   "after": "CONT7000001",
+   "formula": null
+  },
+  {
+   "workbook": "Purchases.xlsx",
+   "sheet": "Shipments",
+   "cell": "H296",
+   "before": null,
+   "after": 640,
+   "formula": null
+  }
+ ],
+ "moved_outside_dependents": []
+}

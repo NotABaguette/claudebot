@@ -1,0 +1,835 @@
+{
+ "schema_version": 1,
+ "id": "mv_logistics_v6",
+ "version_number": 1,
+ "previous_id": null,
+ "desk_id": "dsk_fixture",
+ "file": {
+  "file_id": "fil_logistics",
+  "version_id": "fv_logistics_v6",
+  "sha256": "1a16ac4e1fee4b0494124d271d7f1c38d8ef4be1d748b8f1332c4275e185371c",
+  "name": "Logistics.xlsx",
+  "path": "Logistics.xlsx"
+ },
+ "status": "draft",
+ "created_at": "2026-01-01T00:00:00Z",
+ "discovery": {
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "component_versions": {
+   "generator": "T1 fixture"
+  },
+  "history_versions_used": 0,
+  "linked_file_ids": [
+   "fil_purchases"
+  ]
+ },
+ "sheets": [
+  {
+   "name": "Carriers",
+   "index": 0,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:D5",
+   "protected": false,
+   "table_ids": [
+    "carriers"
+   ]
+  },
+  {
+   "name": "Freight",
+   "index": 1,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:H295",
+   "protected": false,
+   "table_ids": [
+    "freight"
+   ]
+  },
+  {
+   "name": "Dashboard",
+   "index": 2,
+   "state": "visible",
+   "rtl": false,
+   "used_range": "A1:B5",
+   "protected": false,
+   "table_ids": []
+  }
+ ],
+ "tables": [
+  {
+   "id": "carriers",
+   "name": "Carriers",
+   "sheet": "Carriers",
+   "range": "A1:D5",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 5,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "code",
+     "header": "Code",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 4,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_en",
+     "header": "Name_EN",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 4,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "name_fa",
+     "header": "Name_FA",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 4,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "mode",
+     "header": "Mode",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "text",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 4,
+     "distinct": 3,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "code"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 4,
+   "confidence": 1.0
+  },
+  {
+   "id": "freight",
+   "name": "Freight",
+   "sheet": "Freight",
+   "range": "A1:H295",
+   "header_rows": [
+    1
+   ],
+   "first_data_row": 2,
+   "last_data_row": 295,
+   "totals_rows": [],
+   "table_object": null,
+   "source": "inferred",
+   "columns": [
+    {
+     "id": "ship_id",
+     "header": "Ship_ID",
+     "header_cells": [
+      "A1"
+     ],
+     "letter": "A",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_no",
+     "header": "PO_No",
+     "header_cells": [
+      "B1"
+     ],
+     "letter": "B",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "supplier",
+     "header": "Supplier",
+     "header_cells": [
+      "C1"
+     ],
+     "letter": "C",
+     "type": "identifier",
+     "role": "calculated",
+     "formula_r1c1": "=INDEX([1]PO!R2C3:R309C3,MATCH(RC[-1],[1]PO!R2C1:R309C1,0))",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 30,
+     "confidence": 1.0
+    },
+    {
+     "id": "po_value_aed",
+     "header": "PO_Value_AED",
+     "header_cells": [
+      "D1"
+     ],
+     "letter": "D",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=SUMPRODUCT(([1]PO_Lines!R2C1:R1211C1=RC[-2])*[1]PO_Lines!R2C10:R1211C10)",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "carrier",
+     "header": "Carrier",
+     "header_cells": [
+      "E1"
+     ],
+     "letter": "E",
+     "type": "identifier",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1"
+     },
+     "non_empty": 294,
+     "distinct": 4,
+     "confidence": 1.0
+    },
+    {
+     "id": "freight_aed",
+     "header": "Freight_AED",
+     "header_cells": [
+      "F1"
+     ],
+     "letter": "F",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=INDEX([1]Shipments!R2C8:R295C8,MATCH(RC[-5],[1]Shipments!R2C1:R295C1,0))",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 216,
+     "confidence": 1.0
+    },
+    {
+     "id": "customs_aed",
+     "header": "Customs_AED",
+     "header_cells": [
+      "G1"
+     ],
+     "letter": "G",
+     "type": "amount",
+     "role": "input",
+     "formula_r1c1": null,
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    },
+    {
+     "id": "landed_cost_aed",
+     "header": "Landed_Cost_AED",
+     "header_cells": [
+      "H1"
+     ],
+     "letter": "H",
+     "type": "amount",
+     "role": "calculated",
+     "formula_r1c1": "=RC[-4]+RC[-2]+RC[-1]",
+     "required": true,
+     "identifier_scheme": null,
+     "locale": {
+      "digit_set": "ascii",
+      "multiplier": "1",
+      "currency": "AED"
+     },
+     "non_empty": 294,
+     "distinct": 294,
+     "confidence": 1.0
+    }
+   ],
+   "keys": [
+    {
+     "id": "pk",
+     "columns": [
+      "ship_id"
+     ],
+     "kind": "primary",
+     "unique_ratio": 1.0,
+     "stable_across_versions": true,
+     "confidence": 1.0
+    }
+   ],
+   "row_count": 294,
+   "confidence": 1.0
+  }
+ ],
+ "links": [
+  {
+   "id": "link_01",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_logistics",
+    "table_id": "freight",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": true,
+   "function": "INDEX/MATCH into [1]PO",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH into [1]PO"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_02",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_logistics",
+    "table_id": "freight",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "po_lines",
+    "column_ids": [
+     "po_no"
+    ]
+   },
+   "cross_workbook": true,
+   "function": "SUMPRODUCT criteria over [1]PO_Lines",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "SUMPRODUCT criteria over [1]PO_Lines"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_03",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_logistics",
+    "table_id": "freight",
+    "column_ids": [
+     "ship_id"
+    ]
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": "shipments",
+    "column_ids": [
+     "ship_id"
+    ]
+   },
+   "cross_workbook": true,
+   "function": "INDEX/MATCH into [1]Shipments",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "INDEX/MATCH into [1]Shipments"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_04",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_logistics",
+    "table_id": "dashboard",
+    "column_ids": [],
+    "range": {
+     "file_id": "fil_logistics",
+     "sheet": "Dashboard",
+     "range": "B2"
+    }
+   },
+   "target": {
+    "file_id": "fil_purchases",
+    "table_id": null,
+    "column_ids": [],
+    "range": {
+     "file_id": "fil_purchases",
+     "sheet": "Summary",
+     "range": "C35"
+    }
+   },
+   "cross_workbook": true,
+   "function": "direct external cell reference",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "direct external cell reference"
+   ],
+   "confidence": 1.0
+  },
+  {
+   "id": "link_05",
+   "kind": "formula_lookup",
+   "source": {
+    "file_id": "fil_logistics",
+    "table_id": "freight",
+    "column_ids": [
+     "carrier"
+    ]
+   },
+   "target": {
+    "file_id": "fil_logistics",
+    "table_id": "carriers",
+    "column_ids": [
+     "code"
+    ]
+   },
+   "cross_workbook": false,
+   "function": "values (no formula)",
+   "coverage": 1.0,
+   "exceptions": [],
+   "evidence": [
+    "values (no formula)"
+   ],
+   "confidence": 1.0
+  }
+ ],
+ "defined_names": [],
+ "dependency_summary": {
+  "formula_cells": 1180,
+  "region_count": 8,
+  "input_ranges": 0,
+  "edges": 3532,
+  "cross_sheet_edges": 3,
+  "cross_workbook_edges": 1765,
+  "regions": [
+   {
+    "id": "dashboard_f",
+    "sheet": "Dashboard",
+    "range": "B3",
+    "formula_r1c1": "=SUM(Freight!R[-1]C[4]:R[292]C[4])",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "F2:F295"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "dashboard_g",
+    "sheet": "Dashboard",
+    "range": "B4",
+    "formula_r1c1": "=SUM(Freight!R[-2]C[5]:R[291]C[5])",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "G2:G295"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "dashboard_h",
+    "sheet": "Dashboard",
+    "range": "B5",
+    "formula_r1c1": "=SUM(Freight!R[-3]C[6]:R[290]C[6])",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "H2:H295"
+     }
+    ],
+    "functions": [
+     "SUM"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "dashboard_purchases",
+    "sheet": "Dashboard",
+    "range": "B2",
+    "formula_r1c1": "=[1]Summary!R35C3",
+    "cell_count": 1,
+    "table_id": null,
+    "column_id": null,
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Summary",
+      "range": "C35"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "freight_freight_aed",
+    "sheet": "Freight",
+    "range": "F2:F295",
+    "formula_r1c1": "=INDEX([1]Shipments!R2C8:R295C8,MATCH(RC[-5],[1]Shipments!R2C1:R295C1,0))",
+    "cell_count": 294,
+    "table_id": "freight",
+    "column_id": "freight_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Shipments",
+      "range": "H2:H295"
+     },
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "A2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "Shipments",
+      "range": "A2:A295"
+     }
+    ],
+    "functions": [
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "freight_landed_cost_aed",
+    "sheet": "Freight",
+    "range": "H2:H295",
+    "formula_r1c1": "=RC[-4]+RC[-2]+RC[-1]",
+    "cell_count": 294,
+    "table_id": "freight",
+    "column_id": "landed_cost_aed",
+    "reads": [
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "D2"
+     },
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "F2"
+     },
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "G2"
+     }
+    ],
+    "functions": [],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "freight_po_value_aed",
+    "sheet": "Freight",
+    "range": "D2:D295",
+    "formula_r1c1": "=SUMPRODUCT(([1]PO_Lines!R2C1:R1211C1=RC[-2])*[1]PO_Lines!R2C10:R1211C10)",
+    "cell_count": 294,
+    "table_id": "freight",
+    "column_id": "po_value_aed",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "A2:A1211"
+     },
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "B2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO_Lines",
+      "range": "J2:J1211"
+     }
+    ],
+    "functions": [
+     "SUMPRODUCT"
+    ],
+    "volatile": false,
+    "dynamic": false
+   },
+   {
+    "id": "freight_supplier",
+    "sheet": "Freight",
+    "range": "C2:C295",
+    "formula_r1c1": "=INDEX([1]PO!R2C3:R309C3,MATCH(RC[-1],[1]PO!R2C1:R309C1,0))",
+    "cell_count": 294,
+    "table_id": "freight",
+    "column_id": "supplier",
+    "reads": [
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO",
+      "range": "C2:C309"
+     },
+     {
+      "file_id": "fil_logistics",
+      "sheet": "Freight",
+      "range": "B2"
+     },
+     {
+      "file_id": "fil_purchases",
+      "sheet": "PO",
+      "range": "A2:A309"
+     }
+    ],
+    "functions": [
+     "INDEX",
+     "MATCH"
+    ],
+    "volatile": false,
+    "dynamic": false
+   }
+  ],
+  "external_workbooks": [
+   {
+    "index": 1,
+    "target": "Purchases.xlsx",
+    "file_id": "fil_purchases",
+    "resolved": true
+   }
+  ],
+  "verification": []
+ },
+ "rules": [],
+ "unresolved": [],
+ "self_test": null,
+ "ai_access": {
+  "level": "read_write",
+  "reasons": []
+ },
+ "compatibility": {
+  "editor": "browser editor (unspecified)",
+  "editor_version": null,
+  "verdict": "browser_with_care",
+  "features": [
+   {
+    "feature": "external_link",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "external link to Purchases.xlsx"
+     }
+    }
+   },
+   {
+    "feature": "closed_workbook_formula",
+    "count": 1,
+    "support": "unknown",
+    "note": {
+     "key": "fixture.note",
+     "params": {
+      "text": "SUMPRODUCT over a closed workbook"
+     }
+    }
+   }
+  ]
+ },
+ "fingerprint": {
+  "sha256": "1a16ac4e1fee4b0494124d271d7f1c38d8ef4be1d748b8f1332c4275e185371c",
+  "parts": {
+   "[Content_Types].xml": "1048f2576e98585a077da984c056c773858583b1e1a29a783e79e936583147bc",
+   "_rels/.rels": "1285b20099c64699001f9d90ea040ca1c177fa99bc3ae8a841128874820f01a4",
+   "xl/workbook.xml": "6cea255b452afc920b0dfbe799f51ec62adcaa00471d56246195dd2fa1e8d7a7",
+   "xl/worksheets/sheet1.xml": "50388d0b31ba89faeb9d9b5a94a71d0f44fb96b041878e478dcec989c1b9ab34",
+   "xl/worksheets/sheet2.xml": "e5174c319ba61b82c6a22a2ac7e9ed6bcc0745bb9f4578ac600b36ebceb1a39a",
+   "xl/worksheets/sheet3.xml": "b3b44c30ee31ffed129ac77d914c70d8864bdcb754126154a81ee262f3bdcad7",
+   "docProps/app.xml": "093f2ac4a2c9870366afa9ed049486fb01106f315660baabad72b5d2af206d96",
+   "docProps/core.xml": "5231973be4564eb91e577f4a237bdfe03b91a1847f27618b854430da9d668d44",
+   "xl/_rels/workbook.xml.rels": "22c059a7bf0c1f7ebb58602bb11df2593ff992133c53c50f49af19a2307a31dd",
+   "xl/externalLinks/_rels/externalLink1.xml.rels": "6cda044a466a11cce824e3d1e5222bed1018ceb23c719d3ba56d0b5f6a4cafa2",
+   "xl/externalLinks/externalLink1.xml": "c00c6227fb32b09defd1056678c82643eaaa07947e4b8d6d44de94900465e44c",
+   "xl/sharedStrings.xml": "c42edcba7e977895cf0f5780e0ef96521d3b927a05d92626b85d87c1ec24b974",
+   "xl/styles.xml": "82cfb91f252b45a6cd2bc05041640706121aa8c1db62cec49ed1e76f796fda51"
+  },
+  "sheets": [
+   {
+    "sheet": "Carriers",
+    "cells": 20,
+    "formulas": 0,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Freight",
+    "cells": 2360,
+    "formulas": 1176,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   },
+   {
+    "sheet": "Dashboard",
+    "cells": 9,
+    "formulas": 4,
+    "errors": 0,
+    "merges": 0,
+    "validations": 0,
+    "conditional_formats": 0,
+    "tables": 0,
+    "charts": 0,
+    "pivots": 0,
+    "images": 0,
+    "comments": 0,
+    "hyperlinks": 0
+   }
+  ],
+  "defined_names": 0,
+  "external_links": 1,
+  "has_macros": false,
+  "workbook_protected": false
+ }
+}

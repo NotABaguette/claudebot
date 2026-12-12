@@ -1,0 +1,45 @@
+{
+ "id": "S12",
+ "title": "Update an invoice by a duplicated number (refused)",
+ "base_files": [
+  "Purchases.xlsx",
+  "Logistics.xlsx"
+ ],
+ "base_version": 6,
+ "ops": [
+  {
+   "op": "update_row",
+   "file_id": "fil_purchases",
+   "table": "invoices",
+   "key": {
+    "inv_no": "SI-25-0005"
+   },
+   "values": {
+    "supplier_ref": {
+     "value": "REF-1",
+     "evidence": [
+      {
+       "kind": "instruction",
+       "work_item_id": "itm_fixture_scenario"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "expectation": "refused: duplicate key (the seeded duplicate invoice number)",
+ "expected_outcome": "refused",
+ "op_resolution": {
+  "resolved": [],
+  "issues": [
+   {
+    "code": "duplicate_key",
+    "message": "two rows in invoices have inv_no = SI-25-0005",
+    "params": {
+     "table_id": "invoices"
+    },
+    "op_index": 0
+   }
+  ]
+ }
+}

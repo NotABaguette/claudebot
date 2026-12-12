@@ -1,0 +1,6773 @@
+{
+ "schema": "forge-office/fixtures/purchases-manifest@1; embedded objects follow office/contracts v1 (WorkbookModel, Rule, ModelDiff, ImpactReport, ops) where noted",
+ "generator": "office/fixtures/purchases/generate.py",
+ "data_kind": "synthetic",
+ "ids": {
+  "desk_id": "dsk_fixture",
+  "file_ids": {
+   "Purchases.xlsx": "fil_purchases",
+   "خرید.xlsx": "fil_purchases_fa",
+   "مشتريات.xlsx": "fil_purchases_ar",
+   "Logistics.xlsx": "fil_logistics"
+  },
+  "timestamps": "2026-01-01T00:00:00Z"
+ },
+ "workbooks": [
+  {
+   "file": "history/Purchases.v1.xlsx",
+   "role": "history v1",
+   "as_of": "2025-04-30",
+   "sha256": "e05bdfcd6b2721b7320e83993cbcedf220d6cc57122ac09220a42f64f5e65e8a",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G117",
+      "cells": 819,
+      "formulas": 232,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 2,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J476",
+      "cells": 4760,
+      "formulas": 1424,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K103",
+      "cells": 793,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K93",
+      "cells": 1023,
+      "formulas": 184,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H143",
+      "cells": 1144,
+      "formulas": 284,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "history/Purchases.v2.xlsx",
+   "role": "history v2",
+   "as_of": "2025-06-15",
+   "sha256": "80ba93895fce766ed5596b5f74d3bf9902cd2efb6fabce05e6cc60ef7f58bacc",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G165",
+      "cells": 1155,
+      "formulas": 328,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 2,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J673",
+      "cells": 6730,
+      "formulas": 2015,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K145",
+      "cells": 1132,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K138",
+      "cells": 1518,
+      "formulas": 274,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H243",
+      "cells": 1944,
+      "formulas": 484,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "history/Purchases.v3.xlsx",
+   "role": "history v3",
+   "as_of": "2025-08-01",
+   "sha256": "5c1d57c42f936afdddfcd827cafd27f6d343abb3d5d6cb1758c8eb37d64d15e5",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G212",
+      "cells": 1484,
+      "formulas": 422,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 2,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J857",
+      "cells": 8570,
+      "formulas": 2567,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K190",
+      "cells": 1491,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K180",
+      "cells": 1980,
+      "formulas": 358,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H340",
+      "cells": 2720,
+      "formulas": 678,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "history/Purchases.v4.xlsx",
+   "role": "history v4",
+   "as_of": "2025-09-15",
+   "sha256": "e91388c421d5653d97183f6600bca40b112d59b8eb216051cbfe6fe908b8e4fe",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G249",
+      "cells": 1743,
+      "formulas": 496,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 2,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J999",
+      "cells": 9990,
+      "formulas": 2993,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K228",
+      "cells": 1798,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K221",
+      "cells": 2431,
+      "formulas": 440,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H433",
+      "cells": 3464,
+      "formulas": 864,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "history/Purchases.v5.xlsx",
+   "role": "history v5",
+   "as_of": "2025-10-31",
+   "sha256": "63f47f73f1855849f84173725f324e19ec85708fcc8f6dcc4de2d089498c3bc6",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H295",
+      "cells": 2360,
+      "formulas": 588,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 3,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J1168",
+      "cells": 11680,
+      "formulas": 3500,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K276",
+      "cells": 2176,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K263",
+      "cells": 2893,
+      "formulas": 524,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H523",
+      "cells": 4184,
+      "formulas": 1044,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "history/Purchases.v6.xlsx",
+   "role": "history v6",
+   "as_of": "2025-12-01",
+   "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H309",
+      "cells": 2472,
+      "formulas": 616,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 3,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J1211",
+      "cells": 12110,
+      "formulas": 3629,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K295",
+      "cells": 2342,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K290",
+      "cells": 3190,
+      "formulas": 578,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H586",
+      "cells": 4688,
+      "formulas": 1170,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "Purchases.xlsx",
+   "role": "current, variant en",
+   "sha256": "ba0d9e36f90291aabfa32adf4bf55af499207d958c8fb605acce2757b5b64cf7",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Suppliers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Items",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Categories",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "FX",
+      "index": 3,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO",
+      "index": 4,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H309",
+      "cells": 2472,
+      "formulas": 616,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 3,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "PO_Lines",
+      "index": 5,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:J1211",
+      "cells": 12110,
+      "formulas": 3629,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Shipments",
+      "index": 6,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K295",
+      "cells": 2342,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Invoices",
+      "index": 7,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:K290",
+      "cells": 3190,
+      "formulas": 578,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Payments",
+      "index": 8,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H586",
+      "cells": 4688,
+      "formulas": 1170,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Summary",
+      "index": 9,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "=Summary!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "=Summary!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "=Summary!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "=Suppliers!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "خرید.xlsx",
+   "role": "current, variant fa",
+   "sha256": "f39e6ccef1fa4ee5c8480d36fddbf220c387fc52c85a72887dc4a45e3dae66a9",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "تامین‌کنندگان",
+      "index": 0,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "کالاها",
+      "index": 1,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "دسته‌ها",
+      "index": 2,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "نرخ_ارز",
+      "index": 3,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "سفارش‌ها",
+      "index": 4,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H309",
+      "cells": 2472,
+      "formulas": 616,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 3,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "اقلام_سفارش",
+      "index": 5,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:J1211",
+      "cells": 12110,
+      "formulas": 3629,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "محموله‌ها",
+      "index": 6,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:K295",
+      "cells": 2342,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "فاکتورها",
+      "index": 7,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:K290",
+      "cells": 3190,
+      "formulas": 578,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "پرداخت‌ها",
+      "index": 8,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H586",
+      "cells": 4688,
+      "formulas": 1170,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "خلاصه",
+      "index": 9,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "='خلاصه'!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "='خلاصه'!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "='خلاصه'!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "='تامین‌کنندگان'!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "مشتريات.xlsx",
+   "role": "current, variant ar",
+   "sha256": "9eaedddda7cfe4e5d13b0bc20d629f53399945995314ec91a57c6e51d19fdb14",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "الموردون",
+      "index": 0,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H31",
+      "cells": 248,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "الأصناف",
+      "index": 1,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:F81",
+      "cells": 486,
+      "formulas": 80,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 1,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "الفئات",
+      "index": 2,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:D9",
+      "cells": 36,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "أسعار_الصرف",
+      "index": 3,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:D7",
+      "cells": 28,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [
+       "tblFX"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "أوامر_الشراء",
+      "index": 4,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H309",
+      "cells": 2472,
+      "formulas": 616,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 3,
+      "conditional_formats": 0,
+      "tables": [
+       "tblPO"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "بنود_الأوامر",
+      "index": 5,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:J1211",
+      "cells": 12110,
+      "formulas": 3629,
+      "shared_formula_groups": 4,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [
+       "tblLines"
+      ],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "الشحنات",
+      "index": 6,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:K295",
+      "cells": 2342,
+      "formulas": 1,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 1,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "الفواتير",
+      "index": 7,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:K290",
+      "cells": 3190,
+      "formulas": 578,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "المدفوعات",
+      "index": 8,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:H586",
+      "cells": 4688,
+      "formulas": 1170,
+      "shared_formula_groups": 2,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "الملخص",
+      "index": 9,
+      "state": "visible",
+      "rtl": true,
+      "used_range": "A1:G38",
+      "cells": 234,
+      "formulas": 188,
+      "shared_formula_groups": 6,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 1,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [
+     {
+      "name": "OrderedTotal",
+      "refers_to": "='الملخص'!$C$35",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "ReportDate",
+      "refers_to": "='الملخص'!$B$2",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SelectedCurrency",
+      "refers_to": "='الملخص'!$B$3",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "SupplierCodes",
+      "refers_to": "='الموردون'!$A$2:$A$31",
+      "scope": "workbook",
+      "hidden": false
+     },
+     {
+      "name": "VATRate",
+      "refers_to": "=0.05",
+      "scope": "workbook",
+      "hidden": false
+     }
+    ],
+    "external_links": [],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  },
+  {
+   "file": "Logistics.xlsx",
+   "role": "linked workbook (reads Purchases.xlsx)",
+   "sha256": "1a16ac4e1fee4b0494124d271d7f1c38d8ef4be1d748b8f1332c4275e185371c",
+   "opens_in_libreoffice": true,
+   "structure": {
+    "sheets": [
+     {
+      "name": "Carriers",
+      "index": 0,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:D5",
+      "cells": 20,
+      "formulas": 0,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Freight",
+      "index": 1,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:H295",
+      "cells": 2360,
+      "formulas": 1176,
+      "shared_formula_groups": 1,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     },
+     {
+      "name": "Dashboard",
+      "index": 2,
+      "state": "visible",
+      "rtl": false,
+      "used_range": "A1:B5",
+      "cells": 9,
+      "formulas": 4,
+      "shared_formula_groups": 0,
+      "array_formulas": 0,
+      "errors": 0,
+      "merges": 0,
+      "data_validations": 0,
+      "conditional_formats": 0,
+      "tables": [],
+      "charts": 0,
+      "images": 0,
+      "pivots": 0,
+      "comments": 0,
+      "protected": false
+     }
+    ],
+    "defined_names": [],
+    "external_links": [
+     {
+      "index": 1,
+      "target": "Purchases.xlsx",
+      "sheets": [
+       "Suppliers",
+       "Items",
+       "Categories",
+       "FX",
+       "PO",
+       "PO_Lines",
+       "Shipments",
+       "Invoices",
+       "Payments",
+       "Summary"
+      ]
+     }
+    ],
+    "has_macros": false,
+    "pivot_caches": 0
+   }
+  }
+ ],
+ "faults": [
+  {
+   "id": "F1",
+   "kind": "row_arithmetic_exceptions",
+   "count": 6,
+   "where": [
+    {
+     "en": "Invoices!H9",
+     "fa": "'فاکتورها'!H9",
+     "ar": "'الفواتير'!H9"
+    },
+    {
+     "en": "Invoices!H59",
+     "fa": "'فاکتورها'!H59",
+     "ar": "'الفواتير'!H59"
+    },
+    {
+     "en": "Invoices!H112",
+     "fa": "'فاکتورها'!H112",
+     "ar": "'الفواتير'!H112"
+    },
+    {
+     "en": "Invoices!H161",
+     "fa": "'فاکتورها'!H161",
+     "ar": "'الفواتير'!H161"
+    },
+    {
+     "en": "Invoices!H207",
+     "fa": "'فاکتورها'!H207",
+     "ar": "'الفواتير'!H207"
+    },
+    {
+     "en": "Invoices!H259",
+     "fa": "'فاکتورها'!H259",
+     "ar": "'الفواتير'!H259"
+    }
+   ],
+   "details": [
+    {
+     "invoice": "SI-25-0007",
+     "kind": "vat_omitted",
+     "net": 143977.23,
+     "vat": 7198.86,
+     "correct_total": 151176.09,
+     "stored_total": 143977.23
+    },
+    {
+     "invoice": "SI-25-0058",
+     "kind": "digits_transposed",
+     "net": 13532.6,
+     "vat": 676.63,
+     "correct_total": 14209.23,
+     "stored_total": 14290.23
+    },
+    {
+     "invoice": "SI-25-0112",
+     "kind": "off_by_100",
+     "net": 54632.4,
+     "vat": 2731.62,
+     "correct_total": 57364.02,
+     "stored_total": 57464.02
+    },
+    {
+     "invoice": "SI-25-0164",
+     "kind": "off_by_half",
+     "net": 279.16,
+     "vat": 13.96,
+     "correct_total": 293.12,
+     "stored_total": 292.62
+    },
+    {
+     "invoice": "SI-25-0205",
+     "kind": "vat_doubled",
+     "net": 2206.75,
+     "vat": 110.34,
+     "correct_total": 2317.09,
+     "stored_total": 2427.43
+    },
+    {
+     "invoice": "SI-25-0257",
+     "kind": "rounded_down",
+     "net": 3291.6,
+     "vat": 164.58,
+     "correct_total": 3456.18,
+     "stored_total": 3456.0
+    }
+   ],
+   "caught_by": [
+    "rul_r10"
+   ],
+   "how": "Total != Net + VAT beyond 0.005 on six invoice rows"
+  },
+  {
+   "id": "F2",
+   "kind": "orphan_supplier_code",
+   "where": [
+    {
+     "en": "PO!C309",
+     "fa": "'سفارش‌ها'!C309",
+     "ar": "'أوامر_الشراء'!C309"
+    }
+   ],
+   "details": {
+    "po": "PO-2025-0308",
+    "supplier": "SUP-031",
+    "after_po": "PO-2025-0307"
+   },
+   "caught_by": [
+    "rul_r50",
+    "link exception (validation_list PO.Supplier -> Suppliers.Code, kind orphan)"
+   ],
+   "how": "SUP-031 is not in Suppliers (draft PO with no lines, so totals are unaffected)"
+  },
+  {
+   "id": "F3",
+   "kind": "delivery_before_ship",
+   "where": [
+    {
+     "en": "Shipments!E14",
+     "fa": "'محموله‌ها'!E14",
+     "ar": "'الشحنات'!E14"
+    }
+   ],
+   "details": {
+    "shipment": "SH-0013",
+    "ship": "2025-02-08",
+    "stored_delivery": "2025-02-05",
+    "true_delivery": "2025-03-15"
+   },
+   "caught_by": [
+    "rul_r70"
+   ],
+   "how": "Delivery_Date < Ship_Date"
+  },
+  {
+   "id": "F4",
+   "kind": "duplicate_invoice_number",
+   "where": [
+    {
+     "en": "Invoices!A5",
+     "fa": "'فاکتورها'!A5",
+     "ar": "'الفواتير'!A5"
+    },
+    {
+     "en": "Invoices!A224",
+     "fa": "'فاکتورها'!A224",
+     "ar": "'الفواتير'!A224"
+    }
+   ],
+   "details": {
+    "number": "SI-25-0005",
+    "supplier": "SUP-001",
+    "first_po": "PO-2025-0006",
+    "second_po": "PO-2025-0235",
+    "second_original_number": "SI-25-0225"
+   },
+   "caught_by": [
+    "rul_r41",
+    "rul_r23",
+    "duplicate_key on update_row (scenario S12)"
+   ],
+   "how": "same Inv_No twice; the ledger's INDEX/MATCH finds the first invoice for both postings, so the supplier's ledger debits differ from Summary Invoiced_AED"
+  },
+  {
+   "id": "F5",
+   "kind": "constant_over_calculated_cell",
+   "where": [
+    {
+     "en": "PO_Lines!J49",
+     "fa": "'اقلام_سفارش'!J49",
+     "ar": "'بنود_الأوامر'!J49"
+    }
+   ],
+   "details": {
+    "po": "PO-2025-0012",
+    "line_no": 3,
+    "value": 100.92,
+    "formula_value": 100.99374999999999,
+    "stale_rate": 3.67
+   },
+   "caught_by": [
+    "rul_u03",
+    "rul_r02"
+   ],
+   "how": "Amount_AED typed at a stale rate 3.67 instead of =H*I"
+  },
+  {
+   "id": "F6",
+   "kind": "sum_range_misses_last_row",
+   "where": [
+    {
+     "en": "Shipments!K1",
+     "fa": "'محموله‌ها'!K1",
+     "ar": "'الشحنات'!K1"
+    }
+   ],
+   "details": {
+    "formula": "=SUM(H2:H294)",
+    "last_data_row": 295
+   },
+   "caught_by": [
+    "rul_r32"
+   ],
+   "how": "SUM ends at row 294; row 295 is not covered"
+  },
+  {
+   "id": "F7",
+   "kind": "lookup_key_mixed_yeh",
+   "where": [
+    {
+     "en": "Items!D7",
+     "fa": "'کالاها'!D7",
+     "ar": "'الأصناف'!D7"
+    },
+    {
+     "en": "Items!F7",
+     "fa": "'کالاها'!F7",
+     "ar": "'الأصناف'!F7"
+    }
+   ],
+   "details": {
+    "item": "ITM-0006",
+    "stored_fa": "قطعات يدکی",
+    "expected_fa": "قطعات یدکی",
+    "stored_ar": "قطع غیار",
+    "expected_ar": "قطع غيار"
+   },
+   "caught_by": [
+    "rul_r58 (exception with lookalike note)",
+    "link exception (lookalike_mismatch)"
+   ],
+   "how": "Persian variant and English file: Arabic ي (U+064A) in the category key; Arabic variant: Persian ی (U+06CC); VLOOKUP returns #N/A"
+  },
+  {
+   "id": "F8",
+   "kind": "indirect_formula",
+   "where": [
+    {
+     "en": "Summary!C3",
+     "fa": "'خلاصه'!C3",
+     "ar": "'الملخص'!C3"
+    }
+   ],
+   "details": {
+    "formula": "=INDIRECT(\"FX!B\"&MATCH(B3,FX!$A$1:$A$10,0))"
+   },
+   "caught_by": [
+    "model.unresolved",
+    "impact unresolved when a change reaches FX column B (scenario S04)"
+   ],
+   "how": "INDIRECT target is computed at run time; never guessed"
+  },
+  {
+   "id": "note",
+   "kind": "check_cell",
+   "where": [
+    {
+     "en": "Summary!C37",
+     "fa": "'خلاصه'!C37",
+     "ar": "'الملخص'!C37"
+    }
+   ],
+   "details": {
+    "value": 0.0
+   },
+   "caught_by": [
+    "rul_r30"
+   ],
+   "how": "holds (0) in the base; S03 makes it non-zero"
+  }
+ ],
+ "variants": {
+  "en": {
+   "file": "Purchases.xlsx",
+   "model": "expected/model_en.json",
+   "sheets": [
+    "Suppliers",
+    "Items",
+    "Categories",
+    "FX",
+    "PO",
+    "PO_Lines",
+    "Shipments",
+    "Invoices",
+    "Payments",
+    "Summary"
+   ],
+   "rtl": false,
+   "po_date_storage": "serial",
+   "inv_date_storage": "serial"
+  },
+  "fa": {
+   "file": "خرید.xlsx",
+   "model": "expected/model_fa.json",
+   "sheets": [
+    "تامین‌کنندگان",
+    "کالاها",
+    "دسته‌ها",
+    "نرخ_ارز",
+    "سفارش‌ها",
+    "اقلام_سفارش",
+    "محموله‌ها",
+    "فاکتورها",
+    "پرداخت‌ها",
+    "خلاصه"
+   ],
+   "rtl": true,
+   "po_date_storage": "jalali_fa_digits",
+   "inv_date_storage": "jalali_latin_digits"
+  },
+  "ar": {
+   "file": "مشتريات.xlsx",
+   "model": "expected/model_ar.json",
+   "sheets": [
+    "الموردون",
+    "الأصناف",
+    "الفئات",
+    "أسعار_الصرف",
+    "أوامر_الشراء",
+    "بنود_الأوامر",
+    "الشحنات",
+    "الفواتير",
+    "المدفوعات",
+    "الملخص"
+   ],
+   "rtl": true,
+   "po_date_storage": "hijri_ar_digits",
+   "inv_date_storage": "hijri_latin_digits"
+  }
+ },
+ "logistics": {
+  "file": "Logistics.xlsx",
+  "model": "expected/model_logistics.json",
+  "external_links": [
+   {
+    "index": 1,
+    "target": "Purchases.xlsx"
+   }
+  ],
+  "cells_reading_purchases": [
+   "Dashboard!B2",
+   "Freight!C10",
+   "Freight!C100",
+   "Freight!C101",
+   "Freight!C102",
+   "Freight!C103",
+   "Freight!C104",
+   "Freight!C105",
+   "Freight!C106",
+   "Freight!C107",
+   "Freight!C108",
+   "Freight!C109",
+   "Freight!C11",
+   "Freight!C110",
+   "Freight!C111",
+   "Freight!C112",
+   "Freight!C113",
+   "Freight!C114",
+   "Freight!C115",
+   "Freight!C116",
+   "Freight!C117",
+   "Freight!C118",
+   "Freight!C119",
+   "Freight!C12",
+   "Freight!C120",
+   "Freight!C121",
+   "Freight!C122",
+   "Freight!C123",
+   "Freight!C124",
+   "Freight!C125",
+   "Freight!C126",
+   "Freight!C127",
+   "Freight!C128",
+   "Freight!C129",
+   "Freight!C13",
+   "Freight!C130",
+   "Freight!C131",
+   "Freight!C132",
+   "Freight!C133",
+   "Freight!C134",
+   "Freight!C135",
+   "Freight!C136",
+   "Freight!C137",
+   "Freight!C138",
+   "Freight!C139",
+   "Freight!C14",
+   "Freight!C140",
+   "Freight!C141",
+   "Freight!C142",
+   "Freight!C143",
+   "Freight!C144",
+   "Freight!C145",
+   "Freight!C146",
+   "Freight!C147",
+   "Freight!C148",
+   "Freight!C149",
+   "Freight!C15",
+   "Freight!C150",
+   "Freight!C151",
+   "Freight!C152",
+   "Freight!C153",
+   "Freight!C154",
+   "Freight!C155",
+   "Freight!C156",
+   "Freight!C157",
+   "Freight!C158",
+   "Freight!C159",
+   "Freight!C16",
+   "Freight!C160",
+   "Freight!C161",
+   "Freight!C162",
+   "Freight!C163",
+   "Freight!C164",
+   "Freight!C165",
+   "Freight!C166",
+   "Freight!C167",
+   "Freight!C168",
+   "Freight!C169",
+   "Freight!C17",
+   "Freight!C170",
+   "Freight!C171",
+   "Freight!C172",
+   "Freight!C173",
+   "Freight!C174",
+   "Freight!C175",
+   "Freight!C176",
+   "Freight!C177",
+   "Freight!C178",
+   "Freight!C179",
+   "Freight!C18",
+   "Freight!C180",
+   "Freight!C181",
+   "Freight!C182",
+   "Freight!C183",
+   "Freight!C184",
+   "Freight!C185",
+   "Freight!C186",
+   "Freight!C187",
+   "Freight!C188",
+   "Freight!C189",
+   "Freight!C19",
+   "Freight!C190",
+   "Freight!C191",
+   "Freight!C192",
+   "Freight!C193",
+   "Freight!C194",
+   "Freight!C195",
+   "Freight!C196",
+   "Freight!C197",
+   "Freight!C198",
+   "Freight!C199",
+   "Freight!C2",
+   "Freight!C20",
+   "Freight!C200",
+   "Freight!C201",
+   "Freight!C202",
+   "Freight!C203",
+   "Freight!C204",
+   "Freight!C205",
+   "Freight!C206",
+   "Freight!C207",
+   "Freight!C208",
+   "Freight!C209",
+   "Freight!C21",
+   "Freight!C210",
+   "Freight!C211",
+   "Freight!C212",
+   "Freight!C213",
+   "Freight!C214",
+   "Freight!C215",
+   "Freight!C216",
+   "Freight!C217",
+   "Freight!C218",
+   "Freight!C219",
+   "Freight!C22",
+   "Freight!C220",
+   "Freight!C221",
+   "Freight!C222",
+   "Freight!C223",
+   "Freight!C224",
+   "Freight!C225",
+   "Freight!C226",
+   "Freight!C227",
+   "Freight!C228",
+   "Freight!C229",
+   "Freight!C23",
+   "Freight!C230",
+   "Freight!C231",
+   "Freight!C232",
+   "Freight!C233",
+   "Freight!C234",
+   "Freight!C235",
+   "Freight!C236",
+   "Freight!C237",
+   "Freight!C238",
+   "Freight!C239",
+   "Freight!C24",
+   "Freight!C240",
+   "Freight!C241",
+   "Freight!C242",
+   "Freight!C243",
+   "Freight!C244",
+   "Freight!C245",
+   "Freight!C246",
+   "Freight!C247",
+   "Freight!C248",
+   "Freight!C249",
+   "Freight!C25",
+   "Freight!C250",
+   "Freight!C251",
+   "Freight!C252",
+   "Freight!C253",
+   "Freight!C254",
+   "Freight!C255",
+   "Freight!C256",
+   "Freight!C257",
+   "Freight!C258",
+   "Freight!C259",
+   "Freight!C26",
+   "Freight!C260",
+   "Freight!C261",
+   "Freight!C262",
+   "Freight!C263",
+   "Freight!C264",
+   "Freight!C265",
+   "Freight!C266",
+   "Freight!C267",
+   "Freight!C268",
+   "Freight!C269",
+   "Freight!C27",
+   "Freight!C270",
+   "Freight!C271",
+   "Freight!C272",
+   "Freight!C273",
+   "Freight!C274",
+   "Freight!C275",
+   "Freight!C276",
+   "Freight!C277",
+   "Freight!C278",
+   "Freight!C279",
+   "Freight!C28",
+   "Freight!C280",
+   "Freight!C281",
+   "Freight!C282",
+   "Freight!C283",
+   "Freight!C284",
+   "Freight!C285",
+   "Freight!C286",
+   "Freight!C287",
+   "Freight!C288",
+   "Freight!C289",
+   "Freight!C29",
+   "Freight!C290",
+   "Freight!C291",
+   "Freight!C292",
+   "Freight!C293",
+   "Freight!C294",
+   "Freight!C295",
+   "Freight!C3",
+   "Freight!C30",
+   "Freight!C31",
+   "Freight!C32",
+   "Freight!C33",
+   "Freight!C34",
+   "Freight!C35",
+   "Freight!C36",
+   "Freight!C37",
+   "Freight!C38",
+   "Freight!C39",
+   "Freight!C4",
+   "Freight!C40",
+   "Freight!C41",
+   "Freight!C42",
+   "Freight!C43",
+   "Freight!C44",
+   "Freight!C45",
+   "Freight!C46",
+   "Freight!C47",
+   "Freight!C48",
+   "Freight!C49",
+   "Freight!C5",
+   "Freight!C50",
+   "Freight!C51",
+   "Freight!C52",
+   "Freight!C53",
+   "Freight!C54",
+   "Freight!C55",
+   "Freight!C56",
+   "Freight!C57",
+   "Freight!C58",
+   "Freight!C59",
+   "Freight!C6",
+   "Freight!C60",
+   "Freight!C61",
+   "Freight!C62",
+   "Freight!C63",
+   "Freight!C64",
+   "Freight!C65",
+   "Freight!C66",
+   "Freight!C67",
+   "Freight!C68",
+   "Freight!C69",
+   "Freight!C7",
+   "Freight!C70",
+   "Freight!C71",
+   "Freight!C72",
+   "Freight!C73",
+   "Freight!C74",
+   "Freight!C75",
+   "Freight!C76",
+   "Freight!C77",
+   "Freight!C78",
+   "Freight!C79",
+   "Freight!C8",
+   "Freight!C80",
+   "Freight!C81",
+   "Freight!C82",
+   "Freight!C83",
+   "Freight!C84",
+   "Freight!C85",
+   "Freight!C86",
+   "Freight!C87",
+   "Freight!C88",
+   "Freight!C89",
+   "Freight!C9",
+   "Freight!C90",
+   "Freight!C91",
+   "Freight!C92",
+   "Freight!C93",
+   "Freight!C94",
+   "Freight!C95",
+   "Freight!C96",
+   "Freight!C97",
+   "Freight!C98",
+   "Freight!C99",
+   "Freight!D10",
+   "Freight!D100",
+   "Freight!D101",
+   "Freight!D102",
+   "Freight!D103",
+   "Freight!D104",
+   "Freight!D105",
+   "Freight!D106",
+   "Freight!D107",
+   "Freight!D108",
+   "Freight!D109",
+   "Freight!D11",
+   "Freight!D110",
+   "Freight!D111",
+   "Freight!D112",
+   "Freight!D113",
+   "Freight!D114",
+   "Freight!D115",
+   "Freight!D116",
+   "Freight!D117",
+   "Freight!D118",
+   "Freight!D119",
+   "Freight!D12",
+   "Freight!D120",
+   "Freight!D121",
+   "Freight!D122",
+   "Freight!D123",
+   "Freight!D124",
+   "Freight!D125",
+   "Freight!D126",
+   "Freight!D127",
+   "Freight!D128",
+   "Freight!D129",
+   "Freight!D13",
+   "Freight!D130",
+   "Freight!D131",
+   "Freight!D132",
+   "Freight!D133",
+   "Freight!D134",
+   "Freight!D135",
+   "Freight!D136",
+   "Freight!D137",
+   "Freight!D138",
+   "Freight!D139",
+   "Freight!D14",
+   "Freight!D140",
+   "Freight!D141",
+   "Freight!D142",
+   "Freight!D143",
+   "Freight!D144",
+   "Freight!D145",
+   "Freight!D146",
+   "Freight!D147",
+   "Freight!D148",
+   "Freight!D149",
+   "Freight!D15",
+   "Freight!D150",
+   "Freight!D151",
+   "Freight!D152",
+   "Freight!D153",
+   "Freight!D154",
+   "Freight!D155",
+   "Freight!D156",
+   "Freight!D157",
+   "Freight!D158",
+   "Freight!D159",
+   "Freight!D16",
+   "Freight!D160",
+   "Freight!D161",
+   "Freight!D162",
+   "Freight!D163",
+   "Freight!D164",
+   "Freight!D165",
+   "Freight!D166",
+   "Freight!D167",
+   "Freight!D168",
+   "Freight!D169",
+   "Freight!D17",
+   "Freight!D170",
+   "Freight!D171",
+   "Freight!D172",
+   "Freight!D173",
+   "Freight!D174",
+   "Freight!D175",
+   "Freight!D176",
+   "Freight!D177",
+   "Freight!D178",
+   "Freight!D179",
+   "Freight!D18",
+   "Freight!D180",
+   "Freight!D181",
+   "Freight!D182",
+   "Freight!D183",
+   "Freight!D184",
+   "Freight!D185",
+   "Freight!D186",
+   "Freight!D187",
+   "Freight!D188",
+   "Freight!D189",
+   "Freight!D19",
+   "Freight!D190",
+   "Freight!D191",
+   "Freight!D192",
+   "Freight!D193",
+   "Freight!D194",
+   "Freight!D195",
+   "Freight!D196",
+   "Freight!D197",
+   "Freight!D198",
+   "Freight!D199",
+   "Freight!D2",
+   "Freight!D20",
+   "Freight!D200",
+   "Freight!D201",
+   "Freight!D202",
+   "Freight!D203",
+   "Freight!D204",
+   "Freight!D205",
+   "Freight!D206",
+   "Freight!D207",
+   "Freight!D208",
+   "Freight!D209",
+   "Freight!D21",
+   "Freight!D210",
+   "Freight!D211",
+   "Freight!D212",
+   "Freight!D213",
+   "Freight!D214",
+   "Freight!D215",
+   "Freight!D216",
+   "Freight!D217",
+   "Freight!D218",
+   "Freight!D219",
+   "Freight!D22",
+   "Freight!D220",
+   "Freight!D221",
+   "Freight!D222",
+   "Freight!D223",
+   "Freight!D224",
+   "Freight!D225",
+   "Freight!D226",
+   "Freight!D227",
+   "Freight!D228",
+   "Freight!D229",
+   "Freight!D23",
+   "Freight!D230",
+   "Freight!D231",
+   "Freight!D232",
+   "Freight!D233",
+   "Freight!D234",
+   "Freight!D235",
+   "Freight!D236",
+   "Freight!D237",
+   "Freight!D238",
+   "Freight!D239",
+   "Freight!D24",
+   "Freight!D240",
+   "Freight!D241",
+   "Freight!D242",
+   "Freight!D243",
+   "Freight!D244",
+   "Freight!D245",
+   "Freight!D246",
+   "Freight!D247",
+   "Freight!D248",
+   "Freight!D249",
+   "Freight!D25",
+   "Freight!D250",
+   "Freight!D251",
+   "Freight!D252",
+   "Freight!D253",
+   "Freight!D254",
+   "Freight!D255",
+   "Freight!D256",
+   "Freight!D257",
+   "Freight!D258",
+   "Freight!D259",
+   "Freight!D26",
+   "Freight!D260",
+   "Freight!D261",
+   "Freight!D262",
+   "Freight!D263",
+   "Freight!D264",
+   "Freight!D265",
+   "Freight!D266",
+   "Freight!D267",
+   "Freight!D268",
+   "Freight!D269",
+   "Freight!D27",
+   "Freight!D270",
+   "Freight!D271",
+   "Freight!D272",
+   "Freight!D273",
+   "Freight!D274",
+   "Freight!D275",
+   "Freight!D276",
+   "Freight!D277",
+   "Freight!D278",
+   "Freight!D279",
+   "Freight!D28",
+   "Freight!D280",
+   "Freight!D281",
+   "Freight!D282",
+   "Freight!D283",
+   "Freight!D284",
+   "Freight!D285",
+   "Freight!D286",
+   "Freight!D287",
+   "Freight!D288",
+   "Freight!D289",
+   "Freight!D29",
+   "Freight!D290",
+   "Freight!D291",
+   "Freight!D292",
+   "Freight!D293",
+   "Freight!D294",
+   "Freight!D295",
+   "Freight!D3",
+   "Freight!D30",
+   "Freight!D31",
+   "Freight!D32",
+   "Freight!D33",
+   "Freight!D34",
+   "Freight!D35",
+   "Freight!D36",
+   "Freight!D37",
+   "Freight!D38",
+   "Freight!D39",
+   "Freight!D4",
+   "Freight!D40",
+   "Freight!D41",
+   "Freight!D42",
+   "Freight!D43",
+   "Freight!D44",
+   "Freight!D45",
+   "Freight!D46",
+   "Freight!D47",
+   "Freight!D48",
+   "Freight!D49",
+   "Freight!D5",
+   "Freight!D50",
+   "Freight!D51",
+   "Freight!D52",
+   "Freight!D53",
+   "Freight!D54",
+   "Freight!D55",
+   "Freight!D56",
+   "Freight!D57",
+   "Freight!D58",
+   "Freight!D59",
+   "Freight!D6",
+   "Freight!D60",
+   "Freight!D61",
+   "Freight!D62",
+   "Freight!D63",
+   "Freight!D64",
+   "Freight!D65",
+   "Freight!D66",
+   "Freight!D67",
+   "Freight!D68",
+   "Freight!D69",
+   "Freight!D7",
+   "Freight!D70",
+   "Freight!D71",
+   "Freight!D72",
+   "Freight!D73",
+   "Freight!D74",
+   "Freight!D75",
+   "Freight!D76",
+   "Freight!D77",
+   "Freight!D78",
+   "Freight!D79",
+   "Freight!D8",
+   "Freight!D80",
+   "Freight!D81",
+   "Freight!D82",
+   "Freight!D83",
+   "Freight!D84",
+   "Freight!D85",
+   "Freight!D86",
+   "Freight!D87",
+   "Freight!D88",
+   "Freight!D89",
+   "Freight!D9",
+   "Freight!D90",
+   "Freight!D91",
+   "Freight!D92",
+   "Freight!D93",
+   "Freight!D94",
+   "Freight!D95",
+   "Freight!D96",
+   "Freight!D97",
+   "Freight!D98",
+   "Freight!D99",
+   "Freight!F10",
+   "Freight!F100",
+   "Freight!F101",
+   "Freight!F102",
+   "Freight!F103",
+   "Freight!F104",
+   "Freight!F105",
+   "Freight!F106",
+   "Freight!F107",
+   "Freight!F108",
+   "Freight!F109",
+   "Freight!F11",
+   "Freight!F110",
+   "Freight!F111",
+   "Freight!F112",
+   "Freight!F113",
+   "Freight!F114",
+   "Freight!F115",
+   "Freight!F116",
+   "Freight!F117",
+   "Freight!F118",
+   "Freight!F119",
+   "Freight!F12",
+   "Freight!F120",
+   "Freight!F121",
+   "Freight!F122",
+   "Freight!F123",
+   "Freight!F124",
+   "Freight!F125",
+   "Freight!F126",
+   "Freight!F127",
+   "Freight!F128",
+   "Freight!F129",
+   "Freight!F13",
+   "Freight!F130",
+   "Freight!F131",
+   "Freight!F132",
+   "Freight!F133",
+   "Freight!F134",
+   "Freight!F135",
+   "Freight!F136",
+   "Freight!F137",
+   "Freight!F138",
+   "Freight!F139",
+   "Freight!F14",
+   "Freight!F140",
+   "Freight!F141",
+   "Freight!F142",
+   "Freight!F143",
+   "Freight!F144",
+   "Freight!F145",
+   "Freight!F146",
+   "Freight!F147",
+   "Freight!F148",
+   "Freight!F149",
+   "Freight!F15",
+   "Freight!F150",
+   "Freight!F151",
+   "Freight!F152",
+   "Freight!F153",
+   "Freight!F154",
+   "Freight!F155",
+   "Freight!F156",
+   "Freight!F157",
+   "Freight!F158",
+   "Freight!F159",
+   "Freight!F16",
+   "Freight!F160",
+   "Freight!F161",
+   "Freight!F162",
+   "Freight!F163",
+   "Freight!F164",
+   "Freight!F165",
+   "Freight!F166",
+   "Freight!F167",
+   "Freight!F168",
+   "Freight!F169",
+   "Freight!F17",
+   "Freight!F170",
+   "Freight!F171",
+   "Freight!F172",
+   "Freight!F173",
+   "Freight!F174",
+   "Freight!F175",
+   "Freight!F176",
+   "Freight!F177",
+   "Freight!F178",
+   "Freight!F179",
+   "Freight!F18",
+   "Freight!F180",
+   "Freight!F181",
+   "Freight!F182",
+   "Freight!F183",
+   "Freight!F184",
+   "Freight!F185",
+   "Freight!F186",
+   "Freight!F187",
+   "Freight!F188",
+   "Freight!F189",
+   "Freight!F19",
+   "Freight!F190",
+   "Freight!F191",
+   "Freight!F192",
+   "Freight!F193",
+   "Freight!F194",
+   "Freight!F195",
+   "Freight!F196",
+   "Freight!F197",
+   "Freight!F198",
+   "Freight!F199",
+   "Freight!F2",
+   "Freight!F20",
+   "Freight!F200",
+   "Freight!F201",
+   "Freight!F202",
+   "Freight!F203",
+   "Freight!F204",
+   "Freight!F205",
+   "Freight!F206",
+   "Freight!F207",
+   "Freight!F208",
+   "Freight!F209",
+   "Freight!F21",
+   "Freight!F210",
+   "Freight!F211",
+   "Freight!F212",
+   "Freight!F213",
+   "Freight!F214",
+   "Freight!F215",
+   "Freight!F216",
+   "Freight!F217",
+   "Freight!F218",
+   "Freight!F219",
+   "Freight!F22",
+   "Freight!F220",
+   "Freight!F221",
+   "Freight!F222",
+   "Freight!F223",
+   "Freight!F224",
+   "Freight!F225",
+   "Freight!F226",
+   "Freight!F227",
+   "Freight!F228",
+   "Freight!F229",
+   "Freight!F23",
+   "Freight!F230",
+   "Freight!F231",
+   "Freight!F232",
+   "Freight!F233",
+   "Freight!F234",
+   "Freight!F235",
+   "Freight!F236",
+   "Freight!F237",
+   "Freight!F238",
+   "Freight!F239",
+   "Freight!F24",
+   "Freight!F240",
+   "Freight!F241",
+   "Freight!F242",
+   "Freight!F243",
+   "Freight!F244",
+   "Freight!F245",
+   "Freight!F246",
+   "Freight!F247",
+   "Freight!F248",
+   "Freight!F249",
+   "Freight!F25",
+   "Freight!F250",
+   "Freight!F251",
+   "Freight!F252",
+   "Freight!F253",
+   "Freight!F254",
+   "Freight!F255",
+   "Freight!F256",
+   "Freight!F257",
+   "Freight!F258",
+   "Freight!F259",
+   "Freight!F26",
+   "Freight!F260",
+   "Freight!F261",
+   "Freight!F262",
+   "Freight!F263",
+   "Freight!F264",
+   "Freight!F265",
+   "Freight!F266",
+   "Freight!F267",
+   "Freight!F268",
+   "Freight!F269",
+   "Freight!F27",
+   "Freight!F270",
+   "Freight!F271",
+   "Freight!F272",
+   "Freight!F273",
+   "Freight!F274",
+   "Freight!F275",
+   "Freight!F276",
+   "Freight!F277",
+   "Freight!F278",
+   "Freight!F279",
+   "Freight!F28",
+   "Freight!F280",
+   "Freight!F281",
+   "Freight!F282",
+   "Freight!F283",
+   "Freight!F284",
+   "Freight!F285",
+   "Freight!F286",
+   "Freight!F287",
+   "Freight!F288",
+   "Freight!F289",
+   "Freight!F29",
+   "Freight!F290",
+   "Freight!F291",
+   "Freight!F292",
+   "Freight!F293",
+   "Freight!F294",
+   "Freight!F295",
+   "Freight!F3",
+   "Freight!F30",
+   "Freight!F31",
+   "Freight!F32",
+   "Freight!F33",
+   "Freight!F34",
+   "Freight!F35",
+   "Freight!F36",
+   "Freight!F37",
+   "Freight!F38",
+   "Freight!F39",
+   "Freight!F4",
+   "Freight!F40",
+   "Freight!F41",
+   "Freight!F42",
+   "Freight!F43",
+   "Freight!F44",
+   "Freight!F45",
+   "Freight!F46",
+   "Freight!F47",
+   "Freight!F48",
+   "Freight!F49",
+   "Freight!F5",
+   "Freight!F50",
+   "Freight!F51",
+   "Freight!F52",
+   "Freight!F53",
+   "Freight!F54",
+   "Freight!F55",
+   "Freight!F56",
+   "Freight!F57",
+   "Freight!F58",
+   "Freight!F59",
+   "Freight!F6",
+   "Freight!F60",
+   "Freight!F61",
+   "Freight!F62",
+   "Freight!F63",
+   "Freight!F64",
+   "Freight!F65",
+   "Freight!F66",
+   "Freight!F67",
+   "Freight!F68",
+   "Freight!F69",
+   "Freight!F7",
+   "Freight!F70",
+   "Freight!F71",
+   "Freight!F72",
+   "Freight!F73",
+   "Freight!F74",
+   "Freight!F75",
+   "Freight!F76",
+   "Freight!F77",
+   "Freight!F78",
+   "Freight!F79",
+   "Freight!F8",
+   "Freight!F80",
+   "Freight!F81",
+   "Freight!F82",
+   "Freight!F83",
+   "Freight!F84",
+   "Freight!F85",
+   "Freight!F86",
+   "Freight!F87",
+   "Freight!F88",
+   "Freight!F89",
+   "Freight!F9",
+   "Freight!F90",
+   "Freight!F91",
+   "Freight!F92",
+   "Freight!F93",
+   "Freight!F94",
+   "Freight!F95",
+   "Freight!F96",
+   "Freight!F97",
+   "Freight!F98",
+   "Freight!F99"
+  ]
+ },
+ "history": {
+  "versions": [
+   {
+    "version": 1,
+    "file": "history/Purchases.v1.xlsx",
+    "as_of": "2025-04-30",
+    "rows": {
+     "po": 116,
+     "po_lines": 475,
+     "shipments": 102,
+     "invoices": 92,
+     "payments": 142
+    },
+    "incoterm_column": false
+   },
+   {
+    "version": 2,
+    "file": "history/Purchases.v2.xlsx",
+    "as_of": "2025-06-15",
+    "rows": {
+     "po": 164,
+     "po_lines": 672,
+     "shipments": 144,
+     "invoices": 137,
+     "payments": 242
+    },
+    "incoterm_column": false
+   },
+   {
+    "version": 3,
+    "file": "history/Purchases.v3.xlsx",
+    "as_of": "2025-08-01",
+    "rows": {
+     "po": 211,
+     "po_lines": 856,
+     "shipments": 189,
+     "invoices": 179,
+     "payments": 339
+    },
+    "incoterm_column": false
+   },
+   {
+    "version": 4,
+    "file": "history/Purchases.v4.xlsx",
+    "as_of": "2025-09-15",
+    "rows": {
+     "po": 248,
+     "po_lines": 998,
+     "shipments": 227,
+     "invoices": 220,
+     "payments": 432
+    },
+    "incoterm_column": false
+   },
+   {
+    "version": 5,
+    "file": "history/Purchases.v5.xlsx",
+    "as_of": "2025-10-31",
+    "rows": {
+     "po": 294,
+     "po_lines": 1167,
+     "shipments": 275,
+     "invoices": 262,
+     "payments": 522
+    },
+    "incoterm_column": true
+   },
+   {
+    "version": 6,
+    "file": "history/Purchases.v6.xlsx",
+    "as_of": "2025-12-01",
+    "rows": {
+     "po": 308,
+     "po_lines": 1210,
+     "shipments": 294,
+     "invoices": 289,
+     "payments": 585
+    },
+    "incoterm_column": true
+   }
+  ],
+  "current_equals": "history/Purchases.v6.xlsx (byte-identical copy at Purchases.xlsx)",
+  "status_transitions": {
+   "po": [
+    {
+     "from": "Approved",
+     "to": "Cancelled",
+     "count": 1
+    },
+    {
+     "from": "Approved",
+     "to": "Received",
+     "count": 7
+    },
+    {
+     "from": "Approved",
+     "to": "Shipped",
+     "count": 8
+    },
+    {
+     "from": "Draft",
+     "to": "Received",
+     "count": 3
+    },
+    {
+     "from": "Draft",
+     "to": "Shipped",
+     "count": 6
+    },
+    {
+     "from": "Ordered",
+     "to": "Closed",
+     "count": 11
+    },
+    {
+     "from": "Ordered",
+     "to": "Received",
+     "count": 53
+    },
+    {
+     "from": "Ordered",
+     "to": "Shipped",
+     "count": 11
+    },
+    {
+     "from": "Received",
+     "to": "Closed",
+     "count": 119
+    },
+    {
+     "from": "Shipped",
+     "to": "Closed",
+     "count": 76
+    },
+    {
+     "from": "Shipped",
+     "to": "Received",
+     "count": 46
+    }
+   ],
+   "shipments": [
+    {
+     "from": "Booked",
+     "to": "Delivered",
+     "count": 32
+    },
+    {
+     "from": "Booked",
+     "to": "In_Transit",
+     "count": 1
+    },
+    {
+     "from": "Customs",
+     "to": "Delivered",
+     "count": 33
+    },
+    {
+     "from": "In_Transit",
+     "to": "Customs",
+     "count": 1
+    },
+    {
+     "from": "In_Transit",
+     "to": "Delivered",
+     "count": 89
+    }
+   ],
+   "backward_observed": [],
+   "note": "every observed change moves forward; skipped states occur between snapshots"
+  },
+  "model_diffs": "expected/model_diffs.json"
+ },
+ "precedents_dependents": "expected/precedents_dependents.json",
+ "scenarios": [
+  {
+   "id": "S01",
+   "title": "Append a line to an open USD order: supplier total, balance and Logistics move",
+   "file": "expected/scenario_S01.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 7,
+    "dependent_cells": 684,
+    "moved_cells": 11,
+    "files_affected": 2,
+    "rules_checked": 58,
+    "newly_violated": 0,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [],
+   "issues": []
+  },
+  {
+   "id": "S02",
+   "title": "Append an invoice whose Total is ten times Net + VAT",
+   "file": "expected/scenario_S02.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 9,
+    "dependent_cells": 1234,
+    "moved_cells": 6,
+    "files_affected": 1,
+    "rules_checked": 58,
+    "newly_violated": 2,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r10",
+    "rul_r23"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S03",
+   "title": "Append a line with an unknown supplier code",
+   "file": "expected/scenario_S03.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 7,
+    "dependent_cells": 684,
+    "moved_cells": 6,
+    "files_affected": 2,
+    "rules_checked": 58,
+    "newly_violated": 4,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r24",
+    "rul_r25",
+    "rul_r30",
+    "rul_r53"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S04",
+   "title": "Change the USD rate in tblFX (reaches the INDIRECT cell)",
+   "file": "expected/scenario_S04.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 1,
+    "dependent_cells": 5192,
+    "moved_cells": 1292,
+    "files_affected": 2,
+    "rules_checked": 58,
+    "newly_violated": 0,
+    "unresolved": 1,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [],
+   "issues": []
+  },
+  {
+   "id": "S05",
+   "title": "Move a Received order back to Ordered",
+   "file": "expected/scenario_S05.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 1,
+    "dependent_cells": 0,
+    "moved_cells": 0,
+    "files_affected": 1,
+    "rules_checked": 58,
+    "newly_violated": 1,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r85"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S06",
+   "title": "Append a shipment next to the short SUM range",
+   "file": "expected/scenario_S06.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 7,
+    "dependent_cells": 0,
+    "moved_cells": 0,
+    "files_affected": 1,
+    "rules_checked": 58,
+    "newly_violated": 1,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r32"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S07",
+   "title": "Append a payment at the end of the supplier ledger",
+   "file": "expected/scenario_S07.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 6,
+    "dependent_cells": 95,
+    "moved_cells": 8,
+    "files_affected": 1,
+    "rules_checked": 58,
+    "newly_violated": 1,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r20"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S08",
+   "title": "Append an invoice reusing an existing invoice number",
+   "file": "expected/scenario_S08.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 9,
+    "dependent_cells": 1234,
+    "moved_cells": 6,
+    "files_affected": 1,
+    "rules_checked": 58,
+    "newly_violated": 2,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r22",
+    "rul_r41"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S09",
+   "title": "Type a constant over a calculated cell (refused)",
+   "file": "expected/scenario_S09.json",
+   "outcome": "refused",
+   "summary": null,
+   "newly_violated": [],
+   "issues": [
+    "calculated_column"
+   ]
+  },
+  {
+   "id": "S10",
+   "title": "Change the quantity of a line on an invoiced order",
+   "file": "expected/scenario_S10.json",
+   "outcome": "impact_report",
+   "summary": {
+    "direct_cells": 1,
+    "dependent_cells": 964,
+    "moved_cells": 12,
+    "files_affected": 2,
+    "rules_checked": 58,
+    "newly_violated": 1,
+    "unresolved": 0,
+    "engine_disagreements": 0
+   },
+   "newly_violated": [
+    "rul_r22"
+   ],
+   "issues": []
+  },
+  {
+   "id": "S11",
+   "title": "Update a PO that does not exist (refused)",
+   "file": "expected/scenario_S11.json",
+   "outcome": "refused",
+   "summary": null,
+   "newly_violated": [],
+   "issues": [
+    "unknown_key"
+   ]
+  },
+  {
+   "id": "S12",
+   "title": "Update an invoice by a duplicated number (refused)",
+   "file": "expected/scenario_S12.json",
+   "outcome": "refused",
+   "summary": null,
+   "newly_violated": [],
+   "issues": [
+    "duplicate_key"
+   ]
+  }
+ ],
+ "check_values": [
+  {
+   "cell": "Summary!A2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Report date"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "45992"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!A3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Selected currency"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "USD"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!C3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3.6725"
+   },
+   "formula": "=INDIRECT(\"FX!B\"&MATCH(B3,FX!$A$1:$A$10,0))"
+  },
+  {
+   "cell": "Summary!D3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Rate (AED)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!A4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Code"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Name"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!C4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Ordered_AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!D4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Invoiced_AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!E4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Paid_AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!F4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Open_Commitment_AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!G4",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Payable_AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!A5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-001"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Desert Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A5,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1101054.96"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A5)"
+  },
+  {
+   "cell": "Summary!D5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1136769.1199999999"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A5)"
+  },
+  {
+   "cell": "Summary!E5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1136769.1199999999"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A5)"
+  },
+  {
+   "cell": "Summary!F5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-35714.159999999916"
+   },
+   "formula": "=C5-E5"
+  },
+  {
+   "cell": "Summary!G5",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0"
+   },
+   "formula": "=D5-E5"
+  },
+  {
+   "cell": "Summary!A6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-002"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Coastal Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A6,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "487225.78"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A6)"
+  },
+  {
+   "cell": "Summary!D6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "511587.07999999996"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A6)"
+  },
+  {
+   "cell": "Summary!E6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "459415.02999999997"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A6)"
+  },
+  {
+   "cell": "Summary!F6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "27810.75000000006"
+   },
+   "formula": "=C6-E6"
+  },
+  {
+   "cell": "Summary!G6",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "52172.04999999999"
+   },
+   "formula": "=D6-E6"
+  },
+  {
+   "cell": "Summary!A7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-003"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Silver Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A7,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "790923.7899999999"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A7)"
+  },
+  {
+   "cell": "Summary!D7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "750263.5700000001"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A7)"
+  },
+  {
+   "cell": "Summary!E7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "716466.8900000002"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A7)"
+  },
+  {
+   "cell": "Summary!F7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "74456.89999999967"
+   },
+   "formula": "=C7-E7"
+  },
+  {
+   "cell": "Summary!G7",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "33796.67999999982"
+   },
+   "formula": "=D7-E7"
+  },
+  {
+   "cell": "Summary!A8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-004"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Coastal Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A8,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "258456.15000000005"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A8)"
+  },
+  {
+   "cell": "Summary!D8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "236751.89"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A8)"
+  },
+  {
+   "cell": "Summary!E8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "204192.18999999997"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A8)"
+  },
+  {
+   "cell": "Summary!F8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "54263.96000000008"
+   },
+   "formula": "=C8-E8"
+  },
+  {
+   "cell": "Summary!G8",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "32559.70000000004"
+   },
+   "formula": "=D8-E8"
+  },
+  {
+   "cell": "Summary!A9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-005"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Northern Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A9,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "437825.25000000006"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A9)"
+  },
+  {
+   "cell": "Summary!D9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "459716.50999999995"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A9)"
+  },
+  {
+   "cell": "Summary!E9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "313135.86"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A9)"
+  },
+  {
+   "cell": "Summary!F9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "124689.39000000007"
+   },
+   "formula": "=C9-E9"
+  },
+  {
+   "cell": "Summary!G9",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "146580.64999999997"
+   },
+   "formula": "=D9-E9"
+  },
+  {
+   "cell": "Summary!A10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-006"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Cedar Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A10,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "397043.28000000014"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A10)"
+  },
+  {
+   "cell": "Summary!D10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "361593.72000000003"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A10)"
+  },
+  {
+   "cell": "Summary!E10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "360501.64"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A10)"
+  },
+  {
+   "cell": "Summary!F10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "36541.64000000013"
+   },
+   "formula": "=C10-E10"
+  },
+  {
+   "cell": "Summary!G10",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1092.0800000000163"
+   },
+   "formula": "=D10-E10"
+  },
+  {
+   "cell": "Summary!A11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-007"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Northern Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A11,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "349576.06000000006"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A11)"
+  },
+  {
+   "cell": "Summary!D11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "289534.3"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A11)"
+  },
+  {
+   "cell": "Summary!E11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "259629.61000000002"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A11)"
+  },
+  {
+   "cell": "Summary!F11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "89946.45000000004"
+   },
+   "formula": "=C11-E11"
+  },
+  {
+   "cell": "Summary!G11",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "29904.689999999973"
+   },
+   "formula": "=D11-E11"
+  },
+  {
+   "cell": "Summary!A12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-008"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Golden Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A12,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "765178.78"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A12)"
+  },
+  {
+   "cell": "Summary!D12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "803537.73"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A12)"
+  },
+  {
+   "cell": "Summary!E12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "572458.77"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A12)"
+  },
+  {
+   "cell": "Summary!F12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "192720.01"
+   },
+   "formula": "=C12-E12"
+  },
+  {
+   "cell": "Summary!G12",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "231078.95999999996"
+   },
+   "formula": "=D12-E12"
+  },
+  {
+   "cell": "Summary!A13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-009"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Golden Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A13,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "87979.06000000001"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A13)"
+  },
+  {
+   "cell": "Summary!D13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "92378.02"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A13)"
+  },
+  {
+   "cell": "Summary!E13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "92378.02000000002"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A13)"
+  },
+  {
+   "cell": "Summary!F13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-4398.960000000006"
+   },
+   "formula": "=C13-E13"
+  },
+  {
+   "cell": "Summary!G13",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.000000000014551915228366852"
+   },
+   "formula": "=D13-E13"
+  },
+  {
+   "cell": "Summary!A14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-010"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Silver Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A14,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "238557.93"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A14)"
+  },
+  {
+   "cell": "Summary!D14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "250485.83999999997"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A14)"
+  },
+  {
+   "cell": "Summary!E14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "213214.58"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A14)"
+  },
+  {
+   "cell": "Summary!F14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "25343.350000000006"
+   },
+   "formula": "=C14-E14"
+  },
+  {
+   "cell": "Summary!G14",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "37271.25999999998"
+   },
+   "formula": "=D14-E14"
+  },
+  {
+   "cell": "Summary!A15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-011"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Golden Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A15,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1900346.4899999998"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A15)"
+  },
+  {
+   "cell": "Summary!D15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1865865.07"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A15)"
+  },
+  {
+   "cell": "Summary!E15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "981149.4000000001"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A15)"
+  },
+  {
+   "cell": "Summary!F15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "919197.0899999996"
+   },
+   "formula": "=C15-E15"
+  },
+  {
+   "cell": "Summary!G15",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "884715.6699999999"
+   },
+   "formula": "=D15-E15"
+  },
+  {
+   "cell": "Summary!A16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-012"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Coastal Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A16,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "335968.7100000001"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A16)"
+  },
+  {
+   "cell": "Summary!D16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "352766.97000000003"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A16)"
+  },
+  {
+   "cell": "Summary!E16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "349310.97000000003"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A16)"
+  },
+  {
+   "cell": "Summary!F16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-13342.259999999951"
+   },
+   "formula": "=C16-E16"
+  },
+  {
+   "cell": "Summary!G16",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3456"
+   },
+   "formula": "=D16-E16"
+  },
+  {
+   "cell": "Summary!A17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-013"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Northern Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A17,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "55412.81999999999"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A17)"
+  },
+  {
+   "cell": "Summary!D17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "47974.939999999995"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A17)"
+  },
+  {
+   "cell": "Summary!E17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "47974.94"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A17)"
+  },
+  {
+   "cell": "Summary!F17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "7437.87999999999"
+   },
+   "formula": "=C17-E17"
+  },
+  {
+   "cell": "Summary!G17",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.000000000007275957614183426"
+   },
+   "formula": "=D17-E17"
+  },
+  {
+   "cell": "Summary!A18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-014"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Cedar Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A18,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "287700.5"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A18)"
+  },
+  {
+   "cell": "Summary!D18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "285122.93"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A18)"
+  },
+  {
+   "cell": "Summary!E18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "285122.93"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A18)"
+  },
+  {
+   "cell": "Summary!F18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "2577.570000000007"
+   },
+   "formula": "=C18-E18"
+  },
+  {
+   "cell": "Summary!G18",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0"
+   },
+   "formula": "=D18-E18"
+  },
+  {
+   "cell": "Summary!A19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-015"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Desert Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A19,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "155420.56694999995"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A19)"
+  },
+  {
+   "cell": "Summary!D19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "163186.252125"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A19)"
+  },
+  {
+   "cell": "Summary!E19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "151913.3"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A19)"
+  },
+  {
+   "cell": "Summary!F19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3507.266949999961"
+   },
+   "formula": "=C19-E19"
+  },
+  {
+   "cell": "Summary!G19",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "11272.95212500001"
+   },
+   "formula": "=D19-E19"
+  },
+  {
+   "cell": "Summary!A20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-016"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Golden Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A20,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "132077.6431"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A20)"
+  },
+  {
+   "cell": "Summary!D20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "138681.53259999998"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A20)"
+  },
+  {
+   "cell": "Summary!E20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "135026.6"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A20)"
+  },
+  {
+   "cell": "Summary!F20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-2948.9569000000192"
+   },
+   "formula": "=C20-E20"
+  },
+  {
+   "cell": "Summary!G20",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3654.932599999971"
+   },
+   "formula": "=D20-E20"
+  },
+  {
+   "cell": "Summary!A21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-017"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Desert Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A21,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "379280.3755"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A21)"
+  },
+  {
+   "cell": "Summary!D21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "398244.35755"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A21)"
+  },
+  {
+   "cell": "Summary!E21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "239627.53999999998"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A21)"
+  },
+  {
+   "cell": "Summary!F21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "139652.83550000004"
+   },
+   "formula": "=C21-E21"
+  },
+  {
+   "cell": "Summary!G21",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "158616.81755000004"
+   },
+   "formula": "=D21-E21"
+  },
+  {
+   "cell": "Summary!A22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-018"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Cedar Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A22,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "264632.2337749999"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A22)"
+  },
+  {
+   "cell": "Summary!D22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "270218.400075"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A22)"
+  },
+  {
+   "cell": "Summary!E22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "270218.39"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A22)"
+  },
+  {
+   "cell": "Summary!F22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-5586.156225000101"
+   },
+   "formula": "=C22-E22"
+  },
+  {
+   "cell": "Summary!G22",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0.01007499999832362"
+   },
+   "formula": "=D22-E22"
+  },
+  {
+   "cell": "Summary!A23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-019"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Cedar Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A23,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "617640.82965"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A23)"
+  },
+  {
+   "cell": "Summary!D23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "648522.8821499998"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A23)"
+  },
+  {
+   "cell": "Summary!E23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "648522.8899999999"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A23)"
+  },
+  {
+   "cell": "Summary!F23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-30882.060349999927"
+   },
+   "formula": "=C23-E23"
+  },
+  {
+   "cell": "Summary!G23",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.007850000052712858"
+   },
+   "formula": "=D23-E23"
+  },
+  {
+   "cell": "Summary!A24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-020"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Cedar Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A24,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "889575.5726000002"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A24)"
+  },
+  {
+   "cell": "Summary!D24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "934054.3585750001"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A24)"
+  },
+  {
+   "cell": "Summary!E24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "919268.3999999999"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A24)"
+  },
+  {
+   "cell": "Summary!F24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-29692.82739999972"
+   },
+   "formula": "=C24-E24"
+  },
+  {
+   "cell": "Summary!G24",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "14785.958575000172"
+   },
+   "formula": "=D24-E24"
+  },
+  {
+   "cell": "Summary!A25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-021"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Desert Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A25,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "25264.989749999997"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A25)"
+  },
+  {
+   "cell": "Summary!D25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "26528.189049999997"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A25)"
+  },
+  {
+   "cell": "Summary!E25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "26528.199999999997"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A25)"
+  },
+  {
+   "cell": "Summary!F25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-1263.21025"
+   },
+   "formula": "=C25-E25"
+  },
+  {
+   "cell": "Summary!G25",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.010949999999866122"
+   },
+   "formula": "=D25-E25"
+  },
+  {
+   "cell": "Summary!A26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-022"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Northern Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A26,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1126336.50195"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A26)"
+  },
+  {
+   "cell": "Summary!D26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1154972.9273499998"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A26)"
+  },
+  {
+   "cell": "Summary!E26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "871855.79"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A26)"
+  },
+  {
+   "cell": "Summary!F26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "254480.7119499999"
+   },
+   "formula": "=C26-E26"
+  },
+  {
+   "cell": "Summary!G26",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "283117.13734999974"
+   },
+   "formula": "=D26-E26"
+  },
+  {
+   "cell": "Summary!A27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-023"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Desert Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A27,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "176447.84740000003"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A27)"
+  },
+  {
+   "cell": "Summary!D27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "158483.13139999998"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A27)"
+  },
+  {
+   "cell": "Summary!E27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "140366.69"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A27)"
+  },
+  {
+   "cell": "Summary!F27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "36081.157400000026"
+   },
+   "formula": "=C27-E27"
+  },
+  {
+   "cell": "Summary!G27",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "18116.44139999998"
+   },
+   "formula": "=D27-E27"
+  },
+  {
+   "cell": "Summary!A28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-024"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Silver Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A28,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "703544.63575"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A28)"
+  },
+  {
+   "cell": "Summary!D28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "738721.8574999999"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A28)"
+  },
+  {
+   "cell": "Summary!E28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "738721.86"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A28)"
+  },
+  {
+   "cell": "Summary!F28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-35177.22424999997"
+   },
+   "formula": "=C28-E28"
+  },
+  {
+   "cell": "Summary!G28",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.0025000000605359674"
+   },
+   "formula": "=D28-E28"
+  },
+  {
+   "cell": "Summary!A29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-025"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Northern Harbor Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A29,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "193578.172775"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A29)"
+  },
+  {
+   "cell": "Summary!D29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "188008.2022"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A29)"
+  },
+  {
+   "cell": "Summary!E29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "188008.22000000003"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A29)"
+  },
+  {
+   "cell": "Summary!F29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "5569.952774999983"
+   },
+   "formula": "=C29-E29"
+  },
+  {
+   "cell": "Summary!G29",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-0.01780000003054738"
+   },
+   "formula": "=D29-E29"
+  },
+  {
+   "cell": "Summary!A30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-026"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Coastal Bridge Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A30,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "169997.27062500003"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A30)"
+  },
+  {
+   "cell": "Summary!D30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "177766.04039999997"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A30)"
+  },
+  {
+   "cell": "Summary!E30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "140524.98000000004"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A30)"
+  },
+  {
+   "cell": "Summary!F30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "29472.290624999994"
+   },
+   "formula": "=C30-E30"
+  },
+  {
+   "cell": "Summary!G30",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "37241.06039999993"
+   },
+   "formula": "=D30-E30"
+  },
+  {
+   "cell": "Summary!A31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-027"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Golden Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A31,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "302152.550375"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A31)"
+  },
+  {
+   "cell": "Summary!D31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "317260.187075"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A31)"
+  },
+  {
+   "cell": "Summary!E31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "317260.17999999993"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A31)"
+  },
+  {
+   "cell": "Summary!F31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-15107.629624999943"
+   },
+   "formula": "=C31-E31"
+  },
+  {
+   "cell": "Summary!G31",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0.007075000088661909"
+   },
+   "formula": "=D31-E31"
+  },
+  {
+   "cell": "Summary!A32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-028"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Silver Oasis Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A32,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "27911.279100000003"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A32)"
+  },
+  {
+   "cell": "Summary!D32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "29306.843055"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A32)"
+  },
+  {
+   "cell": "Summary!E32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "29306.84"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A32)"
+  },
+  {
+   "cell": "Summary!F32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "-1395.5608999999968"
+   },
+   "formula": "=C32-E32"
+  },
+  {
+   "cell": "Summary!G32",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0.003055000001040753"
+   },
+   "formula": "=D32-E32"
+  },
+  {
+   "cell": "Summary!A33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-029"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Coastal Crescent Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A33,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "139451.5953"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A33)"
+  },
+  {
+   "cell": "Summary!D33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "130699.642815"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A33)"
+  },
+  {
+   "cell": "Summary!E33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "56514.880000000005"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A33)"
+  },
+  {
+   "cell": "Summary!F33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "82936.71529999998"
+   },
+   "formula": "=C33-E33"
+  },
+  {
+   "cell": "Summary!G33",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "74184.762815"
+   },
+   "formula": "=D33-E33"
+  },
+  {
+   "cell": "Summary!A34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-030"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!B34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Silver Falcon Trading (Demo)"
+   },
+   "formula": "=INDEX(Suppliers!$B$2:$B$31,MATCH($A34,Suppliers!$A$2:$A$31,0))"
+  },
+  {
+   "cell": "Summary!C34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "121694.817"
+   },
+   "formula": "=SUMIFS(tblLines[Amount_AED],tblLines[Supplier],$A34)"
+  },
+  {
+   "cell": "Summary!D34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "126982.94931000001"
+   },
+   "formula": "=SUMIFS(Invoices!$J:$J,Invoices!$C:$C,$A34)"
+  },
+  {
+   "cell": "Summary!E34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "107659.95"
+   },
+   "formula": "=SUMIFS(Payments!$G:$G,Payments!$C:$C,$A34)"
+  },
+  {
+   "cell": "Summary!F34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "14034.866999999998"
+   },
+   "formula": "=C34-E34"
+  },
+  {
+   "cell": "Summary!G34",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "19322.999310000014"
+   },
+   "formula": "=D34-E34"
+  },
+  {
+   "cell": "Summary!A35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Total"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!C35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "12918256.441599999"
+   },
+   "formula": "=SUM(C5:C34)"
+  },
+  {
+   "cell": "Summary!D35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "13045985.443229998"
+   },
+   "formula": "=SUM(D5:D34)"
+  },
+  {
+   "cell": "Summary!E35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "10973044.659999998"
+   },
+   "formula": "=SUM(E5:E34)"
+  },
+  {
+   "cell": "Summary!F35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1945211.7816"
+   },
+   "formula": "=SUM(F5:F34)"
+  },
+  {
+   "cell": "Summary!G35",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "2072940.7832299992"
+   },
+   "formula": "=SUM(G5:G34)"
+  },
+  {
+   "cell": "Summary!B37",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Check: lines total minus summary total (must be 0)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!C37",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0"
+   },
+   "formula": "=ROUND(SUM(tblLines[Amount_AED])-OrderedTotal,2)"
+  },
+  {
+   "cell": "Summary!B38",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Ordered total in selected currency"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Summary!C38",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3517564.7220149757"
+   },
+   "formula": "=C35/C3"
+  },
+  {
+   "cell": "PO_Lines!A2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "PO-2025-0001"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!B2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!C2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "ITM-0065"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!D2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-020"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!E2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "200"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!F2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "18.35"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!G2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "USD"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!H2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3670.0000000000005"
+   },
+   "formula": "=E2*F2"
+  },
+  {
+   "cell": "PO_Lines!I2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3.6725"
+   },
+   "formula": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])"
+  },
+  {
+   "cell": "PO_Lines!J2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "13478.075"
+   },
+   "formula": "=H2*I2"
+  },
+  {
+   "cell": "PO_Lines!A3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "PO-2025-0001"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!B3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "2"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!C3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "ITM-0035"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!D3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-020"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!E3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "500"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!F3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "186.57"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!G3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "USD"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!H3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "93285"
+   },
+   "formula": "=E3*F3"
+  },
+  {
+   "cell": "PO_Lines!I3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3.6725"
+   },
+   "formula": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])"
+  },
+  {
+   "cell": "PO_Lines!J3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "342589.1625"
+   },
+   "formula": "=H3*I3"
+  },
+  {
+   "cell": "PO_Lines!A605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "PO-2025-0149"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!B605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "4"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!C605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "ITM-0063"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!D605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-013"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!E605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "120"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!F605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "11.3"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!G605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!H605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1356"
+   },
+   "formula": "=E605*F605"
+  },
+  {
+   "cell": "PO_Lines!I605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1"
+   },
+   "formula": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])"
+  },
+  {
+   "cell": "PO_Lines!J605",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1356"
+   },
+   "formula": "=H605*I605"
+  },
+  {
+   "cell": "PO_Lines!A1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "PO-2025-0307"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!B1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "3"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!C1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "ITM-0067"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!D1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-007"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!E1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "100"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!F1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "121.39"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!G1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "AED"
+   },
+   "formula": null
+  },
+  {
+   "cell": "PO_Lines!H1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "12139"
+   },
+   "formula": "=E1211*F1211"
+  },
+  {
+   "cell": "PO_Lines!I1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "1"
+   },
+   "formula": "=_xlfn.XLOOKUP(tblLines[[#This Row],[Currency]],tblFX[Currency],tblFX[Rate_AED])"
+  },
+  {
+   "cell": "PO_Lines!J1211",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "12139"
+   },
+   "formula": "=H1211*I1211"
+  },
+  {
+   "cell": "Payments!A2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "L-00002"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!B2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "45683"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!C2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-001"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!D2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "INV"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!E2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SI-25-0002"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!F2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "30554.99"
+   },
+   "formula": "=IF(D2=\"INV\",INDEX(Invoices!$J:$J,MATCH(E2,Invoices!$A:$A,0)),0)"
+  },
+  {
+   "cell": "Payments!G2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!H2",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "30554.99"
+   },
+   "formula": "=IF(C2=C1,H1,0)+F2-G2"
+  },
+  {
+   "cell": "Payments!A3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "L-00004"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!B3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "45686"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!C3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SUP-001"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!D3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "INV"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!E3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "text",
+    "value": "SI-25-0005"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!F3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "151283.8"
+   },
+   "formula": "=IF(D3=\"INV\",INDEX(Invoices!$J:$J,MATCH(E3,Invoices!$A:$A,0)),0)"
+  },
+  {
+   "cell": "Payments!G3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "0"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Payments!H3",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "181838.78999999998"
+   },
+   "formula": "=IF(C3=C2,H2,0)+F3-G3"
+  },
+  {
+   "cell": "Shipments!K1",
+   "workbook": "Purchases.xlsx",
+   "value": {
+    "type": "number",
+    "value": "362998.16000000027"
+   },
+   "formula": "=SUM(H2:H294)"
+  },
+  {
+   "cell": "Dashboard!A1",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Logistics dashboard (demo data)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Dashboard!A2",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Total purchases (AED)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Dashboard!B2",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "number",
+    "value": "12918256.441599999"
+   },
+   "formula": "=[1]Summary!$C$35"
+  },
+  {
+   "cell": "Dashboard!A3",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Total freight (AED)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Dashboard!B3",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "number",
+    "value": "363148.16000000027"
+   },
+   "formula": "=SUM(Freight!F2:F295)"
+  },
+  {
+   "cell": "Dashboard!A4",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Total customs (AED)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Dashboard!B4",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "number",
+    "value": "624239.8900000005"
+   },
+   "formula": "=SUM(Freight!G2:G295)"
+  },
+  {
+   "cell": "Dashboard!A5",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "text",
+    "value": "Total landed cost (AED)"
+   },
+   "formula": null
+  },
+  {
+   "cell": "Dashboard!B5",
+   "workbook": "Logistics.xlsx",
+   "value": {
+    "type": "number",
+    "value": "13472184.905675"
+   },
+   "formula": "=SUM(Freight!H2:H295)"
+  }
+ ]
+}
