@@ -27,6 +27,45 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### X4 cell diff, 12 December 2026 (not blocking)
+
+X4 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. `desk/xlsx/diff.py`
+returns `CellDiffResult`, a subclass of the `Diff` dataclass, carrying what the contract has no place for.
+
+- **Change 1.** `CellDiff`: add `formula_before: str | None = None`, `formula_after: str | None = None`
+  (A1 text as stored, leading `=`), `before_address: CellAddress | None = None` (where the cell was when its
+  row or column moved; absent for `added`) and `changed: list[Literal["value", "formula", "format"]] = []`.
+  **Kind.** additive. **Why.** The plan asks for formula text compared separately from the value; today a
+  formula edit with an unchanged value reaches H1, V1-V3 and the review screen as a `direct` entry whose
+  `before` equals its `after`, with nothing saying what changed, and a moved row's old address is lost.
+  `CellChange` already carries all four (`formula_before/after`, `before_sheet/before_ref`,
+  `value_changed/formula_changed/format_changed`). **Who.** X4 (writes), H1, W8, V1, V2, R2.
+- **Change 2.** Add `ReasonCode.diff_limit_exceeded` ("a cell diff went past one of its bounds").
+  **Kind.** additive. **Why.** `DiffLimitExceeded` must carry a `Reason`; until accepted it uses
+  `file_too_large` with `params.limit` naming the bound (`max_cells`, `max_differences`,
+  `max_pending_rows`, `max_sheets`, `max_graph_seeds`) and `params.component = "x4_diff"`. One constant
+  (`_LIMIT_CODE`) switches it. **Who.** X4, H1, W8, A1, R0.
+- **Change 3.** `LookalikeNote.kind`: add `"homoglyph"` (Latin text with a Cyrillic or Greek letter that
+  renders alike, e.g. `АCME` with a Cyrillic А). **Kind.** additive. **Why.** N3 `lookalike_differences`
+  reports it; none of the four kinds fits, so X4 files it under `arabic_persian_letters` with
+  `detail` starting `homoglyph:`. **Who.** X4, N3, R0.
+- **Change 4 (optional).** `Diff` (interfaces.py): add `structure: tuple[StructureChange, ...] = ()` and
+  move `StructureChange(kind, target, before, after)` into the contract, with `kind` an enum
+  (`macros_added/removed/changed`, `macro_sheets_changed`, `external_link_added/removed/target_changed/
+  sheets_changed/cache_changed`, `defined_name_added/removed/changed`, `styles_changed`,
+  `sheet_added/removed/renamed/visibility_changed/direction_changed/protection_changed`,
+  `workbook_protection_changed`, `table_added/removed/range_changed/columns_changed/formulas_changed`,
+  `data_validation_added/removed`, `conditional_format_added/removed`, `part_added/removed`).
+  **Kind.** additive. **Why.** `parts_changed` names parts; H1 and the hygiene rules (X6 `new_macro`,
+  `new_external_link`, `protection_changed`) need to know what the part change means. **Who.** X4, X6, H1, R2.
+- **Semantics settled by X4 (documentation, no shape change).** `added`/`removed` are cells of rows,
+  columns or sheets that exist on one side only (an X2 `append_row` gives `added` cells; W8 counts them
+  with `direct` as the change set's cells); a value typed into an empty cell of an existing row is `direct`.
+  `lookalikes` repeats entries of the other lists whose `lookalike` is set (it is a view, not a sixth kind).
+  `row_key` uses the model's key column ids; without a model the key columns are named `col_<letter>`.
+- **Note for the T1 fixture owner (no contract change).** In `expected/model_*.json`
+  `ColumnModel.header_cells` holds cell references (`["A1"]`) instead of header text; X4 uses `header`.
+
 ### X3 calculation engines, 12 December 2026 (not blocking)
 
 - **Change 1 (settles the open T1 gap "no Aspose values"; convention, no shape change).** Aspose values

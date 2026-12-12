@@ -132,3 +132,58 @@ for the container (would allow `queryPrecedents` and in-place link updates); eva
 `OFFSET` targets in tracing. Tests: `tests/test_x3_recalc.py` (no engine needed) and
 `tests/test_x3_libreoffice.py` (marker `container`; skipped when `soffice` cannot run, e.g. inside the
 macOS sandbox); `-m aspose` needs the real library and licence.
+
+## X4 cell diff (`desk/xlsx/diff.py`)
+
+`diff(before, after, recalc_before=None, recalc_after=None, model=None, *, file_id, graph, limits)` returns
+a `CellDiffResult`: the `desk.interfaces.Diff` tuples (`direct`, `ripple`, `format_only`, `added`,
+`removed`, `parts_changed`, `lookalikes`; contract `CellDiff` records) plus `changes` (`CellChange`: formula
+text before and after, where a moved cell was, which of value/formula/format changed, value origin
+cached/engine), `structure` (`StructureChange`), `alignments` (per sheet: key, header rows, rows paired,
+moved, added, removed, columns added or removed) and `stats`. `CellDiffer` implements `Differ`.
+
+Built:
+
+- Kinds: `direct` (an input value or a formula text changed; a constant typed over a formula), `ripple`
+  (formula unchanged, value moved), `format_only` (style only), `added`/`removed` (rows, columns or sheets
+  on one side only). `lookalikes` repeats entries whose `lookalike` is set: Arabic/Persian letters
+  (ي/ی, ك/ک, heh forms, tatweel, presentation forms), digit sets (Persian/Arabic/ASCII), invisible
+  characters (ZWNJ, zero-width, direction marks, no-break space), digits stored as text against the number
+  (N1 `parse_amount`, any digit set and separators), Latin homoglyphs. N3 `lookalike_differences` decides.
+- Values exact (`Decimal`, text by code point; a date equals its serial so number/date format switches are
+  `format_only`); formula text compared separately, equal when A1 or R1C1 text is equal (rows inserted
+  above do not change a formula). Formula values from X3 `RecalcResult`s when given (`uncomputed` not
+  compared), else from the file's cache; uncached values are not compared (`stats.values_unknown`); cached
+  against engine values use X3 `same_value`.
+- Alignment: sheets by name, then content (renames), then position. Columns by header (`match_key`), the
+  rest by offset from the nearest matched column. Rows of the sheet's keyed table by primary key (model
+  `TableModel`, header row located by its key headers so another version's model fits; else a table object
+  or an inferred header with the key inferred from a sample), keys folded with `match_key` so a lookalike or
+  digit-set edit of a key keeps its row; duplicates first-come first-served. Rows above the header by
+  content (difflib), below the table by offset from its last row. No key: rows by number.
+- Streaming: both files are read sheet by sheet, row by row, in lockstep; only out-of-place rows are held,
+  spilling past `memory_rows` to a temporary SQLite file (JSON rows). All work bounded by `DiffLimits`
+  (`DiffLimitExceeded`, a `DeskError` naming the limit; `file_too_large` until CHANGES.md "X4 change 2").
+- Parts: every part whose decompressed bytes differ, explained as macros, external links (target, sheets,
+  cache), defined names, styles, sheets (added, removed, renamed, visibility, direction, protection), table
+  objects, data validations, conditional formats, workbook protection.
+- Optional W3 graph of the after version: each ripple gets `explained` (reached from a changed cell or not).
+
+Acceptance (synthetic data; regression results, not accuracy on company files):
+
+- T1 history v1->v6 (five pairs), with the expected model and with no model (inferred keys): rows added per
+  table equal the manifest for all five tables in every pair, nothing removed; status changes summed over the
+  pairs equal the manifest's transitions exactly (PO 341 in 11 kinds, shipments 156 in 5); the v5 `Incoterm`
+  column is one added column (no shifted cells); Payments rows re-sorted by insertion pair by key (moved,
+  never edited); master sheets unchanged.
+- X2 pairs: written cells are exactly `direct`, an appended `PO_Lines` row is `added` with its formulas; with
+  LibreOffice values the ripple of the S01 append equals the manifest's moved cells (`PO!G307:H307`,
+  `Summary!C19,F19,C35,F35,C38`), each explained by the graph.
+- Lookalikes in Persian, Arabic and English sheets; a 200,000-row pair (a row inserted near the top, edits, an
+  append) in flat memory; a full re-sort spilling to disk.
+
+Not built: aligning two keyed tables side by side on one sheet (the largest keyed table drives the rows);
+recognising a formula that changed only because columns were inserted between its references (reported
+`direct` with both texts); chart and pivot-cache contents (reported as part changes); which change set
+wrote a cell (`overwrote_change_set_id`, H1). Tests: `tests/test_x4_diff.py`, `tests/test_x4_t1.py`
+(LibreOffice parts marked `container`), `tests/test_x4_memory.py`.
