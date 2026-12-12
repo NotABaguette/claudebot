@@ -143,7 +143,7 @@ jobs:
           sudo test -f '/srv/forge-office/onlyoffice-plugins/{6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D}/config.json'
           "${c[@]}" "https://$SITE/ds/sdkjs-plugins/%7B6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D%7D/settings.js" | grep -F 'window.FORGE_BASE = "";'
           # the live-sheet bridge answers on the main origin (401 without a Nextcloud session: Forge, not Nextcloud)
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert ca.crt --resolve "$SITE:443:127.0.0.1" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+          code=$(curl --http1.1 -sS -o /dev/null -w '%{http_code}' --cacert ca.crt --resolve "$SITE:443:127.0.0.1" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
             -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: https://$SITE" "https://$SITE/livesheet/ws?doc=ci")
           test "$code" = 401
           # a file Forge's side writes appears in Nextcloud at once (filesystem_check_changes=1) and is writable there
