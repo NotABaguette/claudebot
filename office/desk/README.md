@@ -292,9 +292,19 @@ words), `invisible_text` (over 5% of characters in render mode 3/7: an OCR layer
 notes: `presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`. `GateResult.reasons` holds the
 blocking codes when not trusted, else the notes.
 
+**The gate is defence in depth, not the trust boundary.** Each round of review found another way to draw text
+that a person does not see; the gate closes the ones known, but text-layer words are never trusted on the gate
+alone for model input. `GateResult.basis` and `PdfDoc.text_trust` say so (`"text_layer_gated"`). P3 must
+cross-check every text-layer word against an independent reading of the rendered page (a vision reader or OCR,
+P2) and drop words the rendered page does not show: what a person sees is what the model reads.
+
 **Hidden text.** Visibility is decided per character: switching off the text object that draws a character
 (`FPDFPageObj_SetIsActive`) must change some pixel inside that character's own box (1 px of slack for grid
-fitting) by at least 48 grey levels, and a word is shown only if every character passes. A silent object inside
+fitting) by at least 48 grey levels, counting only pixels outside every sibling character drawn by the same
+objects (a neighbour kerned under it cannot vouch for it; a character left no pixel of its own fails closed as
+`visibility_unverified`), and a word is shown only if every character passes. Below 100 DPI (pixel limit), a
+unit with a doubtful character is tested once more alone at 100 DPI in a window within the pixel limit, since
+grid fitting may draw a thin glyph a pixel into its neighbour. A silent object inside
 a word (a white, transparent, clipped or 0.1 pt tail on a visible stem), the clipped part of one object, or
 white letters that only erase part of a neighbour are hidden. White, near-white, transparent, clipped and covered
 text (under a later shape or image) is caught wherever it sits, also over busy backgrounds. A fake-bold
@@ -304,14 +314,20 @@ hidden letters). Units are switched off in batches, one window rendering per bat
 if everything its objects draw (PDFium's full object bounds, mapped through any form XObject matrices, plus
 every character box they carry, punctuation and symbol runs included, padded) stays clear of the members'
 padded character boxes, and theirs of its own. So a change inside a unit's boxes can only come from that unit.
-An object whose bounds PDFium cannot give leaves its words `visibility_unverified`. Packing is greedy in content order and capped at 400 batches per page (the T0 pages need 2 to 7); words left
+An object whose bounds PDFium cannot give leaves its words `visibility_unverified`. Declared bounds are not
+trusted either: each batch is compared with the same window rendered with everything on (a window rendering
+can place a glyph a pixel away from the full page's), and if any pixel changed outside the members' regions
+the batch's units are retested one at a time. Type3 text (glyphs are content streams of any size; PDFium
+reports them with no font program) and stroked text (render modes 1, 2, 5, 6) are always tested alone.
+Packing is greedy in content order and capped at 400 renders per page (the T0 pages need 2 to 7); words left
 over are `visibility_unverified` (fail closed). An invisible word (render mode 3/7) counts as an OCR layer only
 over a visible scan of text: image objects alone (paths, shadings and text switched off, rendered on a
 transparent bitmap) must cover its whole box, ink in glyph-sized 8-connected shapes must be at least 15% of the
 box core (all ink at most 60%), spanning half the box width in at most 2 x characters + 2 column runs; and, with
-every non-text object drawn (so later shapes, images and forms count), at least 80% of those glyph pixels must
-still be ink and that rendering must not be a fill. Dot screens, specks, flat or light fills, vector textures,
-half-covered words and scans covered by a later white or dark shape, image or form fail; anything else is
+every object drawn except the invisible words' own (so later shapes, images, forms and visible text count), and
+in the page as rendered, at least 80% of those glyph pixels must still be ink and that rendering must not be a
+fill. Dot screens, specks, flat or light fills, vector textures, half-covered words and scans covered by a later
+white or dark shape, image, form or text (glyphs or a wide stroke) fail; anything else is
 hidden text, whatever its share. Off-page words and words under 1.5 pt are hidden outright.
 
 `page_words`/`page_text` run the same visibility test and drop hidden and unverified words (lines are rebuilt
@@ -354,5 +370,6 @@ by hash); reading the scan under an OCR layer: the evidence check proves text-li
 there, not that it says what the words say, so a texture of glyph-sized dark shapes under invisible words still
 counts (the synthetic scan fixture passes the 15% threshold with margin up to 20%, so it cannot be raised much
 without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`,
-`tests/test_p1_render.py`, `tests/test_p1_hidden.py`, `tests/test_p1_hidden_review2.py` and
-`tests/test_p1_hidden_review3.py` (the three security reviews' cases, on hand-written synthetic PDFs).
+`tests/test_p1_render.py`, `tests/test_p1_hidden.py`, `tests/test_p1_hidden_review2.py`,
+`tests/test_p1_hidden_review3.py` and `tests/test_p1_hidden_review4.py` (the four security reviews' cases, on
+hand-written synthetic PDFs).

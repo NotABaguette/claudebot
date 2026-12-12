@@ -43,6 +43,7 @@ from desk.normalize.keys import detect_script as _detect_script_text
 from desk.normalize.numbers import to_ascii_digits
 from desk.pdf.ingest import (
     PDFIUM_LOCK,
+    TEXT_LAYER_GATED,
     PdfDoc,
     PdfLimits,
     _limit,
@@ -867,8 +868,8 @@ class GateReport:
         """The frozen ``GateResult``: reasons are the blocking codes when not trusted, else the notes."""
         blocking = tuple(f.code for f in self.findings if f.blocking)
         if blocking:
-            return GateResult(trust=False, reasons=blocking)
-        return GateResult(trust=True, reasons=tuple(f.code for f in self.findings))
+            return GateResult(trust=False, reasons=blocking, basis=TEXT_LAYER_GATED)
+        return GateResult(trust=True, reasons=tuple(f.code for f in self.findings), basis=TEXT_LAYER_GATED)
 
 
 # Thresholds (fractions of the page's printable characters unless stated).
@@ -884,6 +885,7 @@ T_LONG_LATIN = 25
 T_LONG_SHARE = 0.30
 GATE_DPI = 100
 GATE_MIN_DPI = 36  # the gate lowers its DPI to fit max_render_pixels, not below this
+T_CHANGED_DIFF = 16  # grey levels: a pixel changed by switching objects off (outside-bounds check)
 T_VISIBLE_DIFF = 48  # grey levels a word must change somewhere in its box to count as shown
 T_OCR_GLYPH_INK = 0.15  # image ink in glyph-sized shapes, share of an OCR word's box core
 T_OCR_MAX_INK = 0.60  # more ink than this in the core is a fill, not a scan of text
@@ -1118,6 +1120,27 @@ class _Visibility:
     renders: int
 
 
+def _render_mode(key: int) -> int:
+    import pypdfium2.raw as raw
+
+    return int(raw.FPDFTextObj_GetTextRenderMode(ctypes.cast(key, raw.FPDF_PAGEOBJECT)))
+
+
+def _solo(key: int) -> bool:
+    """Is the text object one whose declared bounds are least reliable, to be tested alone: stroked
+    text (render modes 1, 2, 5, 6) or a font with no font program, as Type3 fonts (glyphs drawn by
+    content streams, any size) report."""
+    import pypdfium2.raw as raw
+
+    if _render_mode(key) in (1, 2, 5, 6):
+        return True
+    font = raw.FPDFTextObj_GetFont(ctypes.cast(key, raw.FPDF_PAGEOBJECT))
+    if not font:
+        return True
+    size = ctypes.c_size_t(0)
+    return not raw.FPDFFont_GetFontData(font, None, 0, ctypes.byref(size)) or size.value == 0
+
+
 def _px_rect(box: BoxPt, sx: float, sy: float, w: int, h: int) -> tuple[int, int, int, int] | None:
     c0, r0 = max(math.floor(box[0] * sx), 0), max(math.floor(box[1] * sy), 0)
     c1, r1 = min(math.ceil(box[2] * sx), w), min(math.ceil(box[3] * sy), h)
@@ -1128,17 +1151,19 @@ def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
     """Which of ``pt``'s words show on the rendered ``page`` (the one that produced ``pt``, still open).
 
     *Visible-mode words.* Every character must show: switching off the text object that draws it
-    must change some pixel inside that character's own box by ``T_VISIBLE_DIFF`` grey levels. A word
-    is shown only if all its characters pass, so a hidden object (or the clipped part of one) cannot
-    ride on visible pixels nearby. A fake-bold character's dropped copies mask its glyph, so for that
-    character's box only the copies are switched off with it; every other character a copy's object
-    contributes is tested with that object alone.
+    must change some pixel by ``T_VISIBLE_DIFF`` grey levels inside that character's own box and
+    outside every sibling character's box drawn by the same objects (a neighbour kerned under it
+    cannot vouch for it; a character left no pixel of its own fails closed). A word is shown only if
+    all its characters pass. A fake-bold character's dropped copies mask its glyph, so for that
+    character's box only the copies are switched off with it.
 
-    Units (objects switched off together) are tested in batches, one window rendering per batch. Two
-    units share a batch only if their character boxes, padded, are apart, so a change inside one
-    unit's boxes can only come from that unit. Packing is greedy, in content order; past
-    ``MAX_VISIBILITY_RENDERS`` batches the remaining words are *unverified* (fail closed: the gate
-    refuses the page and ``page_words`` drops them).
+    Units (objects switched off together) are tested in batches, two window renderings per batch
+    (everything on, the batch off). A unit joins a batch only if everything its objects draw stays
+    clear of the members' padded character boxes and theirs of its own; Type3 and stroked text is
+    tested alone. If a batch changes a pixel outside what its members were declared to draw, its
+    units are retested one at a time. Below ``GATE_DPI`` a unit with a doubtful character is tested
+    again alone at ``GATE_DPI``. Past ``MAX_VISIBILITY_RENDERS`` the remaining words are
+    *unverified* (fail closed: the gate refuses the page and ``page_words`` drops them).
 
     *Invisible words* (render mode 3 or 7) count as an OCR layer only over scan evidence
     (``_ocr_evidence``); otherwise they are hidden. Off-page and tiny words are hidden outright.
@@ -1156,8 +1181,8 @@ def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
     rects: dict[int, tuple[int, int, int, int]] = {}
     invisible: list[int] = []
 
-    # unit (objects switched off together) -> [(word, character footprint)], content order
-    footprints: dict[tuple[int, ...], list[tuple[int, tuple[int, int, int, int]]]] = {}
+    # unit (objects switched off together) -> [(word, character footprint, character box)]
+    footprints: dict[tuple[int, ...], list[tuple[int, tuple[int, int, int, int], BoxPt]]] = {}
     word_units: dict[int, set[tuple[int, ...]]] = {}
     for i, word in enumerate(pt.words):
         if not any(ch.isalnum() for ch in word.text):
@@ -1181,7 +1206,7 @@ def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
                 hidden.add(i)  # a character outside the page
                 continue
             word_units[i].add(objs)
-            footprints.setdefault(objs, []).append((i, fp))
+            footprints.setdefault(objs, []).append((i, fp, b))
 
     # What each unit draws: the full bounds of its objects plus every character box they carry
     # (punctuation, symbol-only words, copies), padded. Bounds PDFium cannot give: unplaced.
@@ -1207,10 +1232,11 @@ def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
         reach[u] = [(r[0] - rpad, r[1] - rpad, r[2] + rpad, r[3] + rpad) for r in rs if r is not None]
 
     # Greedy packing of units into batches: a unit joins a batch only if what it draws stays clear
-    # of every member's padded footprints and what the members draw stays clear of its own.
+    # of every member's padded footprints and what the members draw stays clear of its own. Units
+    # whose declared bounds are least to be trusted (Type3 glyphs, stroked text) are tested alone.
     cell = max(int(24 * dpi / 72), 8)
     Grid = dict[tuple[int, int], list[tuple[int, int, int, int]]]
-    batches: list[tuple[list[tuple[int, ...]], Grid, Grid]] = []
+    batches: list[tuple[list[tuple[int, ...]], Grid, Grid, bool]] = []
 
     def padded(fp: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
         p = max(2, math.ceil(0.25 * (fp[3] - fp[1])))
@@ -1237,58 +1263,150 @@ def _visibility(page: Any, pt: PageText, limits: PdfLimits) -> _Visibility:
     for u, fps in footprints.items():
         if u in unplaced:
             continue
-        ps, rs = [padded(fp) for _, fp in fps], reach[u]
-        target = next((bt for bt in batches if not clash(bt[1], rs) and not clash(bt[2], ps)), None)
+        ps, rs = [padded(fp) for _, fp, _ in fps], reach[u]
+        solo = any(_solo(k) for k in u)
+        target = None
+        if not solo:
+            target = next(
+                (bt for bt in batches if not bt[3] and not clash(bt[1], rs) and not clash(bt[2], ps)),
+                None,
+            )
         if target is None:
             if len(batches) >= MAX_VISIBILITY_RENDERS:
                 unplaced.add(u)
                 continue
-            target = ([], {}, {})
+            target = ([], {}, {}, solo)
             batches.append(target)
         target[0].append(u)
         add(target[1], ps)
         add(target[2], rs)
 
-    failed: set[int] = set()  # words with a character that did not show when its unit was off
-    for units_in, _, _ in batches:
-        objs = {k for u in units_in for k in u}
-        fps = [fp for u in units_in for _, fp in footprints[u]]
-        c0 = max(min(f[0] for f in fps) - 1, 0)
-        r0 = max(min(f[1] for f in fps) - 1, 0)
-        c1 = min(max(f[2] for f in fps) + 1, w)
-        r1 = min(max(f[3] for f in fps) + 1, h)
+    renders = len(batches)
+    # (unit, character index in footprints[unit]) -> "failed" (no change where only it draws) or
+    # "no_area" (its siblings in the same objects leave it no pixel of its own)
+    bad: dict[tuple[tuple[int, ...], int], str] = {}
+
+    def judge(
+        u: tuple[int, ...],
+        fps: list[tuple[int, int, int, int]],
+        diff: Any,
+        win: tuple[int, int, int, int],
+        scale: float,
+    ) -> None:
+        """Record the verdict for each character of ``u`` (pixel boxes ``fps`` at ``scale``) from
+        ``diff``, the change over window ``win`` when ``u`` (with any batch mates) is off. A pixel
+        counts for a character only inside its box (plus 1 px of slack: at low DPI grid fitting may
+        draw a thin glyph just outside) and outside every sibling character's box: a neighbour of
+        the same objects, kerned under it, cannot supply its pixels."""
+        c0, r0, c1, r1 = win
+        sibs = [b for k in u for b in obj_chars.get(k, ())]
+        for j, ((_, _, own), (a, b, c, d)) in enumerate(zip(footprints[u], fps, strict=True)):
+            ya, yb = max(b - 1, r0), min(d + 1, r1)
+            xa, xb = max(a - 1, c0), min(c + 1, c1)
+            mine = np.ones((max(yb - ya, 0), max(xb - xa, 0)), dtype=bool)
+            for sb in sibs:
+                if sb == own:
+                    continue
+                q = (
+                    math.ceil(sb[0] * scale) - xa,
+                    math.ceil(sb[1] * scale) - ya,
+                    math.floor(sb[2] * scale) - xa,
+                    math.floor(sb[3] * scale) - ya,
+                )
+                mine[max(q[1], 0) : max(q[3], 0), max(q[0], 0) : max(q[2], 0)] = False
+            bad.pop((u, j), None)
+            if not mine.any():
+                bad[(u, j)] = "no_area"
+            elif int(diff[ya - r0 : yb - r0, xa - c0 : xb - c0][mine].max()) < T_VISIBLE_DIFF:
+                bad[(u, j)] = "failed"
+
+    def window_diff(objs: set[int], win: tuple[int, int, int, int], at_dpi: int) -> Any:
+        # The baseline is the same window with everything on: a window rendering can place a glyph
+        # a pixel away from the full page's, so a comparison with ``full`` would show changes that no
+        # switched-off object made.
+        base = render_gray_region(page, at_dpi, *win)
         _set_active(objs, False)
         try:
-            patch = render_gray_region(page, dpi, c0, r0, c1, r1)
+            patch = render_gray_region(page, at_dpi, *win)
         finally:
             _set_active(objs, True)
-        diff = np.abs(patch.astype(np.int16) - full[r0:r1, c0:c1].astype(np.int16))
+        return np.abs(patch.astype(np.int16) - base.astype(np.int16))
+
+    def test(units_in: list[tuple[int, ...]]) -> bool:
+        """Test ``units_in`` switched off together; False (nothing recorded) if a pixel changed
+        outside everything the units were declared to draw."""
+        fps = [fp for u in units_in for _, fp, _ in footprints[u]]
+        win = (
+            max(min(f[0] for f in fps) - 1, 0),
+            max(min(f[1] for f in fps) - 1, 0),
+            min(max(f[2] for f in fps) + 1, w),
+            min(max(f[3] for f in fps) + 1, h),
+        )
+        c0, r0 = win[0], win[1]
+        diff = window_diff({k for u in units_in for k in u}, win, dpi)
+        if len(units_in) > 1:
+            inside = np.zeros(diff.shape, dtype=bool)
+            for u in units_in:
+                for ra, rb, rc, rd in reach[u]:
+                    inside[max(rb - r0, 0) : max(rd - r0, 0), max(ra - c0, 0) : max(rc - c0, 0)] = True
+            if bool((diff[~inside] >= T_CHANGED_DIFF).any()):
+                return False
         for u in units_in:
-            for i, (a, b, c, d) in footprints[u]:
-                # 1 px of slack: at low DPI grid fitting may draw a thin glyph just outside its box
-                # (units sharing the batch are at least a quarter of their height apart)
-                ys, xs = (
-                    slice(max(b - 1, r0) - r0, min(d + 1, r1) - r0),
-                    slice(max(a - 1, c0) - c0, min(c + 1, c1) - c0),
-                )
-                if int(diff[ys, xs].max()) < T_VISIBLE_DIFF:
-                    failed.add(i)
+            judge(u, [fp for _, fp, _ in footprints[u]], diff, win, sx)
+        return True
+
+    for units_in, _, _, _ in batches:
+        if test(units_in):
+            continue
+        for u in units_in:  # a member drew outside its declared bounds: each alone, if budget
+            if renders >= MAX_VISIBILITY_RENDERS:
+                unplaced.add(u)
+                continue
+            renders += 1
+            test([u])
+
+    # Below GATE_DPI a thin glyph may be drawn a pixel into its neighbour: doubtful characters get
+    # their unit tested once more alone at GATE_DPI, in a window small enough for the pixel limit.
+    if dpi < GATE_DPI:
+        s2 = GATE_DPI / 72
+        w2, h2 = math.ceil(pt.width_pt * s2), math.ceil(pt.height_pt * s2)
+        for u in sorted({u for u, _ in bad}, key=lambda x: x):
+            fps2 = [_px_rect(own, s2, s2, w2, h2) for _, _, own in footprints[u]]
+            if any(f is None for f in fps2) or renders >= MAX_VISIBILITY_RENDERS:
+                continue
+            fps2c = [f for f in fps2 if f is not None]
+            win = (
+                max(min(f[0] for f in fps2c) - 1, 0),
+                max(min(f[1] for f in fps2c) - 1, 0),
+                min(max(f[2] for f in fps2c) + 1, w2),
+                min(max(f[3] for f in fps2c) + 1, h2),
+            )
+            if (win[2] - win[0]) * (win[3] - win[1]) > limits.max_render_pixels:
+                continue
+            renders += 1
+            judge(u, fps2c, window_diff(set(u), win, GATE_DPI), win, s2)
+
+    failed = {footprints[u][j][0] for (u, j), why in bad.items() if why == "failed"}
+    no_area = {footprints[u][j][0] for (u, j), why in bad.items() if why == "no_area"}
     for i, units_of in word_units.items():
         if i in hidden:
             continue
         if i in failed:
             hidden.add(i)
-        elif units_of & unplaced:
+        elif units_of & unplaced or i in no_area:
             unverified.add(i)
 
     unbacked = 0
     if invisible:
-        backed = _ocr_evidence(page, dpi, w, h, [(rects[i], pt.words[i].text) for i in invisible])
+        ocr_objects = {k for i in invisible for k in pt.words[i].objects if _render_mode(k) in (3, 7)}
+        backed = _ocr_evidence(
+            page, dpi, full, [(rects[i], pt.words[i].text) for i in invisible], ocr_objects
+        )
         for i, ok in zip(invisible, backed, strict=True):
             if not ok:
                 hidden.add(i)
                 unbacked += 1
-    return _Visibility(dpi, full, rects, hidden, unverified - hidden, unbacked, len(batches))
+    return _Visibility(dpi, full, rects, hidden, unverified - hidden, unbacked, renders)
 
 
 def _page_objects(page: Any) -> list[tuple[Any, int]]:
@@ -1346,7 +1464,11 @@ def _text_object_bounds(page: Any) -> dict[int, BoxPt]:
 
 
 def _ocr_evidence(
-    page: Any, dpi: int, w: int, h: int, words: list[tuple[tuple[int, int, int, int], str]]
+    page: Any,
+    dpi: int,
+    full: Any,
+    words: list[tuple[tuple[int, int, int, int], str]],
+    ocr_objects: set[int],
 ) -> list[bool]:
     """For invisible words (pixel box, text): is there a scan of them underneath?
 
@@ -1359,12 +1481,13 @@ def _ocr_evidence(
       height and 3 pixels) is at least ``T_OCR_GLYPH_INK`` of the core, and all ink at most
       ``T_OCR_MAX_INK`` (not a flat fill);
     * those shapes span at least half the box's width, in at most 2 x characters + 2 column runs;
-    * the scan is still what the reader sees: rendering the window with every non-text object
-      active (text switched off), at least ``T_OCR_SURVIVE`` of the glyph-shape pixels are still
-      ink there, and that rendering's core is not a fill either (at most ``T_OCR_MAX_INK`` ink).
+    * the scan is still what the reader sees: rendering the window with every object active except
+      the invisible-mode text objects of the words under test (``ocr_objects``), and in ``full``
+      (the page as rendered), at least ``T_OCR_SURVIVE`` of the glyph-shape pixels are still ink,
+      and that rendering's core is not a fill either (at most ``T_OCR_MAX_INK`` ink).
 
     Dot screens, specks, flat or light fills, vector textures and scans covered by a later shape,
-    image or form fail; a real scan of the words passes. The scan's content is not read, so this
+    image, form or visible text fail; a real scan of the words passes. The scan's content is not read, so this
     proves there is visible text-like ink under the words, not that it says what they say."""
     import numpy as np
     import pypdfium2.raw as raw
@@ -1388,17 +1511,15 @@ def _ocr_evidence(
     finally:
         for obj in off:
             raw.FPDFPageObj_SetIsActive(obj, True)
-    # The same window as the reader sees it, text aside: every path, shading, image and form drawn,
-    # in order, so a scan covered by a later shape or image no longer shows.
-    texts = [obj for obj, kind in _page_objects(page) if kind == raw.FPDF_PAGEOBJ_TEXT]
-    for obj in texts:
-        raw.FPDFPageObj_SetIsActive(obj, False)
+    # The same window as the reader sees it, only the OCR words' own objects aside: every path,
+    # shading, image, form and visible text drawn in order, so a scan covered by anything later no
+    # longer shows.
+    _set_active(ocr_objects, False)
     try:
         seen = render_gray_region(page, dpi, c0, r0, c1, r1)
     finally:
-        for obj in texts:
-            raw.FPDFPageObj_SetIsActive(obj, True)
-    seen_ink = seen < 160
+        _set_active(ocr_objects, True)
+    seen_ink = (seen < 160) & (full[r0:r1, c0:c1] < 160)
     alpha = bgra[:, :, 3]
     lum = 0.114 * bgra[:, :, 0] + 0.587 * bgra[:, :, 1] + 0.299 * bgra[:, :, 2]
     ink_all = (alpha >= 128) & (lum < 160)

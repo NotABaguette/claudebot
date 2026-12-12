@@ -29,7 +29,8 @@ Adding a Python dependency is not a contract change.
 
 ### P1 PDF ingest, text-layer gate, rendering, 12 December 2026 (not blocking)
 
-P1 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited.
+P1 is built on the frozen shapes; nothing in `types.py` was edited. `interfaces.py` gained one optional field
+(Change 4), at the coordinator's direction in the fourth security review.
 
 - **Change 1.** `ReasonCode` gains `pdf_malformed`, `pdf_encrypted`, `pdf_limit_exceeded` and `pdf_timeout`.
   **Kind.** additive (new enum values). **Why.** Typed PDF refusals need codes the app can translate; today
@@ -47,6 +48,14 @@ P1 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was e
   are codes from `desk.pdf.textlayer.GATE_REASONS`: the blocking codes when `trust` is false, informational
   notes (`presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`) when it is true.
   `detect_script(page)` takes a `PageText` or `(doc, n)`. `render` returns PNG bytes. **Who.** P2, P3, R0.
+- **Change 4.** `GateResult` gains `basis: Literal["text_layer_gated"] = "text_layer_gated"`, and `PdfDoc`
+  (P1's own type) gains `text_trust: str = "text_layer_gated"` (`desk.pdf.ingest.TEXT_LAYER_GATED`). **Kind.**
+  additive (new optional field with a default). **Why.** The gate is defence in depth, not the trust boundary:
+  four security reviews each found another way to draw text a person does not see. A text layer that passes
+  the gate is "gated", never "seen". **Hard requirement for P3:** cross-check every text-layer word against an
+  independent reading of the rendered page (a P2 vision reader or OCR) and drop words the rendered page does
+  not show, whatever `GateResult.trust` says: what a person sees is what the model reads. **Who.** P1
+  (writes), P3 (must enforce), C2, M1 (read).
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
