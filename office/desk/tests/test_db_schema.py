@@ -45,7 +45,7 @@ def _functions(conn) -> set[str]:  # type: ignore[no-untyped-def]
 def test_models_declare_exactly_the_plan_tables() -> None:
     assert set(M.Base.metadata.tables) == set(M.ALL_TABLES)
     assert len(M.TABLES) == 27
-    assert len(M.S4_TABLES) == len(set(M.S4_TABLES)) == 18
+    assert len(M.S4_TABLES) == len(set(M.S4_TABLES)) == 19
     assert not set(M.TABLES) & set(M.S4_TABLES)
 
 

@@ -407,7 +407,7 @@ def test_app_writes_nothing_on_checkouts_tokens_secrets(s4, two) -> None:
 
 def test_a_person_asks_the_desk_only_as_themself(s4, two) -> None:
     a, b = two
-    ins = "INSERT INTO work_items (id, desk_id, kind, title, instructions, requested_by_id) VALUES (:i, :d, 'other', '{\"key\": \"ask\"}', 'فاکتور ۱۲۳ را ثبت کن', :by)"
+    ins = "INSERT INTO work_items (id, desk_id, kind, title, instructions, requested_by_id) VALUES (:i, :d, 'person_request', '{\"key\": \"ask\"}', 'فاکتور ۱۲۳ را ثبت کن', :by)"
     with M.acting_as(s4["app"], a.d.owner) as c:
         c.execute(text(ins), {"i": f"itm_ok{new_suffix()}", "d": a.d.desk, "by": a.d.owner})
     for d, by in ((a.d.desk, a.d.approver), (b.d.desk, a.d.owner), (a.d.desk, None)):
@@ -417,10 +417,65 @@ def test_a_person_asks_the_desk_only_as_themself(s4, two) -> None:
         with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="permission denied"):
             c.execute(
                 text(
-                    f"INSERT INTO work_items (id, desk_id, kind, title, requested_by_id, {col}) VALUES (:i, :d, 'other', '{{}}', :by, {val})"
+                    f"INSERT INTO work_items (id, desk_id, kind, title, requested_by_id, {col}) VALUES (:i, :d, 'person_request', '{{}}', :by, {val})"
                 ),
                 {"i": f"itm_c{new_suffix()}", "d": a.d.desk, "by": a.d.owner},
             )
+
+
+def test_only_requesting_roles_ask_and_only_for_a_plain_request(s4, two) -> None:
+    """A person's work item is a plain request: a requesting role, kind person_request, never above the
+    default priority, and refs only to objects of the same desk. The queue cannot be flooded with pipeline kinds or urgent
+    items, nor point an AI employee at another desk's objects."""
+    a, b = two
+    cols = "id, desk_id, kind, title, instructions, requested_by_id"
+    ok = f"INSERT INTO work_items ({cols}, refs) VALUES (:i, :d, 'person_request', '{{\"key\": \"ask\"}}', 'x', :by, CAST(:refs AS jsonb))"
+    with M.acting_as(s4["app"], a.d.owner) as c:  # owner, with a ref to a file of the desk
+        c.execute(text(ok), {"i": f"itm_ok{new_suffix()}", "d": a.d.desk, "by": a.d.owner,
+                             "refs": f'{{"file_id": "{a.d.file}", "change_set_id": "{a.d.change_set}"}}'})  # fmt: skip
+    with M.acting_as(s4["app"], "usr_g" + new_suffix(), groups=[a.d.group]) as c:  # member role, via group
+        by = c.execute(text("SELECT desk_actor()")).scalar_one()
+        c.execute(text(ok), {"i": f"itm_g{new_suffix()}", "d": a.d.desk, "by": by, "refs": "{}"})
+    # the approver holds no requesting role
+    with M.acting_as(s4["app"], a.d.approver) as c, pytest.raises(DBAPIError, match="row-level security"):
+        c.execute(text(ok), {"i": f"itm_ap{new_suffix()}", "d": a.d.desk, "by": a.d.approver, "refs": "{}"})
+    # refs into desk B, unknown keys, non-string values
+    for refs in (
+        f'{{"file_id": "{b.d.file}"}}',
+        f'{{"change_set_id": "{b.d.change_set}"}}',
+        '{"file_id": "fil_doesnotexist"}',
+        '{"url": "http://example.invalid/"}',
+        '{"file_id": 7}',
+    ):
+        with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="row-level security"):
+            c.execute(text(ok), {"i": f"itm_r{new_suffix()}", "d": a.d.desk, "by": a.d.owner, "refs": refs})
+    # another kind, or a priority above the default
+    for col, val in (("kind", "'other'"), ("kind", "'entry_needed'"), ("kind", "'report_due'")):
+        with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="row-level security"):
+            c.execute(
+                text(
+                    f"INSERT INTO work_items (id, desk_id, title, requested_by_id, {col}) VALUES (:i, :d, '{{}}', :by, {val})"
+                ),
+                {"i": f"itm_k{new_suffix()}", "d": a.d.desk, "by": a.d.owner},
+            )
+    ins = "INSERT INTO work_items (id, desk_id, kind, title, requested_by_id, {col}) VALUES (:i, :d, 'person_request', '{{}}', :by, {val})"
+    for col, val in (("priority", "0"), ("priority", "4")):
+        with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="row-level security"):
+            c.execute(
+                text(ins.format(col=col, val=val)),
+                {"i": f"itm_p{new_suffix()}", "d": a.d.desk, "by": a.d.owner},
+            )
+    for col, val in (("priority", "5"), ("priority", "9"), ("role", "'bookkeeper'")):  # contract DeskRequest
+        with M.acting_as(s4["app"], a.d.owner) as c:
+            c.execute(
+                text(ins.format(col=col, val=val)),
+                {"i": f"itm_q{new_suffix()}", "d": a.d.desk, "by": a.d.owner},
+            )
+    with s4["owner"].connect() as c:
+        assert c.execute(
+            text("SELECT count(*) FROM work_items WHERE desk_id = :d AND requested_by_id IS NOT NULL AND (priority < 5 OR kind <> 'person_request')"),
+            {"d": a.d.desk},
+        ).scalar_one() == 0  # fmt: skip
 
 
 def test_work_item_claims_are_held_in_the_database(s4, two) -> None:
@@ -467,19 +522,160 @@ def test_a_checkout_works_once(s4, two) -> None:
                 "h": "d" * 64,
             },
         )
-    redeem = "UPDATE checkouts SET used_at = now() WHERE id = :k AND used_at IS NULL"
+    redeem = "SELECT employee_id FROM checkout_redeem(:k, :h)"
     with M.as_service(s4["worker"], b.d.desk) as c:
-        assert c.execute(text(redeem), {"k": cko}).rowcount == 0  # other desk
+        assert c.execute(text(redeem), {"k": cko, "h": sha(b.token)}).all() == []  # other desk's token
     with M.as_service(s4["worker"], a.d.desk) as c:
-        assert c.execute(text(redeem), {"k": cko}).rowcount == 1
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).one() == (a.d.employee,)
     with M.as_service(s4["worker"], a.d.desk) as c:
-        assert c.execute(text("UPDATE checkouts SET used_at = now() WHERE id = :k"), {"k": cko}).rowcount == 0
-        assert c.execute(text("UPDATE checkouts SET used_at = NULL WHERE id = :k"), {"k": cko}).rowcount == 0
-    with M.as_service(s4["worker"], a.d.desk) as c, pytest.raises(DBAPIError, match="row-level security"):
-        c.execute(text("UPDATE checkouts SET used_at = NULL WHERE id = :k"), {"k": a.checkout})
-    for col in ("expires_at", "file_version_id"):
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).all() == []  # once
+    with s4["owner"].connect() as c:
+        assert (
+            c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": cko}).scalar_one()
+            is not None
+        )
+
+
+def test_checkout_redeem_is_the_only_way_to_mark_a_checkout_used(s4, two) -> None:
+    """The worker has no UPDATE on checkouts at all: a direct UPDATE would skip the employee and stop checks
+    that checkout_redeem makes."""
+    a, _ = two
+    with M.as_service(s4["worker"], a.d.desk) as c:
+        cko = _checkout(c, a.d)
+    for sql in (
+        "UPDATE checkouts SET used_at = now() WHERE id = :k AND used_at IS NULL",
+        "UPDATE checkouts SET used_at = NULL WHERE id = :k",
+        "UPDATE checkouts SET expires_at = expires_at WHERE id = :k",
+        "DELETE FROM checkouts WHERE id = :k",
+    ):
         with M.as_service(s4["worker"], a.d.desk) as c, pytest.raises(DBAPIError, match="permission denied"):
-            c.execute(text(f"UPDATE checkouts SET {col} = {col} WHERE id = :k"), {"k": a.checkout})
+            c.execute(text(sql), {"k": cko})
+    with s4["owner"].connect() as c:
+        for p in ("UPDATE", "DELETE"):
+            assert not c.execute(
+                text("SELECT has_table_privilege('desk_worker', 'checkouts', :p)"), {"p": p}
+            ).scalar_one()
+        assert not c.execute(
+            text("SELECT has_any_column_privilege('desk_worker', 'checkouts', 'UPDATE')")
+        ).scalar_one()
+        assert c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": cko}).scalar_one() is None
+
+
+def _checkout(
+    c, d: SeededDesk, *, created: str = "now()", expires: str = "now() + interval '5 minutes'"
+) -> str:  # type: ignore[no-untyped-def]
+    cko = f"cko_{new_suffix()}"
+    c.execute(
+        text(
+            "INSERT INTO checkouts (id, desk_id, employee_id, file_id, file_version_id, sha256, media_type, size, created_at, expires_at) "
+            f"VALUES (:k, :d, :e, :f, :v, :h, 'text/csv', 3, {created}, {expires})"
+        ),
+        {"k": cko, "d": d.desk, "e": d.employee, "f": d.file, "v": f"fv_a{d.suffix}", "h": "d" * 64},
+    )
+    return cko
+
+
+def test_the_app_never_reads_a_checkout_id(s4, two) -> None:
+    """The checkout id is the download capability: a desk member must not be able to read (or probe for) an
+    unused checkout of an AI employee; redemption also needs that employee's own live token."""
+    a, b = two
+    for sql in (
+        "SELECT id FROM checkouts",
+        "SELECT * FROM checkouts",
+        "SELECT count(*) FROM checkouts WHERE id = :k",
+        "SELECT c FROM checkouts c",
+    ):
+        with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="permission denied"):
+            c.execute(text(sql), {"k": a.checkout})
+    with M.acting_as(s4["app"], a.d.owner) as c:  # the rest of the row stays visible to members
+        rows = c.execute(
+            text("SELECT employee_id, file_version_id, expires_at, used_at FROM checkouts")
+        ).all()
+        assert rows and {r[0] for r in rows} == {a.d.employee}
+    with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="permission denied"):
+        c.execute(text("SELECT * FROM checkout_redeem(:k, :h)"), {"k": a.checkout, "h": sha(a.token)})
+    # redemption is bound to the checkout's own employee: desk B's token cannot redeem desk A's checkout
+    with M.as_service(s4["worker"], a.d.desk) as c:
+        cko = _checkout(c, a.d)
+    redeem = "SELECT employee_id, file_version_id FROM checkout_redeem(:k, :h)"
+    with s4["worker"].begin() as c:
+        assert c.execute(text(redeem), {"k": cko, "h": sha(b.token)}).all() == []
+        assert c.execute(text(redeem), {"k": cko, "h": sha("not-a-token")}).all() == []
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).one() == (
+            a.d.employee,
+            f"fv_a{a.d.suffix}",
+        )
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).all() == []  # once
+
+
+def test_a_stopped_employee_neither_redeems_nor_resolves(s4, s1_db) -> None:
+    """The per-employee stop flag is a kill switch for the bearer token: a stopped employee's live token
+    neither redeems a checkout nor resolves for the MCP server. Its own desk, so the shared seed stays live."""
+    with s4["owner"].begin() as c:
+        d = seed_s4(c, seed_desk(c, "s4stop"))
+        c.execute(
+            text(
+                "UPDATE employees SET stopped = true, stopped_reason = 'test' WHERE desk_id = :d AND id = :e"
+            ),
+            {"d": d.d.desk, "e": d.d.employee},
+        )
+    with s4["worker"].begin() as c:
+        assert (
+            c.execute(
+                text("SELECT * FROM checkout_redeem(:k, :h)"), {"k": d.checkout, "h": sha(d.token)}
+            ).all()
+            == []
+        )
+        assert c.execute(text("SELECT * FROM employee_token_resolve(:h)"), {"h": sha(d.token)}).all() == []
+    with s4["owner"].connect() as c:
+        assert (
+            c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": d.checkout}).scalar_one()
+            is None
+        )
+        assert (
+            c.execute(
+                text("SELECT last_used_at FROM employee_tokens WHERE token_sha256 = :h"), {"h": sha(d.token)}
+            ).scalar_one()
+            is None
+        )
+    with s4["owner"].begin() as c:  # resumed: both work again
+        c.execute(
+            text(
+                "UPDATE employees SET stopped = false, stopped_reason = NULL WHERE desk_id = :d AND id = :e"
+            ),
+            {"d": d.d.desk, "e": d.d.employee},
+        )
+    with s4["worker"].begin() as c:
+        assert c.execute(
+            text("SELECT employee_id FROM checkout_redeem(:k, :h)"), {"k": d.checkout, "h": sha(d.token)}
+        ).one() == (d.d.employee,)
+        assert c.execute(
+            text("SELECT employee_id FROM employee_token_resolve(:h)"), {"h": sha(d.token)}
+        ).one() == (d.d.employee,)
+
+
+def test_an_expired_checkout_cannot_be_marked_used(s4, two) -> None:
+    a, _ = two
+    with s4["owner"].begin() as c:
+        cko = _checkout(
+            c, a.d, created="now() - interval '10 minutes'", expires="now() - interval '5 minutes'"
+        )
+    with s4["worker"].begin() as c:
+        assert (
+            c.execute(text("SELECT * FROM checkout_redeem(:k, :h)"), {"k": cko, "h": sha(a.token)}).all()
+            == []
+        )
+    with s4["owner"].connect() as c:
+        assert c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": cko}).scalar_one() is None
+    for created, expires in (
+        ("now()", "now() - interval '1 second'"),
+        ("now()", "now() + interval '2 hours'"),
+    ):
+        with (
+            M.as_service(s4["worker"], a.d.desk) as c,
+            pytest.raises(IntegrityError, match="checkouts_lifetime"),
+        ):
+            _checkout(c, a.d, created=created, expires=expires)
 
 
 def test_employee_tokens_resolve_by_hash_only_while_live(s4, two) -> None:
@@ -610,6 +806,37 @@ def test_feedback_is_filed_as_oneself_and_triaged_by_ops(s4, two) -> None:
     for sql in ("UPDATE feedback SET body = 'x' WHERE id = :i", "DELETE FROM feedback WHERE id = :i"):
         with s4["ops"].begin() as c, pytest.raises(DBAPIError, match="permission denied"):
             c.execute(text(sql), {"i": mine})
+
+
+def test_feedback_screenshots_are_the_submitters_own_uploads(s4, two) -> None:
+    """A screenshot is referenced by its upload row, owned by the uploader: never by a bare content hash
+    (which could name desk evidence) and never by someone else's upload."""
+    a, _ = two
+    up = "INSERT INTO feedback_uploads (sha256, media_type, uploaded_by_id) VALUES (:h, 'image/png', :by) RETURNING id"
+    ins = "INSERT INTO feedback (id, kind, body, submitted_by_id, screenshot_upload_id) VALUES (:i, 'bug', 'تصویر', :by, :u)"
+    with M.acting_as(s4["app"], a.d.owner) as c:
+        mine = c.execute(text(up), {"h": "e" * 64, "by": a.d.owner}).scalar_one()
+        c.execute(text(ins), {"i": f"fbk_{new_suffix()}", "by": a.d.owner, "u": mine})
+    with M.acting_as(s4["app"], a.d.approver) as c, pytest.raises(DBAPIError, match="row-level security"):
+        c.execute(text(ins), {"i": f"fbk_{new_suffix()}", "by": a.d.approver, "u": mine})
+    with M.acting_as(s4["app"], a.d.approver) as c:  # nor can they see the owner's upload
+        assert c.execute(text("SELECT count(*) FROM feedback_uploads")).scalar_one() == 0
+    for by in (a.d.owner, None):  # an upload is recorded only as the acting user
+        with M.acting_as(s4["app"], a.d.approver) as c, pytest.raises(DBAPIError, match="row-level security"):
+            c.execute(text(up), {"h": "e" * 64, "by": by})
+    # a bare hash (here: the seeded checkout's evidence hash) is not accepted at all
+    with M.acting_as(s4["app"], a.d.owner) as c, pytest.raises(DBAPIError, match="screenshot_sha256"):
+        c.execute(
+            text(
+                "INSERT INTO feedback (id, kind, body, submitted_by_id, screenshot_sha256) VALUES (:i, 'bug', 'x', :by, :h)"
+            ),
+            {"i": f"fbk_{new_suffix()}", "by": a.d.owner, "h": "c" * 64},
+        )
+    with s4["ops"].connect() as c:  # the admin's list can serve it
+        assert (
+            c.execute(text("SELECT sha256 FROM feedback_uploads WHERE id = :u"), {"u": mine}).scalar_one()
+            == "e" * 64
+        )
 
 
 @pytest.mark.parametrize("table", ["client_errors", "usage_events"])

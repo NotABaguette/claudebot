@@ -1,10 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity as ActivityIcon, Bot as BotIcon, Brain, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Activity as ActivityIcon, Bot as BotIcon, Brain, Briefcase, Building2, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { UNAUTHORIZED, get, post } from "./api.ts";
+import { setOperatorHint } from "./office/operator.ts";
 import { botMap, qc, useBots, useChats, useGlobalEvents, usePendingApprovals, useUnread } from "./queries.ts";
 import { Activity, ChatRuns, RunView } from "./screens/Activity.tsx";
+import { TaskView, Tasks } from "./screens/Tasks.tsx";
 import { Automations, Goals } from "./screens/Automations.tsx";
 import { Builder } from "./screens/Builder.tsx";
 import { ChatScreen } from "./screens/Chat.tsx";
@@ -17,7 +19,33 @@ import { Empty, Loading, Toaster, useWide } from "./ui/kit.tsx";
 
 type Auth = "checking" | "in" | "out";
 
+// The Office area (docs/office/PLAN.md R4.3): its own chunk and its own sign-in (the Desk Identity). It never
+// uses the operator token, so a person without one reaches Office and nothing else.
+const OfficeApp = lazy(() => import("./office/OfficeApp.tsx").then((m) => ({ default: m.OfficeApp })));
+
 export function App() {
+  useKeyboardViewport();
+  return (
+    <QueryClientProvider client={qc}>
+      <Router base="/app">
+        <Switch>
+          <Route path="/office" nest>
+            <Suspense fallback={<Loading />}>
+              <OfficeApp />
+            </Suspense>
+          </Route>
+          <Route>
+            <Forge />
+          </Route>
+        </Switch>
+      </Router>
+      <Toaster />
+    </QueryClientProvider>
+  );
+}
+
+/** Forge's operator screens, behind the operator token. None of this runs under /app/office. */
+function Forge() {
   const [auth, setAuth] = useState<Auth>("checking");
   useEffect(() => {
     get("/auth/me").then(
@@ -28,15 +56,10 @@ export function App() {
     window.addEventListener(UNAUTHORIZED, out);
     return () => window.removeEventListener(UNAUTHORIZED, out);
   }, []);
-  useKeyboardViewport();
-  return (
-    <QueryClientProvider client={qc}>
-      <Router base="/app">
-        {auth === "checking" ? <Loading /> : auth === "out" ? <Login onIn={() => (qc.clear(), setAuth("in"))} /> : <Shell onLogout={() => (qc.clear(), setAuth("out"))} />}
-      </Router>
-      <Toaster />
-    </QueryClientProvider>
-  );
+  useEffect(() => {
+    if (auth !== "checking") setOperatorHint(auth === "in");
+  }, [auth]);
+  return auth === "checking" ? <Loading /> : auth === "out" ? <Login onIn={() => (qc.clear(), setAuth("in"))} /> : <Shell onLogout={() => (qc.clear(), setAuth("out"))} />;
 }
 
 /** iOS keeps the layout viewport when the keyboard opens; size the app to what is actually visible. */
@@ -134,6 +157,9 @@ function Login({ onIn }: { onIn: () => void }) {
             {busy ? <span className="spinner" /> : "Sign in"}
           </button>
           <input type="text" name="username" autoComplete="username" value="forge" readOnly hidden />
+          <p className="muted small" style={{ margin: 0 }}>
+            Here to review and approve work? <Link href="/office">Sign in to Office</Link> with your user name.
+          </p>
         </form>
       </div>
     </div>
@@ -171,6 +197,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/chats/:id/machine">{(p) => <Machine chatId={p.id} />}</Route>
           <Route path="/chats/:id">{(p) => <ChatScreen key={p.id} id={p.id} />}</Route>
           <Route path="/runs/:id">{(p) => <RunView key={p.id} id={p.id} />}</Route>
+          <Route path="/tasks" component={Tasks} />
+          <Route path="/tasks/:id">{(p) => <TaskView key={p.id} id={p.id} />}</Route>
           <Route path="/activity" component={Activity} />
           <Route path="/more" component={More} />
           <Route path="/bots" component={BotList} />
@@ -245,6 +273,9 @@ function Rail({ pending }: { pending: number }) {
           <ActivityIcon /> Activity
           {!!pending && <span className="count" title={`${pending} waiting for you`}>{pending}</span>}
         </Link>
+        <Link href="/tasks" className={cls("/tasks")}>
+          <Briefcase /> Tasks
+        </Link>
         <Link href="/bots" className={cls("/bots")}>
           <BotIcon /> Bots
         </Link>
@@ -253,6 +284,9 @@ function Rail({ pending }: { pending: number }) {
         </Link>
         <Link href="/skills" className={cls("/skills")}>
           <Sparkles /> Skills
+        </Link>
+        <Link href="/office">
+          <Building2 /> Office
         </Link>
         <Link href="/settings" className={cls("/settings")}>
           <SettingsIcon /> Settings

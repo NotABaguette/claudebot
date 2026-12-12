@@ -1088,9 +1088,11 @@ WORK_ITEM_KINDS = (
     "question_answered",
     "report_due",
     "other",
+    "person_request",
 )
 FEEDBACK_KINDS = ("bug", "idea", "question")
 FEEDBACK_STATUSES = ("new", "planned", "fixed", "declined")
+SCREENSHOT_MEDIA_TYPES = ("image/png", "image/jpeg", "image/webp")  # contract ScreenshotUpload
 CLIENT_ERROR_KINDS = ("render_error", "unhandled_rejection", "server_error")
 HTTP_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 SLUG_RE_SQL = "^[a-z][a-z0-9_.-]{0,63}$"
@@ -1422,8 +1424,11 @@ class WorkItemRow(Base):
 
 
 class CheckoutRow(Base):
-    """A read-only copy prepared for an AI employee (contract ``Checkout``, ``cko_``). The download id
-    works once: a checkout can be marked used only while unused (row policy), never reset."""
+    """A read-only copy prepared for an AI employee (contract ``Checkout``, ``cko_``). The id is the
+    download capability: the app may read every column but ``id``. It works once and only before
+    ``expires_at`` (at most an hour after creation). ``checkout_redeem(id, token_sha256)`` (worker) is the
+    only way to mark it used (no role has UPDATE or DELETE), and only for a live token of the checkout's own
+    employee while that employee is not stopped; never reset."""
 
     __tablename__ = "checkouts"
     __table_args__ = (
@@ -1433,7 +1438,9 @@ class CheckoutRow(Base):
         prefixed("file_version_id", "fv"),
         sha256_col("sha256"),
         CheckConstraint("size >= 0", name="size_nonnegative"),
-        CheckConstraint("expires_at > created_at", name="expiry_after_creation"),
+        CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '1 hour'", name="lifetime"
+        ),
         CheckConstraint("used_at IS NULL OR used_at >= created_at", name="used_after_creation"),
         UniqueConstraint("desk_id", "id"),
         in_desk(["employee_id"], "employees"),
@@ -1505,9 +1512,29 @@ class DeskSecretRow(Base):
 # ---------------------------------------------------------------------------
 
 
+class FeedbackUploadRow(Base):
+    """A feedback screenshot as uploaded by a person (FB1). The bytes live in the feedback store, a
+    namespace apart from desk evidence; this row records who uploaded which hash, so feedback can attach
+    only its submitter's own uploads (never a bare hash that could name desk evidence)."""
+
+    __tablename__ = "feedback_uploads"
+    __table_args__ = (
+        sha256_col("sha256"),
+        one_of("media_type", SCREENSHOT_MEDIA_TYPES),
+        principal_ref("uploaded_by_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    media_type: Mapped[str] = mapped_column(Text, nullable=False)
+    uploaded_by_id: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
 class FeedbackRow(Base):
     """In-app feedback (``fbk_``, FB1). ``context`` holds the screen, desk, change set, decision or file
-    id in view, app version, language and browser; ``screenshot_sha256`` points into the evidence store."""
+    id in view, app version, language and browser; ``screenshot_upload_id`` is one of the submitter's own
+    ``feedback_uploads`` (row policy)."""
 
     __tablename__ = "feedback"
     __table_args__ = (
@@ -1516,7 +1543,6 @@ class FeedbackRow(Base):
         one_of("kind", FEEDBACK_KINDS),
         one_of("status", FEEDBACK_STATUSES),
         principal_ref("submitted_by_id"),
-        sha256_col("screenshot_sha256"),
         CheckConstraint("char_length(body) BETWEEN 1 AND 20000", name="body_length"),
         CheckConstraint("jsonb_typeof(context) = 'object'", name="context_object"),
         CheckConstraint("status <> 'fixed' OR fixed_in_version IS NOT NULL", name="fixed_names_version"),
@@ -1532,7 +1558,9 @@ class FeedbackRow(Base):
     submitted_by_id: Mapped[str] = mapped_column(Text, nullable=False)
     desk_id: Mapped[str | None] = mapped_column(Text)
     context: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
-    screenshot_sha256: Mapped[str | None] = mapped_column(Text)
+    screenshot_upload_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("feedback_uploads.id", ondelete="RESTRICT")
+    )
     created_at: Mapped[dt.datetime] = TS(default_now=True)
     updated_at: Mapped[dt.datetime] = TS(default_now=True)
 
@@ -1655,7 +1683,13 @@ S4_DESK_TABLES: tuple[str, ...] = ("work_items", "checkouts", "employee_tokens",
 
 #: S4 operations tables: role ``desk_ops`` reads (and triages feedback, writes system state); the app
 #: appends feedback, client errors and usage as the acting user.
-OPS_TABLES: tuple[str, ...] = ("feedback", "client_errors", "usage_events", "system_state")
+OPS_TABLES: tuple[str, ...] = (
+    "feedback",
+    "feedback_uploads",
+    "client_errors",
+    "usage_events",
+    "system_state",
+)
 
 #: Every S4 table (migration ``0006_one_package``).
 S4_TABLES: tuple[str, ...] = IDENTITY_TABLES + LIBRARY_TABLES + S4_DESK_TABLES + OPS_TABLES
@@ -1679,6 +1713,7 @@ TENANT_EXCEPTIONS: dict[str, str] = {
         t: "operations log: optional desk id without a foreign key (removing a desk is never blocked)"
         for t in ("feedback", "client_errors", "usage_events")
     },
+    "feedback_uploads": "operations: a person's own screenshot uploads, not desk data (no desk_id)",
     "system_state": f"instance state ({_NOT_DESK_SCOPED})",
 }
 

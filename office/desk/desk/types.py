@@ -3,7 +3,7 @@
 Every shape that crosses a package, process or network boundary is defined here
 as a pydantic v2 model. The JSON Schemas in ``office/contracts/*.schema.json``,
 ``office/contracts/openapi.yaml``, ``office/contracts/mcp_tools.json`` and the
-TypeScript types in ``office/review/src/api/types.ts`` are all generated from
+TypeScript types in ``server/web/src/office/contract.gen.ts`` are all generated from
 this module (``uv run python -m desk.contractgen``) and a test fails if the
 committed files drift from it.
 

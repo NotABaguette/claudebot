@@ -1,0 +1,74 @@
+/* The Office area. Built on Forge's tokens and kit classes (styles/app.css); everything here uses logical
+   properties (inline-start/end) so the same rules lay out English left to right and Persian and Arabic right to
+   left. Direction and fonts are scoped to .office: nothing outside the Office root changes.
+   Fonts come only from this origin or the device (air-gapped): Inter from the build, and for Persian and
+   Arabic Vazirmatn when it is installed, else the system's Persian/Arabic faces. */
+
+.office { height: var(--vvh, 100dvh); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+.office:lang(fa), .office:lang(ar) {
+  --text: Vazirmatn, "Vazirmatn Variable", "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", "Inter Variable", system-ui, sans-serif;
+  --display: var(--text);
+  font-family: var(--text);
+  font-feature-settings: normal;
+}
+.office:lang(fa) h1, .office:lang(fa) h2, .office:lang(ar) h1, .office:lang(ar) h2 { letter-spacing: 0; }
+
+/* shell */
+.o-app { flex: 1; display: flex; min-height: 0; }
+.o-rail { width: 264px; flex: none; display: flex; flex-direction: column; gap: 10px; background: var(--rail); border-inline-end: 1px solid var(--line); padding: calc(12px + var(--safe-top)) 10px calc(10px + var(--safe-bottom)); overflow-y: auto; }
+.o-rail-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
+.o-brand { font-family: var(--display); font-weight: 650; font-size: 17px; letter-spacing: -.01em; flex: 1; }
+.o-desk-pick { display: grid; gap: 4px; padding: 0 6px; }
+.o-desk-pick select { height: 36px; padding-block: 0; }
+.o-nav { display: grid; gap: 1px; }
+.o-nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--ink-2); text-decoration: none; font-size: 14px; }
+.o-nav a:hover { background: var(--hover); color: var(--ink); }
+.o-nav a.active { background: var(--raise); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.o-nav a.active svg { color: var(--ember); }
+.o-nav svg { width: 17px; height: 17px; }
+.o-rail-foot { margin-block-start: auto; display: grid; gap: 10px; padding: 10px 6px 0; border-block-start: 1px solid var(--line); }
+.o-lang { justify-self: start; }
+.o-user { display: grid; gap: 2px; justify-items: start; }
+.o-user-name { font-weight: 600; font-size: 14px; }
+.o-main { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.o-feedback-slot:empty { display: none; }
+
+.o-synthetic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 20px; background: var(--warn-soft); color: var(--warn); border-block-end: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); font-size: 13.5px; }
+.o-synthetic svg { width: 16px; height: 16px; flex: none; }
+
+/* sign-in and password */
+.o-signin { flex: 1; display: grid; place-items: center; padding: 32px 16px; overflow-y: auto; background: var(--sunk); }
+.o-signin form { width: 100%; max-width: 400px; display: grid; gap: 14px; }
+.o-signin form h1 { font-size: 26px; }
+.o-signin form p { margin: 0; }
+.o-signin-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.o-msg { font-size: 13.5px; padding: 8px 12px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--line); }
+.o-msg.err { color: var(--bad); background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+
+/* shared components */
+.o-code { font-family: var(--mono); font-size: .92em; }
+.o-amount, .o-date { display: inline-flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.o-raw, .o-iso { color: var(--muted); font-size: .85em; }
+.o-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-block-end: 1px solid var(--line); }
+.o-row:last-child { border-block-end: none; }
+.o-row-main { flex: 1; display: grid; gap: 2px; }
+.o-row-title { font-weight: 550; }
+.o-row-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.o-row-end { flex: none; }
+.o-rule bdi[data-param] { font-weight: 600; }
+
+/* Forge's page chrome inside Office: mirror what it sets on one side only */
+.office[dir="rtl"] .search svg { left: auto; right: 10px; }
+.office[dir="rtl"] .count { margin-left: 0; margin-right: auto; }
+
+@media (max-width: 820px) {
+  .o-app { flex-direction: column; }
+  .o-rail { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; border-inline-end: none; border-block-end: 1px solid var(--line); padding: calc(8px + var(--safe-top)) 10px 8px; overflow: visible; }
+  .o-rail-head { padding: 0; }
+  .o-desk-pick { padding: 0; }
+  .o-desk-pick > span { display: none; }
+  .o-nav { order: 3; width: 100%; display: flex; overflow-x: auto; gap: 2px; scrollbar-width: none; }
+  .o-nav a { white-space: nowrap; padding: 6px 10px; }
+  .o-rail-foot { margin: 0; padding: 0; border: none; display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .o-user > span, .o-user-name { display: none; }
+}

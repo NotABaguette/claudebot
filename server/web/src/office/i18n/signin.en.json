@@ -1,0 +1,15 @@
+{
+  "title": "Sign in to Forge Office",
+  "lead": "Use the user name and password your administrator gave you.",
+  "username": "User name",
+  "password": "Password",
+  "submit": "Sign in",
+  "err.failed": "Wrong user name or password.",
+  "err.rateLimited": "Too many failed attempts. Try again in {wait}.",
+  "err.rateLimitedNoWait": "Too many failed attempts. Wait a few minutes and try again.",
+  "err.invalid": "Enter your user name and password.",
+  "err.server": "The server could not sign you in (error {status}). Try again shortly.",
+  "err.network": "Could not reach the server. Check your connection.",
+  "wait.seconds": "{n} seconds",
+  "wait.minutes": "{n} minutes"
+}

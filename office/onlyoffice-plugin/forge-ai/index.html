@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Forge AI</title>
+  <!-- the plugin SDK ONLYOFFICE serves itself (same origin, no external URLs) -->
+  <script src="../v1/plugins.js"></script>
+  <script src="../v1/plugins-ui.js"></script>
+  <link rel="stylesheet" href="../v1/plugins.css">
+  <link rel="stylesheet" href="panel.css">
+  <script src="settings.js"></script>
+  <script src="forge-ai.js"></script>
+</head>
+<body>
+  <div id="panel">
+    <div id="status" class="status"></div>
+    <div id="log" class="log" aria-live="polite"></div>
+    <div id="delivery" class="delivery" hidden>
+      <div class="d-title" data-t="delivered"></div>
+      <div id="d-summary" class="d-summary"></div>
+      <div class="d-sub" data-t="changed"></div>
+      <ul id="d-changes" class="d-changes"></ul>
+      <div class="d-actions">
+        <button id="undo" class="btn-text-default" data-t="undoAll"></button>
+        <button id="dismiss" class="btn-text-default" data-t="dismiss"></button>
+      </div>
+    </div>
+    <div class="composer">
+      <textarea id="input" rows="3"></textarea>
+      <div class="row">
+        <label class="follow"><input type="checkbox" id="follow" checked> <span data-t="follow"></span></label>
+        <button id="stop" class="btn-text-default" data-t="stop" hidden></button>
+        <button id="send" class="btn-text-default submit primary" data-t="send"></button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

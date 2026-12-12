@@ -154,7 +154,7 @@ login roles; never let them own tables, and never grant either to the schema own
 
 ## S4 schema for the one-package edition (`desk/store/models.py`, `migrations/versions/0006_one_package.py`)
 
-Migration `0006_one_package` adds 18 tables and three NOLOGIN roles (no BYPASSRLS; kept on downgrade, like 0001's):
+Migration `0006_one_package` adds 19 tables and three NOLOGIN roles (no BYPASSRLS; kept on downgrade, like 0001's):
 
 - **`desk_identity`** (identity backend, ID1): the only role with any privilege on `users` (`usr_` ids; `password_hash` must be argon2id), `user_sessions` (only the SHA-256 of the cookie; at most 7 days), `login_attempts` (the per-address limit without process state), `groups` (`grp_`), `group_members` and `identity_links` (provider and external subject to user). Ids cannot be updated and users are never deleted, so approvals and the audit chain keep the `usr_` id.
 - **`desk_library`** (built-in library, LB1): the only role on `library_nodes`, `library_versions`, `library_locks` (one holder) and `library_acl` (write and share imply read).
@@ -165,17 +165,29 @@ Migration `0006_one_package` adds 18 tables and three NOLOGIN roles (no BYPASSRL
 - **`desk_ops`** (instance admin): reads and triages `feedback`; reads and prunes `client_errors` and `usage_events`; writes `system_state`; reads job states without `payload` or `dedupe_key`.
 - **App and worker roles:** `desk_app` and `desk_worker` have no privilege on identity or library tables.
 - **Desk-scoped tables**, with row-level security like S1:
-  - `work_items`: members read; a person inserts a request only as themself, queued and unclaimed; workers write their own desk's items; claims are held in the database.
-  - `checkouts`: workers create them unused and mark them used once; they are never reset.
-  - `employee_tokens`: hash only; members never read `token_sha256`; `employee_token_resolve(sha256)` (worker only) maps a live token's hash to desk, employee and stopped flag.
+  - `work_items`: members read; workers write their own desk's items; claims are held in the database. A person's request ("Ask the desk") is a plain request only:
+    - a role in `desk_person_request_roles()`: owner, member or AI supervisor. Approver roles alone cannot ask, so a reviewer does not also commission work; grant them `member` as well if they should;
+    - as themself (`requested_by_id`), queued and unclaimed, with no worker column;
+    - a kind in `desk_person_work_item_kinds()` (only `person_request`, contract 1.1.0; every other kind is the pipeline's);
+    - priority no higher than the default (`priority >= 5`), so a person cannot jump the queue. Contract `DeskRequest` allows 0-9, so the API must refuse 0-4 or clamp them. A `role` may be named, as `DeskRequest` allows;
+    - `refs` checked by `desk_person_work_refs_ok(desk, refs)`: only `WorkRefs` keys (`file_id`, `extraction_id`, `change_set_id`, `finding_id`, `decision_id`, `document_sha256`), string values, each naming an existing object of the same desk.
+  - `checkouts`: the checkout id is the one-time download capability.
+    - Members read every column but `id` (column grant), so no member can read or probe another employee's unused checkout.
+    - Workers create checkouts unused. No role has UPDATE or DELETE on `checkouts`. A checkout is marked used once, only before `expires_at`, and never reset. It lives at most one hour (CHECK `lifetime`; the plan sets no maximum, so this is the schema's own cap).
+    - The redemption path (M1's `GET /api/v1/checkouts/{id}/content`) is `checkout_redeem(id, token_sha256)` (SECURITY DEFINER, worker only). It marks the checkout used and returns what to serve only when the presented bearer token's hash is a live token of the checkout's own employee: the database checks that `employee_id` matches and that the employee is not stopped.
+    - This function is the only way to mark a checkout used: the worker's direct `UPDATE` has been revoked, because only the function checks the employee and the stop flag.
+  - `employee_tokens`: hash only; members never read `token_sha256`; `employee_token_resolve(sha256)` (worker only) maps a live token's hash to desk and employee. A stopped employee's token resolves to nothing, just as it cannot redeem a checkout: the stop flag is a kill switch for the token, so the `stopped` column it returns is always false.
   - `desk_secrets`: encrypted with `DESK_SECRET_KEY`, with `key_id` for rotation; members see names only.
 - **Operations tables** (optional desk id, no foreign key):
-  - `feedback`: a person files it only as themself and reads only their own.
+  - `feedback`: a person files it only as themself and reads only their own. A screenshot is attached by `screenshot_upload_id`, which must name one of the submitter's own `feedback_uploads`. There is no bare content hash, so feedback cannot point at desk evidence or at someone else's upload.
+  - `feedback_uploads` (id, sha256, `media_type` png/jpeg/webp as in contract `ScreenshotUpload`, uploader, time): when FB1 receives a `ScreenshotUpload` it stores the bytes, then the app records an upload only as the acting user and reads only that user's uploads; `desk_ops` reads all of them, to show screenshots in the admin's list.
+    - Screenshot bytes go to a **feedback namespace kept apart from the desk evidence store**. This differs from FB1's and the contract's (`ScreenshotUpload`, `Feedback.screenshot_sha256`) "stored by hash in the evidence store". The API can still return `screenshot_sha256` by joining the upload row.
+    - FB1 must serve a screenshot only through its upload row, from that namespace, and never look a hash up in desk evidence. The database cannot enforce this, because the blob store is outside it.
   - `client_errors` and `usage_events`: the app appends them under the acting user and never reads them back.
   - `system_state`: readable by app and workers; written only by `desk_ops`.
 - **Guard triggers:** `desk_caller_kind()` reports members of the three new roles as `app` (most restricted) unless they are also workers. Never grant any of the five roles to the schema owner; give each to its own login role (D1/U1).
 
-Tests: `tests/test_db_s4.py` (61 tests: isolation, sessions, checkouts, tokens, feedback and logs, library constraints, role privileges) and `tests/test_db_schema.py` (apply, roll back to 0005, re-apply; models equal the schema).
+Tests: `tests/test_db_s4.py` (67 tests: isolation, sessions, checkouts, tokens, feedback and logs, request, checkout-id, screenshot, expiry, stopped-employee and direct-update attacks (each fails on the unfixed 0006), library constraints, role privileges) and `tests/test_db_schema.py` (apply, roll back to 0005, re-apply; models equal the schema).
 
 Known test-order issue (predates S4): running `test_db_rls.py` before `test_db_authz.py` changes the shared session database and fails 7 authz tests; the default order passes.
 
@@ -582,6 +594,16 @@ without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1
 `tests/test_p1_hidden_review3.py`, `tests/test_p1_hidden_review4.py` and `tests/test_p1_hidden_review5.py` (the
 five security reviews' cases, on hand-written synthetic PDFs).
 
+## W4 structure discovery (`desk/model/discover.py`, `discover_layout.py`, `discover_columns.py`)
+
+`discover_structure(source, structure)` returns the workbook's tables as `TableModel`s. `discover()` also returns candidate and foreign keys (with orphans and N3 lookalikes), formula regions per column (W3), cross-sheet and cross-workbook references (W1), unresolved items, and per-finding confidence and evidence. It is pure code over the X1 `CellSource` and `WorkbookStructure`, and its output is deterministic.
+
+- **Layout.** Excel table objects are taken as declared, clamped to the sheet's filled extent. Other blocks are split by empty rows and columns, and a header (up to 3 rows: merged, group or bilingual, including right-to-left Persian and Arabic sheets) is found under any title block. Totals rows come from aggregate formulas or a total label.
+- **Columns.** Types use N1-N3: serial or text dates (calendar from N2 or the workbook's own serial dates), amounts with currency, identifiers, statuses from validation lists or formula comparisons, mixed digit sets. Roles (input, calculated, mixed) come from R1C1 patterns.
+- **Limits.** `DiscoveryLimits` bounds cells read per sheet and workbook, merged area, blocks, table size and table count. Past a bound the sheet, block or table is left out and covered by an unresolved item plus a `not_discovered` finding naming the limit (fail closed). Hostile merges, block counts and table objects finish in well under a second.
+
+Acceptance: the three T1 variants equal `expected/model_{en,fa,ar}.json` apart from documented fixture differences (the generator's internal English ids; its whole-column R1C1 bug in three formulas), about 0.7 s per workbook. Tests: `tests/test_w4_t1.py`, `tests/test_w4_synthetic.py`, `tests/test_w4_limits.py`.
+
 ## W7 model store and model diff (`desk/model/store.py`, `desk/model/modeldiff.py`)
 
 `PgModelStore(engine, desk_id, *, person=None, audit=None)` implements `ModelStore` over S1's `workbook_models`, `model_versions` and `model_rules`. The default service path runs as `desk_worker`; `person=(sub, groups)` runs on `desk_app` acting as that person.
@@ -590,8 +612,8 @@ five security reviews' cases, on hand-written synthetic PDFs).
 - **Reviews.** Reviews arriving with discovery output are cleared: discovery can never carry a person's confirmation. Reviews of unchanged items carry over; reviews of changed items are dropped with a note on the item (`save_detailed` lists both). `review(...)` covers tables, columns, keys, links and rules on the current version, by a person holding the owner role; the person path reviews rules only, without a note (S1 column grants). `accept(mv, by)` confirms the version, activates the workbook and clears holds.
 - **Reading.** `get(file_id, at_version)` takes a model version id, a file version id (the model in force then) or nothing (current); older versions read as `superseded`.
 - **Audit.** Every state change appends an S3 event in the same transaction; an audit failure rolls the change back.
-- **Diff.** `diff_models(a, b)` matches items by identity and compares definitions only: ranges by columns, formulas with area rows abstracted, so data growth stays `rows_only`. `classify` gives `rows_only`, `additive` (only additions) or `structural` (anything moved, removed or changed).
+- **Diff.** `diff_models(a, b)` matches items by identity and compares definitions only. A table's own range is compared by top-left cell and columns (its extent is its data). Every other row bound (formula area references, region ranges, region reads, unresolved location and reach, link-end ranges) follows the row rule: the start row is compared as written (relative R1C1 rows resolved with a region's first row; a column's per-row formula keeps them relative), and the end row is ignored only when, in both versions, it lies in the same related table at the same offset from that table's last data row (the table grew or shrank). The related table is the single table on the referenced sheet holding the reference's columns and start row (a column region's or link end's own `table_id` only if that table holds them); none, several or another workbook means the row is compared as written. Positions (non-column region ranges, single cells read or located) may move with their table only from a totals row or below its last data row in both versions (a totals cell under a growing table); inside the data rows they are compared as written. So `SUM(H2:H300)` to `SUM(H10:H300)`, or to `SUM(H2:H250)` while the table still ends at 300, is `structural`; a total over the whole column growing with the data, including the fixture's `Shipments!K1` (one row short of the table in every version, offset -1), stays `rows_only`. `classify` gives `rows_only`, `additive` (only additions) or `structural` (anything moved, removed or changed).
 
-Acceptance: the T1 history diffs equal `model_diffs.json` (v4→v5 `structural`, the others `rows_only`); confirmations survive unchanged items; row security holds between desks and roles. Tests: `tests/test_w7_modeldiff.py`, `tests/test_w7_store.py`.
+Acceptance: the T1 history diffs equal `model_diffs.json` (v4→v5 `structural`, the others `rows_only`); confirmations survive unchanged items; row security holds between desks and roles; rows dropped from a total, a read range or a link end are `structural`. Tests: `tests/test_w7_modeldiff.py`, `tests/test_w7_modeldiff_rows.py`, `tests/test_w7_store.py`.
 
 Not built yet: reviews of unresolved items (no review field in the contract); notes on the person path; a database-enforced immutability trigger and an item-review table (proposed migration 0007); support updates on rows-only saves.
