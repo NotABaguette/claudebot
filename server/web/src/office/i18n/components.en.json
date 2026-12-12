@@ -1,0 +1,8 @@
+{
+  "amount.toman": "Toman",
+  "amount.unparsed": "not read as a number",
+  "date.unclear": "calendar unclear",
+  "calendar.gregorian": "Gregorian",
+  "calendar.jalali": "Solar Hijri",
+  "calendar.hijri": "Hijri"
+}

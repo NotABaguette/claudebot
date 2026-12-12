@@ -1,0 +1,7 @@
+{
+  "rule.row_arithmetic": "{target} = {expression}",
+  "rule.cross_equality": "{left} يساوي {right}",
+  "rule.referential": "كل {column} موجود في {target}",
+  "rule.required": "يجب ملء {columns} عندما {when}",
+  "rule.status_transition": "لا يتغير {column} إلا عبر الخطوات المسموح بها"
+}

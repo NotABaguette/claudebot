@@ -1,0 +1,7 @@
+{
+  "rule.row_arithmetic": "{target} = {expression}",
+  "rule.cross_equality": "{left} برابر است با {right}",
+  "rule.referential": "هر {column} در {target} وجود دارد",
+  "rule.required": "وقتی {when}، {columns} باید پر شود",
+  "rule.status_transition": "{column} فقط در مسیر مراحل مجاز تغییر می‌کند"
+}
