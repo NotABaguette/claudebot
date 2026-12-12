@@ -135,6 +135,9 @@ P1 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was e
   by `desk_grant_role(...)` (owner, never to themself or their own groups). People open no findings by SQL:
   `Finding.source` has no person value, so findings stay pipeline and AI-employee output; workers re-check authority from the database, never from the payload.
   **Kind.** documentation. **Who.** A1, C1, C3, C4, V2, W9, NC2.
+  Migration `0005_approval_gate`: `waiting_approval -> validating` only after a `partial` change
+  approval; a change set's tier never drops below the highest it has had (`tier_floor`, database only,
+  not in the contract); a set ever above T0 or ever sent for approval never takes the T0 shortcut.
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 

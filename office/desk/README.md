@@ -96,6 +96,11 @@ SQLAlchemy 2 models for the 27 tables of PLAN S1 and Alembic migrations (`migrat
   - `desk_caller_kind()` lets the invoker triggers tell `app`, `worker` and `owner` (superuser or schema
     owner, including the SECURITY DEFINER functions): the schema owner must never be granted `desk_app` or
     `desk_worker`.
+- `0005_approval_gate`: approval cannot be skipped by sending a change set back to validation and
+  re-tiering it. `waiting_approval -> validating` only after the set's change approval closed as
+  `partial` (C3: the set narrows and re-validates) with none open; `change_sets.tier_floor` (the highest
+  tier ever assigned, kept by `change_sets_guard`) and the tier never goes below it; the T0 shortcut
+  `validating -> approved` is refused for any set ever above T0 or ever sent for approval.
 
 Identity: `acting_as(engine, sub, groups)` / `set_actor(conn, ...)` set the acting user for one
 transaction only (`set_config(..., true)`), from the authenticated session, never from bot input; no actor
@@ -139,7 +144,7 @@ global chain owned by S3; A1 filters events by desk); partitioning or retention 
 enforceable in the database, left to the services: that an attached folder is one the user may access
 (security rule 6, A1/DK1 against Nextcloud; an owner can still insert a `desk_folders` row by SQL);
 the evidence behind an autonomy promotion (owner-only, V2); `autonomy_levels.set_by_id` is not tied to
-the acting user; the worker role is trusted to assign tiers
+the acting user; the worker role is trusted to assign tiers (it can raise a tier, never lower one)
 and may still edit a change set's ops and document while it waits for approval. An approver who approved
 through a directory group and has since left that group in the directory still counts (the database sees
 the desk's membership rows, not the directory).
