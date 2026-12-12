@@ -32,11 +32,15 @@ added or deleted. Row bounds are ignored only where the growth of a table explai
     row) is a change.
   - The related table is the one table on the referenced sheet (the sheet prefix, else the item's own
     sheet) whose columns hold the reference's columns and whose rows hold its start row; a column region
-    uses its own table. No such table, more than one, another workbook, or an unresolvable relative
-    column: the row is compared as written.
-  - Exceptions, per field: a region that is not a column region is a position, so both its range bounds
-    may track (a totals cell below a growing table); single cells read or located may track likewise.
-    Single-cell references inside formulas (``R[-1]C``) stay in the formula text as written.
+    or link end uses its own ``table_id`` only when that table holds the range's columns and start row
+    (else the table found by position). No such table, more than one, another workbook, or an
+    unresolvable relative column: the row is compared as written.
+  - Positions: the range of a region that is not a column region, and single cells read or located,
+    may track at both bounds, but only from a totals row or below the table's last data row (positive
+    offset) in both versions: a totals cell below a growing table follows it. A position inside the data
+    rows is a particular row and is compared as written (``=H10`` to ``=H12`` is a change even when the
+    table grew by two). Single-cell references inside formulas (``R[-1]C``) stay in the formula text as
+    written.
 - Row counts, statistics (``non_empty``, ``distinct``, ``unique_ratio``, ``coverage``, ``cell_count``),
   confidences, model-written names and review state are ignored. Rule support goes to
   ``support_changes``, rule exceptions are ignored (they are data).
@@ -122,7 +126,7 @@ def _cell(ref: str) -> tuple[int, int] | None:
 class _TableRows:
     """Where a table sits, for deciding whether a row bound is explained by the table's growth."""
 
-    __slots__ = ("bottom", "c1", "c2", "first", "id", "last", "sheet", "top")
+    __slots__ = ("bottom", "c1", "c2", "first", "id", "last", "sheet", "top", "totals")
 
     def __init__(self, t: Mapping[str, Any]) -> None:
         a, b = _split_range(str(t["range"]).replace("$", ""))
@@ -134,6 +138,7 @@ class _TableRows:
         self.c1, self.c2 = ca[0], cb[0]
         self.first: int = t["first_data_row"]
         self.last: int = t["last_data_row"]
+        self.totals: frozenset[int] = frozenset(t.get("totals_rows") or [])
         self.top: int = min([ca[1], *(t.get("header_rows") or [])])
         self.bottom: int = max([cb[1], self.last, *(t.get("totals_rows") or [])])
 
@@ -173,6 +178,28 @@ def _track(table: _TableRows | None, row: Any) -> tuple[str, int] | None:
     if table is None or not isinstance(row, int) or not (table.first <= row <= table.bottom):
         return None
     return (table.id, row - table.last)
+
+
+def _track_position(table: _TableRows | None, row: Any) -> tuple[str, int] | None:
+    """Like :func:`_track`, for a position (a single cell, a bound of a region that is not a column
+    region): it may move with the table only from below the table's data, i.e. in a totals row or below
+    the last data row. A position inside the data rows is a particular row and is compared as written,
+    so re-pointing ``=H10`` to ``=H12`` is a change even when the offset from the last row matches."""
+    t = _track(table, row)
+    if t is None or table is None or not (row > table.last or row in table.totals):
+        return None
+    return t
+
+
+def _holds(table: _TableRows, sheet: str, ca: tuple[int, int], cb: tuple[int, int]) -> bool:
+    """Whether ``table`` holds a range's columns and its start row (on ``sheet``)."""
+    lo, hi = min(ca[0], cb[0]), max(ca[0], cb[0])
+    return (
+        table.sheet == sheet.casefold()
+        and table.c1 <= lo
+        and hi <= table.c2
+        and table.top <= ca[1] <= table.bottom
+    )
 
 
 class _Row:
@@ -288,9 +315,13 @@ def _addr_key(
     table_id: str | None = None,
 ) -> tuple[Any, ...] | None:
     """An address (``file_id``, ``sheet``, A1 ``range``) as compared between versions: file, sheet and
-    columns as written, row bounds as :class:`_Row`. The start row is compared as written unless
-    ``start_tracks`` (a position that may move with its table) or the address is a single cell; the end
-    row may track its table (``table_id`` when given and on the same sheet, else found by position).
+    columns as written, row bounds as :class:`_Row`.
+
+    - A range's start row is compared as written; its end row may track its table (:func:`_track`).
+    - A position (``start_tracks``: a region that is not a column region; or a single cell) may track at
+      both bounds, but only from a totals row or below the last data row (:func:`_track_position`).
+    - The table is ``table_id`` when that table holds the range's columns and start row, else the one
+      found by position (:meth:`_Ctx.table_at`); none means compared as written.
     Whole columns, whole rows and anything unparsed are compared as written; addresses in another
     workbook never track."""
     if addr is None:
@@ -305,11 +336,14 @@ def _addr_key(
     table: _TableRows | None = None
     if file_id in (None, ctx.file_id) and isinstance(sheet, str):
         table = ctx.tables.get(table_id) if table_id else None
-        if table is None or table.sheet != sheet.casefold():
+        if table is None or not _holds(table, sheet, ca, cb):
             table = ctx.table_at(sheet, ca[0], cb[0], ca[1])
-    single = ca == cb
-    start = _Row(ca[1], _track(table, ca[1]) if (start_tracks or single) else None)
-    end = _Row(cb[1], _track(table, cb[1]))
+    if start_tracks or ca == cb:
+        start = _Row(ca[1], _track_position(table, ca[1]))
+        end = _Row(cb[1], _track_position(table, cb[1]))
+    else:
+        start = _Row(ca[1])
+        end = _Row(cb[1], _track(table, cb[1]))
     return (file_id, sheet, normalise_range(rng), start, end)
 
 

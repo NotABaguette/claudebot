@@ -298,3 +298,63 @@ def test_unrelated_end_row_is_compared_as_written() -> None:
 
 def test_models_still_validate() -> None:
     WorkbookModel.model_validate(_edit(history_model(6), _grow_summary(5)).model_dump(mode="json"))
+
+
+# ---------------------------------------------------------------------------
+# Positions track only from below the data; table_id must hold the range
+# ---------------------------------------------------------------------------
+
+
+def test_single_cell_read_repointed_inside_data_is_structural() -> None:
+    # K1 reads Shipments!H10; the table grows by 2 and the read becomes H12. Same offset from the last
+    # data row (-285), but a different data row: a change, not growth.
+    base = _edit(history_model(6), _k1(reads="H10"))
+    d = diff_models(base, _edit(history_model(6), _then(_grow_shipments(2), _k1(reads="H12"))))
+    _assert_structural(d, "region", K1, "reads")
+
+
+def test_non_column_region_start_moving_inside_data_is_structural() -> None:
+    # A non-column region sitting on data row 10 of Shipments moves to row 12 as the table grows by 2.
+    def at(rng: str) -> Any:
+        return lambda doc: _region(doc, K1).update(range=rng)
+
+    base = _edit(history_model(6), at("H10"))
+    d = diff_models(base, _edit(history_model(6), _then(_grow_shipments(2), at("H12"))))
+    _assert_structural(d, "region", K1, "range")
+
+
+def test_single_cell_read_of_a_totals_row_follows_the_table() -> None:
+    # Summary!C38 reads the totals cell C35; the summary grows by 5 and the totals row is now 40.
+    def grown(doc: dict[str, Any]) -> None:
+        _grow_summary(5)(doc)
+        r = _region(doc, "summary_inselected")
+        r["reads"] = [dict(x, range="C40") if x["range"] == "C35" else x for x in r["reads"]]
+
+    d = _diff(grown)
+    assert d.changes == [] and d.classification == "rows_only"
+
+
+def test_k1_end_still_tracks_inside_the_data() -> None:
+    # The end of a range (not a position) still follows the table at any offset: K1 ends one row short.
+    d = diff_models(history_model(1), history_model(2))
+    assert not [c for c in d.changes if c.id == K1] and d.classification == "rows_only"
+
+
+@pytest.mark.parametrize(
+    ("label", "rng"),
+    [("columns outside the table", "K2:K309"), ("start below the table", "H400:H309")],
+)
+def test_column_region_table_id_must_hold_the_range(label: str, rng: str) -> None:
+    # po_total_aed claims table po (A1:H309) but its range is not inside it: its end must not track po.
+    # The table grows by 10 and the region's end follows: compared as written, so a change.
+    def place(doc: dict[str, Any]) -> None:
+        _region(doc, "po_total_aed")["range"] = rng
+
+    def grown(doc: dict[str, Any]) -> None:
+        place(doc)
+        _resize(doc, "po", 318)
+
+    base = _edit(history_model(6), place)
+    after = _edit(history_model(6), grown)
+    assert {r.id: r.range for r in after.dependency_summary.regions}["po_total_aed"].endswith("319")
+    _assert_structural(diff_models(base, after), "region", "po_total_aed", "range")
