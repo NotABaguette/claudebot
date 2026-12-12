@@ -28,7 +28,7 @@ interface Task {
     status: string;
     summary: string;
     discrepancies: { issue: string; source?: string; page?: string | number; detail?: string }[];
-    files: { path: string; change: "changed" | "added" | "removed"; cells?: CellChange[]; moreCells?: number; cellError?: string }[];
+    files: { path: string; change: "changed" | "added" | "removed" | "skipped"; reason?: string; cells?: CellChange[]; moreCells?: number; cellError?: string }[];
   };
   undo?: { at: string; restored: string[]; moved: string[]; skipped: string[] };
 }
@@ -194,7 +194,7 @@ function DeliveryCard({ t, onUndo }: { t: Task; onUndo: () => Promise<unknown> }
       {d.files.map((f) => (
         <details key={f.path}>
           <summary>
-            {f.path} <small>({f.change}{f.cells ? `, ${f.cells.length + (f.moreCells ?? 0)} cell(s)` : ""})</small>
+            {f.path} <small>({f.change}{f.reason ? `: ${f.reason}` : ""}{f.cells ? `, ${f.cells.length + (f.moreCells ?? 0)} cell(s)` : ""})</small>
           </summary>
           {f.cellError && <p><small>No cell view: {f.cellError}</small></p>}
           {f.cells && (
