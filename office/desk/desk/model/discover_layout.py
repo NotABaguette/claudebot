@@ -352,12 +352,14 @@ def layout_from_table_object(
     and are dropped. Past ``max_table_cells`` (after clamping) :class:`LimitExceeded` is raised.
     """
     r1, c1, r2, c2 = parse_range(t.ref)
-    hcount = max(1, t.header_row_count)  # a table without a header row still names its columns
+    span = r2 - r1 + 1
+    # Declared counts are untrusted: clamp them to the declared row span before any use.
+    hcount = min(max(1, t.header_row_count), span)  # a table without a header row still names its columns
     ev = [
         f"Excel table object {t.name} at {t.ref} "
         f"({t.header_row_count} header, {t.totals_row_count} totals row)"
     ]
-    totals_count = t.totals_row_count
+    totals_count = max(0, min(t.totals_row_count, span - hcount))
     e = grid.extent or (r1, c1, r1, c1)
     if r2 > e[2] + totals_count:
         r2 = max(e[2], r1 + hcount - 1)

@@ -356,15 +356,17 @@ def discover(
             tables.append(_Table(layout, grid, grid.index, confidence=layout.header_confidence))
     tables.sort(key=lambda t: (t.sheet_index, t.layout.header_rows[0], t.layout.c1))
     if len(tables) > limits.max_tables:
-        first_dropped = tables[limits.max_tables]
         err = LimitExceeded("max_tables", len(tables), limits.max_tables)
-        not_discovered(
-            first_dropped.grid.name,
-            _WHOLE_SHEET,
-            f"{len(tables) - limits.max_tables} table(s) from {first_dropped.layout.range} on",
-            err,
-        )
+        dropped = tables[limits.max_tables :]
         tables = tables[: limits.max_tables]
+        # Every dropped table is covered: each sheet that lost one is reported, with the dropped ranges.
+        by_sheet: dict[str, list[str]] = {}
+        for t in dropped:
+            by_sheet.setdefault(t.grid.name, []).append(t.layout.range)
+        for sheet_name, ranges in by_sheet.items():
+            not_discovered(
+                sheet_name, _WHOLE_SHEET, f"{len(ranges)} table(s) dropped: {', '.join(ranges[:20])}", err
+            )
 
     # -- columns ------------------------------------------------------------
     date_ctx = _date_context(grids, tables, today)

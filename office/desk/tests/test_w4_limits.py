@@ -185,6 +185,31 @@ def test_table_object_past_max_table_cells_fails_closed() -> None:
     assert_not_discovered(got, "S", "A1:XFD1048576", "max_table_cells")
 
 
+def test_table_object_with_huge_declared_row_counts_is_bounded() -> None:
+    """Header and totals counts are untrusted: they are clamped to the declared rows, never expanded."""
+    b = Book()
+    small_table(b, "S", 1)
+    b.tables.append(
+        TableObject("tblCounts", "tblCounts", "S", "A1:B4", ("Code", "Qty"), 10**9, 10**9, {}, "t1")
+    )
+    got = timed(b)
+    for t in got.tables:
+        assert t.header_rows and len(t.header_rows) <= 4
+        assert len(t.totals_rows or []) <= 4
+
+
+def test_tables_dropped_on_several_sheets_are_each_reported() -> None:
+    b = Book()
+    small_table(b, "S", 1, tag="A")
+    small_table(b, "S", 6, tag="B")
+    small_table(b, "T", 1, tag="C")
+    small_table(b, "U", 1, tag="D")
+    got = timed(b, DiscoveryLimits(max_tables=2))
+    assert len(got.tables) == 2
+    reported = {u.location.sheet for u in got.unresolved if "max_tables" in (u.detail or "")}
+    assert reported == {"T", "U"}
+
+
 # -- reading -----------------------------------------------------------------------------------
 
 
