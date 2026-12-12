@@ -27,6 +27,31 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### W3 formula dependency graph, 12 December 2026 (not blocking)
+
+- **Change 1.** Add `ReasonCode.graph_limit_exceeded` ("a dependency-graph build or query went past
+  one of its bounds"). **Kind.** additive. **Why.** `GraphLimitExceeded` must carry a `Reason`; until
+  accepted `desk/model/graph.py` uses `file_too_large` with `params.limit` naming the bound
+  (`max_formula_cells`, `max_query_steps` ...). One constant (`_LIMIT_CODE`) switches it.
+  **Who.** W3, W8, W9, A1 (surfacing), R0 (translation).
+- **Change 2.** Add `"circular_reference"` to `UnresolvedItem.kind`, and `cycles: int = 0` (circular
+  reference groups found) to `DependencySummary`. **Kind.** additive. **Why.** W3 detects cycles; today
+  they are listed as `kind="other"` with `detail` starting `circular_reference:` and the summary has no
+  place for them. **Who.** W3 (writer), W8, W9, R4 (readers).
+- **Change 3.** In `desk/interfaces.py` `DependencyGraph`: `to_summary(self, file_id: str | None = None)`
+  (a graph spans a workbook and its linked workbooks; the summary is per workbook, default the first)
+  and `verify_book(self, file_id, tracer, sample)` (the `sample` of `verify` names no workbook; `verify`
+  keeps meaning "the first workbook"). Document on `Region`: in `dependents`/`precedents` results
+  `unresolved=True` means "reached only through a dynamic, bounded-reach or over-approximated edge:
+  may be affected", and `depth` counts region steps. **Kind.** additive (new optional parameter, new
+  method). **Why.** W8 and W9 need the linked workbook's summary and verification. W3 implements both
+  already; nothing is blocked. **Who.** W3, W8, W9.
+- **Notes for the T1 fixture owner (no contract change).** In `expected/model_*.json` the
+  `formula_r1c1` of regions that read whole columns is malformed (`Invoices!$J:$J` written as
+  `Invoices!R[8]C[-3]`; X1 and W3 give `Invoices!C10`); `input_ranges` is `0` (not computed); XLOOKUP
+  appears in `functions` as `".XLOOKUP"`. W3's acceptance test compares everything else exactly and
+  names these three exceptions.
+
 ### W1, 12 December 2026: reference details on `Ref` and `ParsedFormula` (not blocking)
 
 - **Change.** In `desk/interfaces.py` (no wire schema changes):
