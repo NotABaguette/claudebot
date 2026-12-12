@@ -37,9 +37,10 @@ This revision closes that, so ``desk_app`` cannot do the following even with han
   - ``employees``: UPDATE (``stopped``, ``stopped_reason``) by owner or AI supervisor (stop/resume staff).
   - ``model_rules``: UPDATE (``status``, ``reviewed_by_id``, ``reviewed_at``) by the owner, as themself
     (model confirmation is the owner's; a rejected rule would lower tiers).
-  - ``findings``: INSERT of a new finding by any member as themself (``opened_by_kind = 'person'``; no
-    status, ruling or decision column); UPDATE (``status``, ``ruling``, ``closed_at``) by owner, approver or
-    second approver (ruling on a finding).
+  - ``findings``: no INSERT (findings come from the pipeline and from AI employees through MCP
+    ``open_finding``; the contract's ``Finding.source`` has no person value, so a person-made row could only
+    pose as a pipeline finding); UPDATE (``status``, ``ruling``, ``closed_at``) by owner, approver or second
+    approver (ruling on a finding).
   - read only for the app: ``files``, ``file_versions``, ``workbook_models``, ``model_versions``,
     ``extractions``, ``extraction_fields``, ``change_sets``, ``change_ops``, ``impact_reports``,
     ``check_results``, ``human_changes``, ``aliases``, ``shadow_comparisons``, ``eval_examples``: each is
@@ -47,10 +48,19 @@ This revision closes that, so ``desk_app`` cannot do the following even with han
     forgery would feed tiering or evidence. ``desk_folders`` and ``autonomy_levels`` stay owner-only (0003).
   - ``desks``: the owner may UPDATE only ``name``, ``description``, ``thresholds``, ``settings`` (not
     ``single_approver``, which the server computes, nor quotas, state, Forge or library accounts).
+  - ``desk_members``: no INSERT or UPDATE; roles are added only by ``desk_grant_role(desk, kind, principal,
+    role, display_name)``: by an owner, never to themself or to a directory group of their own session.
+    Owners may still DELETE members (removing approvers cannot create single-approver mode: that flag is
+    the server's and each decision's ``single_approver_mode`` is fixed at creation).
 * **Approvals.** The insert policy and trigger ``approvals_enforce`` require the acting user to hold
   ``approver`` or ``second_approver`` on the desk, or ``owner`` when the decision is in single-approver
-  mode (``desk_approver_role``); the trigger records that role (``approvals.approver_role``) and copies
-  ``single_approver_mode`` from the decision. ``typed_figure_ok`` is not insertable by the app: it is set
+  mode (``desk_approver_role``). Someone who holds ``owner`` never approves outside single-approver mode,
+  even with an approver role too. The trigger records the role (``approvals.approver_role``) and the
+  membership row that granted it (``approvals.approver_group``: the session group, or NULL for the user's
+  own row), and copies ``single_approver_mode`` from the decision. ``decision_close_approval`` counts an
+  approval only if that same row still exists and the approver has not become an owner since, so a
+  removed or demoted approver no longer counts (removal from a directory group outside the desk cannot be
+  seen by the database). ``typed_figure_ok`` is not insertable by the app: it is set
   by ``decision_approve(id, verdict, typed_figure, cell_verdicts, comment)``, which compares the typed
   figure with the hidden expected one.
 * **Jobs.** ``desk_app`` may INSERT only ``desk_id, kind, payload, priority, dedupe_key, run_after`` (never
@@ -58,8 +68,9 @@ This revision closes that, so ``desk_app`` cannot do the following even with han
   ``desk_person_job_kinds()`` (the one list of person-startable jobs, from the API routes that start work:
   ``workbook.onboard`` onboardWorkbook, ``change_set.revert`` revertChangeSet, ``decision.acted``
   actOnDecision follow-up, ``folder.index`` attachFolder), priority 5 or lower in urgency (>= 5),
-  ``run_after`` not in the past, and a ``dedupe_key`` only under its own kind (``<kind>:...``) so a person
-  cannot pre-empt another kind's dedupe key. Workers re-check authority from the database; the payload
+  ``run_after`` between now and one day ahead (a person can neither jump the queue nor park a job to
+  suppress it), and a ``dedupe_key`` only of the form ``<kind>:<acting user>:...``, so a person cannot
+  occupy a key the server uses (server keys never start with ``<kind>:<Keycloak subject>:``). Workers re-check authority from the database; the payload
   carries ids, never authority.
 
 ``desk_caller_kind()`` tells the invoker triggers who is calling: ``app`` (member of ``desk_app``),
@@ -94,11 +105,6 @@ REVIEWED = (
     "human_changes", "aliases", "shadow_comparisons", "eval_examples",
 )  # fmt: skip
 
-FINDING_INSERT_COLS = (
-    "id, desk_id, key, source, rule_id, model_version_id, check_id, match_rule_id, severity, title, subject, "
-    "file_id, amount, currency, citations, opened_by_kind, opened_by_id"
-)
-
 
 def _has_role(roles: Sequence[str]) -> str:
     arr = ", ".join(f"'{r}'" for r in roles)
@@ -123,9 +129,11 @@ APP_WRITES: dict[str, tuple[str | None, str | None, str | None, str | None, str 
         _has_role(("owner",)),
         f"{_has_role(('owner',))} AND reviewed_by_id = desk_actor()",
     ),
+    # No INSERT: findings come from the pipeline and from AI employees (MCP open_finding); the contract's
+    # Finding.source has no person value, so a person-made row could only pose as a pipeline finding.
     "findings": (
-        FINDING_INSERT_COLS,
-        f"{MEMBER} AND opened_by_kind = 'person' AND opened_by_id = desk_actor()",
+        None,
+        None,
         "status, ruling, closed_at",
         _has_role(("owner", "approver", "second_approver")),
         _has_role(("owner", "approver", "second_approver")),
@@ -168,17 +176,43 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- The role the acting user approves a decision with: second_approver, approver, or owner on a
--- single-approver decision; NULL when not eligible.
+-- single-approver decision; NULL when not eligible. An owner never approves outside single-approver mode,
+-- even if they also hold an approver role (defence against an owner granting themself one).
 CREATE FUNCTION desk_approver_role(p_desk text, p_decision text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
+    WITH s AS (
+        SELECT EXISTS (SELECT 1 FROM {schema}.decisions d
+                       WHERE d.id = p_decision AND d.desk_id = p_desk AND d.single_approver_mode) AS single,
+               {schema}.desk_actor_has_role(p_desk, ARRAY['owner']) AS owner)
     SELECT CASE
+        WHEN s.owner AND NOT s.single THEN NULL
         WHEN {schema}.desk_actor_has_role(p_desk, ARRAY['second_approver']) THEN 'second_approver'
         WHEN {schema}.desk_actor_has_role(p_desk, ARRAY['approver']) THEN 'approver'
-        WHEN {schema}.desk_actor_has_role(p_desk, ARRAY['owner']) AND EXISTS (
-            SELECT 1 FROM {schema}.decisions d
-            WHERE d.id = p_decision AND d.desk_id = p_desk AND d.single_approver_mode) THEN 'owner'
-    END
+        WHEN s.owner AND s.single THEN 'owner'
+    END FROM s
 $$;
+
+-- The only way the app adds a role: an owner of the desk, never to themself or to a directory group of
+-- their own session (a group they belong to but that is not in their token cannot be seen here).
+CREATE FUNCTION desk_grant_role(p_desk text, p_kind text, p_principal text, p_role text,
+                                p_display_name text DEFAULT NULL) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
+DECLARE
+    actor text := {schema}.desk_actor();
+BEGIN
+    IF actor IS NULL OR NOT {schema}.desk_actor_has_role(p_desk, ARRAY['owner']) THEN
+        RAISE EXCEPTION 'only a desk owner grants roles' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF (p_kind = 'user' AND p_principal = actor)
+       OR (p_kind = 'group' AND p_principal = ANY ({schema}.desk_actor_groups())) THEN
+        RAISE EXCEPTION 'nobody grants a role to themself or to a group they are in'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    INSERT INTO {schema}.desk_members (desk_id, principal_kind, principal_id, role, display_name, added_by_id)
+    VALUES (p_desk, p_kind, p_principal, p_role, p_display_name, actor)
+    ON CONFLICT DO NOTHING;
+    RETURN FOUND;
+END $$;
 
 CREATE FUNCTION desk_actor_may_approve(p_desk text, p_decision text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
@@ -191,7 +225,8 @@ DECLARE
     d     record;
     cs    record;
     actor text := {schema}.desk_actor();
-    role  text;
+    r_role text;
+    grp   text;
 BEGIN
     IF TG_OP <> 'INSERT' THEN
         RAISE EXCEPTION 'approvals are insert-only: % refused', TG_OP USING ERRCODE = 'insufficient_privilege';
@@ -229,21 +264,31 @@ BEGIN
         IF NEW.approver_id IS DISTINCT FROM actor THEN
             RAISE EXCEPTION 'an approval is recorded only for the acting user' USING ERRCODE = 'insufficient_privilege';
         END IF;
-        role := {schema}.desk_approver_role(NEW.desk_id, NEW.decision_id);
+        r_role := {schema}.desk_approver_role(NEW.desk_id, NEW.decision_id);
+        -- Which membership row grants it: the user's own, else a group of the session (re-checked at close).
+        IF r_role IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM {schema}.desk_members m
+            WHERE m.desk_id = NEW.desk_id AND m.principal_kind = 'user' AND m.principal_id = actor AND m.role = r_role) THEN
+            SELECT min(m.principal_id) INTO grp FROM {schema}.desk_members m
+                WHERE m.desk_id = NEW.desk_id AND m.principal_kind = 'group' AND m.role = r_role
+                  AND m.principal_id = ANY ({schema}.desk_actor_groups());
+        END IF;
     ELSE
         SELECT CASE
+                   WHEN bool_or(m.role = 'owner') AND NOT d.single_approver_mode THEN NULL
                    WHEN bool_or(m.role = 'second_approver') THEN 'second_approver'
                    WHEN bool_or(m.role = 'approver') THEN 'approver'
                    WHEN bool_or(m.role = 'owner') AND d.single_approver_mode THEN 'owner'
-               END INTO role
+               END INTO r_role
             FROM {schema}.desk_members m
             WHERE m.desk_id = NEW.desk_id AND m.principal_kind = 'user' AND m.principal_id = NEW.approver_id;
     END IF;
-    IF role IS NULL THEN
-        RAISE EXCEPTION 'approver role required: % is not an approver or second approver of desk %',
+    IF r_role IS NULL THEN
+        RAISE EXCEPTION 'approver role required: % is not an approver or second approver of desk % (an owner approves only in single-approver mode)',
             NEW.approver_id, NEW.desk_id USING ERRCODE = 'insufficient_privilege';
     END IF;
-    NEW.approver_role := role;
+    NEW.approver_role  := r_role;
+    NEW.approver_group := grp;
     RETURN NEW;
 END $$;
 
@@ -383,7 +428,19 @@ BEGIN
           AND (a.approver_role <> 'owner' OR d.single_approver_mode)
           AND a.approver_id <> cs.maker_id
           AND a.approver_id IS DISTINCT FROM cs.on_behalf_of_id
-          AND NOT (coalesce(cs.instruction_by, '[]'::jsonb) ? a.approver_id);
+          AND NOT (coalesce(cs.instruction_by, '[]'::jsonb) ? a.approver_id)
+          -- Still holds the role, through the same membership row (user, or the recorded group).
+          AND EXISTS (
+              SELECT 1 FROM {schema}.desk_members m
+              WHERE m.desk_id = a.desk_id AND m.role = a.approver_role
+                AND ((a.approver_group IS NULL AND m.principal_kind = 'user' AND m.principal_id = a.approver_id)
+                     OR (a.approver_group IS NOT NULL AND m.principal_kind = 'group'
+                         AND m.principal_id = a.approver_group)))
+          -- Has not become an owner since (an owner approves only in single-approver mode).
+          AND (d.single_approver_mode OR NOT EXISTS (
+              SELECT 1 FROM {schema}.desk_members o
+              WHERE o.desk_id = a.desk_id AND o.role = 'owner' AND o.principal_kind = 'user'
+                AND o.principal_id = a.approver_id));
     IF any_reject THEN
         outcome := 'rejected';
     ELSIF any_partial THEN
@@ -580,15 +637,17 @@ REVOKE ALL ON FUNCTION desk_caller_kind(), desk_person_job_kinds(), desk_decisio
     desk_approver_role(text, text), desk_actor_may_approve(text, text),
     decision_approve(text, text, numeric, jsonb, text), change_set_transition(text, text),
     decision_close_approval(text), decision_resolve(text, text, text, text), decision_cancel(text, text),
-    decisions_guard(), change_sets_guard() FROM PUBLIC;
+    decisions_guard(), change_sets_guard(), desk_grant_role(text, text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION desk_caller_kind(), desk_person_job_kinds(), decision_close_approval(text)
     TO desk_app, desk_worker;
 GRANT EXECUTE ON FUNCTION desk_actor_may_approve(text, text), decision_approve(text, text, numeric, jsonb, text),
-    decision_resolve(text, text, text, text), decision_cancel(text, text) TO desk_app;
+    decision_resolve(text, text, text, text), decision_cancel(text, text),
+    desk_grant_role(text, text, text, text, text) TO desk_app;
 GRANT EXECUTE ON FUNCTION change_set_transition(text, text) TO desk_worker;
 """
 
 FUNCTION_SIGNATURES = (
+    "desk_grant_role(text, text, text, text, text)",
     "change_sets_guard()",
     "decisions_guard()",
     "decision_cancel(text, text)",
@@ -705,10 +764,15 @@ def _upgrade_sql() -> str:
             None,
             f"{MEMBER} AND kind = ANY (desk_person_job_kinds()) AND state = 'queued' AND attempts = 0 "
             "AND claimed_by IS NULL AND lease_until IS NULL AND heartbeat_at IS NULL AND finished_at IS NULL "
-            "AND priority >= 5 AND run_after >= now() "
-            "AND (dedupe_key IS NULL OR starts_with(dedupe_key, kind || ':'))",
+            "AND priority >= 5 AND run_after >= now() AND run_after <= now() + interval '1 day' "
+            "AND (dedupe_key IS NULL OR starts_with(dedupe_key, kind || ':' || desk_actor() || ':'))",
         )
     )
+
+    # desk_members: roles are added only through desk_grant_role(); owners may still remove members.
+    out.append("REVOKE INSERT, UPDATE ON desk_members FROM desk_app;")
+    out.append("DROP POLICY desk_members_app_insert ON desk_members;")
+    out.append("DROP POLICY desk_members_app_update ON desk_members;")
     return "\n".join(out)
 
 
@@ -734,6 +798,10 @@ def _downgrade_sql() -> str:
     out.append("GRANT INSERT ON jobs TO desk_app;")
     out.append("DROP POLICY jobs_app_insert ON jobs;")
     out.append(_policy("jobs", "app_insert", "INSERT", None, MEMBER))
+    owner = "desk_actor_has_role(desk_id, ARRAY['owner'])"
+    out.append("GRANT INSERT, UPDATE ON desk_members TO desk_app;")
+    out.append(_policy("desk_members", "app_insert", "INSERT", None, owner))
+    out.append(_policy("desk_members", "app_update", "UPDATE", owner, owner))
     out.append("DROP TRIGGER IF EXISTS change_sets_guard ON change_sets;")
     out.append("DROP TRIGGER IF EXISTS decisions_guard ON decisions;")
     out.append(APPROVALS_ENFORCE_0003)
@@ -758,6 +826,7 @@ def upgrade() -> None:
         "approvals",
         "approver_role IS NULL OR approver_role IN ('approver', 'second_approver', 'owner')",
     )
+    op.add_column("approvals", sa.Column("approver_group", sa.Text(), nullable=True))
     schema = _schema()
     _driver_sql(FUNCTIONS.replace("{schema}", schema))
     _driver_sql(_upgrade_sql().replace("{schema}", schema))
@@ -768,3 +837,4 @@ def downgrade() -> None:
     _driver_sql(_downgrade_sql().replace("{schema}", schema))
     op.drop_constraint(op.f("ck_approvals_approver_role_domain"), "approvals", type_="check")
     op.drop_column("approvals", "approver_role")
+    op.drop_column("approvals", "approver_group")

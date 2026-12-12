@@ -535,23 +535,6 @@ def test_role_policies_on_findings_rules_and_staff(engines, desk: Desk) -> None:
     with M.acting_as(engines["app"], s.approver) as c:
         assert c.execute(text(ruling), {"d": s.desk, "f": f}).rowcount == 1
         c.rollback()
-    # A member may open a finding, as themself only, and not pre-ruled.
-    new = (
-        "INSERT INTO findings (id, desk_id, key, source, severity, title, subject, opened_by_kind, opened_by_id) "
-        "VALUES (:id, :d, :k, 'ai_employee', 'low', '{}', '{}', 'person', :u)"
-    )
-    with M.acting_as(engines["app"], desk.member) as c:
-        c.execute(text(new), {"id": f"fnd_m{s.suffix}", "d": s.desk, "k": f"m{s.suffix}", "u": desk.member})
-    with M.acting_as(engines["app"], desk.member) as c, pytest.raises(DBAPIError, match="row-level security"):
-        c.execute(text(new), {"id": f"fnd_n{s.suffix}", "d": s.desk, "k": f"n{s.suffix}", "u": s.owner})
-    with M.acting_as(engines["app"], desk.member) as c, pytest.raises(DBAPIError, match="permission denied"):
-        c.execute(
-            text(
-                "INSERT INTO findings (id, desk_id, key, source, severity, title, subject, opened_by_kind, "
-                "opened_by_id, status) VALUES (:id, :d, :k, 'ai_employee', 'low', '{}', '{}', 'person', :u, 'waived')"
-            ),
-            {"id": f"fnd_o{s.suffix}", "d": s.desk, "k": f"o{s.suffix}", "u": desk.member},
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -693,30 +676,45 @@ def test_app_cannot_set_worker_columns_on_a_job(engines, desk: Desk, cols: str, 
     "extra",
     [
         {"priority": 0},  # jumping the queue
-        {"run_after": "past"},  # jumping the queue by age
+        {"run_after": "now() - interval '1 hour'"},  # jumping the queue by age
+        {"run_after": "now() + interval '30 days'"},  # parking a job to suppress it
         {"dedupe_key": "change_set.apply:cs_1"},  # squatting another kind's dedupe key
+        {"dedupe_key": "workbook.onboard:fil_1"},  # squatting a server key of its own kind
+        {"dedupe_key": "workbook.onboard:u-someone-else:fil_1"},  # squatting another person's key
     ],
 )
-def test_app_job_insert_limits(engines, desk: Desk, extra: dict[str, object]) -> None:
+def test_app_job_insert_limits(engines, desk: Desk, extra: dict[str, str]) -> None:
+    """Queue pre-emption: run_after is bounded and a person's dedupe keys are '<kind>:<actor>:...'."""
     cols, vals, params = ["desk_id", "kind"], [":d", "'workbook.onboard'"], {"d": desk.d}
     for k, v in extra.items():
         cols.append(k)
-        if v == "past":
-            vals.append("now() - interval '1 hour'")
+        if k == "run_after":
+            vals.append(v)
         else:
             vals.append(f":{k}")
             params[k] = v
     sql = f"INSERT INTO jobs ({', '.join(cols)}) VALUES ({', '.join(vals)})"
     with M.acting_as(engines["app"], desk.member) as c, pytest.raises(DBAPIError, match="row-level security"):
         c.execute(text(sql), params)
-    # Its own kind's namespace and a later priority are fine.
+
+
+def test_app_job_within_limits(engines, desk: Desk) -> None:
     with M.acting_as(engines["app"], desk.member) as c:
         c.execute(
             text(
-                "INSERT INTO jobs (desk_id, kind, priority, dedupe_key) VALUES (:d, 'workbook.onboard', 7, :k)"
+                "INSERT INTO jobs (desk_id, kind, priority, dedupe_key, run_after) "
+                "VALUES (:d, 'workbook.onboard', 7, :k, now() + interval '2 hours')"
             ),
-            {"d": desk.d, "k": f"workbook.onboard:{new_suffix()}"},
+            {"d": desk.d, "k": f"workbook.onboard:{desk.member}:{new_suffix()}"},
         )
+
+
+def test_server_dedupe_key_cannot_be_occupied_by_a_person(engines, desk: Desk) -> None:
+    key = f"workbook.onboard:{desk.seed.file}"
+    q_app, q_worker = PgQueue(engines["app"]), PgQueue(engines["worker"])
+    with M.acting_as(engines["app"], desk.member) as c, pytest.raises(DBAPIError, match="row-level security"):
+        q_app.enqueue("workbook.onboard", {}, desk.d, dedupe_key=key, conn=c)
+    assert q_worker.enqueue("workbook.onboard", {}, desk.d, dedupe_key=key) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -745,28 +743,176 @@ def test_no_delete_and_reinsert_of_decisions_or_change_sets(engines, desk: Desk,
 def test_member_cannot_grant_themself_a_role(engines, desk: Desk) -> None:
     s = desk.seed
     me = "u-grp-self-" + s.suffix
-    with M.acting_as(engines["app"], me, [s.group]) as c:
-        n = c.execute(
-            text("UPDATE desk_members SET role = 'approver' WHERE desk_id = :d AND principal_id = :g"),
-            {"d": s.desk, "g": s.group},
-        ).rowcount
-        assert n == 0
-    with (
-        M.acting_as(engines["app"], me, [s.group]) as c,
-        pytest.raises(DBAPIError, match="row-level security"),
+    for who, groups, sql in (
+        (me, [s.group], "UPDATE desk_members SET role = 'approver' WHERE desk_id = :d AND principal_id = :g"),
+        (
+            me,
+            [s.group],
+            "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'approver')",
+        ),
+        (
+            s.approver,
+            [],
+            "UPDATE desk_members SET role = 'second_approver' WHERE desk_id = :d AND principal_id = :u",
+        ),
     ):
+        with (
+            M.acting_as(engines["app"], who, groups) as c,
+            pytest.raises(DBAPIError, match="permission denied"),
+        ):
+            c.execute(text(sql), {"d": s.desk, "g": s.group, "u": who})
+    with M.acting_as(engines["app"], me, [s.group]) as c, pytest.raises(DBAPIError, match="owner"):
+        c.execute(text("SELECT desk_grant_role(:d, 'user', :u, 'approver')"), {"d": s.desk, "u": me})
+
+
+# ---------------------------------------------------------------------------
+# Second review: owner self-grant, stale approvals, forged findings
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'approver')",
+        "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'group', :g, 'second_approver')",
+        "UPDATE desk_members SET role = 'second_approver' WHERE desk_id = :d AND principal_id = :u",
+    ],
+)
+def test_owner_cannot_grant_themself_an_approver_role_by_sql(engines, sql: str) -> None:
+    x = make_desk(engines, "og")
+    with (
+        M.acting_as(engines["app"], x.seed.owner, [f"/own/{x.seed.suffix}"]) as c,
+        pytest.raises(DBAPIError, match="permission denied"),
+    ):
+        c.execute(text(sql), {"d": x.d, "u": x.seed.owner, "g": f"/own/{x.seed.suffix}"})
+
+
+def test_grant_role_refuses_self_and_own_groups(engines, desk: Desk) -> None:
+    s = desk.seed
+    mine = f"/own/{s.suffix}"
+    grant = "SELECT desk_grant_role(:d, :k, :p, 'approver')"
+    for kind, principal in (("user", s.owner), ("group", mine)):
+        with (
+            M.acting_as(engines["app"], s.owner, [mine]) as c,
+            pytest.raises(DBAPIError, match="themself or to a group"),
+        ):
+            c.execute(text(grant), {"d": s.desk, "k": kind, "p": principal})
+    with M.acting_as(engines["app"], s.owner, [mine]) as c:
+        assert c.execute(text(grant), {"d": s.desk, "k": "user", "p": f"u-new-ap-{s.suffix}"}).scalar_one()
+        added_by = c.execute(
+            text("SELECT added_by_id FROM desk_members WHERE desk_id = :d AND principal_id = :p"),
+            {"d": s.desk, "p": f"u-new-ap-{s.suffix}"},
+        ).scalar_one()
+    assert added_by == s.owner
+
+
+def test_owner_with_an_approver_role_cannot_approve_outside_single_approver_mode(engines) -> None:
+    x = make_desk(engines, "oa")
+    with engines["owner"].begin() as c:  # however the extra role got there
         c.execute(
             text(
-                "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'approver')"
+                "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'second_approver')"
             ),
-            {"d": s.desk, "u": me},
+            {"d": x.d, "u": x.seed.owner},
         )
-    with M.acting_as(engines["app"], s.approver) as c:  # an approver cannot make themself second approver
+    _cs, dec = new_approval(engines, x)
+    with pytest.raises(DBAPIError, match="approver role"):
+        approve(engines, x.seed.owner, dec)
+    _cs, dec = new_approval(engines, x, single=True)  # a one-person desk: the owner approves
+    approve(engines, x.seed.owner, dec)
+    assert close(engines, x.seed.owner, dec) == "approved"
+
+
+def test_removing_approvers_does_not_make_a_desk_single_approver(engines) -> None:
+    x = make_desk(engines, "rm")
+    _cs, dec = new_approval(engines, x)
+    with M.acting_as(engines["app"], x.seed.owner) as c:
         n = c.execute(
-            text("UPDATE desk_members SET role = 'second_approver' WHERE desk_id = :d AND principal_id = :u"),
-            {"d": s.desk, "u": s.approver},
+            text("DELETE FROM desk_members WHERE desk_id = :d AND role IN ('approver', 'second_approver')"),
+            {"d": x.d},
         ).rowcount
-        assert n == 0
+        assert n == 3
+    with M.acting_as(engines["app"], x.seed.owner) as c, pytest.raises(DBAPIError, match="permission denied"):
+        c.execute(text("UPDATE desks SET single_approver = true WHERE id = :d"), {"d": x.d})
+    with M.acting_as(engines["app"], x.seed.owner) as c, pytest.raises(DBAPIError, match="permission denied"):
+        c.execute(text("UPDATE decisions SET single_approver_mode = true WHERE id = :dec"), {"dec": dec})
+    with pytest.raises(DBAPIError, match="approver role"):
+        approve(engines, x.seed.owner, dec)
+
+
+def test_removed_or_demoted_approver_no_longer_counts(engines) -> None:
+    x = make_desk(engines, "st")
+    # Removed: approve, then the owner removes the approver; the approval no longer closes the decision.
+    cs, dec = new_approval(engines, x)
+    approve(engines, x.seed.approver, dec)
+    with M.acting_as(engines["app"], x.seed.owner) as c:
+        c.execute(
+            text("DELETE FROM desk_members WHERE desk_id = :d AND principal_id = :u"),
+            {"d": x.d, "u": x.seed.approver},
+        )
+    with pytest.raises(DBAPIError, match="not enough valid approvals"):
+        close(engines, x.seed.owner, dec)
+    assert state_of(engines, "change_sets", cs) == "waiting_approval"
+    # Demoted: a second approver whose role becomes plain member.
+    cs, dec = new_approval(engines, x)
+    approve(engines, x.second, dec)
+    with engines["owner"].begin() as c:
+        c.execute(
+            text("UPDATE desk_members SET role = 'member' WHERE desk_id = :d AND principal_id = :u"),
+            {"d": x.d, "u": x.second},
+        )
+    with pytest.raises(DBAPIError, match="not enough valid approvals"):
+        close(engines, x.seed.owner, dec)
+    # Through a group: the group loses its approver role.
+    group = f"/approvers/{x.seed.suffix}"
+    with engines["owner"].begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'group', :g, 'approver')"
+            ),
+            {"d": x.d, "g": group},
+        )
+    cs, dec = new_approval(engines, x)
+    with M.acting_as(engines["app"], "u-in-group", [group]) as c:
+        c.execute(text("SELECT decision_approve(:dec, 'approve')"), {"dec": dec})
+    with engines["owner"].begin() as c:
+        c.execute(
+            text("DELETE FROM desk_members WHERE desk_id = :d AND principal_id = :g"), {"d": x.d, "g": group}
+        )
+    with pytest.raises(DBAPIError, match="not enough valid approvals"):
+        close(engines, x.seed.owner, dec)
+    # Made an owner since approving.
+    cs, dec = new_approval(engines, x)
+    approve(engines, x.approver2, dec)
+    with engines["owner"].begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'owner')"
+            ),
+            {"d": x.d, "u": x.approver2},
+        )
+    with pytest.raises(DBAPIError, match="not enough valid approvals"):
+        close(engines, x.seed.owner, dec)
+
+
+@pytest.mark.parametrize(
+    ("cols", "vals"),
+    [
+        ("source", "'rule_exception'"),
+        ("source, rule_id, model_version_id", "'rule_exception', 'rul_forged', 'mv_forged'"),
+        ("source, check_id, match_rule_id", "'reconciliation', 'chk', 'mr'"),
+        ("source", "'ai_employee'"),
+    ],
+)
+def test_person_cannot_forge_a_pipeline_finding(engines, desk: Desk, cols: str, vals: str) -> None:
+    """Finding.source has no person value; findings come from the pipeline or AI employees only."""
+    sql = (
+        f"INSERT INTO findings (id, desk_id, key, severity, title, subject, opened_by_kind, opened_by_id, {cols}) "
+        f"VALUES (:id, :d, :k, 'high', '{{}}', '{{}}', 'person', :u, {vals})"
+    )
+    sfx = new_suffix()
+    with M.acting_as(engines["app"], desk.member) as c, pytest.raises(DBAPIError, match="permission denied"):
+        c.execute(text(sql), {"id": f"fnd_f{sfx}", "d": desk.d, "k": f"f{sfx}", "u": desk.member})
 
 
 @pytest.mark.parametrize(

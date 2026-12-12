@@ -76,17 +76,21 @@ SQLAlchemy 2 models for the 27 tables of PLAN S1 and Alembic migrations (`migrat
     `file_versions`, `workbook_models`, `model_versions`, `extractions`, `extraction_fields`, `change_sets`,
     `change_ops`, `impact_reports`, `check_results`, `human_changes`, `aliases`, `shadow_comparisons`,
     `eval_examples`). Role policies with column grants: `employees.stopped` by owner or AI supervisor;
-    `model_rules` review by the owner as themself; `findings`: any member opens one as themself (no status or
-    ruling), owner/approver/second approver rule on it. Desk owners edit only `name`, `description`,
-    `thresholds`, `settings` (not `single_approver`, quotas, state, Forge or library accounts).
+    `model_rules` review by the owner as themself; `findings`: no INSERT by people (pipeline and AI
+    employees only; `Finding.source` has no person value), owner/approver/second approver rule on them. Desk owners edit only `name`, `description`,
+    `thresholds`, `settings` (not `single_approver`, quotas, state, Forge or library accounts). Roles are
+    added only by `desk_grant_role(desk, kind, principal, role, display_name)`: an owner, never to themself
+    or to a group of their own session (`added_by_id` is the owner); owners may still remove members.
   - Approvals: insert policy and `approvals_enforce` require `approver` or `second_approver` (or `owner` on a
-    single-approver decision), directly or through a group; the trigger records `approvals.approver_role` and
-    copies `single_approver_mode`. `typed_figure_ok` is not insertable by the app: `decision_approve(id,
+    single-approver decision), directly or through a group; a holder of `owner` never approves outside single-approver
+    mode. The trigger records `approvals.approver_role` and `approver_group` (the granting group, NULL for
+    the user's own row) and copies `single_approver_mode`; at close an approval counts only if that
+    membership row still exists and the approver has not become an owner. `typed_figure_ok` is not insertable by the app: `decision_approve(id,
     verdict, typed_figure, cell_verdicts, comment)` checks the figure against the hidden one.
   - Jobs: the app inserts only `desk_id, kind, payload, priority, dedupe_key, run_after`, only kinds in
     `desk_person_job_kinds()` (the one list: `workbook.onboard`, `change_set.revert`, `decision.acted`,
-    `folder.index`), priority >= 5, `run_after` not in the past, dedupe keys under their own kind
-    (`<kind>:...`). **Workers re-check authority instead of trusting the payload**: a person's job carries
+    `folder.index`), priority >= 5, `run_after` from now to one day ahead, dedupe keys
+    `<kind>:<acting user>:...` (never a server key). **Workers re-check authority instead of trusting the payload**: a person's job carries
     ids only; the worker reloads the rows and re-checks the person's role and the object's state (e.g. a
     revert job checks the change set is `applied` and the requester may revert) before acting.
   - `desk_caller_kind()` lets the invoker triggers tell `app`, `worker` and `owner` (superuser or schema
@@ -124,16 +128,21 @@ member moves, re-tiers or inserts a change set; the transition graph and its gat
 pipeline output is read-only for people; staff, rule-review and finding-ruling writes need their roles;
 a member without an approver role cannot approve, nor forge `typed_figure_ok` or `single_approver_mode`;
 the app enqueues only person-startable kinds and sets no worker column, no urgent priority, no back-dated
-`run_after`, no foreign dedupe key; desk owners cannot change server-controlled desk columns.
+or far-future `run_after`, no dedupe key outside `<kind>:<actor>:`; desk owners cannot change
+server-controlled desk columns, grant roles by SQL, grant a role to themselves or their groups, or approve
+with an approver role outside single-approver mode; removing approvers does not make a decision
+single-approver; a removed, demoted or since-promoted-to-owner approver no longer counts at close; people
+cannot insert findings.
 
 Not built: `work_items` table (CHANGES.md S1 change 3); row-level visibility of `audit_chain` rows (one
 global chain owned by S3; A1 filters events by desk); partitioning or retention of finished jobs. Not
 enforceable in the database, left to the services: that an attached folder is one the user may access
 (security rule 6, A1/DK1 against Nextcloud; an owner can still insert a `desk_folders` row by SQL);
-the evidence behind an autonomy promotion (owner-only, V2); `desk_members.added_by_id` and
-`autonomy_levels.set_by_id` are not tied to the acting user; the worker role is trusted to assign tiers
-and may still edit a change set's ops and document while it waits for approval. An approver demoted after
-approving still counts (the role is recorded at approval; group membership cannot be re-derived later).
+the evidence behind an autonomy promotion (owner-only, V2); `autonomy_levels.set_by_id` is not tied to
+the acting user; the worker role is trusted to assign tiers
+and may still edit a change set's ops and document while it waits for approval. An approver who approved
+through a directory group and has since left that group in the directory still counts (the database sees
+the desk's membership rows, not the directory).
 Login roles, passwords and TLS are deployment (D1): grant `desk_app` / `desk_worker` to the service's
 login roles; never let them own tables, and never grant either to the schema owner. Tests:
 `tests/test_db_schema.py`, `tests/test_db_rls.py`, `tests/test_db_authz.py`, `tests/test_queue.py`.

@@ -114,8 +114,9 @@ class PgQueue:
     """``interfaces.Queue`` on PostgreSQL. Thread-safe: every call uses its own pooled connection and
     transaction. Connect as ``desk_worker`` (sees every job) or ``desk_app`` (enqueue and read for the
     acting user's desks only; pass a ``conn`` already set up with ``models.set_actor``). The app role may
-    enqueue only the kinds of ``desk_person_job_kinds()``, at priority 5 or later, with a dedupe key under
-    its own kind (``<kind>:...``) and the default ``max_attempts`` (migration ``0004_authz``)."""
+    enqueue only the kinds of ``desk_person_job_kinds()``, at priority 5 or later, with ``run_after`` at
+    most one day ahead, a dedupe key ``<kind>:<acting user>:...`` and the default ``max_attempts``
+    (migration ``0004_authz``)."""
 
     def __init__(
         self,

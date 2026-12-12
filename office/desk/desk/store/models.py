@@ -752,6 +752,9 @@ class ApprovalRow(Base):
     single_approver_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     # Set by the trigger from the approver's desk roles (NULL only on rows recorded before 0004_authz).
     approver_role: Mapped[str | None] = mapped_column(Text)
+    # The directory group whose membership row granted the role (NULL: the user's own row). At close the
+    # same row must still exist, so a removed or demoted approver no longer counts.
+    approver_group: Mapped[str | None] = mapped_column(Text)
     # Copied from the change set by the trigger; never trusted from the caller.
     maker_id: Mapped[str] = mapped_column(Text, nullable=False)
     on_behalf_of_id: Mapped[str | None] = mapped_column(Text)

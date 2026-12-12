@@ -63,7 +63,9 @@ Adding a Python dependency is not a contract change.
   (worker) along the `ChangeSetState` graph plus `waiting_approval -> validating` (partial approval re-
   validates) and `validating -> approved` for T0. The app may start only the jobs of
   `desk_person_job_kinds()` (`workbook.onboard`, `change_set.revert`, `decision.acted`, `folder.index`),
-  with dedupe keys `<kind>:...`; workers re-check authority from the database, never from the payload.
+  with dedupe keys `<kind>:<acting user>:...` and `run_after` at most one day ahead. Roles are added only
+  by `desk_grant_role(...)` (owner, never to themself or their own groups). People open no findings by SQL:
+  `Finding.source` has no person value, so findings stay pipeline and AI-employee output; workers re-check authority from the database, never from the payload.
   **Kind.** documentation. **Who.** A1, C1, C3, C4, V2, W9, NC2.
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
