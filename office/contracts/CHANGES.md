@@ -27,7 +27,24 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
-(none)
+### W1, 12 December 2026: reference details on `Ref` and `ParsedFormula` (not blocking)
+
+- **Change.** In `desk/interfaces.py` (no wire schema changes):
+  - `Ref`: add `spill: bool = False` (an `A1#` / `ANCHORARRAY` spill anchor, size unknown),
+    `approximate: bool = False` (a bounding-box over-approximation, e.g. `A1:INDEX(A:A,n)`) and
+    `unresolved: str | None = None` (why the reference could not be resolved: `unknown_name`,
+    `unknown_table`, `unknown_column`, `no_this_row`, `unknown_sheet`, `external_name`,
+    `circular_name` ... full list in `desk/model/formula.py` `RefDetail`).
+  - `ParsedFormula`: add `dynamic_kinds: tuple[str, ...] = ()` (values of `UnresolvedItem.kind`
+    plus `unbounded_reference`) and `error_code: str | None = None`.
+  - Document two conventions W1 already follows: `range is None` implies unresolved (not the
+    reverse: an unknown sheet keeps its range), and `dynamic` is True whenever `error` is set.
+- **Kind.** additive (new optional fields with defaults).
+- **Why.** W3 and W8 must tell an unresolved or spill reference from an ordinary one. W1 carries
+  these today on `ParsedFormulaDetail` (a `ParsedFormula` subclass that compares equal to the plain
+  value), so nothing is blocked; the proposal makes them part of the frozen seam instead of a
+  W1-specific extra.
+- **Who is affected.** W3, W5, W8, W9 (readers); W1 (writer).
 
 ## Accepted
 
