@@ -554,3 +554,17 @@ without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1
 `tests/test_p1_render.py`, `tests/test_p1_hidden.py`, `tests/test_p1_hidden_review2.py`,
 `tests/test_p1_hidden_review3.py`, `tests/test_p1_hidden_review4.py` and `tests/test_p1_hidden_review5.py` (the
 five security reviews' cases, on hand-written synthetic PDFs).
+
+## W7 model store and model diff (`desk/model/store.py`, `desk/model/modeldiff.py`)
+
+`PgModelStore(engine, desk_id, *, person=None, audit=None)` implements `ModelStore` over S1's `workbook_models`, `model_versions` and `model_rules`. The default service path runs as `desk_worker`; `person=(sub, groups)` runs on `desk_app` acting as that person.
+
+- **Save.** `save` diffs the candidate against the current version. A `rows_only` change writes nothing and returns the current id. Otherwise it inserts a new immutable version (next number, `previous_id`, status `draft`), moves the current pointer, and sets the workbook to `awaiting_confirmation` (first version) or `drift_hold` with a hold per affected table.
+- **Reviews.** Reviews arriving with discovery output are cleared: discovery can never carry a person's confirmation. Reviews of unchanged items carry over; reviews of changed items are dropped with a note on the item (`save_detailed` lists both). `review(...)` covers tables, columns, keys, links and rules on the current version, by a person holding the owner role; the person path reviews rules only, without a note (S1 column grants). `accept(mv, by)` confirms the version, activates the workbook and clears holds.
+- **Reading.** `get(file_id, at_version)` takes a model version id, a file version id (the model in force then) or nothing (current); older versions read as `superseded`.
+- **Audit.** Every state change appends an S3 event in the same transaction; an audit failure rolls the change back.
+- **Diff.** `diff_models(a, b)` matches items by identity and compares definitions only: ranges by columns, formulas with area rows abstracted, so data growth stays `rows_only`. `classify` gives `rows_only`, `additive` (only additions) or `structural` (anything moved, removed or changed).
+
+Acceptance: the T1 history diffs equal `model_diffs.json` (v4→v5 `structural`, the others `rows_only`); confirmations survive unchanged items; row security holds between desks and roles. Tests: `tests/test_w7_modeldiff.py`, `tests/test_w7_store.py`.
+
+Not built yet: reviews of unresolved items (no review field in the contract); notes on the person path; a database-enforced immutability trigger and an item-review table (proposed migration 0007); support updates on rows-only saves.
