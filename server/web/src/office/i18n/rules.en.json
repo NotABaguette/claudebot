@@ -1,0 +1,7 @@
+{
+  "rule.row_arithmetic": "{target} = {expression}",
+  "rule.cross_equality": "{left} equals {right}",
+  "rule.referential": "Every {column} exists in {target}",
+  "rule.required": "{columns} must be filled when {when}",
+  "rule.status_transition": "{column} changes only along the allowed steps"
+}
