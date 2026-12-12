@@ -1,4 +1,5 @@
 import { ensureStore } from "./brain.ts";
+import { officeMount } from "./delegate.ts";
 import type { Ctx } from "./context.ts";
 import { type ChatRecord, getChat } from "./db.ts";
 import { notFound } from "./http.ts";
@@ -15,6 +16,9 @@ export async function teamMounts(ctx: Ctx, chat: ChatRecord): Promise<StoreMount
   await add("skills");
   if (chat.botIds.length > 1) await add("team", chat.id);
   for (const id of chat.botIds) await add("bot", id);
+  // the team's folder in the shared office folder, once it has delegated office work (delegate.ts)
+  const office = officeMount(ctx, chat.id);
+  if (office) mounts.push(office);
   return mounts;
 }
 

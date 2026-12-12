@@ -1,0 +1,25 @@
+{
+  "name": "Forge AI",
+  "nameLocale": { "fa": "هوش مصنوعی فورج", "ar": "ذكاء فورج" },
+  "guid": "asc.{6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D}",
+  "version": "1.0.0",
+  "variations": [
+    {
+      "description": "Ask the Forge AI to work in this spreadsheet; watch it edit live.",
+      "descriptionLocale": { "fa": "از هوش مصنوعی فورج بخواهید در این صفحه‌گسترده کار کند و تغییرات را زنده ببینید.", "ar": "اطلب من ذكاء فورج العمل في هذا الجدول وشاهد التعديلات مباشرة." },
+      "url": "index.html",
+      "icons": ["resources/icon.png", "resources/icon@2x.png"],
+      "isViewer": false,
+      "EditorsSupport": ["cell"],
+      "type": "panelRight",
+      "isVisual": true,
+      "isModal": false,
+      "isInsideMode": true,
+      "initDataType": "none",
+      "initData": "",
+      "isUpdateOleOnResize": false,
+      "buttons": [],
+      "size": [380, 600]
+    }
+  ]
+}

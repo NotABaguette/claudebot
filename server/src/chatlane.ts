@@ -309,7 +309,28 @@ function clientTool(name: string, description: string, properties: Record<string
   };
 }
 
+// ---------- chats whose tools come from a feature (livesheet.ts) ----------
+
+/**
+ * A feature that owns some chats: in them its tools replace the lane's own (no memory, pages or web), and the
+ * owner's learned knowledge and connected services are not shown, since the people chatting may not be the owner.
+ */
+export interface ChatToolProvider {
+  owns(chatId: string): boolean;
+  defs: unknown[];
+  run(chatId: string, name: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; isError?: boolean }>;
+}
+const providers: ChatToolProvider[] = [];
+export function addChatToolProvider(p: ChatToolProvider): void {
+  if (!providers.includes(p)) providers.push(p);
+}
+function providerFor(chatId: string): ChatToolProvider | undefined {
+  return providers.find((p) => p.owns(chatId));
+}
+
 export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] {
+  const provided = providerFor(chat.id);
+  if (provided) return [...provided.defs];
   const out: unknown[] = [];
   if (chat.isGroup) {
     const others = bots.filter((b) => chat.botIds.includes(b.id) && b.id !== bot.id).map((b) => b.name);
@@ -663,6 +684,8 @@ async function runTool(
   s: { bot: LaneBot; chat: LaneChat; bots: LaneBot[]; allowHandoff: boolean; handoffs: Handoff[]; turn: Turn; entryId: string; emit: (e: LaneEvent) => void; signal?: AbortSignal },
 ): Promise<{ text: string; isError?: boolean }> {
   const { bot, chat } = s;
+  const provided = providerFor(chat.id);
+  if (provided) return provided.run(chat.id, name, input, s.signal);
   switch (name) {
     case "web_search":
     case "read_page":
@@ -1121,11 +1144,12 @@ async function runTurn(
   const owed = await openWorkNote(ctx, chat.id, bot.id);
   const c = newContext(bot, chat, bots, entries, [note, live, owed].filter(Boolean).join("\n\n") || undefined);
   // learned knowledge rides in the conversation, appended only when it changed since this bot's last turn
-  const catalog = await catalogNote(ctx, chat.id, [bot.id]);
-  const knowledge = learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id)) + (catalog ? `\n\n${catalog}` : "");
+  const isolated = !!providerFor(chat.id);
+  const catalog = isolated ? "" : await catalogNote(ctx, chat.id, [bot.id]);
+  const knowledge = isolated ? "" : learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id)) + (catalog ? `\n\n${catalog}` : "");
   const kh = knowledgeHash(knowledge);
   const seen = [...entries].reverse().find((e) => e.kind === "bot" && e.botId === bot.id && e.turn)?.turn?.knowledgeSeen;
-  if (kh !== seen) {
+  if (kh !== seen && knowledge) {
     const last = c.messages.at(-1);
     if (last?.role === "system" && typeof last.content === "string") last.content = `${last.content}\n\n${knowledge}`;
     else c.messages.push({ role: "system", content: knowledge });

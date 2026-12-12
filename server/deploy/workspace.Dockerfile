@@ -15,7 +15,7 @@ RUN for i in 1 2 3 4 5; do \
       if apt-get update && apt-get install -y -o Acquire::Retries=3 --no-install-recommends \
           bash ca-certificates curl wget git git-lfs openssh-client tmux less vim-tiny nano \
           build-essential pkg-config python3 python3-pip python3-venv \
-          ripgrep fd-find jq unzip zip xz-utils sqlite3 procps lsof iproute2 dnsutils; then ok=1; break; fi; \
+          ripgrep fd-find jq unzip zip xz-utils sqlite3 procps lsof iproute2 dnsutils poppler-utils; then ok=1; break; fi; \
       echo "apt failed (try $i), retrying in 30s"; sleep 30; \
     done; [ "${ok:-}" = 1 ] \
   && rm -rf /var/lib/apt/lists/* \

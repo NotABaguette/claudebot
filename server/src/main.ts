@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
+import { attachLiveSheet, nextcloudUser, sameOrigin } from "./livesheet.ts";
 import { Approvals } from "./approvals.ts";
 import { review } from "./reviewer.ts";
 import { Brain, rebuildSkillIndex } from "./brain.ts";
@@ -218,6 +219,20 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
   server.on("upgrade", async (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://x");
+    // the live sheet panel in ONLYOFFICE: a Nextcloud user, never the operator (livesheet.ts)
+    if (url.pathname === "/livesheet/ws") {
+      const user = sameOrigin(req.headers.origin, req.headers.host) ? await nextcloudUser(ctx, req.headers.cookie) : null;
+      if (!user) {
+        socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+        return socket.destroy();
+      }
+      return wss.handleUpgrade(req, socket, head, (ws) => {
+        attachLiveSheet(ctx, ws, user, { key: url.searchParams.get("doc"), title: url.searchParams.get("title") }).catch((e) => {
+          ws.send(JSON.stringify({ type: "error", message: String((e as Error).message ?? e) }));
+          ws.close();
+        });
+      });
+    }
     const m = /^\/chats\/([^/]+)\/machine\/terminal$/.exec(url.pathname);
     const fake = new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
       headers: { authorization: String(req.headers.authorization ?? ""), cookie: String(req.headers.cookie ?? ""), origin: String(req.headers.origin ?? ""), "x-forwarded-proto": String(req.headers["x-forwarded-proto"] ?? "") },

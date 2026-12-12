@@ -1,11 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity as ActivityIcon, Bot as BotIcon, Brain, Building2, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, Bot as BotIcon, Brain, Briefcase, Building2, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { UNAUTHORIZED, get, post } from "./api.ts";
 import { setOperatorHint } from "./office/operator.ts";
 import { botMap, qc, useBots, useChats, useGlobalEvents, usePendingApprovals, useUnread } from "./queries.ts";
 import { Activity, ChatRuns, RunView } from "./screens/Activity.tsx";
+import { TaskView, Tasks } from "./screens/Tasks.tsx";
 import { Automations, Goals } from "./screens/Automations.tsx";
 import { Builder } from "./screens/Builder.tsx";
 import { ChatScreen } from "./screens/Chat.tsx";
@@ -196,6 +197,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/chats/:id/machine">{(p) => <Machine chatId={p.id} />}</Route>
           <Route path="/chats/:id">{(p) => <ChatScreen key={p.id} id={p.id} />}</Route>
           <Route path="/runs/:id">{(p) => <RunView key={p.id} id={p.id} />}</Route>
+          <Route path="/tasks" component={Tasks} />
+          <Route path="/tasks/:id">{(p) => <TaskView key={p.id} id={p.id} />}</Route>
           <Route path="/activity" component={Activity} />
           <Route path="/more" component={More} />
           <Route path="/bots" component={BotList} />
@@ -269,6 +272,9 @@ function Rail({ pending }: { pending: number }) {
         <Link href="/activity" className={cls("/activity") || cls("/runs")}>
           <ActivityIcon /> Activity
           {!!pending && <span className="count" title={`${pending} waiting for you`}>{pending}</span>}
+        </Link>
+        <Link href="/tasks" className={cls("/tasks")}>
+          <Briefcase /> Tasks
         </Link>
         <Link href="/bots" className={cls("/bots")}>
           <BotIcon /> Bots
