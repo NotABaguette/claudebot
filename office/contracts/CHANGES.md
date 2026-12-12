@@ -27,6 +27,55 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### W8 impact analysis, 12 December 2026 (not blocking)
+
+W8 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. `desk/model/impact.py`
+returns a plain `ImpactReport`; `analyze_detailed` returns `ImpactAnalysis` (a dataclass around the report)
+with what the contract has no place for.
+
+- **Change 1.** Add `ReasonCode.impact_limit_exceeded` ("an impact analysis went past one of its bounds or
+  its time budget"). **Kind.** additive. **Why.** `ImpactLimitExceeded` must carry a `Reason`; until accepted
+  it uses `file_too_large` with `params.limit` naming the bound (`max_ops`, `max_files`, `max_direct_cells`,
+  `max_cells_read`, `max_dependent_cells`, `max_unresolved`, `max_coverage_cells`, `time_budget_s`) and
+  `params.component = "w8_impact"` (one constant, `_LIMIT_CODE`, as in X4 and W3). **Who.** W8, C1, C4, A1, R0.
+- **Change 2 (documentation of `ImpactAnalyzer.analyze`).** It raises instead of returning a report when
+  there is nothing to report: `ImpactRefused` (a `DeskError` with `issues: tuple[Reason, ...]`, the X6
+  `OpIssue`s, an X2 `PatchRefused` reason, `base_version_mismatch` when a base file's hash is not its model's
+  `file.sha256`, `unknown_file`, `workbook_not_onboarded` for a base file without a model, `op_not_allowed`
+  for a change set with only file operations), `ImpactLimitExceeded`, and `ImpactError` (`recalc_failed` with
+  `params.cause = "no_engine"` when no engine ran, `"rule_error"` when a model rule cannot be evaluated).
+  `models` must hold a model for every file in `base_files` (linked workbooks included); the copies are
+  recalculated under `model.file.name` so external links resolve by file name. **Who.** W8, C1, C4.
+- **Change 3 (documentation, follows X3 changes 1 and 3).** An engine that cannot run is a warning in
+  `reasons`: `recalc_failed` with `params.engine` and `params.cause = "unavailable"` (a run that failed:
+  `"failed"`); it becomes `engine_unavailable` when X3 change 3 is accepted. `ImpactReport.engines` lists
+  only engines that ran; with one engine `DependentCell.values` has one entry and `engines_agree` is true.
+- **Change 4 (documentation).** `ImpactSummary.files_affected` counts workbooks with a written cell or a
+  dependent formula (what T1 counts: in S03 `Logistics.xlsx` holds a dependent that does not move), not only
+  workbooks whose values moved. `dependent_cells` and `DependentGroup` also include formula cells whose value
+  moved although the graph does not reach them (X4 ripples: volatile functions, stale links), so the reviewer
+  sees every moved value; `ImpactAnalysis.moved_outside_graph` names them. `moved_cells` never counts written
+  cells. Proposed wording for `files_affected`: "Workbooks with a written cell or a dependent formula".
+- **Change 5 (optional).** `IntegrityResult.count: int = 0` (issues found; `issues` is bounded by
+  `ImpactLimits.max_integrity_issues`). **Kind.** additive. Until accepted the reason for a failed check
+  carries `params.issues` (found) and `params.listed`. **Who.** W8, R2.
+- **Change 6 (documentation: message templates R0/R2 translate).** `IntegrityIssue.detail` keys:
+  `integrity.formula_replaced` {formula}, `integrity.not_filled_down` {column, expected, actual},
+  `integrity.column_formula_broken` {expected, actual}, `integrity.aggregation_misses_row` {range,
+  appended_row, formula} (T1's key), `integrity.reference_to_empty` {cell}, `integrity.reference_removed`
+  {engine}, `integrity.new_error` {error, engine}. Blocking: a newly violated confirmed rule, a new error
+  value, a replaced formula, a failed hygiene rule (code per rule: `protection_changed`, `new_external_link`,
+  `new_macro`, `new_volatile_function`, `data_leaking_function`, `defined_names_changed`). Warnings only:
+  `unconfirmed_rule_warning`, `uniformity_broken`, `aggregation_not_covering`, `reference_to_empty`,
+  `unresolved_reached`, `engine_disagreement`, `uncomputed_cell`, `linked_file_missing`, `recalc_failed`.
+- **Notes for the T1 fixture owner (no contract change).** The expected reports' `direct[].after` of date
+  columns is the serial as a number (`{"type": "number", "value": "45991"}`); X1 reads the written cell back
+  as `{"type": "date", "value": "2025-11-30", "serial": "45991"}` because the column is date-formatted. The
+  rule differences of S02 (`warns` below 99%), S03 (`rul_r25`) and S07 (`rul_r57`) are W2 changes 3, 4 and 6;
+  `rul_u09` is the R1C1 defect W2 and W3 describe. `support_before` of `rul_r85` is the model's 341/341 in
+  T1; W8 has no version before the base, so W2 gives 0/0 (and `support_after` counts every row present in
+  both versions, 307/308, where T1 writes 0/1).
+
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
 - **Change 1.** `Reason` gains `table_id: Slug | None = None` and `row_key: RowKey | None = None`.
