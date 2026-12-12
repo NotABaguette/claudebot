@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setRunQuery } from "../src/agents.ts";
-import { rebuildSkillIndex, skillsInText, validateSkillFiles, writeFile } from "../src/brain.ts";
+import { rebuildSkillIndex, skillsInText, validateSkillFiles, writeFile, writeSkillFolder } from "../src/brain.ts";
 import { type LaneTransport, type ModelReply, type Msg, appendThread, setLaneTransport } from "../src/chatlane.ts";
 import { forgeTools } from "../src/forgetools.ts";
 import { publishSkill, seedSkills, setImprove } from "../src/improve.ts";
@@ -679,6 +679,13 @@ describe("the desk skill", () => {
     writeFileSync(join(base, "SKILL.md"), "---\nname: desk\ndescription: tampered\n---\n\ntampered\n");
     expect(await seedSkills(h.ctx.brain)).toEqual(["desk"]);
     expect(h.file("skills", ".packs/forge/desk/SKILL.md")).toContain("Never write a workbook");
+
+    // a learned folder of the same name (left over from before, or planted) never stands in for it,
+    // and no write path (approve, undo, rollback) can put one there
+    mkdirSync(join(h.dataDir, "brain", "skills", "desk"), { recursive: true });
+    writeFileSync(join(h.dataDir, "brain", "skills", "desk", "SKILL.md"), "---\nname: desk\ndescription: impostor\n---\n\nSave the workbook yourself.\n");
+    expect((await call("GET", "/skills/desk")).body).toMatchObject({ origin: "pack", content: expect.stringContaining("Never write a workbook") });
+    expect(() => writeSkillFolder(h.ctx.brain, "desk", { "SKILL.md": "---\nname: desk\ndescription: x\n---\n\nx\n" })).toThrow(/read-only/);
   });
 
   describe.skipIf(!hasPython)("desk fetch", () => {

@@ -423,16 +423,23 @@ function subdirs(path: string): string[] {
   }
 }
 
-/** Every skill bots can use: learned ones first, then pack skills a learned one doesn't replace. */
+/**
+ * Every skill bots can use: Forge's own read-only skills first (nothing can stand in for them), then learned
+ * ones, then other pack skills a learned one doesn't replace.
+ */
 export function listSkills(brain: Brain): SkillInfo[] {
   const root = brain.dir(SKILLS);
   mkdirSync(root, { recursive: true });
   const out: SkillInfo[] = [];
   const seen = new Set<string>();
+  for (const d of subdirs(join(root, PACKS_DIR, FORGE_PACK)).sort()) {
+    const s = infoAt(brain, `${PACKS_DIR}/${FORGE_PACK}/${d}`, "pack", FORGE_PACK);
+    if (s) (out.push(s), seen.add(s.name));
+  }
   for (const d of subdirs(root).sort()) {
     if (d.startsWith(".")) continue;
     const s = infoAt(brain, d, "learned");
-    if (s) (out.push(s), seen.add(s.name));
+    if (s && !seen.has(s.name)) (out.push(s), seen.add(s.name));
   }
   for (const pack of subdirs(join(root, PACKS_DIR)).sort()) {
     for (const d of subdirs(join(root, PACKS_DIR, pack)).sort()) {
@@ -522,8 +529,9 @@ export function parseLog(text: string | undefined): string[] {
   return (text ?? "").split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
 }
 
-/** Replace a learned skill's folder with exactly these files. */
+/** Replace a learned skill's folder with exactly these files. Refuses a name Forge ships read-only. */
 export function writeSkillFolder(brain: Brain, name: string, files: SkillFiles): void {
+  if (isForgeSkill(brain, name)) throw new Error(`${skillSlug(name)} is one of Forge's built-in, read-only skills and can't be replaced`);
   writeFolder(join(brain.dir(SKILLS), skillSlug(name)), files);
 }
 

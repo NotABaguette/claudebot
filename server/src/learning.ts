@@ -518,6 +518,7 @@ export async function maybeRollback(ctx: Ctx, skill: string, versionId: string):
   if (!prev || prev.uses < 3) return false;
   if (successRate(cur) + ROLLBACK_MARGIN >= successRate(prev)) return false;
 
+  if (isForgeSkill(ctx.brain, skill)) return false; // built-in skills are never rolled back or rewritten
   const files = learnedFiles(ctx, skill);
   if (!files || skillVersion(files) !== versionId) return false; // already changed since
   const old = await getSnapshot(ctx.brain, cur.prev_version_id);
