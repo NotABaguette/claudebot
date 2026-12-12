@@ -53,9 +53,15 @@ def _image() -> bytes:
     return b"q 160 0 0 24 300 96 cm BI /W 40 /H 8 /CS /G /BPC 8 /F /AHx ID " + data + b" EI Q"
 
 
-def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None, form: bytes = b"") -> bytes:
+def make_pdf(
+    extra: bytes,
+    crop: tuple[float, float, float, float] | None = None,
+    form: bytes = b"",
+    glyph: bytes = b"500 0 50 0 450 700 d1 50 0 400 700 re f",
+) -> bytes:
     """One-page PDF: the invoice body, then ``extra`` content; Helvetica as /F1, /GS0 sets alpha 0;
-    ``form`` is the content of a page-sized form XObject /Fm1 (drawn where ``extra`` says ``/Fm1 Do``)."""
+    ``form`` is the content of a page-sized form XObject /Fm1 (drawn where ``extra`` says ``/Fm1 Do``);
+    /T3 is a Type3 font whose one glyph, "x" (1000 units to the em), is drawn by ``glyph``."""
     content = _body() + b"\n" + extra + b"\n"
     crop_entry = b"" if crop is None else b" /CropBox [%g %g %g %g]" % crop
     objs = [
@@ -63,7 +69,8 @@ def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
         + crop_entry
-        + b" /Resources << /Font << /F1 5 0 R >> /ExtGState << /GS0 6 0 R >> /XObject << /Fm1 7 0 R >> >>"
+        + b" /Resources << /ExtGState << /GS0 6 0 R >> /XObject << /Fm1 7 0 R >>"
+        + b" /Font << /F1 5 0 R /T3 8 0 R >> >>"
         + b" /Contents 4 0 R >>",
         b"<< /Length %d >>\nstream\n" % len(content) + content + b"endstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
@@ -71,6 +78,10 @@ def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None
         b"<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length %d >>\nstream\n" % len(form)
         + form
         + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+        b" /CharProcs << /x 9 0 R >> /Encoding << /Type /Encoding /Differences [120 /x] >>"
+        b" /FirstChar 120 /LastChar 120 /Widths [500] >>",
+        b"<< /Length %d >>\nstream\n" % len(glyph) + glyph + b"\nendstream",
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []

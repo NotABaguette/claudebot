@@ -51,6 +51,7 @@ from desk.interfaces import DeskError
 from desk.types import Reason, ReasonCode
 
 __all__ = [
+    "TEXT_LAYER_GATED",
     "ActiveContent",
     "PageInfo",
     "PdfDoc",
@@ -216,6 +217,9 @@ class PageInfo:
     objects: int  # top-level page objects
 
 
+TEXT_LAYER_GATED = "text_layer_gated"  # ``PdfDoc.text_trust`` and ``GateResult.basis``
+
+
 @dataclass(frozen=True, slots=True)
 class PdfDoc:
     """An ingested PDF. Holds its own bytes; nothing re-reads the file."""
@@ -230,6 +234,9 @@ class PdfDoc:
     name: str | None = None
     data: bytes = field(default=b"", repr=False, compare=False)
     password: str | None = field(default=None, repr=False, compare=False)
+    # How far its text layer can be trusted: gated only. P3 must cross-check every text-layer word
+    # against an independent reading of the rendered page and drop words the page does not show.
+    text_trust: str = TEXT_LAYER_GATED
 
     @property
     def page_count(self) -> int:

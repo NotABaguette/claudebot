@@ -364,6 +364,7 @@ R1-R5 build against the mock server generated from the OpenAPI contract in R0. W
 - **Paths.** `desk/pipeline/extract.py`, `desk/pdf/consensus.py`. Depends on P1, P2, N1-N3, L1, S1, S2.
 - **Behaviour.** Classify the document; trusted text or readers A and B per page; normalise; accept a field only when two independent readers agree and arithmetic and checksums hold; otherwise classic readers re-read the crop; unresolved fields become `disputed` with the crop stored; every value kept raw, normalised and parsed with page, box, readers and versions; cached by file hash; reader agreement statistics recorded per reader pair. Types in the first rollout: invoice, bank statement, generic letter.
 - **Acceptance.** With scripted readers: agreement accepts; disagreement resolved by a classic reader; unresolved produces a disputed field and a decision; unbalanced invoice flagged; bilingual mismatch flagged; no model call on a repeated hash; every accepted field has a valid citation.
+- **Hard requirement.** Text-layer words are never model input on the P1 gate alone (`GateResult.basis == "text_layer_gated"`): every one is cross-checked against an independent reading of the rendered page (vision reader or OCR) and dropped if the rendered page does not show it. What a person sees is what the model reads.
 
 ### K1 Reconciliation and findings ledger
 - **Paths.** `desk/ledger/`. Depends on S1, N1-N3.

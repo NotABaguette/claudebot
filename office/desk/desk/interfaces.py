@@ -804,10 +804,15 @@ class PageRead:
 
 @dataclass(frozen=True, slots=True)
 class GateResult:
-    """P1 text-layer gate."""
+    """P1 text-layer gate.
+
+    ``trust`` is defence in depth, never sufficient on its own: ``basis`` says the text layer passed
+    the gate, not that a person sees those words. Model input from a text layer must first be
+    cross-checked against an independent reading of the rendered page (P3)."""
 
     trust: bool
     reasons: tuple[str, ...]
+    basis: Literal["text_layer_gated"] = "text_layer_gated"
 
 
 @runtime_checkable
