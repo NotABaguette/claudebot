@@ -52,7 +52,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 need_root() { [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0 <command>"; }
 
-current_version() { [ -f "$CURRENT/VERSION" ] && tr -d '[:space:]' <"$CURRENT/VERSION" || true; }
+current_version() { if [ -f "$CURRENT/VERSION" ]; then tr -d '[:space:]' <"$CURRENT/VERSION"; fi; }
 
 compose() { # compose <release-dir> args...
   local dir=$1; shift
@@ -72,7 +72,7 @@ random_secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -
 
 verify_bundle() { # verify_bundle <bundle-dir> <accept-test 0|1>
   local b=$1 accept_test=${2:-0}
-  [ -f "$b/SHA256SUMS" ] && [ -f "$b/VERSION" ] && [ -f "$b/compose.yaml" ] || die "$b is not a Forge Office bundle"
+  if ! { [ -f "$b/SHA256SUMS" ] && [ -f "$b/VERSION" ] && [ -f "$b/compose.yaml" ]; }; then die "$b is not a Forge Office bundle"; fi
   log "Checking SHA-256 of every file in $b"
   (cd "$b" && sha256sum --check --strict --quiet SHA256SUMS) || die "checksum mismatch: the bundle is damaged or was changed"
   # every file is listed (nothing slipped in), apart from the checksum list and its signature
@@ -465,7 +465,7 @@ do_backup() { # prints the backup dir
 
 restore_backup() { # restore_backup <backup-dir>
   local dir=$1 v
-  [ -f "$dir/data.tar" ] && [ -f "$dir/VERSION" ] || die "$dir is not a backup"
+  if ! { [ -f "$dir/data.tar" ] && [ -f "$dir/VERSION" ]; }; then die "$dir is not a backup"; fi
   (cd "$dir" && sha256sum --check --quiet SHA256SUMS) || die "backup $dir is damaged"
   v=$(tr -d '[:space:]' <"$dir/VERSION")
   [ -d "$RELEASES/$v" ] || die "release $v is not on this server any more ($RELEASES)"
