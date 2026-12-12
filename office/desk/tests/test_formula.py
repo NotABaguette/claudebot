@@ -1070,3 +1070,20 @@ def test_mutually_doubling_names_are_bounded() -> None:
     assert time.monotonic() - start < 5
     assert r.dynamic  # the reference list is incomplete, so the formula must not count as static
     assert any(d.kind == "analysis_too_large" for d in r.dynamic_uses)
+
+
+def test_wide_names_are_bounded_by_nodes_walked() -> None:
+    """Few expansions, but each name is a wide formula: the cap must count work, not expansions."""
+    import time
+
+    from desk.model import formula as F
+
+    wide = "+".join(["1"] * 400)
+    names = {f"Wd_{i}": "+".join([f"Wd_{i + 1}"] * 3) + "+" + wide for i in range(12)}
+    names["Wd_12"] = "Sheet1!$A$1"
+    ctx = F.context("Sheet1", "B1", defined_names=names, sheet_order=("Sheet1",))
+    start = time.monotonic()
+    r = F.parse("Wd_0", ctx)
+    assert time.monotonic() - start < 5
+    assert r.dynamic
+    assert any(d.kind == "analysis_too_large" for d in r.dynamic_uses)

@@ -97,6 +97,8 @@ MAX_NAME_DEPTH = 32
 # each other repeatedly (N1 = N2+N2, N2 = N3+N3, ...) cannot make analysis exponential.
 MAX_NAME_EXPANSIONS = 2_000
 MAX_EMITS = 20_000
+# Bound on tree nodes visited in one parse, counting nodes inside expanded names: the real measure of work.
+MAX_WALKED_NODES = 200_000
 
 # ===========================================================================
 # Function catalogue
@@ -1570,6 +1572,7 @@ class _Analyzer:
         self.shift: tuple[int, int] | None = None
         self.name_stack: list[tuple[str, str, tuple[str | None, str]]] = []
         self.name_expansions = 0
+        self.walked = 0
         self.names = _NAME_INDEX.get(ctx.defined_names, _build_name_index) if ctx.defined_names else {}
         self.tables = _TABLE_INDEX.get(ctx.tables, _build_table_index) if ctx.tables else {}
         self.sheets = _SHEET_INDEX.get(ctx.sheet_order, _build_sheet_index) if ctx.sheet_order else {}
@@ -1602,6 +1605,11 @@ class _Analyzer:
 
     def _dyn(self, kind: str, function: str | None = None, detail: str | None = None) -> None:
         self.dyn.append(DynamicUse(kind, function, detail))
+
+    def _too_large(self, detail: str) -> None:
+        """The reference list is now incomplete: say so (once), so nothing treats it as the full set."""
+        if not any(d.kind == "analysis_too_large" for d in self.dyn):
+            self._dyn("analysis_too_large", None, detail)
 
     def _emit(
         self,
@@ -1636,6 +1644,10 @@ class _Analyzer:
     # -- walk --------------------------------------------------------------------
 
     def walk(self, node: Node, env: dict[str, Ext], emit: bool = True, spill: bool = False) -> Ext:
+        self.walked += 1
+        if self.walked > MAX_WALKED_NODES:
+            self._too_large(f"stopped after visiting {MAX_WALKED_NODES} nodes")
+            return None
         if isinstance(node, RefNode):
             return self._ref(node, emit, spill)
         if isinstance(node, NameNode):
@@ -1786,10 +1798,7 @@ class _Analyzer:
         if too_large or circular or len(self.name_stack) >= MAX_NAME_DEPTH:
             if too_large:
                 why = "name_too_large"
-                # the reference list is now incomplete: say so, so nothing treats it as the full set
-                if not any(d.kind == "analysis_too_large" for d in self.dyn):
-                    why_detail = f"stopped after {MAX_NAME_EXPANSIONS} name expansions"
-                    self._dyn("analysis_too_large", None, why_detail)
+                self._too_large(f"stopped after {MAX_NAME_EXPANSIONS} name expansions")
             elif circular:
                 why = "circular_name"
             else:
