@@ -654,7 +654,20 @@
         },
         "path": {
           "$ref": "#/$defs/LibraryPath",
-          "description": "Nextcloud path relative to the attaching user's root (no leading '/')."
+          "description": "Nextcloud path relative to the attaching user's root (no leading '/'). Display only: the folder is addressed by nc_file_id."
+        },
+        "nc_file_id": {
+          "description": "Nextcloud file id that pins the folder checked at attach time.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "access": {
+          "description": "Most the desk may do here: write only if the attaching user could write. Read-only folders are never changed by the desk.",
+          "enum": [
+            "read",
+            "write"
+          ],
+          "type": "string"
         },
         "kind": {
           "description": "team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk.",
@@ -683,6 +696,8 @@
       "required": [
         "id",
         "path",
+        "nc_file_id",
+        "access",
         "kind",
         "attached_at",
         "attached_by"

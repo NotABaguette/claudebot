@@ -1737,7 +1737,9 @@ class CitationEvidence(Contract):
 class InstructionEvidence(Contract):
     """The value was given by a person. A bot only points at the stored record that holds the instruction;
     it never states who the person was or what they said. The server resolves the reference (it must belong
-    to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions."""
+    to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.
+    A work item must be one the proposing employee has claimed; a decision must belong to that work item or
+    the employee's own ask_human. Every person cited this way is barred from approving the change set."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -2338,8 +2340,8 @@ class ChangeSet(Contract):
     maker: Actor = d("AI employee (or service for reverts) that proposed it.")
     maker_model: ModelInfo | None = d("Model that produced the values.", default=None)
     on_behalf_of: Principal | None = d(
-        "Person the bot acted for; can never approve it. Derived by the server from the work item or decision "
-        "the change set answers, never taken from bot input.",
+        "Person the bot acted for; can never approve it (nor can anyone in instructions[].by). Derived by the "
+        "server from the work item or decision the change set answers, never taken from bot input.",
         default=None,
     )
     instructions: list[ResolvedInstruction] = d(
@@ -2434,7 +2436,15 @@ class DeskFolder(Contract):
     """A folder attached to a desk; the desk works only inside its folders."""
 
     id: FolderId = d("Folder id.")
-    path: LibraryPath = d("Nextcloud path relative to the attaching user's root (no leading '/').")
+    path: LibraryPath = d(
+        "Nextcloud path relative to the attaching user's root (no leading '/'). Display only: the folder is "
+        "addressed by nc_file_id."
+    )
+    nc_file_id: int = d("Nextcloud file id that pins the folder checked at attach time.", ge=1)
+    access: Literal["read", "write"] = d(
+        "Most the desk may do here: write only if the attaching user could write. Read-only folders are never "
+        "changed by the desk."
+    )
     kind: Literal["team_folder", "attached", "shared_in"] = d(
         "team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk."
     )

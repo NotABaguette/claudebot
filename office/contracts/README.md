@@ -168,9 +168,16 @@ internal dataclasses they exchange) are in `office/desk/desk/interfaces.py`.
    from the authenticated caller or the stored record.
 6. **Folder attach authorisation.** Before attaching (`attachFolder`, `createDesk` with
    `attach_existing`) the server verifies, as the calling user with that user's own credential and never
-   a service account, that the user can at least read the folder (`LibraryProvisioner.user_can_read`).
-   Otherwise it answers 422 with `folder_access_denied`, also for a folder that does not exist. Only then
-   are the desk's service accounts granted access.
+   a service account, the user's permissions on the folder (`LibraryProvisioner.user_folder_access`).
+   Without read access it answers 422 with `folder_access_denied`, also for a folder that does not exist.
+   The folder is then pinned by its Nextcloud file id (`DeskFolder.nc_file_id`), which every grant and
+   later access uses instead of the path. The desk never gets more than the attaching user has: write only
+   if the user can write (`DeskFolder.access`), otherwise the folder is read-only to the desk and change
+   sets touching it are refused; share rights are never granted to service accounts beyond the user's.
+8. **Separation of duties.** An instruction reference is accepted only for a work item the proposing
+   employee has claimed, or a decision belonging to it. The maker, `on_behalf_of` and every person in
+   `instructions[].by` are barred from approving that change set (escalation approvers take over if no
+   one else is eligible).
 7. **No free-form string parameters.** Every OpenAPI query, path and header parameter reuses a contract
    type or has a pattern or enum (a test enforces it). `ExternalWorkbook.target` is the one verbatim
    path-like string; it is untrusted display text and never used to reach the library.

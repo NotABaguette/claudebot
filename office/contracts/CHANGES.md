@@ -44,3 +44,12 @@ version, sheet and cell only; new types `MediaType`, `Tag`, `Cursor`, `Principal
 new reason codes `invalid_library_path`, `path_outside_folder`, `folder_access_denied`,
 `instruction_not_found`; typed route parameters; `ChangeSetApplier` protocol and `user_can_read` /
 `resolve_in_folder` requirements in `desk/interfaces.py`. See "Security rules" in README.md.
+
+## 1.0.0 security revision 2 (before freeze)
+
+- `LibraryProvisioner.user_can_read` replaced by `user_folder_access`, returning `FolderAccess`
+  (pinned Nextcloud file id, storage, owner, read/write/share). `set_acl` takes the pinned file id.
+- `DeskFolder` gains required `nc_file_id` and `access` ("read" | "write"): the desk never gets more
+  access than the attaching user, and folders are addressed by id, not path.
+- Separation of duties written into `ChangeSetApplier`, `InstructionEvidence` and `ChangeSet.on_behalf_of`:
+  instruction references must belong to the employee's claimed work item; cited people cannot approve.

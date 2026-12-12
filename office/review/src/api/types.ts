@@ -1424,7 +1424,7 @@ export interface components {
              */
             maker_model?: components["schemas"]["ModelInfo"] | null;
             /**
-             * @description Person the bot acted for; can never approve it. Derived by the server from the work item or decision the change set answers, never taken from bot input.
+             * @description Person the bot acted for; can never approve it (nor can anyone in instructions[].by). Derived by the server from the work item or decision the change set answers, never taken from bot input.
              * @default null
              */
             on_behalf_of?: components["schemas"]["Principal"] | null;
@@ -2783,8 +2783,15 @@ export interface components {
         DeskFolder: {
             /** @description Folder id. */
             id: components["schemas"]["FolderId"];
-            /** @description Nextcloud path relative to the attaching user's root (no leading '/'). */
+            /** @description Nextcloud path relative to the attaching user's root (no leading '/'). Display only: the folder is addressed by nc_file_id. */
             path: components["schemas"]["LibraryPath"];
+            /** @description Nextcloud file id that pins the folder checked at attach time. */
+            nc_file_id: number;
+            /**
+             * @description Most the desk may do here: write only if the attaching user could write. Read-only folders are never changed by the desk.
+             * @enum {string}
+             */
+            access: "read" | "write";
             /**
              * @description team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk.
              * @enum {string}
@@ -4352,6 +4359,8 @@ export interface components {
          * @description The value was given by a person. A bot only points at the stored record that holds the instruction;
          *     it never states who the person was or what they said. The server resolves the reference (it must belong
          *     to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.
+         *     A work item must be one the proposing employee has claimed; a decision must belong to that work item or
+         *     the employee's own ask_human. Every person cited this way is barred from approving the change set.
          */
         InstructionEvidence: {
             /**

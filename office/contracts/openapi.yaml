@@ -3634,8 +3634,8 @@ components:
           - $ref: '#/components/schemas/Principal'
           - type: 'null'
           default: null
-          description: Person the bot acted for; can never approve it. Derived by the server from the work item
-            or decision the change set answers, never taken from bot input.
+          description: Person the bot acted for; can never approve it (nor can anyone in instructions[].by). Derived
+            by the server from the work item or decision the change set answers, never taken from bot input.
         instructions:
           description: Server-resolved person instructions cited as evidence by the ops.
           items:
@@ -5634,7 +5634,19 @@ components:
           description: Folder id.
         path:
           $ref: '#/components/schemas/LibraryPath'
-          description: Nextcloud path relative to the attaching user's root (no leading '/').
+          description: 'Nextcloud path relative to the attaching user''s root (no leading ''/''). Display only:
+            the folder is addressed by nc_file_id.'
+        nc_file_id:
+          description: Nextcloud file id that pins the folder checked at attach time.
+          minimum: 1
+          type: integer
+        access:
+          description: 'Most the desk may do here: write only if the attaching user could write. Read-only folders
+            are never changed by the desk.'
+          enum:
+          - read
+          - write
+          type: string
         kind:
           description: 'team_folder: created for the desk; attached: an existing folder; shared_in: shared with
             the desk.'
@@ -5657,6 +5669,8 @@ components:
       required:
       - id
       - path
+      - nc_file_id
+      - access
       - kind
       - attached_at
       - attached_by
@@ -7892,7 +7906,11 @@ components:
 
         it never states who the person was or what they said. The server resolves the reference (it must belong
 
-        to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.'
+        to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.
+
+        A work item must be one the proposing employee has claimed; a decision must belong to that work item or
+
+        the employee''s own ask_human. Every person cited this way is barred from approving the change set.'
       oneOf:
       - properties:
           decision_id:

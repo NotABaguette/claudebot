@@ -8095,7 +8095,7 @@
           },
           "InstructionEvidence": {
             "additionalProperties": false,
-            "description": "The value was given by a person. A bot only points at the stored record that holds the instruction;\nit never states who the person was or what they said. The server resolves the reference (it must belong\nto this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.",
+            "description": "The value was given by a person. A bot only points at the stored record that holds the instruction;\nit never states who the person was or what they said. The server resolves the reference (it must belong\nto this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.\nA work item must be one the proposing employee has claimed; a decision must belong to that work item or\nthe employee's own ask_human. Every person cited this way is barred from approving the change set.",
             "oneOf": [
               {
                 "properties": {
@@ -10493,7 +10493,7 @@
           },
           "InstructionEvidence": {
             "additionalProperties": false,
-            "description": "The value was given by a person. A bot only points at the stored record that holds the instruction;\nit never states who the person was or what they said. The server resolves the reference (it must belong\nto this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.",
+            "description": "The value was given by a person. A bot only points at the stored record that holds the instruction;\nit never states who the person was or what they said. The server resolves the reference (it must belong\nto this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.\nA work item must be one the proposing employee has claimed; a decision must belong to that work item or\nthe employee's own ask_human. Every person cited this way is barred from approving the change set.",
             "oneOf": [
               {
                 "properties": {

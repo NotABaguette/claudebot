@@ -95,8 +95,9 @@ class PathOutsideFolder(DeskError):
 
 
 class FolderAccessDenied(DeskError):
-    """DK1: the calling user cannot read the folder they asked to attach, checked as that user
-    (reason code folder_access_denied; also raised for a folder that does not exist)."""
+    """DK1: the calling user cannot read the folder they asked to attach, checked as that user, or the
+    folder could not be pinned by id (reason code folder_access_denied; also raised for a folder that
+    does not exist)."""
 
 
 class EvidenceIntegrityError(DeskError):
@@ -913,7 +914,17 @@ class ChangeSetApplier(Protocol):
     folder's root at apply time (not at proposal time), and refuses the whole change set with
     PathOutsideFolder if any destination escapes it. The on-behalf-of person and instruction quotes
     come only from stored records (ChangeSet.on_behalf_of, ChangeSet.instructions), never from the
-    bot's draft."""
+    bot's draft. A folder attached read-only (DeskFolder.access == "read") is never written: any change
+    set touching it is refused.
+
+    SEPARATION OF DUTIES (mandatory, enforced at proposal and again at approval):
+    - InstructionEvidence.work_item_id is accepted only for a work item currently claimed by the
+      proposing AI employee in this desk; InstructionEvidence.decision_id only for an answered decision
+      of this desk that belongs to that work item (or was raised by that employee's ask_human).
+      Otherwise the draft is refused with instruction_not_found.
+    - Barred from approving a change set: its maker, ChangeSet.on_behalf_of, and every person in
+      ChangeSet.instructions[].by. A person who supplied a value cannot also be the one who approves it.
+      If that leaves no eligible approver, the decision goes to the desk's escalation approvers."""
 
     def apply(self, change_set: ChangeSet) -> list[AppliedFile]:
         """Lock, re-check base versions, patch, prove and upload; returns per-file results.
@@ -921,26 +932,48 @@ class ChangeSetApplier(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class FolderAccess:
+    """DK1/NC1: the result of checking a folder AS THE CALLING USER. ``nc_file_id`` and ``storage_id``
+    pin the exact folder that was checked; every later grant and access uses them, never the path."""
+
+    nc_file_id: int
+    storage_id: str
+    owner: str
+    can_read: bool
+    can_write: bool
+    can_share: bool
+
+
 @runtime_checkable
 class LibraryProvisioner(Protocol):
     """NC1 provisioning calls (admin credential), used by DK2.
 
-    SECURITY: before attaching an existing folder (AttachFolderRequest.path, DeskCreate.attach_path)
-    the caller must call ``user_can_read`` with the requesting user's own delegated token, never with
-    the admin, read or applier account, and refuse with FolderAccessDenied unless it returns True. Only
-    after that check may ``set_acl`` grant the desk's service accounts access."""
+    SECURITY (mandatory) for attaching an existing folder (AttachFolderRequest.path, DeskCreate.attach_path):
 
-    def user_can_read(self, user_token: str, path: str) -> bool:
-        """Whether the user owning ``user_token`` (their own OIDC/Nextcloud credential, acting as that
-        user) can at least read the folder at ``path`` (relative to that user's root, a LibraryPath).
-        False for a folder that does not exist, so existence is not disclosed."""
+    1. Call ``user_folder_access`` with the requesting user's own delegated token, never with the admin,
+       read or applier account. Refuse with FolderAccessDenied if it returns None or ``can_read`` is False.
+    2. Pin the folder: store ``FolderAccess.nc_file_id`` and ``storage_id`` in DeskFolder and pass the
+       file id (never the user-relative path) to ``set_acl``. Resolve all later library access for that
+       folder by file id. Refuse the attach if the id cannot be pinned.
+    3. Never grant more than the user has: the desk's applier account may get write only if
+       ``can_write`` is True; otherwise the folder is attached read-only (DeskFolder.access = "read") and
+       every change set touching it is refused. Share/reshare is granted only if ``can_share`` is True,
+       and service accounts never need it. The read account gets read only."""
+
+    def user_folder_access(self, user_token: str, path: str) -> FolderAccess | None:
+        """The permissions the user owning ``user_token`` (their own OIDC/Nextcloud credential, acting as
+        that user) holds on the folder at ``path`` (relative to that user's root, a LibraryPath), with the
+        folder's pinned id. None for a folder that does not exist or that the user cannot see, so
+        existence is not disclosed."""
         ...
 
     def create_team_folder(self, name: str, quota_bytes: int | None = None) -> int: ...
 
-    def set_acl(
-        self, folder_id: int, principal: str, read: bool, write: bool, share: bool = False
-    ) -> None: ...
+    def set_acl(self, nc_file_id: int, principal: str, read: bool, write: bool, share: bool = False) -> None:
+        """Grant ``principal`` access to the folder pinned by ``nc_file_id``. Callers must never pass
+        write/share beyond what ``user_folder_access`` returned for the attaching user."""
+        ...
 
     def create_service_account(self, name: str, display_name: str) -> str: ...
 

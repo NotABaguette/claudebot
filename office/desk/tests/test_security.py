@@ -285,7 +285,9 @@ def test_attach_operations_document_the_user_access_check(op_id: str) -> None:
 def test_interfaces_state_the_server_side_checks() -> None:
     assert "resolve_in_folder" in (i.LibraryClient.__doc__ or "")
     assert "not the security boundary" in (i.LibraryClient.__doc__ or "")
-    assert "user_can_read" in (i.LibraryProvisioner.__doc__ or "")
+    assert "user_folder_access" in (i.LibraryProvisioner.__doc__ or "")
+    assert "Never grant more than the user has" in (i.LibraryProvisioner.__doc__ or "")
+    assert "SEPARATION OF DUTIES" in (i.ChangeSetApplier.__doc__ or "")
     assert "resolve_in_folder" in (i.ChangeSetApplier.__doc__ or "")
 
 
@@ -305,3 +307,32 @@ def test_openapi_route_parameters_reference_existing_components() -> None:
             ref = p.schema.get("$ref")
             if ref:
                 assert ref.rsplit("/", 1)[1] in COMPONENTS
+
+
+def test_folder_access_is_pinned_and_capped() -> None:
+    import dataclasses
+
+    names = {f.name for f in dataclasses.fields(i.FolderAccess)}
+    assert {"nc_file_id", "storage_id", "can_read", "can_write", "can_share"} <= names
+    assert not hasattr(i.LibraryProvisioner, "user_can_read")
+    fields = t.DeskFolder.model_fields
+    assert fields["nc_file_id"].is_required() and fields["access"].is_required()
+    base = {
+        "id": "fld_x",
+        "path": "Shared/AP",
+        "kind": "attached",
+        "attached_at": "2026-03-01T08:00:00+04:00",
+        "attached_by": {"kind": "person", "id": "u1", "display_name": "A"},
+    }
+    with pytest.raises(ValidationError):
+        t.DeskFolder.model_validate(base)
+    with pytest.raises(ValidationError):
+        t.DeskFolder.model_validate({**base, "nc_file_id": 0, "access": "write"})
+    with pytest.raises(ValidationError):
+        t.DeskFolder.model_validate({**base, "nc_file_id": 7, "access": "admin"})
+
+
+def test_cited_people_cannot_approve_is_documented() -> None:
+    doc = t.ChangeSet.model_fields["on_behalf_of"].description or ""
+    assert "instructions[].by" in doc
+    assert "claimed" in (t.InstructionEvidence.__doc__ or "")
