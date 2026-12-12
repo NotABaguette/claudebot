@@ -27,6 +27,71 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### W2 rule language and evaluator, 12 December 2026 (not blocking)
+
+W2 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. Items 1 and 2
+document what `desk/model/rules.py` already does; items 3-5 are needed to express two T1 rules exactly.
+
+- **Change 1: pin the rule expression grammar** (the T1 gap: "the contract leaves the grammar open").
+  Replace `RULE_GRAMMAR` (shown in the `Rule` description of `rule.schema.json`) with the grammar in the
+  `desk/model/rules.py` module docstring. Differences from the current text, all supersets of it:
+  - `==` is an alias of `=` and `<>` of `!=`; strings may be quoted with `'` or `"` (T1 writes
+    `status == 'Delivered'`); no escapes, no control characters, at most 256 characters.
+  - Comparisons take any expression on both sides; comparisons do not chain (`a < b < c` is rejected).
+    `in` / `not in` lists hold 1-64 literals (strings, numbers, `-` numbers, `true`, `false`).
+  - `row_arithmetic.expression` and `running_balance.expression` may be written as an equation with the
+    target on one side (`total == net + vat`, T1's form) or as the right-hand side alone
+    (`qty * unit_price`, the P00 example); both mean the same rule.
+  - `round(x)` / `round(x, n)` with an integer literal n in -15..15, half away from zero (Excel);
+    `min`/`max`/`coalesce` take 2-16 arguments.
+  - Identifiers: column ids of the rule's table, then ASCII defined names of the home workbook whose
+    `refers_to` is a number or one cell, matched case-insensitively (T1 `rul_r11` uses `vatrate`).
+    `and or not in true false` are reserved.
+  - Limits: 500 characters (as now), 200 tokens, nesting depth 32, 256 tree nodes; evaluation work
+    (rows x nodes) bounded per rule. Exact decimal arithmetic, 34 digits.
+  - Value semantics: numeric comparisons at 15 significant digits (Excel precision) before the
+    tolerance; empty is 0 in arithmetic and "" against text; error values propagate through
+    arithmetic and make comparisons false; a checked value that is an error is a violation.
+  **Kind.** documentation (description text of `Rule`; regenerate the schemas). **Who.** W2 (implements),
+  W6 (writes expressions), R0 `RuleSentence`, R4.
+- **Change 2.** `RuleEvaluator.check` / `check_all`: keyword-only `models: Mapping[str, WorkbookModel] |
+  None = None` (models of linked workbooks, for cross-workbook `referential`, `cross_equality`,
+  `check_cell`, `total_coverage`), `previous: Mapping[str, CellSource] | None = None` and
+  `previous_model: WorkbookModel | None = None` (the prior version, for `status_transition`; without it
+  no transition is tested and the rule holds with support 0/0). **Kind.** additive (keywords with
+  defaults). **Why.** One `model` cannot locate a table in another workbook, and a transition needs two
+  versions. `RuleEngine` already takes them. **Who.** W2, W8, H1, W9.
+- **Change 3.** `ReferentialRule.where: Condition | None = None` (row filter). **Kind.** additive.
+  **Why.** T1 `rul_r57` (Payments.Reference -> Invoices.Inv_No) is meant for `Type = "INV"` rows only;
+  without a filter W2 tests all 585 rows (support 585/585 instead of 289/289) and scenario S07's
+  appended payment (whose reference is not an invoice number) is reported as a new violation.
+  **Who.** W2, W6, R4.
+- **Change 4.** `UnitConsistencyRule.selector_lookup: LinkEnd | None = None` and
+  `selector_lookup_key: Slug | None = None`: the expected currency of a row is the value of
+  `selector_lookup` (e.g. `suppliers.currency`) in the row whose key equals this row's
+  `selector_lookup_key` (e.g. `po_lines.supplier`), compared with `selector_column`. **Kind.** additive.
+  **Why.** T1 R25/R26 mean "line currency == the supplier's currency"; the frozen shape cannot say
+  where that currency lives, so W2 checks only that the selector is a currency and that written units
+  agree with it. Scenario S03's expected `rul_r25` violation is therefore not reported. **Who.** W2, W6.
+- **Change 5 (clarification).** `SequenceRule.pattern`: the contract shows a template (`PO-{n}`), T1 writes
+  a regular expression (`^PO-2025-\d{4}$`). W2 accepts both: a text with one `{n}` is a template; anything
+  else is a restricted regular expression (literals, `.`, `\d \w \s`, escaped punctuation, simple
+  classes, `? * + {m} {m,n}` up to 64, `^ $`; no groups, alternation, backreferences or lookaround),
+  matched in linear time without backtracking; the sequence number is the last run of digits. Proposed:
+  say so in the field description. **Kind.** documentation.
+- **Change 6 (decision needed).** `RuleOutcome.effect` says an unconfirmed rule warns at >= 99% support.
+  T1's impact reports mark `rul_r10` (283/289) and `rul_r23` (29/30) as `warns` in S02. W2 follows the
+  contract (`RuleEngine(warn_support=0.99)`, configurable). Either the fixture or the threshold changes.
+- **Change 7 (optional).** `ReasonCode.invalid_rule` so a rule rejected at load (`RuleLoadError`, codes
+  `unexpected_token`, `unknown_identifier`, `type_error`, `too_deep`, `bad_pattern` ...) can be surfaced
+  as a `Reason` by W6/W7/R4. **Kind.** additive.
+
+T1 fixture issues found (for the T1 owner, not contract changes): the expected `formula_r1c1` of
+`rul_u09` (all three variants) converts the whole-column references `Invoices!$J:$J` / `$A:$A` as
+`R[8]C[-3]` / `R[-1]C[-3]`; X1 gives `Invoices!C10` / `Invoices!C1`, and with that text the column is
+uniform (585/585). The manifest's status-transition support (341, 156) counts something other than
+rows present in two consecutive versions (W2 tests 1,033 and 937 over the six versions, none violated).
+
 ### W1, 12 December 2026: reference details on `Ref` and `ParsedFormula` (not blocking)
 
 - **Change.** In `desk/interfaces.py` (no wire schema changes):
