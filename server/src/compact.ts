@@ -3,6 +3,7 @@ import { kvGet, kvSet } from "./db.ts";
 import type { Env } from "./env.ts";
 import { listedWindow, mapModel, providerOf } from "./gateway.ts";
 import { tagHeaders } from "./meter.ts";
+import { configuredTierWindow } from "./modelsettings.ts";
 
 /**
  * Keeping a bot's request within its model's context window by compacting, not cutting.
@@ -62,18 +63,25 @@ function shorten(t: string, n: number): string {
 // ---------- the window ----------
 
 /** The model's context window in tokens, by the provider's name for it. */
-export async function contextWindow(env: Env, tierModel: string): Promise<{ tokens: number; model: string; source: "learned" | "listed" | "default" }> {
+export async function contextWindow(env: Env, tierModel: string): Promise<{ tokens: number; model: string; source: "settings" | "learned" | "listed" | "default" }> {
   const model = mapModel(providerOf(env), tierModel);
+  // the owner's window for the tier (Settings → Models) comes first, but never past what a host said it takes
+  const set = configuredTierWindow(tierModel);
   const learned = await learnedWindow(env, model);
+  if (set) return { tokens: learned ? Math.min(set, learned) : set, model, source: "settings" };
   if (learned) return { tokens: learned, model, source: "learned" };
   const listed = await listedWindow(env, model).catch(() => null);
   if (listed) return { tokens: listed, model, source: "listed" };
   return { tokens: DEFAULT_WINDOW, model, source: "default" };
 }
 
-/** Where compaction starts, in characters. */
-export function compactAtChars(windowTokens: number): number {
-  return Math.round(Math.min(windowTokens * COMPACT_AT, CEILING_TOKENS) * CHARS_PER_TOKEN);
+/**
+ * Where compaction starts, in characters: `share` of the window (the tier's compaction point, COMPACT_AT unless
+ * the owner changed it), never past CEILING_TOKENS unless the owner chose a window larger than that (`owned`).
+ */
+export function compactAtChars(windowTokens: number, share: number = COMPACT_AT, owned = false): number {
+  const ceiling = owned ? Math.max(CEILING_TOKENS, windowTokens) : CEILING_TOKENS;
+  return Math.round(Math.min(windowTokens * share, ceiling) * CHARS_PER_TOKEN);
 }
 
 async function learnedWindow(env: Env, model: string): Promise<number | null> {
@@ -237,13 +245,19 @@ export interface Summarizer {
   /** The bot's tier model (its own model writes its memory). */
   model: string;
   windowTokens: number;
+  /** The tier's compaction point (a share of the window; COMPACT_AT when not given). */
+  compactAt?: number;
+  /** The owner set the window (Settings → Models): the token ceiling doesn't hold it back. */
+  ownedWindow?: boolean;
+  /** The tier's reply limit, when the owner changed it: the summary call keeps within it. */
+  maxOutput?: number;
   signal?: AbortSignal;
 }
 
 async function summarizeOnce(s: Summarizer, prompt: string, words: number): Promise<string> {
   const signal = s.signal ? AbortSignal.any([s.signal, AbortSignal.timeout(SUMMARY_TIMEOUT_MS)]) : AbortSignal.timeout(SUMMARY_TIMEOUT_MS);
   const res = (await s.ctx.client.messages.create(
-    { model: s.model, max_tokens: Math.max(4000, words * 3), system: SUMMARY_SYSTEM, messages: [{ role: "user", content: prompt }] } as never,
+    { model: s.model, max_tokens: s.maxOutput ? Math.min(s.maxOutput, Math.max(4000, words * 3)) : Math.max(4000, words * 3), system: SUMMARY_SYSTEM, messages: [{ role: "user", content: prompt }] } as never,
     { headers: tagHeaders({ source: "compact", chatId: s.chatId, botId: s.botId }), signal },
   )) as unknown as { stop_reason?: string; content: { type: string; text?: string }[] };
   const text = res.content.flatMap((b) => (b.type === "text" && b.text ? [b.text] : [])).join("").trim();
@@ -254,7 +268,7 @@ async function summarizeOnce(s: Summarizer, prompt: string, words: number): Prom
 /** A memory of `text`, folded into `previous`; a text too long for one call goes in pieces. */
 export async function summarize(s: Summarizer, previous: string | undefined, text: string, about: "turns" | "chat"): Promise<string> {
   const words = Math.round(Math.min(3000, Math.max(800, s.windowTokens * 0.004)));
-  const piece = Math.max(20_000, Math.round(compactAtChars(s.windowTokens) * 0.8));
+  const piece = Math.max(20_000, Math.round(compactAtChars(s.windowTokens, s.compactAt, s.ownedWindow) * 0.8));
   let memory = previous;
   for (let at = 0; at < text.length; at += piece) memory = await summarizeOnce(s, summaryPrompt(s.botName, memory, text.slice(at, at + piece), words, about), words);
   return memory ?? "";
@@ -270,7 +284,7 @@ export async function pastFor(
   alsoChars: number,
   o: { force?: boolean; onCompact?: () => void } = {},
 ): Promise<{ messages: CMsg[]; compacted: boolean }> {
-  const limit = compactAtChars(s.windowTokens);
+  const limit = compactAtChars(s.windowTokens, s.compactAt, s.ownedWindow);
   let comp = await loadCompaction(s.ctx.env, s.chatId, s.botId);
   let from = comp ? turns.findIndex((t) => t.id === comp!.upTo) + 1 : 0;
   // a retry or an edit took away the turns it was made from: it no longer holds
@@ -313,7 +327,7 @@ export async function pastFor(
  * the one user message newContext makes; nothing from `protectFrom` on is touched.
  */
 export async function fitFreshContext(s: Summarizer, blocks: unknown[], protectFrom: number, o: { onCompact?: () => void } = {}): Promise<unknown[]> {
-  const limit = compactAtChars(s.windowTokens);
+  const limit = compactAtChars(s.windowTokens, s.compactAt, s.ownedWindow);
   if (chars(blocks) <= limit / 2 || protectFrom <= 0) return blocks;
   const older = blocks.slice(0, protectFrom) as Block[];
   o.onCompact?.();

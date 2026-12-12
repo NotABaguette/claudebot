@@ -7,6 +7,7 @@ import { botMap, qc, useBots, useChats, useUnread } from "../queries.ts";
 import type { Bot, Chat, MachinePolicy, Mode } from "../types.ts";
 import { Avatar, AvatarStack, nameStyle } from "../ui/Avatar.tsx";
 import { Act, Empty, Field, Loading, Page, Seg, ago, toast, usd } from "../ui/kit.tsx";
+import { ChatTuningSection } from "./ModelSettings.tsx";
 
 export function ChatList() {
   const chats = useChats();
@@ -242,6 +243,7 @@ function TeamForm({ chat, bots }: { chat?: Chat; bots: Bot[] }) {
         </span>
       </label>
       {chat && <TeamBudget chatId={chat.id} />}
+      {chat && <ChatTuningSection chatId={chat.id} bots={bots.filter((b) => (chat.botIds ?? []).includes(b.id))} />}
       <div className="row end">
         <Act className="btn primary lg" onClick={save} disabled={!botIds.length}>
           {chat ? "Save" : "Start chat"}

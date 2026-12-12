@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Brain, Brush, Cloud, ListTodo, MoreHorizontal, Rocket, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
+import { BookOpen, Brain, Brush, Cloud, Cpu, ListTodo, MoreHorizontal, Rocket, Settings2, Target, TerminalSquare, Timer, Trash2, Users } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { del, enc, get, post } from "../api.ts";
@@ -121,6 +121,9 @@ export function ChatScreen({ id }: { id: string }) {
             <div className="menu" style={{ right: 0 }}>
               <Link href={`/chats/${id}/settings`}>
                 <Settings2 /> Team settings
+              </Link>
+              <Link href={`/chats/${id}/settings#models`}>
+                <Cpu /> Models in this chat
               </Link>
               <button onClick={() => setWork(true)}>
                 <ListTodo /> Open work

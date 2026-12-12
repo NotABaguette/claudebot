@@ -7,6 +7,7 @@ import { botMap, qc, useBots, useChats, usePendingApprovals } from "../queries.t
 import type { Approval, Run, RunItem } from "../types.ts";
 import { Avatar, nameStyle } from "../ui/Avatar.tsx";
 import { Act, Empty, Field, Loading, Modal, Page, Seg, Spinner, StatusPill, ago, toast, usd } from "../ui/kit.tsx";
+import { DropTextarea } from "../ui/drop.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
 
 export function Activity() {
@@ -125,7 +126,7 @@ function StartRun({ chatId, loop, onClose }: { chatId: string; loop: boolean; on
           {loop ? "A Master plans, the team works in loops and checks the result against your goal each time." : "The team works on the machine in the background; the result comes back to the chat."}
         </p>
         <Field label={loop ? "Goal" : "Task"}>
-          <textarea className="input" rows={5} value={prompt} onChange={(e) => setPrompt(e.target.value)} autoFocus />
+          <DropTextarea className="input" rows={5} value={prompt} onChange={setPrompt} autoFocus aria-label={loop ? "Goal" : "Task"} />
         </Field>
         <div className="row">
           <Field label="Budget (USD)">
@@ -256,7 +257,7 @@ export function RunView({ id }: { id: string }) {
         )}
         {active && (
           <div className="card stack">
-            <textarea className="input" rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={id.startsWith("loop_") ? "Steer the loop…" : "Tell the team something…"} />
+            <DropTextarea className="input" rows={2} value={reply} onChange={setReply} placeholder={id.startsWith("loop_") ? "Steer the loop…" : "Tell the team something…"} aria-label="Message to the run" />
             <div className="row">
               {!id.startsWith("loop_") && <Seg value={mode} onChange={setMode} options={[{ value: "steer", label: "Steer now" }, { value: "queue", label: "After this step" }, { value: "interrupt", label: "Interrupt" }]} />}
               <span className="grow" />

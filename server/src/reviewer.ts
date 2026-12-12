@@ -3,7 +3,7 @@ import { audit } from "./audit.ts";
 import type { Ctx } from "./context.ts";
 import { type Db, kvGet, kvSet } from "./db.ts";
 import { tagHeaders } from "./meter.ts";
-import { MODES } from "./models.ts";
+import { loadCallParams } from "./modelsettings.ts";
 import { listRules } from "./rules.ts";
 
 /**
@@ -128,8 +128,9 @@ export async function review(ctx: Ctx, req: ApprovalRequest): Promise<Verdict | 
   ].join("\n\n");
   let out: { verdict?: string; reason?: string };
   try {
+    const p = await loadCallParams(ctx.db, { tier: "build", maxTokens: 400, effort: "low" });
     const res = (await ctx.client.messages.create(
-      { model: MODES.build.model, max_tokens: 400, system: REVIEW_SYSTEM, output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } }, messages: [{ role: "user", content }] } as never,
+      { ...p, system: REVIEW_SYSTEM, output_config: { ...p.output_config, format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } }, messages: [{ role: "user", content }] } as never,
       { headers: tagHeaders({ source: "review", chatId: req.chatId, runId: req.runId }), signal: AbortSignal.timeout(REVIEW_TIMEOUT_MS) },
     )) as unknown as { stop_reason?: string; content: { type: string; text?: string }[] };
     if (res.stop_reason === "refusal") return null;

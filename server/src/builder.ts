@@ -5,7 +5,7 @@ import type { Ctx } from "./context.ts";
 import type { BotRecord, CommandPolicy } from "./db.ts";
 import { bad } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
-import { MODES } from "./models.ts";
+import { loadCallParams } from "./modelsettings.ts";
 
 /**
  * The team builder: the user says what they need and what the goal is; the model designs the smallest
@@ -93,12 +93,12 @@ export async function planTeam(ctx: Ctx, input: { need: string; goal?: string })
     ? existing.map((b) => `- id=${b.id} | ${b.emoji ?? "🤖"} ${b.name} | role: ${b.role}${b.instructions ? ` | notes: ${b.instructions.slice(0, 300).replace(/\s+/g, " ")}` : ""} | mode: ${b.mode ?? "build"} | machine: ${b.machine ?? "askRisky"}`).join("\n")
     : "(none yet)";
   const prompt = `<existing_bots>\n${roster}\n</existing_bots>\n\n<what_the_user_needs>\n${need}\n</what_the_user_needs>\n\n<goal>\n${goal || "(not given: infer it from the need)"}\n</goal>\n\nPropose the team.`;
+  const p = await loadCallParams(ctx.db, { tier: "build", maxTokens: 8000, effort: "medium" });
   const res = await ctx.client.messages.create(
     {
-      model: MODES.build.model,
-      max_tokens: 8000,
+      ...p,
       system: SYSTEM,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
+      output_config: { ...p.output_config, format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
       messages: [{ role: "user", content: prompt }],
     } as never,
     { headers: tagHeaders({ source: "builder" }) },

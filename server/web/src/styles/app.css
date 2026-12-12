@@ -534,3 +534,22 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
 .pill.yolo { background: var(--ember); color: var(--ember-ink); text-decoration: none; font-weight: 650; letter-spacing: .03em; }
 .pill.yolo svg { color: inherit; }
 .extra.hot:has(input:checked) { border-color: var(--ember); }
+
+/* drag and drop into a composer */
+.drop-zone, .composer-box { position: relative; }
+.drop-on { border-color: var(--ember) !important; box-shadow: 0 0 0 3px var(--ember-soft); }
+.drop-hint { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; border: 2px dashed var(--ember); border-radius: inherit; background: color-mix(in srgb, var(--raise) 82%, transparent); pointer-events: none; }
+.drop-hint span { font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--ember-soft); padding: 6px 12px; border-radius: 999px; }
+.drop-zone > textarea { width: 100%; }
+
+/* Settings → Models */
+.models-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; }
+.tier-card.editing { border-color: var(--ember-line); }
+.tier-name { font-size: 15px; }
+.tier-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.tier-facts span { font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--ink-2); }
+.tier-facts i { font-style: normal; color: var(--muted); margin-right: 3px; }
+.tier-editor .seg { flex-wrap: wrap; }
+.range { accent-color: var(--ember); width: 100%; }
+.tune-row { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tune-fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

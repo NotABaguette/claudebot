@@ -10,7 +10,7 @@ import { bad, notFound } from "./http.ts";
 import { applyOp } from "./learning.ts";
 import { listConnections } from "./mcphub.ts";
 import { tagHeaders } from "./meter.ts";
-import { MODES } from "./models.ts";
+import { loadCallParams } from "./modelsettings.ts";
 import { createRoutine, setHeartbeat, userTimeZone } from "./routines.ts";
 
 /**
@@ -329,12 +329,12 @@ export async function architect(ctx: Ctx, input: ArchitectInput): Promise<Step> 
   const asked = turns.filter((t) => t.step.kind === "questions").length;
   if (input.designNow || asked >= 2) messages[messages.length - 1].content += "\n\nDesign it now with what you know; don't ask more questions.";
 
+  const p = await loadCallParams(ctx.db, { tier: "deep", maxTokens: 16000, effort: "high" });
   const res = await ctx.client.messages.create(
     {
-      model: MODES.deep.model,
-      max_tokens: 16000,
+      ...p,
       system: SYSTEM,
-      output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
+      output_config: { ...p.output_config, format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
       messages,
     } as never,
     { headers: tagHeaders({ source: "builder" }) },

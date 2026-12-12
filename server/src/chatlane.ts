@@ -11,7 +11,8 @@ import { type MemoryScope, buildDigest, currentSkillVersion, ensureStore, listFi
 import { applyOp } from "./learning.ts";
 import { nowIso } from "./http.ts";
 import { tagHeaders } from "./meter.ts";
-import { MODES, modeOf } from "./models.ts";
+import { modeOf } from "./models.ts";
+import { type ChatTuning, type EffectiveTier, currentModelSettings, effectiveTier, loadModelSettings, thinkingParam } from "./modelsettings.ts";
 import { sanitizeMessageRequest } from "./proxy.ts";
 import { unparsedToolInput } from "./openai.ts";
 import { SESSION_HEADER } from "./gateway.ts";
@@ -103,6 +104,8 @@ export interface LaneChat {
   talk?: "all" | "lead";
   /** YOLO mode is on: nothing waits for approval here, and the bots are told not to stop for questions. */
   yolo?: boolean;
+  /** This chat's override of the model settings, per tier (modelsettings.ts). */
+  tuning?: ChatTuning;
 }
 
 export function laneBot(b: BotRecord): LaneBot {
@@ -110,7 +113,7 @@ export function laneBot(b: BotRecord): LaneBot {
 }
 
 export function laneChat(c: ChatRecord): LaneChat {
-  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout, talk: c.talk === "lead" ? "lead" : "all", yolo: c.yolo === true };
+  return { id: c.id, title: c.title, botIds: c.botIds, leadId: c.leadId, goal: c.goal, isGroup: c.botIds.length > 1, effectiveLeadId: c.leadId ?? c.botIds[0], layout: c.layout, talk: c.talk === "lead" ? "lead" : "all", yolo: c.yolo === true, ...(c.tuning ? { tuning: c.tuning } : {}) };
 }
 
 /** What the caller sees while a chat turn runs. */
@@ -127,14 +130,11 @@ export type LaneEvent =
 
 export class ToolError extends Error {}
 
-// ---------- mode settings (identical to Mode in Models.swift) ----------
-
-const MODE_SETTINGS = {
-  fast: { maxTokens: 8_000, effort: "low", thinking: { type: "disabled" } as Record<string, unknown> | undefined },
-  // adaptive is also what Sonnet runs with no thinking field; written out so block_binding can be set
-  build: { maxTokens: 32_000, effort: "medium", thinking: { type: "adaptive" } as Record<string, unknown> | undefined },
-  deep: { maxTokens: 64_000, effort: "high", thinking: { type: "adaptive", display: "summarized" } },
-} as const;
+// ---------- mode settings ----------
+// Each tier's model, reply limit, effort and thinking come from the owner's model settings (modelsettings.ts),
+// with the chat's override on top. Their defaults are what this table used to say (identical to Mode in
+// Models.swift): Fast 8k / low / thinking off, Build 32k / medium / adaptive, Deep 64k / high / adaptive with
+// summarized thinking. Adaptive is also what Sonnet runs with no thinking field; written out so block_binding can be set.
 
 // ---------- routing (Router in Orchestrator.swift) ----------
 
@@ -471,13 +471,13 @@ export function withoutThinking(messages: Msg[]): Msg[] {
  * valid while everything sent before it is unchanged. When the history did change (a bot's instructions or
  * team were edited, its mode switched), drop_block skips the outdated reasoning instead of failing the turn.
  */
-export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messages: Msg[], o: { wordsOnly?: boolean } = {}): Record<string, unknown> {
-  const m = MODE_SETTINGS[bot.mode];
-  const thinking = m.thinking as { type?: string } | undefined;
+export function requestBody(bot: LaneBot, chat: LaneChat, bots: LaneBot[], messages: Msg[], o: { wordsOnly?: boolean; tier?: EffectiveTier } = {}): Record<string, unknown> {
+  const m = o.tier ?? effectiveTier(currentModelSettings(), bot.mode, chat.tuning);
+  const thinking = thinkingParam(m) as { type?: string } | undefined;
   const adaptive = thinking?.type === "adaptive";
   const body: Record<string, unknown> = {
-    model: MODES[bot.mode].model,
-    max_tokens: m.maxTokens,
+    model: m.model,
+    max_tokens: m.maxOutputTokens,
     system: [{ type: "text", text: systemPrompt(bot, chat, bots), cache_control: { type: "ephemeral" } }],
     messages: normalized(withoutServerTools(adaptive ? messages : withoutThinking(messages))),
     tools: tools(bot, chat, bots),
@@ -1100,8 +1100,21 @@ async function runTurn(
   o: { /** Saying nothing is fine (a wake). */ quiet?: boolean; rounds?: number } = {},
 ): Promise<{ entry: LaneEntry; handoffs: Handoff[] }> {
   // what the bot's model can take (compact.ts); its own earlier turns are fitted below, once what happened since is known
-  const window = await contextWindow(ctx.env, MODES[bot.mode].model);
-  const memory: Summarizer = { ctx, chatId: chat.id, botId: bot.id, botName: bot.name, model: MODES[bot.mode].model, windowTokens: window.tokens, signal };
+  // the owner's model settings for the bot's tier, read now, with this chat's override on top (Settings → Models)
+  const settings = await loadModelSettings(ctx.db);
+  const tier = effectiveTier(settings, bot.mode, (await getChat(ctx.db, chat.id).catch(() => null))?.chat.tuning ?? chat.tuning);
+  const window = await contextWindow(ctx.env, tier.model);
+  const memory: Summarizer = {
+    ctx,
+    chatId: chat.id,
+    botId: bot.id,
+    botName: bot.name,
+    model: tier.model,
+    windowTokens: window.tokens,
+    compactAt: tier.compactAtPct / 100,
+    ownedWindow: window.source === "settings",
+    signal,
+  };
   // what is going on in the background right now rides in with this turn (and stays in it, like everything else)
   const live = await activeRunsNote(ctx, chat.id, bot);
   // and so does what is still owed to the user: a promise made in an earlier reply is not lost when that reply ends
@@ -1117,7 +1130,7 @@ async function runTurn(
     if (last?.role === "system" && typeof last.content === "string") last.content = `${last.content}\n\n${knowledge}`;
     else c.messages.push({ role: "system", content: knowledge });
   }
-  const turn: Turn = { context: c.messages, messages: [], model: MODES[bot.mode].model, goalSeen: c.goalSeen, knowledgeSeen: kh, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
+  const turn: Turn = { context: c.messages, messages: [], model: tier.model, goalSeen: c.goalSeen, knowledgeSeen: kh, inputTokens: 0, outputTokens: 0, skillsUsed: [] };
   const entry: LaneEntry = { id: newId("ent"), kind: "bot", botId: bot.id, text: "", at: nowIso() };
   emit({ type: "turn_started", entry, bot, ...(o.quiet ? { quiet: true as const } : {}) });
   // too much to send: the older part becomes the bot's summarized memory of the chat (compact.ts)
@@ -1163,7 +1176,7 @@ async function runTurn(
     if (round > rounds) wordsOnly = true;
     // one reply that has grown past the window: older tool output in it is cleared (and stays cleared in history)
     if (chars([...past, ...turn.context, ...turn.messages]) > window.tokens * CHARS_PER_TOKEN * 0.85) clearOldOutput(turn.messages);
-    const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages], { wordsOnly });
+    const body = requestBody(bot, chat, bots, [...past, ...turn.context, ...turn.messages], { wordsOnly, tier });
     let reply: ModelReply;
     try {
       held = "";

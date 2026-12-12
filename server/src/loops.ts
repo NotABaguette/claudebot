@@ -20,8 +20,10 @@ import {
   track,
   untrack,
 } from "./agents.ts";
-import { MASTER_MODEL, MASTER_PRICE } from "./models.ts";
-import { tagHeaders } from "./meter.ts";
+import type Anthropic from "@anthropic-ai/sdk";
+import { MASTER_TIER } from "./models.ts";
+import { loadCallParams } from "./modelsettings.ts";
+import { priceOf, tagHeaders } from "./meter.ts";
 import { dispatch } from "./queue.ts";
 import { teamBox } from "./team.ts";
 
@@ -520,20 +522,16 @@ async function master(ctx: Ctx, runId: string, l: LoopRow, roster: Member[], set
     steers.length ? `<user_steers>\n${steers.map((s) => `- ${s}`).join("\n")}\n</user_steers>` : "",
   ].filter(Boolean);
 
+  const p = await loadCallParams(ctx.db, { tier: MASTER_TIER, maxTokens: 8000, effort: "medium" });
   const res = await ctx.client.messages.create({
-    model: MASTER_MODEL,
-    max_tokens: 8000,
-    output_config: { effort: "medium", format: { type: "json_schema", schema: MASTER_SCHEMA as unknown as Record<string, unknown> } },
+    ...p,
+    output_config: { ...p.output_config, format: { type: "json_schema", schema: MASTER_SCHEMA as unknown as Record<string, unknown> } },
     system: MASTER_SYSTEM,
     messages: [{ role: "user", content: parts.join("\n\n") }],
-  }, { headers: tagHeaders({ source: "loop", runId, chatId: setup.chat.id }) });
+  } as never, { headers: tagHeaders({ source: "loop", runId, chatId: setup.chat.id }) }) as unknown as Anthropic.Message;
   const u = (res.usage ?? {}) as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
-  const cost =
-    ((u.input_tokens ?? 0) * MASTER_PRICE.input +
-      (u.output_tokens ?? 0) * MASTER_PRICE.output +
-      (u.cache_read_input_tokens ?? 0) * MASTER_PRICE.cacheRead +
-      (u.cache_creation_input_tokens ?? 0) * MASTER_PRICE.cacheWrite) /
-    1_000_000;
+  // the Deep tier's model may have been changed: priced as that model
+  const cost = priceOf(p.model, u);
   await ctx.db.prepare("UPDATE loops SET spent_usd = spent_usd + ? WHERE run_id = ?").bind(cost, runId).run();
   await ctx.db.prepare("UPDATE runs SET cost_usd = cost_usd + ? WHERE id = ?").bind(cost, runId).run();
   l.spent_usd += cost;

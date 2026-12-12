@@ -78,7 +78,7 @@ function openaiUrl(p: Provider, path: string): string {
 }
 
 /** Claude's own models (no lookup needed), assumed only when the provider is Anthropic itself. */
-const KNOWN_WINDOWS: Record<string, number> = { "claude-haiku-5-5": 1_000_000, "claude-sonnet-5-5": 1_000_000, "claude-opus-5-5": 1_000_000 };
+const KNOWN_WINDOWS: Record<string, number> = { "claude-haiku-5-5": 1_000_000, "claude-sonnet-5-5": 1_000_000, "claude-opus-5-5": 1_000_000, "claude-fable-5-2": 1_000_000 };
 const modelLists = new Map<string, { windows: Map<string, number>; at: number }>();
 
 const positive = (v: string | undefined): number | null => {

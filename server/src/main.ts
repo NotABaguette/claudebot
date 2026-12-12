@@ -14,6 +14,7 @@ import { Brain, rebuildSkillIndex } from "./brain.ts";
 import { seedSkills } from "./improve.ts";
 import { type Ctx, newBus } from "./context.ts";
 import { openDb } from "./db.ts";
+import { loadModelSettings } from "./modelsettings.ts";
 import { envFromProcess, loadEnvFile } from "./env.ts";
 import { handle } from "./index.ts";
 import { authorizeUpgrade } from "./websession.ts";
@@ -176,6 +177,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     },
   };
   await ctx.approvals.expireStale();
+  // the owner's model settings (Settings → Models): the tier map and the proxy's allowlist follow them from here
+  await loadModelSettings(db).catch((e) => console.warn("model settings not loaded; using the defaults", e));
   // with Auto review on, a flagged action is looked at by the reviewer before you are asked (reviewer.ts)
   ctx.approvals.reviewer = (req) => review(ctx, req);
   // also moves skills from before they were folders; a failure here must not keep the server from starting
