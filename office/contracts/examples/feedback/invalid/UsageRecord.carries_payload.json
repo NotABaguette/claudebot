@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-12T09:15:00+03:30",
+  "method": "POST",
+  "route": "/api/v1/feedback",
+  "status": 201,
+  "duration_ms": 12,
+  "body": {
+    "text": "secret"
+  }
+}

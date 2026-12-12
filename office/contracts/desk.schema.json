@@ -3,14 +3,16 @@
   "$id": "https://forge-office.internal/contracts/v1/desk.schema.json",
   "title": "Desk",
   "description": "A team's unit of work: folders, people, workbooks, AI team and settings.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "Desk",
     "AiEmployee",
     "DeskCreate",
     "AttachFolderRequest",
     "Threshold",
-    "AutonomyEntry"
+    "AutonomyEntry",
+    "TeamProvisionRequest",
+    "TeamStatus"
   ],
   "$ref": "#/$defs/Desk",
   "$defs": {
@@ -24,7 +26,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -657,7 +659,7 @@
           "description": "Nextcloud path relative to the attaching user's root (no leading '/'). Display only: the folder is addressed by nc_file_id."
         },
         "nc_file_id": {
-          "description": "Nextcloud file id that pins the folder checked at attach time.",
+          "description": "The library's node id that pins the folder checked at attach time, for any backend: the Nextcloud file id, or the built-in library's node id (library_nodes). The name is kept for compatibility.",
           "minimum": 1,
           "type": "integer"
         },
@@ -922,7 +924,7 @@
     },
     "Principal": {
       "additionalProperties": false,
-      "description": "A person or a directory group, as known to Keycloak.",
+      "description": "A person or a group, as known to the Desk identity backend.",
       "properties": {
         "kind": {
           "$ref": "#/$defs/PrincipalKind",
@@ -930,7 +932,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id for a user; group path or name for a group."
+          "description": "Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change; external identities are linked to them."
         },
         "display_name": {
           "anyOf": [
@@ -953,7 +955,7 @@
       "type": "object"
     },
     "PrincipalKind": {
-      "description": "A single user or a directory group (Active Directory through Keycloak).",
+      "description": "A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package\nedition, a directory group (Active Directory through Keycloak) later.",
       "enum": [
         "user",
         "group"
@@ -964,7 +966,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "Ratio": {
@@ -1043,6 +1045,30 @@
           ],
           "default": null,
           "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
         }
       },
       "required": [
@@ -1145,7 +1171,40 @@
         "model_drift",
         "after_the_fact_error",
         "unreplayed_change",
-        "insufficient_evidence"
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
       ],
       "title": "ReasonCode",
       "type": "string"
@@ -1170,6 +1229,25 @@
       "title": "RoleAssignment",
       "type": "object"
     },
+    "RowKey": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      },
+      "type": "object",
+      "description": "Identifies one row of a table: key column id to the key value as written. Values are matched with N3 match keys (Persian/Arabic letters and digit sets folded), stored values are never changed.",
+      "title": "RowKey"
+    },
     "SheetName": {
       "maxLength": 31,
       "minLength": 1,
@@ -1188,6 +1266,79 @@
       "type": "string",
       "description": "Kind of work, used for autonomy per workbook and task type, e.g. invoice_entry, filing.",
       "title": "TaskType"
+    },
+    "TeamProvisionRequest": {
+      "additionalProperties": false,
+      "description": "Add the desk's AI team (POST /desks/{desk_id}/team, owner). Idempotent: a rerun changes nothing.",
+      "properties": {
+        "roles": {
+          "description": "Roles to create, at most one employee each.",
+          "items": {
+            "$ref": "#/$defs/AiRole"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "title": "TeamProvisionRequest",
+      "type": "object"
+    },
+    "TeamStatus": {
+      "additionalProperties": false,
+      "description": "Provisioning state of the desk's AI team.",
+      "properties": {
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "state": {
+          "description": "State.",
+          "enum": [
+            "queued",
+            "provisioning",
+            "ready",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiTeam"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The team, once ready."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why it failed."
+        },
+        "updated_at": {
+          "description": "Last change.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "desk_id",
+        "state",
+        "updated_at"
+      ],
+      "title": "TeamStatus",
+      "type": "object"
     },
     "Threshold": {
       "additionalProperties": false,

@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/model_diff.schema.json",
   "title": "ModelDiff",
   "description": "Difference between two model versions of one workbook (W7).",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "ModelDiff"
   ],

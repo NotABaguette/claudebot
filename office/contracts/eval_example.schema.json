@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/eval_example.schema.json",
   "title": "EvalExample",
   "description": "A labelled example captured from normal use (V1). Production data only.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "EvalExample"
   ],
@@ -19,7 +19,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -686,7 +686,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "ProducedValue": {

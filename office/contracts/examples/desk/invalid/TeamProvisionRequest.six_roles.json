@@ -1,0 +1,10 @@
+{
+  "roles": [
+    "desk_manager",
+    "intake_clerk",
+    "bookkeeper",
+    "reconciler",
+    "archivist",
+    "bookkeeper"
+  ]
+}

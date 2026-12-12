@@ -1,0 +1,17 @@
+{
+  "desk_id": "dsk_purchasing",
+  "ok": false,
+  "from_seq": 1,
+  "to_seq": 1842,
+  "entries_checked": 1203,
+  "first_bad_seq": 1203,
+  "reason": {
+    "code": "audit_chain_broken",
+    "message": "entry 1203 does not hash to its stored value",
+    "params": {
+      "check": "chain",
+      "seq": 1203
+    }
+  },
+  "verified_at": "2026-12-12T09:15:00+03:30"
+}

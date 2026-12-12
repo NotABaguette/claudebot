@@ -1,0 +1,7 @@
+{
+  "busy": true,
+  "running_jobs": 1,
+  "applying_change_sets": 1,
+  "maintenance": true,
+  "maintenance_reason": "Update to 1.1.2"
+}

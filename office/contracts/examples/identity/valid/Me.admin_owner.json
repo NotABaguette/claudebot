@@ -1,0 +1,26 @@
+{
+  "user": {
+    "kind": "user",
+    "id": "usr_01JF3K8Q2N",
+    "display_name": "سارا احمدی"
+  },
+  "language": "fa",
+  "desks": [
+    {
+      "desk_id": "dsk_purchasing",
+      "desk_name": "خرید",
+      "roles": [
+        "owner"
+      ]
+    }
+  ],
+  "username": "s.ahmadi",
+  "groups": [
+    {
+      "kind": "group",
+      "id": "grp_purchasing",
+      "display_name": "Purchasing"
+    }
+  ],
+  "is_admin": true
+}

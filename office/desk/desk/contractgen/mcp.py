@@ -88,7 +88,8 @@ TOOLS: list[Tool] = [
         "get_extraction",
         "Read a document's extraction",
         "Fields and rows read from a document, each accepted value with a citation id to use as evidence. "
-        "Disputed fields have no value: do not guess them.",
+        "Disputed fields have no value: do not guess them. In the one-package edition this answers "
+        "not_in_this_edition (documents are not read yet).",
         t.GetExtractionRequest,
         t.Extraction,
         "read",
@@ -182,7 +183,8 @@ TOOLS: list[Tool] = [
     Tool(
         "desk_metrics",
         "Desk metrics",
-        "Programme metrics of the desk, each labelled with its data kind.",
+        "Programme metrics of the desk, each labelled with its data kind. In the one-package edition this "
+        "answers not_in_this_edition.",
         t.DeskMetricsRequest,
         t.DeskMetrics,
         "read",

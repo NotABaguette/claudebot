@@ -1,0 +1,33 @@
+{
+  "file": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+    "name": "Purchases.xlsx",
+    "path": "Books/Purchases.xlsx"
+  },
+  "sheet_index": 2,
+  "sheet": "خلاصه",
+  "range": "A1:B2",
+  "rtl": true,
+  "cells": [
+    {
+      "cell": "A1",
+      "value": {
+        "type": "text",
+        "value": "تأمین‌کننده"
+      }
+    },
+    {
+      "cell": "B1",
+      "value": {
+        "type": "text",
+        "value": "مانده"
+      },
+      "merge": "B1:C1"
+    }
+  ],
+  "merged": [
+    "B1:C1"
+  ]
+}

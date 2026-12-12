@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/metrics.schema.json",
   "title": "DeskMetrics",
   "description": "Programme metrics of a desk for a period (Q1).",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "DeskMetrics",
     "MetricValue"

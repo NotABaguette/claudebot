@@ -1,0 +1,17 @@
+{
+  "fingerprint": "0c1d2e3f405162738495a6b7c8d9eafb0c1d2e3f405162738495a6b7c8d9eafb",
+  "report": {
+    "kind": "render_error",
+    "message": "Cannot read properties of undefined (reading 'cells')",
+    "stack": "TypeError: Cannot read properties of undefined\n    at Grid (viewer.tsx:212:18)",
+    "screen": "viewer",
+    "app_version": "1.1.0",
+    "language": "ar",
+    "browser": "Firefox 133 on Windows 10",
+    "occurred_at": "2026-12-12T09:15:00+03:30"
+  },
+  "count": 3,
+  "first_seen_at": "2026-12-12T09:00:00+03:30",
+  "last_seen_at": "2026-12-12T09:15:00+03:30",
+  "user_id": "usr_01JF3P4R5S"
+}

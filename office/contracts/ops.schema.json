@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/ops.schema.json",
   "title": "Op",
   "description": "An operation a bot may propose. Not available: inserting or deleting rows mid-sheet, formulas, restructuring, deleting anything.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "Op",
     "ChangeOp",
@@ -954,6 +954,30 @@
           ],
           "default": null,
           "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
         }
       },
       "required": [
@@ -1056,7 +1080,40 @@
         "model_drift",
         "after_the_fact_error",
         "unreplayed_change",
-        "insufficient_evidence"
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
       ],
       "title": "ReasonCode",
       "type": "string"

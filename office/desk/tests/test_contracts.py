@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import typing
 from pathlib import Path
 from typing import Any
 
@@ -93,7 +94,14 @@ def test_valid_example_validates(case: tuple[str, str, Path]) -> None:
 #  * Unicode NFC: there is no JSON Schema keyword (the schema says x-unicode-normalization: NFC instead).
 #  * A trailing newline: Python's re '$' also matches before a final newline, so Python jsonschema accepts
 #    what ECMAScript and pydantic's Rust regex reject.
-PYDANTIC_ONLY = {"Op.add_file_name_not_nfc.json", "LibraryListRequest.newline_in_path.json"}
+#  * Cross-field rules written as pydantic validators (1.1.0): fixed_in_version exactly when fixed; a failed
+#    audit verification carries a reason.
+PYDANTIC_ONLY = {
+    "Op.add_file_name_not_nfc.json",
+    "LibraryListRequest.newline_in_path.json",
+    "Feedback.fixed_without_version.json",
+    "AuditVerification.failed_without_reason.json",
+}
 
 
 @pytest.mark.parametrize("case", INVALID, ids=_id)
@@ -210,11 +218,24 @@ def test_openapi_document_is_valid() -> None:
     assert all(p.startswith("/api/v1/") for p in spec["paths"])
 
 
+# 1.1.0: the one write a person makes to the library outside an approved change set (R4.5). It needs a
+# signed-in person (cookie session or OIDC), bots have no route to it (MCP tools carry no write), and stale
+# ETags are refused with 412 instead of overwriting.
+PERSON_WRITE_PATHS = {"/api/v1/desks/{desk_id}/library/upload"}
+
+
 def test_openapi_has_no_bot_write_path_and_no_canary_leak() -> None:
     text = (CONTRACTS_DIR / "openapi.yaml").read_text(encoding="utf-8")
     spec = yaml.safe_load(text)
     for path in spec["paths"]:
+        if path in PERSON_WRITE_PATHS:
+            continue
         assert not re.search(r"/(upload|write|apply|preview|propose)\b", path), path
+    for path in PERSON_WRITE_PATHS:
+        op = spec["paths"][path]["post"]
+        assert "security" not in op, "a person's upload is never public"
+        assert "412" in op["responses"] and "If-Match" in {p["name"] for p in op["parameters"]}
+        assert path.removeprefix("/api/v1") not in json.dumps(load_tools())
     assert "canary" not in json.dumps(spec["components"]["schemas"]["Decision"])
     assert "canary" not in json.dumps(spec["components"]["schemas"]["ChangeSet"])
 
@@ -337,3 +358,182 @@ def test_fixture_manifest_shapes_follow_contracts(fixture: str) -> None:
         )
         for item in items:
             adapter.validate_python(item)
+
+
+# ------------------------------------------------------------------ contract 1.1.0 (P01)
+
+SPEC = yaml.safe_load((CONTRACTS_DIR / "openapi.yaml").read_text(encoding="utf-8"))
+COMPONENTS = SPEC["components"]["schemas"]
+
+R45_ROUTES = {
+    ("post", "/auth/login"),
+    ("post", "/auth/logout"),
+    ("post", "/auth/password"),
+    ("get", "/auth/sessions"),
+    ("delete", "/auth/sessions/{session_id}"),
+    ("get", "/me"),
+    ("get", "/directory"),
+    ("get", "/admin/users"),
+    ("post", "/admin/users"),
+    ("patch", "/admin/users/{sub}"),
+    ("get", "/admin/groups"),
+    ("post", "/admin/groups"),
+    ("put", "/admin/groups/{group_id}/members"),
+    ("get", "/admin/health"),
+    ("get", "/admin/busy"),
+    ("post", "/admin/maintenance"),
+    ("get", "/admin/errors"),
+    ("get", "/admin/usage"),
+    ("get", "/admin/feedback"),
+    ("patch", "/admin/feedback/{feedback_id}"),
+    ("get", "/admin/feedback/export"),
+    ("post", "/feedback"),
+    ("post", "/client-errors"),
+    ("post", "/desks/{desk_id}/library/upload"),
+    ("post", "/desks/{desk_id}/library/folders"),
+    ("get", "/desks/{desk_id}/files/{file_id}/content"),
+    ("get", "/desks/{desk_id}/files/{file_id}/versions"),
+    ("get", "/desks/{desk_id}/files/{file_id}/sheets"),
+    ("get", "/desks/{desk_id}/files/{file_id}/sheets/{index}/cells"),
+    ("post", "/desks/{desk_id}/team"),
+    ("post", "/desks/{desk_id}/requests"),
+    ("get", "/desks/{desk_id}/work-items"),
+    ("get", "/desks/{desk_id}/audit/verify"),
+}
+NOT_IN_THIS_EDITION_OPS = {
+    "listShadowComparisons",
+    "getExtraction",
+    "getCitation",
+    "getCitationCrop",
+    "getPageImage",
+    "getDeskMetrics",
+}
+
+
+def _ops() -> dict[str, tuple[str, str, dict[str, Any]]]:
+    return {
+        op["operationId"]: (method, path.removeprefix("/api/v1"), op)
+        for path, item in SPEC["paths"].items()
+        for method, op in item.items()
+    }
+
+
+def test_contract_version_is_1_1_0_everywhere() -> None:
+    assert t.CONTRACT_VERSION == "1.1.0"
+    assert SPEC["info"]["version"] == "1.1.0"
+    for file_name in SCHEMA_FILES:
+        assert load_schema(file_name)["x-contract-version"] == "1.1.0", file_name
+    assert json.loads((CONTRACTS_DIR / "mcp_tools.json").read_text("utf-8"))["x-contract-version"] == "1.1.0"
+    accepted = (CONTRACTS_DIR / "CHANGES.md").read_text("utf-8").split("## Accepted", 1)[1]
+    assert "### 1.1.0" in accepted
+
+
+def test_every_r45_route_is_in_the_api() -> None:
+    have = {(m, p) for m, p, _ in _ops().values()}
+    assert not R45_ROUTES - have, sorted(R45_ROUTES - have)
+
+
+def test_not_in_this_edition_routes_and_tools_say_so() -> None:
+    assert t.ReasonCode.not_in_this_edition.value == "not_in_this_edition"
+    ops = _ops()
+    for op_id in NOT_IN_THIS_EDITION_OPS:
+        assert "501" in ops[op_id][2]["responses"], op_id
+    tools = {x["name"]: x for x in load_tools()}
+    for name in ("get_extraction", "desk_metrics"):
+        assert "not_in_this_edition" in tools[name]["description"], name
+
+
+def test_new_id_prefixes() -> None:
+    for alias, prefix in [("UserId", "usr"), ("GroupId", "grp"), ("FeedbackId", "fbk"), ("SessionId", "ses")]:
+        adapter = TypeAdapter(named_type(alias))
+        adapter.validate_python(f"{prefix}_01JF3K8Q2N")
+        with pytest.raises(ValidationError):
+            adapter.validate_python("01JF3K8Q2N")
+        assert COMPONENTS[alias]["pattern"].startswith(f"^{prefix}_")
+
+
+def test_new_event_types_and_subjects() -> None:
+    values = {e.value for e in t.EventType}
+    assert {"feedback.created", "system.updated", "system.migrated"} <= values
+    kinds = set(typing.get_args(t.SubjectRef.model_fields["kind"].annotation))
+    assert {"feedback", "system"} <= kinds
+
+
+def _reachable(schema: Any, seen: set[str]) -> set[str]:
+    """Component names reachable from a schema."""
+    if isinstance(schema, dict):
+        ref = schema.get("$ref")
+        if isinstance(ref, str):
+            name = ref.rsplit("/", 1)[1]
+            if name not in seen:
+                seen.add(name)
+                _reachable(COMPONENTS[name], seen)
+        for v in schema.values():
+            _reachable(v, seen)
+    elif isinstance(schema, list):
+        for v in schema:
+            _reachable(v, seen)
+    return seen
+
+
+SECRET_PROPERTY = re.compile(r"(^|_)(password|passwd|pwd|password_hash|secret|cookie|token|credential)s?$")
+
+
+def _properties(names: set[str]) -> list[tuple[str, str, dict[str, Any]]]:
+    return [
+        (name, key, prop)
+        for name in names
+        for key, prop in (COMPONENTS[name].get("properties") or {}).items()
+    ]
+
+
+def test_no_response_carries_a_password_or_session_secret() -> None:
+    names: set[str] = set()
+    for _, _, op in _ops().values():
+        for resp in op["responses"].values():
+            _reachable(resp.get("content", {}), names)
+    bad = [f"{n}.{k}" for n, k, _ in _properties(names) if SECRET_PROPERTY.search(k)]
+    assert not bad, bad
+    write_only = [f"{n}.{k}" for n, k, p in _properties(names) if "writeOnly" in json.dumps(p)]
+    assert not write_only, write_only
+    for model, field in [
+        ("LoginRequest", "password"),
+        ("PasswordChange", "current_password"),
+        ("PasswordChange", "new_password"),
+        ("UserCreate", "initial_password"),
+        ("UserUpdate", "new_password"),
+    ]:
+        assert named_type(model).model_fields[field].repr is False, (model, field)
+        assert model not in names, f"{model} is reachable from a response"
+    assert "hunter2hunter2" not in repr(t.LoginRequest(username="a", password="hunter2hunter2"))
+
+
+def test_session_secret_travels_only_in_the_cookie() -> None:
+    scheme = SPEC["components"]["securitySchemes"]["office_session"]
+    assert (scheme["type"], scheme["in"], scheme["name"]) == ("apiKey", "cookie", "__Host-office_session")
+    assert {"office_session": []} in SPEC["security"]
+    for op_id, (_, _, op) in _ops().items():
+        for p in op.get("parameters", []):
+            assert not re.search(r"token|cookie|secret|session(?!_id)", p["name"], re.I), (op_id, p["name"])
+    login = _ops()["login"][2]
+    assert login["security"] == []
+    assert "Set-Cookie" in login["responses"]["200"]["headers"]
+    assert set(COMPONENTS["LoginResult"]["properties"]) == {"me", "session"}
+
+
+def test_viewer_addresses_a_sheet_by_index_and_a_range_by_pattern() -> None:
+    params = {p["name"]: p for p in _ops()["getCells"][2]["parameters"]}
+    assert params["index"]["schema"] == {"type": "integer", "minimum": 0}
+    assert params["range"]["schema"] == {"$ref": "#/components/schemas/RangeRef"}
+    assert "pattern" in COMPONENTS["RangeRef"]
+    assert COMPONENTS["CellWindow"]["properties"]["cells"]["maxItems"] == 5000
+
+
+def test_people_are_internal_subject_ids() -> None:
+    for model in ("Principal", "Actor"):
+        doc = named_type(model).model_fields["id"].description or ""
+        assert "usr_" in doc and "Keycloak subject id" not in doc, model
+    assert "usr_" in t.TYPE_ALIAS_DOCS["PrincipalRef"]
+    assert "any backend" in (t.DeskFolder.model_fields["nc_file_id"].description or "")
+    assert "requested_by" in t.WorkItem.model_fields
+    assert "person_request" in typing.get_args(t.WorkItemKind.__value__)

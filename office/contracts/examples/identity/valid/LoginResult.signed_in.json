@@ -1,0 +1,38 @@
+{
+  "me": {
+    "user": {
+      "kind": "user",
+      "id": "usr_01JF3K8Q2N",
+      "display_name": "سارا احمدی"
+    },
+    "language": "fa",
+    "desks": [
+      {
+        "desk_id": "dsk_purchasing",
+        "desk_name": "خرید",
+        "roles": [
+          "owner"
+        ]
+      }
+    ],
+    "username": "s.ahmadi",
+    "groups": [
+      {
+        "kind": "group",
+        "id": "grp_purchasing",
+        "display_name": "Purchasing"
+      }
+    ],
+    "is_admin": true
+  },
+  "session": {
+    "id": "ses_01JF3M0A7C",
+    "created_at": "2026-12-12T09:00:00+03:30",
+    "last_seen_at": "2026-12-12T09:15:00+03:30",
+    "idle_expires_at": "2026-12-12T21:15:00+03:30",
+    "expires_at": "2026-12-19T09:00:00+03:30",
+    "current": true,
+    "client": "Edge 131 on Windows 11",
+    "address": "10.20.3.41"
+  }
+}

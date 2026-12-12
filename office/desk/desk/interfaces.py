@@ -22,6 +22,7 @@ from desk.types import (
     Actor,
     Amount,
     AppliedFile,
+    AuthSession,
     Box,
     CellDiff,
     CellValue,
@@ -35,6 +36,9 @@ from desk.types import (
     ExternalWorkbook,
     FileVersionRef,
     Fingerprint,
+    Group,
+    GroupCreate,
+    GroupPage,
     ImpactReport,
     InspectResult,
     ItemStatus,
@@ -44,6 +48,8 @@ from desk.types import (
     ModelInfo,
     Op,
     PatchReport,
+    Principal,
+    PrincipalKind,
     Proof,
     ReaderInfo,
     Reason,
@@ -53,6 +59,10 @@ from desk.types import (
     RuleViolation,
     SelfTestStep,
     Support,
+    User,
+    UserCreate,
+    UserPage,
+    UserUpdate,
     WorkbookModel,
 )
 
@@ -118,6 +128,25 @@ class NeedsPerson(DeskError):
 
 class UrlNotAllowed(DeskError):
     """L1, NC1: a base URL outside the internal allowlist."""
+
+
+class AuthenticationFailed(DeskError):
+    """ID1: wrong user name or password, or a disabled account (reason authentication_failed). The three cases
+    are indistinguishable to the caller."""
+
+
+class TooManyAttempts(DeskError):
+    """ID1: too many failed sign-ins from one address; the caller must wait (reason rate_limited)."""
+
+
+class PasswordRejected(DeskError):
+    """ID1: a new password does not meet the policy, or the current password was wrong (reason
+    password_policy or authentication_failed)."""
+
+
+class NotInThisEdition(DeskError):
+    """A capability this edition does not offer (reason not_in_this_edition), e.g. password calls on a
+    backend without passwords, or extraction before P3."""
 
 
 # ===========================================================================
@@ -199,6 +228,8 @@ class CellRecord:
     merged_in: str | None = None  # A1 range of the merge this cell belongs to
     has_comment: bool = False
     has_link: bool = False
+    array_ref: str | None = None  # A1 range of the array formula holding this cell (anchor has the formula)
+    formula_kind: Literal["normal", "shared", "array", "data_table", "shared_unparsed"] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,7 +352,9 @@ CellKey = tuple[str, str, str]
 class Patcher(Protocol):
     """X2 surgical patcher: only target cell elements change; every other part byte for byte."""
 
-    def apply_cell_ops(self, src: Path, ops: Sequence[ResolvedOp], dst: Path) -> PatchReport:
+    def apply_cell_ops(
+        self, src: Path, ops: Sequence[ResolvedOp], dst: Path, *, file_id: str | None = None
+    ) -> PatchReport:
         """Write dst; raise PatchRefused (and write nothing) for a refused op."""
         ...
 
@@ -342,7 +375,21 @@ class PatchSelfTest:
 class Prover(Protocol):
     """X5 post-apply proof."""
 
-    def prove(self, before: Path, after: Path, resolved_ops: Sequence[ResolvedOp]) -> Proof: ...
+    def prove(
+        self,
+        before: Path,
+        after: Path,
+        resolved_ops: Sequence[ResolvedOp],
+        *,
+        file_id: str | None = None,
+        cached_values: Mapping[tuple[str, str], CellValue | None] | None = None,
+        report: PatchReport | None = None,
+    ) -> Proof:
+        """``file_id`` names the workbook when ``resolved_ops`` is empty (the no-op self test);
+        ``cached_values`` declares the cached values injected after patching (formula and style must be
+        unchanged, the value as declared); ``report`` lets the proof cross-check the patcher's output hash,
+        ``parts_changed`` and ``cells_styled``."""
+        ...
 
     def self_test(self, path: Path) -> PatchSelfTest: ...
 
@@ -378,7 +425,9 @@ class Recalculator(Protocol):
 
     engine: Literal["libreoffice", "aspose"]
 
-    def recalculate(self, files: Sequence[Path], main: Path, timeout_s: float = 120.0) -> RecalcResult:
+    def recalculate(
+        self, files: Sequence[Path], main: Path, timeout_s: float = 120.0, *, key: str | None = None
+    ) -> RecalcResult:
         """files include linked workbooks, placed so external links resolve."""
         ...
 
@@ -388,7 +437,10 @@ class PrecedentTracer(Protocol):
     """X3. An engine's own precedent tracing, used to verify W3's graph."""
 
     def trace(self, path: Path, cells: Sequence[tuple[str, str]]) -> dict[tuple[str, str], list[str]]:
-        """(sheet, ref) -> precedent references as the engine names them (sheet-qualified A1)."""
+        """(sheet, ref) -> precedent references as the engine names them, sheet-qualified Excel-style text:
+        'Sheet'!A1:B2, whole columns 'Sheet'!J:J, external '[Book.xlsx]Sheet'!A1 (file name only). Defined
+        names and structured references resolved; direct, static precedents only (INDIRECT and OFFSET
+        targets are not evaluated)."""
         ...
 
 
@@ -421,6 +473,9 @@ class Ref:
     sheets_3d: tuple[str, ...] = ()
     name: str | None = None  # defined name or 'Table[Column]' as written
     text: str = ""  # the reference as written
+    spill: bool = False  # an A1# / ANCHORARRAY spill anchor, size unknown
+    approximate: bool = False  # a bounding-box over-approximation, e.g. A1:INDEX(A:A,n)
+    unresolved: str | None = None  # why it could not be resolved (unknown_name, unknown_sheet, ...)
 
 
 @dataclass(frozen=True, slots=True)
@@ -437,7 +492,9 @@ class FormulaContext:
 
 @dataclass(frozen=True, slots=True)
 class ParsedFormula:
-    """W1 parse result. dynamic formulas are never guessed."""
+    """W1 parse result. dynamic formulas are never guessed. ``range is None`` on a Ref implies it is
+    unresolved (not the reverse: an unknown sheet keeps its range); ``dynamic`` is True whenever ``error``
+    is set."""
 
     refs: tuple[Ref, ...]
     functions: tuple[str, ...]  # upper case, '_xlfn.' removed
@@ -445,6 +502,10 @@ class ParsedFormula:
     volatile: bool
     r1c1: str
     error: str | None = None  # set (and refs empty) when the text could not be parsed
+    # Diagnostics only: no part in equality or hashing, so a 1.0.0 value still compares as it did.
+    # dynamic_kinds: UnresolvedItem.kind values plus unbounded_reference.
+    dynamic_kinds: tuple[str, ...] = field(default=(), compare=False)
+    error_code: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -511,9 +572,17 @@ class DependencyGraph(Protocol):
 
     def unresolved(self) -> list[Region]: ...
 
-    def to_summary(self) -> DependencySummary: ...
+    def to_summary(self, file_id: str | None = None) -> DependencySummary:
+        """Summary of one workbook of the graph (default: the first)."""
+        ...
 
-    def verify(self, tracer: PrecedentTracer, sample: Sequence[tuple[str, str]]) -> list[Mismatch]: ...
+    def verify(self, tracer: PrecedentTracer, sample: Sequence[tuple[str, str]]) -> list[Mismatch]:
+        """Verify sampled cells of the first workbook."""
+        ...
+
+    def verify_book(
+        self, file_id: str, tracer: PrecedentTracer, sample: Sequence[tuple[str, str]]
+    ) -> list[Mismatch]: ...
 
 
 # ===========================================================================
@@ -541,6 +610,10 @@ class RuleEvaluator(Protocol):
         sources: Mapping[str, CellSource],  # file_id -> source; cross-workbook rules take several
         model: WorkbookModel,
         values: RecalcResult | None = None,
+        *,
+        models: Mapping[str, WorkbookModel] | None = None,  # linked workbooks, for cross-workbook kinds
+        previous: Mapping[str, CellSource] | None = None,  # prior version, for status_transition
+        previous_model: WorkbookModel | None = None,
     ) -> RuleResult: ...
 
     def check_all(
@@ -549,6 +622,10 @@ class RuleEvaluator(Protocol):
         sources: Mapping[str, CellSource],
         model: WorkbookModel,
         values: RecalcResult | None = None,
+        *,
+        models: Mapping[str, WorkbookModel] | None = None,
+        previous: Mapping[str, CellSource] | None = None,
+        previous_model: WorkbookModel | None = None,
     ) -> list[RuleResult]: ...
 
     def compare(
@@ -608,7 +685,14 @@ class ImpactAnalyzer(Protocol):
         models: Mapping[str, WorkbookModel],  # file_id -> model of that base version
         desk_id: str,
         change_set_id: str | None = None,
-    ) -> ImpactReport: ...
+    ) -> ImpactReport:
+        """Raises instead of returning a report when there is nothing to report: ImpactRefused (the
+        resolver's issues, a patch refusal, base_version_mismatch, unknown_file, workbook_not_onboarded,
+        op_not_allowed for file operations only), ImpactLimitExceeded (impact_limit_exceeded) or ImpactError
+        (recalc_failed). ``models`` holds a model for every file in ``base_files``. An engine that cannot run
+        is a warning in ``reasons`` (engine_unavailable); ``ImpactReport.engines`` lists only engines that
+        ran."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -715,16 +799,42 @@ class Queue(Protocol):
         priority: int = 5,
         dedupe_key: str | None = None,
     ) -> int | None:
-        """Returns the job id, or None when dedupe_key already queued."""
+        """Returns the job id, or None when dedupe_key already queued. ``priority`` 0-9, lower runs first
+        (like WorkItem.priority); the database refuses other values."""
         ...
 
     def claim(self, kinds: Sequence[str], worker: str, lease_s: float = 300.0) -> Job | None: ...
 
-    def complete(self, job_id: int) -> None: ...
+    def heartbeat(self, job_id: int, worker: str, lease_s: float = 300.0) -> bool:
+        """Extend the lease of a job this worker holds; False when the lease was lost."""
+        ...
 
-    def fail(self, job_id: int, error: str, retry_in_s: float | None = None) -> None: ...
+    def complete(self, job_id: int, *, worker: str | None = None) -> None:
+        """With ``worker``, refuses (LeaseLost) when another worker took the job after its lease expired."""
+        ...
 
-    def park(self, job_id: int, until: dt.datetime | None = None, event: str | None = None) -> None: ...
+    def fail(
+        self,
+        job_id: int,
+        error: str,
+        retry_in_s: float | None = None,
+        *,
+        worker: str | None = None,
+        permanent: bool = False,
+    ) -> None: ...
+
+    def park(
+        self,
+        job_id: int,
+        until: dt.datetime | None = None,
+        event: str | None = None,
+        *,
+        worker: str | None = None,
+    ) -> None: ...
+
+    def signal(self, event: str, desk: str | None) -> int:
+        """Resume jobs parked on ``event`` for ``desk``; returns how many."""
+        ...
 
 
 # ===========================================================================
@@ -840,7 +950,7 @@ class LibraryStat:
     """A library node as seen by one account."""
 
     path: str
-    nc_file_id: int
+    nc_file_id: int  # the library's node id for any backend (Nextcloud file id, or library_nodes id)
     is_folder: bool
     etag: str
     size: int
@@ -985,3 +1095,124 @@ class LibraryProvisioner(Protocol):
     def create_app_password(self, account: str) -> str: ...
 
     def list_shares_with(self, account: str) -> list[str]: ...
+
+
+# ===========================================================================
+# Identity (contract 1.1.0: ID1 local backend now, OidcIdentity later)  -  desk/identity/{base,local}.py
+# ===========================================================================
+
+
+@dataclass(frozen=True, slots=True)
+class Session:
+    """What a request handler learns about the signed-in caller: nothing else. ``sub`` and ``groups`` are what
+    the handler passes to ``desk.store.models.acting_as`` for the transaction (S1 change 4): row-level
+    security keys on them, and they come only from the resolved session, never from request input."""
+
+    sub: str  # internal subject id usr_...; never changes, external identities are linked to it
+    groups: tuple[str, ...]  # group ids grp_... (local groups; directory groups mapped to them later)
+    display_name: str
+    locale: Lang
+    is_admin: bool  # instance admin: accounts, feedback, health; desk content only as a member
+    session_id: str = ""  # public handle ses_...; never the cookie
+    expires_at: dt.datetime | None = None  # the earlier of the idle and the absolute expiry
+
+
+@dataclass(frozen=True, slots=True)
+class NewSession:
+    """A session just created. ``cookie`` is the secret: it goes only into the Set-Cookie header of the
+    sign-in answer (__Host-office_session) and is never logged, stored (only its SHA-256 is) or returned in
+    a body."""
+
+    session: Session
+    cookie: str = field(repr=False)
+
+
+@runtime_checkable
+class Identity(Protocol):
+    """Who people are. ``LocalIdentity`` (ID1: accounts, argon2id hashes, sessions, local groups) in the
+    one-package edition; ``OidcIdentity`` (Keycloak federating Active Directory) in phase 3. Both must pass
+    ``tests/identity_conformance.py``. Code outside ``desk/runtime.py`` imports only this protocol.
+
+    Every person has an internal subject id (``usr_...``) assigned at creation that never changes; external
+    identities are linked to it (``identity_links``, ``User.external_identities``). Approvals, decisions and
+    the audit chain store the internal id, so a hash-linked chain never needs rewriting.
+
+    SECURITY (mandatory for every implementation):
+    - Sessions are 32 random bytes; only their SHA-256 is stored. They end after 12 hours without use and 7
+      days at most. A disabled user's sessions stop at once (``session_resolve`` returns None).
+    - A wrong password, an unknown user and a disabled account raise the same AuthenticationFailed; ten
+      failures per address in 15 minutes raise TooManyAttempts until the window passes.
+    - Passwords, hashes and cookies never appear in a log, an event, an error message or an API body."""
+
+    def authenticate(self, username: str, password: str, *, address: str | None = None) -> str:
+        """The subject id for a correct user name and password. Raises AuthenticationFailed or
+        TooManyAttempts; a backend without passwords (OIDC) raises NotInThisEdition."""
+        ...
+
+    def session_create(
+        self, sub: str, *, client: str | None = None, address: str | None = None
+    ) -> NewSession:
+        """Start a session for ``sub`` (after ``authenticate``, or after an OIDC callback)."""
+        ...
+
+    def session_resolve(self, cookie: str) -> Session | None:
+        """The session behind a cookie value; None when unknown, expired, revoked or the user is disabled.
+        Extends the idle expiry."""
+        ...
+
+    def session_revoke(self, session_id: str, *, sub: str | None = None) -> bool:
+        """End a session by its public handle; with ``sub``, only one of that user's sessions. True if one
+        ended."""
+        ...
+
+    def sessions(self, sub: str) -> list[AuthSession]:
+        """The user's live sessions (public handles only)."""
+        ...
+
+    def get(self, sub: str) -> User | None:
+        """An account by subject id (never with a password or hash)."""
+        ...
+
+    def search(self, q: str, limit: int = 20, kinds: Sequence[PrincipalKind] = ()) -> list[Principal]:
+        """People and groups whose name, user name or e-mail contains ``q`` (directory picker)."""
+        ...
+
+
+@runtime_checkable
+class IdentityAdmin(Protocol):
+    """Account administration that only the local backend offers (instance admins, ``desk admin`` CLI). With
+    OIDC accounts and groups are managed in the directory and these calls raise NotInThisEdition."""
+
+    def list_users(
+        self,
+        q: str | None = None,
+        *,
+        include_disabled: bool = True,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> UserPage: ...
+
+    def create_user(self, req: UserCreate) -> User:
+        """Assigns the internal subject id. Raises PasswordRejected (password_policy) or DeskError
+        (name_conflict)."""
+        ...
+
+    def update_user(self, sub: str, req: UserUpdate) -> User:
+        """Disabling or a password reset ends every session of the user at once."""
+        ...
+
+    def change_password(self, sub: str, current: str, new: str) -> None:
+        """The user's own change: checks ``current``; ends the user's other sessions."""
+        ...
+
+    def list_groups(
+        self, q: str | None = None, *, cursor: str | None = None, limit: int = 50
+    ) -> GroupPage: ...
+
+    def create_group(self, req: GroupCreate) -> Group: ...
+
+    def set_group_members(self, group_id: str, members: Sequence[str]) -> Group: ...
+
+    def link_external(self, sub: str, provider: str, subject: str) -> User:
+        """Link an external identity to an internal subject id (MG1 fills identity_links this way)."""
+        ...

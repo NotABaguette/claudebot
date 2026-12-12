@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/workbook_model.schema.json",
   "title": "WorkbookModel",
   "description": "The discovered and confirmed definition of one workbook version: tables, columns, keys, links,\ndependency graph summary, rules, unresolved items, self-test and compatibility. Immutable per version.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "WorkbookModel",
     "TableModel",
@@ -23,7 +23,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -1129,6 +1129,12 @@
             "$ref": "#/$defs/GraphVerification"
           },
           "type": "array"
+        },
+        "cycles": {
+          "default": 0,
+          "description": "Circular reference groups found.",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -1300,7 +1306,7 @@
         },
         "reversible_patch": {
           "$ref": "#/$defs/SelfTestStep",
-          "description": "A patch and its reverse restore identical bytes."
+          "description": "A patch and its reverse both pass the proof and restore the original content (X1 content fingerprint, the cell's value and style)."
         },
         "engines": {
           "description": "Per-engine results.",
@@ -1398,6 +1404,13 @@
         "resolved": {
           "description": "Whether the target was found in the library.",
           "type": "boolean"
+        },
+        "sheet_names": {
+          "description": "Sheet names of the linked workbook as cached in the link.",
+          "items": {
+            "$ref": "#/$defs/SheetName"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1518,6 +1531,18 @@
           "default": false,
           "description": "Workbook structure protection on.",
           "type": "boolean"
+        },
+        "content_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hash of cell content (type, exact value, formula with shared formulas expanded), merges, validations, conditional formats, tables, hyperlink and comment positions; unchanged by zip order, timestamps, document properties, styles-only edits or string re-serialisation."
         }
       },
       "required": [
@@ -2149,7 +2174,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "Quantity": {
@@ -2289,6 +2314,30 @@
           ],
           "default": null,
           "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
         }
       },
       "required": [
@@ -2391,7 +2440,40 @@
         "model_drift",
         "after_the_fact_error",
         "unreplayed_change",
-        "insufficient_evidence"
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
       ],
       "title": "ReasonCode",
       "type": "string"
@@ -2511,6 +2593,18 @@
             "match_key"
           ],
           "type": "string"
+        },
+        "where": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only rows meeting this condition are tested."
         }
       },
       "required": [
@@ -2898,7 +2992,7 @@
           "$ref": "#/$defs/RequiredRule"
         }
       ],
-      "description": "A machine-checkable invariant of a workbook, discriminated by kind. Expressions and conditions use this grammar (no other syntax is accepted; W2 rejects malformed expressions at load):\n\nexpr      := term ((\"+\" | \"-\") term)*\nterm      := unary ((\"*\" | \"/\") unary)*\nunary     := \"-\" unary | atom\natom      := NUMBER | COLUMN | call | \"(\" expr \")\"\ncall      := FUNC \"(\" [expr (\",\" expr)*] \")\"\nFUNC      := \"round\" | \"abs\" | \"min\" | \"max\" | \"coalesce\" | \"prev\"\ncond      := disj\ndisj      := conj (\"or\" conj)*\nconj      := neg (\"and\" neg)*\nneg       := \"not\" neg | cmp | \"present(\" COLUMN \")\" | \"empty(\" COLUMN \")\" | \"(\" cond \")\"\ncmp       := expr (\"=\" | \"!=\" | \"<\" | \"<=\" | \">\" | \">=\") expr | COLUMN \"in\" \"[\" STRING (\",\" STRING)* \"]\"\nNUMBER    := [0-9]+ (\".\" [0-9]+)?\nCOLUMN    := [a-z][a-z0-9_]*        (a column id of the rule's table)\nSTRING    := '\"' any characters except '\"' '\"'\nprev(c)   is the value of column c in the previous row of the same partition (running_balance only).\nEvaluation is exact decimal arithmetic on normalised values; empty cells are 0 in expr and absent in present().\n",
+      "description": "A machine-checkable invariant of a workbook, discriminated by kind. Expressions and conditions use this grammar (no other syntax is accepted; W2 rejects malformed expressions at load):\n\nLexical rules (whitespace between tokens is ignored):\nNUMBER    := DIGIT+ (\".\" DIGIT+)?             ASCII digits only, at most 30 digits\nIDENT     := [a-z][a-z0-9_]{0,63}             a column id of the rule's table, or a defined name (below)\nSTRING    := '\"' CHAR* '\"' | \"'\" CHAR* \"'\"    no escapes, no control characters, at most 256 characters\nkeywords  := and or not in true false         reserved: never read as column ids\nGrammar (lowest precedence first; comparisons do not chain, so a < b < c is rejected):\nor_expr   := and_expr (\"or\" and_expr)*\nand_expr  := not_expr (\"and\" not_expr)*\nnot_expr  := \"not\" not_expr | cmp_expr\ncmp_expr  := add_expr [ CMPOP add_expr | [\"not\"] \"in\" \"[\" literal (\",\" literal)* \"]\" ]\nCMPOP     := \"=\" | \"==\" | \"!=\" | \"<>\" | \"<\" | \"<=\" | \">\" | \">=\"      (== is =, <> is !=)\nadd_expr  := mul_expr ((\"+\" | \"-\") mul_expr)*\nmul_expr  := unary ((\"*\" | \"/\") unary)*\nunary     := (\"-\" | \"+\") unary | atom\natom      := NUMBER | STRING | \"true\" | \"false\" | IDENT | call | \"(\" or_expr \")\"\ncall      := FUNC \"(\" [or_expr (\",\" or_expr)*] \")\"\nliteral   := [\"-\"] NUMBER | STRING | \"true\" | \"false\"                (1-64 per list)\nFunctions: round(x) and round(x, n) (n an integer literal -15..15, half away from zero as Excel), abs(x),\nmin(a, b, ...) and max(a, b, ...) (2-16 arguments), coalesce(a, b, ...) (first non-empty, 2-16), present(col)\nand empty(col) (conditions), prev(col) (value of col in the previous row of the same partition; running_balance\nonly).\nTyping: a condition (required.when, aggregate.where, referential.where) is a comparison, an in test,\npresent/empty, true/false, or not/and/or of those; an expression is a value. row_arithmetic and running_balance\nexpressions may be written as the right-hand side alone (qty * unit_price) or as an equation with the target\ncolumn on one side (amount == qty * unit_price); both mean the same rule. Text literals are not allowed in\narithmetic.\nIdentifiers resolve to column ids of the rule's table, then (case-insensitively) to an ASCII defined name of the\nhome workbook whose refers_to is a number or one cell.\nLimits: 500 characters, 200 tokens, nesting depth 32, 256 tree nodes; evaluation work (rows x nodes) is bounded\nper rule.\nValues: exact decimal arithmetic (34 digits); numeric comparisons at 15 significant digits (Excel precision)\nbefore the tolerance; an empty cell is 0 in arithmetic and \"\" against text; error values propagate through\narithmetic and make comparisons false; a checked value that is an error value is a violation.\n",
       "title": "Rule"
     },
     "RuleId": {
@@ -3313,7 +3407,7 @@
             }
           ],
           "default": null,
-          "description": "Pattern with {n} for the number, e.g. PO-{n}."
+          "description": "A template with one {n} for the number (PO-{n}), or else a restricted regular expression (literals, '.', \\d \\w \\s, escaped punctuation, simple classes, ? * + {m} {m,n} up to 64, ^ $; no groups, alternation, backreferences or lookaround), matched in linear time; the sequence number is the last run of digits."
         },
         "partition_by": {
           "description": "Columns separating independent sequences.",
@@ -3411,6 +3505,18 @@
           "description": "Hyperlinks.",
           "minimum": 0,
           "type": "integer"
+        },
+        "content_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Content hash of this sheet (as Fingerprint.content_sha256)."
         }
       },
       "required": [
@@ -4378,6 +4484,7 @@
             "missing_linked_file",
             "external_data_connection",
             "pivot_source",
+            "circular_reference",
             "other"
           ],
           "type": "string"

@@ -1,0 +1,767 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forge-office.internal/contracts/v1/identity.schema.json",
+  "title": "User",
+  "description": "A person's account as an instance admin sees it. Never carries a password or a password hash.",
+  "x-contract-version": "1.1.0",
+  "x-named-types": [
+    "User",
+    "UserCreate",
+    "UserUpdate",
+    "Group",
+    "GroupCreate",
+    "GroupMembersUpdate",
+    "ExternalIdentity",
+    "LoginRequest",
+    "LoginResult",
+    "AuthSession",
+    "PasswordChange",
+    "Me"
+  ],
+  "$ref": "#/$defs/User",
+  "$defs": {
+    "AuthSession": {
+      "additionalProperties": false,
+      "description": "A sign-in session as its owner sees it. Carries the public handle only, never the session secret.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SessionId",
+          "description": "Public session handle (for DELETE /auth/sessions/{session_id})."
+        },
+        "created_at": {
+          "description": "Signed in.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_seen_at": {
+          "description": "Last request.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "idle_expires_at": {
+          "description": "Ends at this time unless used (12 hours after the last request).",
+          "format": "date-time",
+          "type": "string"
+        },
+        "expires_at": {
+          "description": "Ends at this time at the latest (7 days after sign-in).",
+          "format": "date-time",
+          "type": "string"
+        },
+        "current": {
+          "default": false,
+          "description": "The session making this request.",
+          "type": "boolean"
+        },
+        "client": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,300}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Short label of the browser and system, derived from the User-Agent."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9A-Fa-f:.]{2,45}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Network address the session signed in from."
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "last_seen_at",
+        "idle_expires_at",
+        "expires_at"
+      ],
+      "title": "AuthSession",
+      "type": "object"
+    },
+    "DeskId": {
+      "pattern": "^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Desk identifier (prefix dsk_).",
+      "title": "DeskId"
+    },
+    "DeskMembership": {
+      "additionalProperties": false,
+      "description": "A desk the user belongs to.",
+      "properties": {
+        "desk_id": {
+          "$ref": "#/$defs/DeskId",
+          "description": "Desk."
+        },
+        "desk_name": {
+          "description": "Desk name.",
+          "type": "string"
+        },
+        "roles": {
+          "description": "User's roles.",
+          "items": {
+            "$ref": "#/$defs/DeskRole"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "desk_id",
+        "desk_name",
+        "roles"
+      ],
+      "title": "DeskMembership",
+      "type": "object"
+    },
+    "DeskRole": {
+      "description": "Role of a person or group on a desk.",
+      "enum": [
+        "owner",
+        "approver",
+        "second_approver",
+        "member",
+        "ai_supervisor"
+      ],
+      "title": "DeskRole",
+      "type": "string"
+    },
+    "Email": {
+      "maxLength": 320,
+      "pattern": "^[^\\s@\\x00-\\x1f\\x7f]{1,64}@[^\\s@\\x00-\\x1f\\x7f]{1,255}$",
+      "type": "string",
+      "description": "E-mail address (shape checked only).",
+      "title": "Email"
+    },
+    "ExternalIdentity": {
+      "additionalProperties": false,
+      "description": "An external identity linked to an internal subject id (identity_links). Linking never changes the\ninternal id, so approvals and the audit chain keep naming the same person.",
+      "properties": {
+        "provider": {
+          "description": "Identity provider, e.g. keycloak or active_directory.",
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "The provider's subject id or account name."
+        },
+        "linked_at": {
+          "description": "When linked.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "subject",
+        "linked_at"
+      ],
+      "title": "ExternalIdentity",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "A local group of people (the one-package edition's stand-in for a directory group). Desk roles may be\ngiven to a group.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/GroupId",
+          "description": "Group id; never changes."
+        },
+        "name": {
+          "$ref": "#/$defs/GroupName",
+          "description": "Name; unique."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description."
+        },
+        "members": {
+          "description": "Members.",
+          "items": {
+            "$ref": "#/$defs/UserId"
+          },
+          "type": "array"
+        },
+        "external_group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrincipalRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Directory group this group maps to after the enterprise migration."
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "created_at"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "GroupCreate": {
+      "additionalProperties": false,
+      "description": "Create a group (POST /admin/groups, instance admin).",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/GroupName",
+          "description": "Name; unique (name_conflict otherwise)."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description."
+        },
+        "members": {
+          "description": "First members.",
+          "items": {
+            "$ref": "#/$defs/UserId"
+          },
+          "maxItems": 10000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "GroupCreate",
+      "type": "object"
+    },
+    "GroupId": {
+      "pattern": "^grp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Group identifier (prefix grp_): a local group in the one-package edition; later mapped to a directory group.",
+      "title": "GroupId"
+    },
+    "GroupMembersUpdate": {
+      "additionalProperties": false,
+      "description": "Replace a group's members (PUT /admin/groups/{group_id}/members, instance admin).",
+      "properties": {
+        "members": {
+          "description": "All members.",
+          "items": {
+            "$ref": "#/$defs/UserId"
+          },
+          "maxItems": 10000,
+          "type": "array"
+        }
+      },
+      "required": [
+        "members"
+      ],
+      "title": "GroupMembersUpdate",
+      "type": "object"
+    },
+    "GroupName": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,128}$",
+      "type": "string",
+      "description": "Group name, any script, 1-128 characters, no control or bidi-control character, Unicode NFC.",
+      "title": "GroupName"
+    },
+    "Lang": {
+      "description": "User interface and text language: English, Persian (Farsi) or Arabic.",
+      "enum": [
+        "en",
+        "fa",
+        "ar"
+      ],
+      "title": "Lang",
+      "type": "string"
+    },
+    "LoginRequest": {
+      "additionalProperties": false,
+      "description": "Sign in (POST /auth/login). On success the server sets the session cookie __Host-office_session\n(HttpOnly, Secure, SameSite=Strict, Path=/); the session secret never appears in a response body. Ten wrong\nattempts from one address within 15 minutes make that address wait (429, reason rate_limited). An unknown\nuser, a wrong password and a disabled account give the same answer (401, reason authentication_failed).",
+      "properties": {
+        "username": {
+          "$ref": "#/$defs/Username",
+          "description": "Sign-in name."
+        },
+        "password": {
+          "$ref": "#/$defs/Password",
+          "description": "Password as typed."
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ],
+      "title": "LoginRequest",
+      "type": "object"
+    },
+    "LoginResult": {
+      "additionalProperties": false,
+      "description": "Answer to a successful sign-in (the cookie is in the Set-Cookie header, not here).",
+      "properties": {
+        "me": {
+          "$ref": "#/$defs/Me",
+          "description": "The signed-in user, their desks and groups."
+        },
+        "session": {
+          "$ref": "#/$defs/AuthSession",
+          "description": "The new session."
+        }
+      },
+      "required": [
+        "me",
+        "session"
+      ],
+      "title": "LoginResult",
+      "type": "object"
+    },
+    "Me": {
+      "additionalProperties": false,
+      "description": "The signed-in user.",
+      "properties": {
+        "user": {
+          "$ref": "#/$defs/Principal",
+          "description": "User."
+        },
+        "language": {
+          "$ref": "#/$defs/Lang",
+          "description": "Preferred language (from the identity backend)."
+        },
+        "desks": {
+          "description": "Desks.",
+          "items": {
+            "$ref": "#/$defs/DeskMembership"
+          },
+          "type": "array"
+        },
+        "can_create_desk": {
+          "default": true,
+          "description": "May create desks.",
+          "type": "boolean"
+        },
+        "is_it_admin": {
+          "default": false,
+          "description": "Sees all desks and quotas.",
+          "type": "boolean"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Username"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sign-in name, when the backend has one."
+        },
+        "groups": {
+          "description": "Groups the user belongs to.",
+          "items": {
+            "$ref": "#/$defs/Principal"
+          },
+          "type": "array"
+        },
+        "is_admin": {
+          "default": false,
+          "description": "Instance admin: manages accounts and groups and sees feedback, errors, usage and health. Sees a desk's content only as a member of that desk.",
+          "type": "boolean"
+        },
+        "password_change_required": {
+          "default": false,
+          "description": "The user must choose a new password (POST /auth/password) before anything else.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "user",
+        "language",
+        "desks"
+      ],
+      "title": "Me",
+      "type": "object"
+    },
+    "NewPassword": {
+      "format": "password",
+      "maxLength": 1024,
+      "minLength": 12,
+      "type": "string",
+      "writeOnly": true,
+      "description": "A new password of at least 12 characters. Request bodies only: never in any response, log, event or export.",
+      "title": "NewPassword"
+    },
+    "Password": {
+      "format": "password",
+      "maxLength": 1024,
+      "minLength": 1,
+      "type": "string",
+      "writeOnly": true,
+      "description": "A password as typed. Request bodies only: never in any response, log, event or export.",
+      "title": "Password"
+    },
+    "PasswordChange": {
+      "additionalProperties": false,
+      "description": "Change one's own password (POST /auth/password). Every other session of the user ends.",
+      "properties": {
+        "current_password": {
+          "$ref": "#/$defs/Password",
+          "description": "The current password."
+        },
+        "new_password": {
+          "$ref": "#/$defs/NewPassword",
+          "description": "The new password, at least 12 characters."
+        }
+      },
+      "required": [
+        "current_password",
+        "new_password"
+      ],
+      "title": "PasswordChange",
+      "type": "object"
+    },
+    "Principal": {
+      "additionalProperties": false,
+      "description": "A person or a group, as known to the Desk identity backend.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PrincipalKind",
+          "description": "User or group."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change; external identities are linked to them."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Principal",
+      "type": "object"
+    },
+    "PrincipalKind": {
+      "description": "A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package\nedition, a directory group (Active Directory through Keycloak) later.",
+      "enum": [
+        "user",
+        "group"
+      ],
+      "title": "PrincipalKind",
+      "type": "string"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
+      "title": "PrincipalRef"
+    },
+    "SessionId": {
+      "pattern": "^ses_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Public handle of a sign-in session (prefix ses_), used to list and revoke sessions. Never the session secret: that travels only in the __Host-office_session cookie.",
+      "title": "SessionId"
+    },
+    "User": {
+      "additionalProperties": false,
+      "description": "A person's account as an instance admin sees it. Never carries a password or a password hash.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/UserId",
+          "description": "Internal subject id; never changes."
+        },
+        "username": {
+          "$ref": "#/$defs/Username",
+          "description": "Sign-in name."
+        },
+        "display_name": {
+          "description": "Name to show, any script.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Email"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "E-mail address."
+        },
+        "locale": {
+          "$ref": "#/$defs/Lang",
+          "default": "en",
+          "description": "Preferred language."
+        },
+        "is_admin": {
+          "default": false,
+          "description": "Instance admin.",
+          "type": "boolean"
+        },
+        "disabled": {
+          "default": false,
+          "description": "Disabled: cannot sign in, and every session ended when it was disabled.",
+          "type": "boolean"
+        },
+        "password_change_required": {
+          "default": false,
+          "description": "Must choose a new password at the next sign-in.",
+          "type": "boolean"
+        },
+        "groups": {
+          "description": "Groups the user belongs to.",
+          "items": {
+            "$ref": "#/$defs/GroupId"
+          },
+          "type": "array"
+        },
+        "external_identities": {
+          "description": "Linked external identities.",
+          "items": {
+            "$ref": "#/$defs/ExternalIdentity"
+          },
+          "type": "array"
+        },
+        "created_at": {
+          "description": "Created.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_sign_in_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Last successful sign-in."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "created_at"
+      ],
+      "title": "User",
+      "type": "object"
+    },
+    "UserCreate": {
+      "additionalProperties": false,
+      "description": "Create an account (POST /admin/users, instance admin). The internal subject id is assigned by the server.",
+      "properties": {
+        "username": {
+          "$ref": "#/$defs/Username",
+          "description": "Sign-in name; unique (name_conflict otherwise)."
+        },
+        "display_name": {
+          "description": "Name to show, any script.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Email"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "E-mail address."
+        },
+        "locale": {
+          "$ref": "#/$defs/Lang",
+          "default": "en",
+          "description": "Preferred language."
+        },
+        "is_admin": {
+          "default": false,
+          "description": "Instance admin.",
+          "type": "boolean"
+        },
+        "initial_password": {
+          "$ref": "#/$defs/NewPassword",
+          "description": "First password, at least 12 characters."
+        },
+        "password_change_required": {
+          "default": true,
+          "description": "Must choose a new password at the first sign-in.",
+          "type": "boolean"
+        },
+        "groups": {
+          "description": "Groups to add the user to.",
+          "items": {
+            "$ref": "#/$defs/GroupId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "username",
+        "display_name",
+        "initial_password"
+      ],
+      "title": "UserCreate",
+      "type": "object"
+    },
+    "UserId": {
+      "pattern": "^usr_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "A person's internal subject id (prefix usr_). Given at account creation and never changed; external identities (Keycloak, Active Directory) are linked to it later, so approvals and the audit chain never need rewriting.",
+      "title": "UserId"
+    },
+    "UserUpdate": {
+      "additionalProperties": false,
+      "description": "Change an account (PATCH /admin/users/{sub}, instance admin). Absent fields are unchanged. Disabling ends\nevery session of the user at once; a password reset ends every session too.",
+      "properties": {
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show."
+        },
+        "email": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Email"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "E-mail address."
+        },
+        "locale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Lang"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Preferred language."
+        },
+        "is_admin": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Instance admin."
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Disable or enable the account."
+        },
+        "new_password": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NewPassword"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reset the password."
+        },
+        "password_change_required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Require a new password at the next sign-in."
+        }
+      },
+      "title": "UserUpdate",
+      "type": "object"
+    },
+    "Username": {
+      "pattern": "^[a-z0-9][a-z0-9._@-]{0,127}$",
+      "type": "string",
+      "description": "Sign-in name: lower-case ASCII letters, digits and . _ @ -, at most 128 characters.",
+      "title": "Username"
+    }
+  }
+}

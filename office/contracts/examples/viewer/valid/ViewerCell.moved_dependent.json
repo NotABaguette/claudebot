@@ -1,0 +1,14 @@
+{
+  "cell": "F12",
+  "value": {
+    "type": "number",
+    "value": "48250.75"
+  },
+  "text": "48,250.75",
+  "formula": "=SUMIFS(PO_Lines!H:H,PO_Lines!C:C,A12)",
+  "change": "dependent",
+  "before": {
+    "type": "number",
+    "value": "47000"
+  }
+}

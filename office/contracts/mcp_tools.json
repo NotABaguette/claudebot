@@ -1,5 +1,5 @@
 {
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "server": {
     "name": "forge-office-desk",
     "transport": "streamable-http",
@@ -570,7 +570,7 @@
               },
               "id": {
                 "$ref": "#/$defs/PrincipalRef",
-                "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+                "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
               },
               "display_name": {
                 "anyOf": [
@@ -1182,6 +1182,30 @@
                 ],
                 "default": null,
                 "description": "Cell this concerns, if any."
+              },
+              "table_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Table of the workbook model this concerns, if any."
+              },
+              "row_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowKey"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Row (by key) this concerns, if any."
               }
             },
             "required": [
@@ -1284,10 +1308,60 @@
               "model_drift",
               "after_the_fact_error",
               "unreplayed_change",
-              "insufficient_evidence"
+              "insufficient_evidence",
+              "not_in_this_edition",
+              "authentication_failed",
+              "password_policy",
+              "range_too_large",
+              "maintenance_mode",
+              "impact_limit_exceeded",
+              "diff_limit_exceeded",
+              "graph_limit_exceeded",
+              "recalc_timeout",
+              "engine_unavailable",
+              "new_hidden_sheet",
+              "invalid_rule",
+              "audit_chain_broken",
+              "evidence_integrity_failed",
+              "unsafe_file",
+              "locked_cell",
+              "array_formula_range",
+              "table_structure_cell",
+              "pivot_table_cell",
+              "ambiguous_op",
+              "unsafe_package",
+              "url_not_allowed",
+              "model_output_invalid",
+              "model_unavailable",
+              "model_context_exceeded",
+              "model_auth_failed",
+              "model_error",
+              "ladder_exhausted",
+              "checker_same_family",
+              "pdf_malformed",
+              "pdf_encrypted",
+              "pdf_limit_exceeded",
+              "pdf_timeout"
             ],
             "title": "ReasonCode",
             "type": "string"
+          },
+          "RowKey": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "$ref": "#/$defs/Slug"
+            },
+            "type": "object"
           },
           "Sha256": {
             "pattern": "^[0-9a-f]{64}$",
@@ -1774,7 +1848,7 @@
               },
               "id": {
                 "$ref": "#/$defs/PrincipalRef",
-                "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+                "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
               },
               "display_name": {
                 "anyOf": [
@@ -2871,6 +2945,12 @@
                   "$ref": "#/$defs/GraphVerification"
                 },
                 "type": "array"
+              },
+              "cycles": {
+                "default": 0,
+                "description": "Circular reference groups found.",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
@@ -3040,7 +3120,7 @@
               },
               "reversible_patch": {
                 "$ref": "#/$defs/SelfTestStep",
-                "description": "A patch and its reverse restore identical bytes."
+                "description": "A patch and its reverse both pass the proof and restore the original content (X1 content fingerprint, the cell's value and style)."
               },
               "engines": {
                 "description": "Per-engine results.",
@@ -3136,6 +3216,13 @@
               "resolved": {
                 "description": "Whether the target was found in the library.",
                 "type": "boolean"
+              },
+              "sheet_names": {
+                "description": "Sheet names of the linked workbook as cached in the link.",
+                "items": {
+                  "$ref": "#/$defs/SheetName"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -3250,6 +3337,18 @@
                 "default": false,
                 "description": "Workbook structure protection on.",
                 "type": "boolean"
+              },
+              "content_sha256": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Sha256"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Hash of cell content (type, exact value, formula with shared formulas expanded), merges, validations, conditional formats, tables, hyperlink and comment positions; unchanged by zip order, timestamps, document properties, styles-only edits or string re-serialisation."
               }
             },
             "required": [
@@ -4007,6 +4106,30 @@
                 ],
                 "default": null,
                 "description": "Cell this concerns, if any."
+              },
+              "table_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Table of the workbook model this concerns, if any."
+              },
+              "row_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowKey"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Row (by key) this concerns, if any."
               }
             },
             "required": [
@@ -4109,7 +4232,40 @@
               "model_drift",
               "after_the_fact_error",
               "unreplayed_change",
-              "insufficient_evidence"
+              "insufficient_evidence",
+              "not_in_this_edition",
+              "authentication_failed",
+              "password_policy",
+              "range_too_large",
+              "maintenance_mode",
+              "impact_limit_exceeded",
+              "diff_limit_exceeded",
+              "graph_limit_exceeded",
+              "recalc_timeout",
+              "engine_unavailable",
+              "new_hidden_sheet",
+              "invalid_rule",
+              "audit_chain_broken",
+              "evidence_integrity_failed",
+              "unsafe_file",
+              "locked_cell",
+              "array_formula_range",
+              "table_structure_cell",
+              "pivot_table_cell",
+              "ambiguous_op",
+              "unsafe_package",
+              "url_not_allowed",
+              "model_output_invalid",
+              "model_unavailable",
+              "model_context_exceeded",
+              "model_auth_failed",
+              "model_error",
+              "ladder_exhausted",
+              "checker_same_family",
+              "pdf_malformed",
+              "pdf_encrypted",
+              "pdf_limit_exceeded",
+              "pdf_timeout"
             ],
             "title": "ReasonCode",
             "type": "string"
@@ -4229,6 +4385,18 @@
                   "match_key"
                 ],
                 "type": "string"
+              },
+              "where": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Condition"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Only rows meeting this condition are tested."
               }
             },
             "required": [
@@ -5025,7 +5193,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Pattern with {n} for the number, e.g. PO-{n}."
+                "description": "A template with one {n} for the number (PO-{n}), or else a restricted regular expression (literals, '.', \\d \\w \\s, escaped punctuation, simple classes, ? * + {m} {m,n} up to 64, ^ $; no groups, alternation, backreferences or lookaround), matched in linear time; the sequence number is the last run of digits."
               },
               "partition_by": {
                 "description": "Columns separating independent sequences.",
@@ -5121,6 +5289,18 @@
                 "description": "Hyperlinks.",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "content_sha256": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Sha256"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Content hash of this sheet (as Fingerprint.content_sha256)."
               }
             },
             "required": [
@@ -6084,6 +6264,7 @@
                   "missing_linked_file",
                   "external_data_connection",
                   "pivot_source",
+                  "circular_reference",
                   "other"
                 ],
                 "type": "string"
@@ -6304,7 +6485,7 @@
     {
       "name": "get_extraction",
       "title": "Read a document's extraction",
-      "description": "Fields and rows read from a document, each accepted value with a citation id to use as evidence. Disputed fields have no value: do not guess them.",
+      "description": "Fields and rows read from a document, each accepted value with a citation id to use as evidence. Disputed fields have no value: do not guess them. In the one-package edition this answers not_in_this_edition (documents are not read yet).",
       "inputSchema": {
         "$defs": {
           "ExtractionId": {
@@ -9325,7 +9506,7 @@
                 "type": "integer"
               },
               "files_affected": {
-                "description": "Workbooks with any change or moved value.",
+                "description": "Workbooks with a written cell or a dependent formula.",
                 "minimum": 0,
                 "type": "integer"
               },
@@ -9408,6 +9589,12 @@
                   "$ref": "#/$defs/IntegrityIssue"
                 },
                 "type": "array"
+              },
+              "count": {
+                "default": 0,
+                "description": "Issues found (issues may list fewer).",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
@@ -9456,12 +9643,13 @@
             "description": "A change that looks identical but uses different characters.",
             "properties": {
               "kind": {
-                "description": "Kind.",
+                "description": "Kind. homoglyph: Latin text with a Cyrillic or Greek letter that renders alike.",
                 "enum": [
                   "arabic_persian_letters",
                   "digits_as_text",
                   "mixed_digit_sets",
-                  "invisible_characters"
+                  "invisible_characters",
+                  "homoglyph"
                 ],
                 "type": "string"
               },
@@ -9638,6 +9826,30 @@
                 ],
                 "default": null,
                 "description": "Cell this concerns, if any."
+              },
+              "table_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Table of the workbook model this concerns, if any."
+              },
+              "row_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowKey"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Row (by key) this concerns, if any."
               }
             },
             "required": [
@@ -9740,7 +9952,40 @@
               "model_drift",
               "after_the_fact_error",
               "unreplayed_change",
-              "insufficient_evidence"
+              "insufficient_evidence",
+              "not_in_this_edition",
+              "authentication_failed",
+              "password_policy",
+              "range_too_large",
+              "maintenance_mode",
+              "impact_limit_exceeded",
+              "diff_limit_exceeded",
+              "graph_limit_exceeded",
+              "recalc_timeout",
+              "engine_unavailable",
+              "new_hidden_sheet",
+              "invalid_rule",
+              "audit_chain_broken",
+              "evidence_integrity_failed",
+              "unsafe_file",
+              "locked_cell",
+              "array_formula_range",
+              "table_structure_cell",
+              "pivot_table_cell",
+              "ambiguous_op",
+              "unsafe_package",
+              "url_not_allowed",
+              "model_output_invalid",
+              "model_unavailable",
+              "model_context_exceeded",
+              "model_auth_failed",
+              "model_error",
+              "ladder_exhausted",
+              "checker_same_family",
+              "pdf_malformed",
+              "pdf_encrypted",
+              "pdf_limit_exceeded",
+              "pdf_timeout"
             ],
             "title": "ReasonCode",
             "type": "string"
@@ -10050,6 +10295,7 @@
                   "missing_linked_file",
                   "external_data_connection",
                   "pivot_source",
+                  "circular_reference",
                   "other"
                 ],
                 "type": "string"
@@ -11189,6 +11435,30 @@
                 ],
                 "default": null,
                 "description": "Cell this concerns, if any."
+              },
+              "table_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Table of the workbook model this concerns, if any."
+              },
+              "row_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowKey"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Row (by key) this concerns, if any."
               }
             },
             "required": [
@@ -11291,10 +11561,60 @@
               "model_drift",
               "after_the_fact_error",
               "unreplayed_change",
-              "insufficient_evidence"
+              "insufficient_evidence",
+              "not_in_this_edition",
+              "authentication_failed",
+              "password_policy",
+              "range_too_large",
+              "maintenance_mode",
+              "impact_limit_exceeded",
+              "diff_limit_exceeded",
+              "graph_limit_exceeded",
+              "recalc_timeout",
+              "engine_unavailable",
+              "new_hidden_sheet",
+              "invalid_rule",
+              "audit_chain_broken",
+              "evidence_integrity_failed",
+              "unsafe_file",
+              "locked_cell",
+              "array_formula_range",
+              "table_structure_cell",
+              "pivot_table_cell",
+              "ambiguous_op",
+              "unsafe_package",
+              "url_not_allowed",
+              "model_output_invalid",
+              "model_unavailable",
+              "model_context_exceeded",
+              "model_auth_failed",
+              "model_error",
+              "ladder_exhausted",
+              "checker_same_family",
+              "pdf_malformed",
+              "pdf_encrypted",
+              "pdf_limit_exceeded",
+              "pdf_timeout"
             ],
             "title": "ReasonCode",
             "type": "string"
+          },
+          "RowKey": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "$ref": "#/$defs/Slug"
+            },
+            "type": "object"
           },
           "SheetName": {
             "maxLength": 31,
@@ -11457,7 +11777,7 @@
                 "type": "integer"
               },
               "files_affected": {
-                "description": "Workbooks with any change or moved value.",
+                "description": "Workbooks with a written cell or a dependent formula.",
                 "minimum": 0,
                 "type": "integer"
               },
@@ -11580,6 +11900,30 @@
                 ],
                 "default": null,
                 "description": "Cell this concerns, if any."
+              },
+              "table_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Table of the workbook model this concerns, if any."
+              },
+              "row_key": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RowKey"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Row (by key) this concerns, if any."
               }
             },
             "required": [
@@ -11682,10 +12026,60 @@
               "model_drift",
               "after_the_fact_error",
               "unreplayed_change",
-              "insufficient_evidence"
+              "insufficient_evidence",
+              "not_in_this_edition",
+              "authentication_failed",
+              "password_policy",
+              "range_too_large",
+              "maintenance_mode",
+              "impact_limit_exceeded",
+              "diff_limit_exceeded",
+              "graph_limit_exceeded",
+              "recalc_timeout",
+              "engine_unavailable",
+              "new_hidden_sheet",
+              "invalid_rule",
+              "audit_chain_broken",
+              "evidence_integrity_failed",
+              "unsafe_file",
+              "locked_cell",
+              "array_formula_range",
+              "table_structure_cell",
+              "pivot_table_cell",
+              "ambiguous_op",
+              "unsafe_package",
+              "url_not_allowed",
+              "model_output_invalid",
+              "model_unavailable",
+              "model_context_exceeded",
+              "model_auth_failed",
+              "model_error",
+              "ladder_exhausted",
+              "checker_same_family",
+              "pdf_malformed",
+              "pdf_encrypted",
+              "pdf_limit_exceeded",
+              "pdf_timeout"
             ],
             "title": "ReasonCode",
             "type": "string"
+          },
+          "RowKey": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "minProperties": 1,
+            "propertyNames": {
+              "$ref": "#/$defs/Slug"
+            },
+            "type": "object"
           },
           "SheetName": {
             "maxLength": 31,
@@ -11800,7 +12194,8 @@
               "reconciliation_leftover",
               "question_answered",
               "report_due",
-              "other"
+              "other",
+              "person_request"
             ],
             "type": "string"
           }
@@ -11828,6 +12223,48 @@
       },
       "outputSchema": {
         "$defs": {
+          "Actor": {
+            "additionalProperties": false,
+            "description": "Who performed an action.",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/ActorKind",
+                "description": "Person, AI employee or the service."
+              },
+              "id": {
+                "$ref": "#/$defs/PrincipalRef",
+                "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+              },
+              "display_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Name to show, in any script."
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "title": "Actor",
+            "type": "object"
+          },
+          "ActorKind": {
+            "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+            "enum": [
+              "person",
+              "ai_employee",
+              "service"
+            ],
+            "title": "ActorKind",
+            "type": "string"
+          },
           "AiRole": {
             "description": "Role of an AI employee in a desk team.",
             "enum": [
@@ -11907,6 +12344,10 @@
             ],
             "title": "MessageTemplate",
             "type": "object"
+          },
+          "PrincipalRef": {
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+            "type": "string"
           },
           "Sha256": {
             "pattern": "^[0-9a-f]{64}$",
@@ -12013,6 +12454,31 @@
                 "description": "Created.",
                 "format": "date-time",
                 "type": "string"
+              },
+              "request": {
+                "anyOf": [
+                  {
+                    "maxLength": 8000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The person's request as written (any language), for person_request items."
+              },
+              "requested_by": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Actor"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The person who asked, filled by the server from the session (person_request items). Barred from approving change sets that cite this item (separation of duties)."
               }
             },
             "required": [
@@ -12042,7 +12508,8 @@
               "reconciliation_leftover",
               "question_answered",
               "report_due",
-              "other"
+              "other",
+              "person_request"
             ],
             "type": "string"
           },
@@ -12239,6 +12706,48 @@
       },
       "outputSchema": {
         "$defs": {
+          "Actor": {
+            "additionalProperties": false,
+            "description": "Who performed an action.",
+            "properties": {
+              "kind": {
+                "$ref": "#/$defs/ActorKind",
+                "description": "Person, AI employee or the service."
+              },
+              "id": {
+                "$ref": "#/$defs/PrincipalRef",
+                "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+              },
+              "display_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Name to show, in any script."
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "title": "Actor",
+            "type": "object"
+          },
+          "ActorKind": {
+            "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+            "enum": [
+              "person",
+              "ai_employee",
+              "service"
+            ],
+            "title": "ActorKind",
+            "type": "string"
+          },
           "AiRole": {
             "description": "Role of an AI employee in a desk team.",
             "enum": [
@@ -12319,6 +12828,10 @@
             "title": "MessageTemplate",
             "type": "object"
           },
+          "PrincipalRef": {
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+            "type": "string"
+          },
           "Sha256": {
             "pattern": "^[0-9a-f]{64}$",
             "type": "string"
@@ -12338,7 +12851,8 @@
               "reconciliation_leftover",
               "question_answered",
               "report_due",
-              "other"
+              "other",
+              "person_request"
             ],
             "type": "string"
           },
@@ -12523,6 +13037,31 @@
             "description": "Created.",
             "format": "date-time",
             "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The person's request as written (any language), for person_request items."
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Actor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The person who asked, filled by the server from the session (person_request items). Barred from approving change sets that cite this item (separation of duties)."
           }
         },
         "required": [
@@ -12807,7 +13346,7 @@
               },
               "id": {
                 "$ref": "#/$defs/PrincipalRef",
-                "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+                "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
               },
               "display_name": {
                 "anyOf": [
@@ -13545,7 +14084,7 @@
     {
       "name": "desk_metrics",
       "title": "Desk metrics",
-      "description": "Programme metrics of the desk, each labelled with its data kind.",
+      "description": "Programme metrics of the desk, each labelled with its data kind. In the one-package edition this answers not_in_this_edition.",
       "inputSchema": {
         "$defs": {
           "FileId": {

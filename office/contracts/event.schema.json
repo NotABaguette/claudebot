@@ -3,12 +3,13 @@
   "$id": "https://forge-office.internal/contracts/v1/event.schema.json",
   "title": "Event",
   "description": "An event: appended to the audit chain and pushed on the desk's live stream.\ndata carries the event's payload; its fields per type are documented in EventType's catalogue in\noffice/contracts/README.md and never include secrets or document text beyond short labels.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "Event",
     "AuditEntry",
     "Checkpoint",
-    "ForgeTriggerPayload"
+    "ForgeTriggerPayload",
+    "AuditVerification"
   ],
   "$ref": "#/$defs/Event",
   "$defs": {
@@ -22,7 +23,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -84,6 +85,156 @@
       ],
       "title": "AuditEntry",
       "type": "object"
+    },
+    "AuditVerification": {
+      "additionalProperties": false,
+      "description": "Result of verifying the audit chain (S3): every entry's hash recomputed over a stretch of the chain and\nthe last signed checkpoint checked. GET /desks/{desk_id}/audit/verify covers the stretch holding that\ndesk's entries; the health screen shows the latest stretch.",
+      "properties": {
+        "desk_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeskId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Desk asked about; None for the whole chain."
+        },
+        "ok": {
+          "description": "Every entry and the checkpoint verified.",
+          "type": "boolean"
+        },
+        "from_seq": {
+          "description": "First chain sequence checked.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "to_seq": {
+          "description": "Last chain sequence checked.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entries_checked": {
+          "description": "Entries recomputed.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "head_hash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hash of the entry at to_seq."
+        },
+        "checkpoint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Checkpoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latest checkpoint at or before to_seq."
+        },
+        "checkpoint_ok": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The checkpoint's signature and hash verified."
+        },
+        "first_bad_seq": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "First entry that failed, if any."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why it failed (audit_chain_broken)."
+        },
+        "verified_at": {
+          "description": "When verified.",
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok",
+        "from_seq",
+        "to_seq",
+        "entries_checked",
+        "verified_at"
+      ],
+      "title": "AuditVerification",
+      "type": "object"
+    },
+    "CellAddress": {
+      "additionalProperties": false,
+      "description": "One cell. file_id is absent when the workbook is clear from context.",
+      "properties": {
+        "file_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Workbook, when not clear from context."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Worksheet name as in the workbook."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
+          "description": "A1 reference of the cell."
+        }
+      },
+      "required": [
+        "sheet",
+        "cell"
+      ],
+      "title": "CellAddress",
+      "type": "object"
+    },
+    "CellRef": {
+      "pattern": "^\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}$",
+      "type": "string",
+      "description": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
+      "title": "CellRef"
     },
     "Checkpoint": {
       "additionalProperties": false,
@@ -224,7 +375,7 @@
       "title": "EventId"
     },
     "EventType": {
-      "description": "Event types on the audit chain and the live stream.",
+      "description": "Event types on the audit chain and the live stream. Data keys of the 1.1.0 types:\nfeedback.created {feedback_id, kind, screen} (service-wide, no desk_id, no feedback text);\nsystem.updated {from_version, to_version, alembic_head, rolled_back} (service-wide, appended by the updater);\nsystem.migrated {from_edition, to_edition, files, versions} (service-wide, appended by MG1).",
       "enum": [
         "change_set.created",
         "change_set.state_changed",
@@ -242,10 +393,19 @@
         "extraction.completed",
         "work_item.changed",
         "desk.changed",
-        "audit.checkpoint"
+        "audit.checkpoint",
+        "feedback.created",
+        "system.updated",
+        "system.migrated"
       ],
       "title": "EventType",
       "type": "string"
+    },
+    "FileId": {
+      "pattern": "^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
+      "title": "FileId"
     },
     "ForgeTriggerPayload": {
       "additionalProperties": false,
@@ -322,14 +482,279 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "description": "A machine-readable reason with optional location. Also used as the op issue shape (OpIssue).",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReasonCode",
+          "description": "Reason code."
+        },
+        "message": {
+          "description": "Short English explanation for logs and bots; the app translates by code.",
+          "maxLength": 2000,
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonScalar"
+          },
+          "description": "Values the message refers to, e.g. threshold and actual.",
+          "type": "object"
+        },
+        "op_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the operation in the change set this concerns, if any."
+        },
+        "row_offset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index of the row within an append_rows operation, if any."
+        },
+        "column_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column of the workbook model this concerns, if any."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonCode": {
+      "description": "Machine-readable reason. Used for op issues, check failures, tier reasons, rejections and holds.\nThe Desk app translates each code; adding a code is an additive contract change.",
+      "enum": [
+        "unknown_file",
+        "file_not_in_desk",
+        "base_version_mismatch",
+        "workbook_not_onboarded",
+        "workbook_read_only_for_ai",
+        "model_not_confirmed",
+        "table_held_for_drift",
+        "unknown_table",
+        "unknown_column",
+        "unknown_key",
+        "duplicate_key",
+        "key_columns_missing",
+        "calculated_column",
+        "not_input_cell",
+        "formula_cell",
+        "merged_non_anchor",
+        "missing_sheet",
+        "type_mismatch",
+        "unparseable_value",
+        "calendar_mismatch",
+        "ambiguous_calendar",
+        "unit_mismatch",
+        "currency_mismatch",
+        "digit_set_mismatch",
+        "required_missing",
+        "op_not_allowed",
+        "folder_outside_desk",
+        "name_conflict",
+        "file_too_large",
+        "unsupported_media_type",
+        "patch_failed",
+        "proof_extra_cell",
+        "proof_missing_cell",
+        "proof_formula_changed",
+        "proof_style_changed",
+        "proof_part_changed",
+        "proof_count_changed",
+        "proof_value_mismatch",
+        "confirmed_rule_violated",
+        "unconfirmed_rule_warning",
+        "new_error_value",
+        "formula_replaced",
+        "uniformity_broken",
+        "aggregation_not_covering",
+        "reference_to_empty",
+        "unresolved_reached",
+        "engine_disagreement",
+        "uncomputed_cell",
+        "recalc_failed",
+        "linked_file_missing",
+        "protection_changed",
+        "new_external_link",
+        "new_macro",
+        "new_volatile_function",
+        "data_leaking_function",
+        "defined_names_changed",
+        "missing_evidence",
+        "citation_not_found",
+        "citation_value_mismatch",
+        "evidence_outside_desk",
+        "checker_disagrees",
+        "checker_cannot_tell",
+        "checker_failed",
+        "above_m1",
+        "above_m2",
+        "closed_period",
+        "bulk_above_n",
+        "shadow_workbook",
+        "autonomy_level",
+        "file_operation",
+        "file_changed_since_base",
+        "file_locked",
+        "file_open_in_editor",
+        "rebased",
+        "apply_failed",
+        "proof_failed_after_apply",
+        "employee_stopped",
+        "rate_limited",
+        "invalid_library_path",
+        "path_outside_folder",
+        "folder_access_denied",
+        "instruction_not_found",
+        "max_resubmissions",
+        "superseded",
+        "cancelled_by_person",
+        "lookalike_characters",
+        "digits_as_text",
+        "model_drift",
+        "after_the_fact_error",
+        "unreplayed_change",
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
+      ],
+      "title": "ReasonCode",
+      "type": "string"
+    },
+    "RowKey": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      },
+      "type": "object",
+      "description": "Identifies one row of a table: key column id to the key value as written. Values are matched with N3 match keys (Persian/Arabic letters and digit sets folded), stored values are never changed.",
+      "title": "RowKey"
     },
     "Sha256": {
       "pattern": "^[0-9a-f]{64}$",
       "type": "string",
       "description": "Lower-case hex SHA-256 of exact bytes.",
       "title": "Sha256"
+    },
+    "SheetName": {
+      "maxLength": 31,
+      "minLength": 1,
+      "type": "string",
+      "description": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
+      "title": "SheetName"
+    },
+    "Slug": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "type": "string",
+      "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
+      "title": "Slug"
     },
     "SubjectRef": {
       "additionalProperties": false,
@@ -348,7 +773,9 @@
             "extraction",
             "work_item",
             "human_change",
-            "audit"
+            "audit",
+            "feedback",
+            "system"
           ],
           "type": "string"
         },
