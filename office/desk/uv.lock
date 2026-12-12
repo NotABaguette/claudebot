@@ -258,6 +258,10 @@ api = [
     { name = "sse-starlette" },
     { name = "uvicorn" },
 ]
+audit = [
+    { name = "cryptography" },
+    { name = "psycopg", extra = ["binary"] },
+]
 db = [
     { name = "alembic" },
     { name = "psycopg", extra = ["binary"] },
@@ -285,9 +289,11 @@ xlsx = [
 [package.dev-dependencies]
 dev = [
     { name = "boto3" },
+    { name = "cryptography" },
     { name = "jsonschema" },
     { name = "moto", extra = ["s3"] },
     { name = "openapi-spec-validator" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -296,6 +302,7 @@ dev = [
 requires-dist = [
     { name = "alembic", marker = "extra == 'db'", specifier = ">=1.13" },
     { name = "boto3", marker = "extra == 'evidence'", specifier = ">=1.35" },
+    { name = "cryptography", marker = "extra == 'audit'", specifier = ">=43" },
     { name = "defusedxml", marker = "extra == 'xlsx'", specifier = ">=0.7" },
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.115" },
     { name = "httpx", marker = "extra == 'api'", specifier = ">=0.27" },
@@ -303,6 +310,7 @@ requires-dist = [
     { name = "lxml", marker = "extra == 'xlsx'", specifier = ">=5" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.2" },
     { name = "openpyxl", marker = "extra == 'xlsx'", specifier = ">=3.1.5" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'audit'", specifier = ">=3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'db'", specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.9,<3" },
     { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=4.30" },
@@ -312,14 +320,16 @@ requires-dist = [
     { name = "sse-starlette", marker = "extra == 'api'", specifier = ">=2.1" },
     { name = "uvicorn", marker = "extra == 'api'", specifier = ">=0.30" },
 ]
-provides-extras = ["xlsx", "pdf", "db", "api", "mcp", "llm", "evidence"]
+provides-extras = ["xlsx", "pdf", "db", "api", "mcp", "llm", "evidence", "audit"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "boto3", specifier = ">=1.35" },
+    { name = "cryptography", specifier = ">=43" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "moto", extras = ["s3"], specifier = ">=5.1" },
     { name = "openapi-spec-validator", specifier = ">=0.7" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },
 ]
