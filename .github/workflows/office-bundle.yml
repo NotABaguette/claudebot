@@ -123,7 +123,7 @@ jobs:
         run: |
           set -x
           ca=/srv/forge-office/caddy/caddy/pki/authorities/local/root.crt
-          sudo cp "$ca" ca.crt
+          sudo cat "$ca" > ca.crt   # readable by the runner user, not root-only
           pw=$(sudo sed -n 's/^NEXTCLOUD_ADMIN_PASSWORD=//p' /etc/forge-office/office.env)
           c=(curl -fsS --cacert ca.crt --resolve "$SITE:443:127.0.0.1" --resolve "$SITE:8443:127.0.0.1")
           "${c[@]}" "https://$SITE/status.php"
