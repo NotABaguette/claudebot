@@ -335,7 +335,11 @@ install_app() { # install_app <app-id>
     [ -z "$have" ] || occ upgrade
   fi
   rm -rf "$tmp"
-  occ app:enable "$id" >/dev/null
+  if ! occ app:enable "$id"; then
+    log "WARNING: occ app:enable $id failed (unpacked from $(tar -tzf "$tgz" | head -n 3 | tr '\n' ' '))"
+    occ app:list | sed -n "/$id/p" >&2 || true
+    return 1
+  fi
 }
 
 # Nextcloud side, idempotent: offline mode, ONLYOFFICE connector, "AI Tasks" link, "AI Workspace" storage.
