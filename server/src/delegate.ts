@@ -8,7 +8,7 @@ import { getChat } from "./db.ts";
 import { HttpError, bad, notFound, nowIso } from "./http.ts";
 import type { StoreMount } from "./machine.ts";
 import { teamBox } from "./team.ts";
-import { type CellChange, diffXlsx } from "./xlsxdiff.ts";
+import { type CellChange, diffXlsx, TooLargeToDiff, XLSX_LIMITS } from "./xlsxdiff.ts";
 
 /**
  * Delegated office work ("Cowork" style). The owner hands a team a task; the team's ordinary background run
@@ -149,9 +149,15 @@ function eachChunk(full: string, chunk: (b: Buffer) => void): number {
   return size;
 }
 
-function readSafe(full: string): Buffer {
+/** Read a whole file (no symlink followed), stopping with TooLargeToDiff once `maxBytes` is passed. */
+function readSafe(full: string, maxBytes: number): Buffer {
   const parts: Buffer[] = [];
-  eachChunk(full, (b) => parts.push(Buffer.from(b)));
+  let total = 0;
+  eachChunk(full, (b) => {
+    total += b.length;
+    if (total > maxBytes) throw new TooLargeToDiff();
+    parts.push(Buffer.from(b));
+  });
   return Buffer.concat(parts);
 }
 
@@ -403,7 +409,11 @@ export function buildDelivery(ctx: Ctx, t: OfficeTask, status: string, report: s
     if (was && /\.xlsx$/i.test(path)) {
       try {
         const store = realpathSync(join(taskDir(ctx, t.runId), "before"));
-        const d = diffXlsx(readSafe(inside(store, path)), readSafe(inside(dir, path)), OFFICE_LIMITS.cellChanges);
+        const d = diffXlsx(
+          readSafe(inside(store, path), XLSX_LIMITS.fileBytes),
+          readSafe(inside(dir, path), XLSX_LIMITS.fileBytes),
+          OFFICE_LIMITS.cellChanges,
+        );
         f.cells = d.changes;
         if (d.more) f.moreCells = d.more;
       } catch (e) {
