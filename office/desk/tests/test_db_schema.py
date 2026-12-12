@@ -101,6 +101,22 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
             assert {"desk_actor_desks", "approvals_enforce", "audit_chain_check_link"} <= _functions(c)
             assert c.execute(text("SELECT count(*) FROM pg_policies")).scalar_one() > 50
 
+        downgrade(fresh_db, "0004_authz")  # 0005's column gone, 0004's transition and guard back
+        with engine.connect() as c:
+            cols = {
+                r[0]
+                for r in c.execute(
+                    text(
+                        "SELECT column_name FROM information_schema.columns WHERE table_name = 'change_sets'"
+                    )
+                )
+            }
+            assert "tier_floor" not in cols
+            src = c.execute(
+                text("SELECT prosrc FROM pg_proc WHERE proname = 'change_set_transition'")
+            ).scalar_one()
+            assert "tier_floor" not in src and "closed as partial" not in src
+
         downgrade(fresh_db, "0003_rls")  # 0004's functions, triggers and column gone; 0003 privileges back
         with engine.connect() as c:
             fns = _functions(c)
@@ -154,7 +170,10 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
 
         migrate(fresh_db, "head")  # roles already exist on the cluster: still applies
         with engine.connect() as c:
-            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_authz"
+            assert (
+                c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                == "0005_approval_gate"
+            )
             assert {"decision_close_approval", "change_set_transition", "desk_grant_role"} <= _functions(c)
             assert not c.execute(
                 text("SELECT has_table_privilege('desk_app', 'desk_members', 'INSERT')")

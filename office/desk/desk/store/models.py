@@ -539,6 +539,7 @@ class ChangeSetRow(Base):
         one_of("state", CHANGE_SET_STATES),
         one_of("purpose", CHANGE_SET_PURPOSES),
         one_of("tier", TIERS, nullable=True),
+        one_of("tier_floor", TIERS, nullable=True),
         one_of("maker_kind", ACTOR_KINDS),
         principal_ref("maker_id"),
         CheckConstraint("attempt >= 1", name="attempt_positive"),
@@ -565,6 +566,9 @@ class ChangeSetRow(Base):
     instruction_by: Mapped[list[Any]] = mapped_column(JSONB, Computed(INSTRUCTION_BY_EXPR, persisted=True))
     work_item_id: Mapped[str | None] = mapped_column(Text)
     tier: Mapped[str | None] = mapped_column(Text)
+    # Highest tier ever assigned, kept by the change_sets_guard trigger (0005_approval_gate): the tier never
+    # drops below it, and a set above T0 never takes the T0 shortcut.
+    tier_floor: Mapped[str | None] = mapped_column(Text)
     shadow: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     previous_attempt_id: Mapped[str | None] = mapped_column(Text)

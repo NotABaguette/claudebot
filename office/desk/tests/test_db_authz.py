@@ -448,7 +448,10 @@ def test_transition_graph_and_gates(engines, desk: Desk) -> None:
     with M.as_service(engines["worker"], desk.d) as c:
         c.execute(text("UPDATE change_sets SET tier = 'T2' WHERE id = :cs"), {"cs": cs})  # still validating
         c.execute(text(move), {"cs": cs, "to": "waiting_approval"})
-    with M.as_service(engines["worker"], desk.d) as c, pytest.raises(DBAPIError, match="tier is fixed"):
+    with (
+        M.as_service(engines["worker"], desk.d) as c,
+        pytest.raises(DBAPIError, match=r"tier is fixed|never goes below"),
+    ):
         c.execute(text("UPDATE change_sets SET tier = 'T0' WHERE id = :cs"), {"cs": cs})
     with M.as_service(engines["worker"], desk.d) as c, pytest.raises(DBAPIError, match="fixed at proposal"):
         c.execute(text("UPDATE change_sets SET shadow = true WHERE id = :cs"), {"cs": cs})
@@ -952,3 +955,83 @@ def test_seeded_approval_got_its_role_from_direct_membership(engines, desk: Desk
             {"d": desk.seed.decision, "u": desk.seed.approver},
         ).scalar_one()
     assert role == "approver"
+
+
+# ---------------------------------------------------------------------------
+# Third review (0005_approval_gate): no skipping approval by re-validating and re-tiering
+# ---------------------------------------------------------------------------
+
+MOVE = "SELECT change_set_transition(:cs, :to)"
+
+
+def test_worker_cannot_skip_approval_by_revalidating_and_retiering(engines) -> None:
+    x = make_desk(engines, "rg")
+    cs, _dec = new_approval(engines, x)  # T2, waiting for approval, decision open
+    with M.as_service(engines["worker"], x.d) as c, pytest.raises(DBAPIError, match="closed as partial"):
+        c.execute(text(MOVE), {"cs": cs, "to": "validating"})
+        c.execute(text("UPDATE change_sets SET tier = 'T0' WHERE id = :cs"), {"cs": cs})
+        c.execute(text(MOVE), {"cs": cs, "to": "approved"})
+    assert state_of(engines, "change_sets", cs) == "waiting_approval"
+
+
+def test_partial_approval_revalidates_but_never_reopens_the_t0_shortcut(engines) -> None:
+    x = make_desk(engines, "pv")
+    cs, dec = new_approval(engines, x)
+    approve(engines, x.seed.approver, dec, "partial")
+    assert close(engines, x.seed.owner, dec) == "partial"
+    with M.as_service(engines["worker"], x.d) as c:  # the legitimate path: narrow, re-validate, wait again
+        c.execute(text(MOVE), {"cs": cs, "to": "validating"})
+    with M.as_service(engines["worker"], x.d) as c, pytest.raises(DBAPIError, match="never goes below"):
+        c.execute(text("UPDATE change_sets SET tier = 'T0' WHERE id = :cs"), {"cs": cs})
+    with M.as_service(engines["worker"], x.d) as c, pytest.raises(DBAPIError, match="skips approval"):
+        c.execute(text(MOVE), {"cs": cs, "to": "approved"})
+    with M.as_service(engines["worker"], x.d) as c:
+        c.execute(text(MOVE), {"cs": cs, "to": "waiting_approval"})
+    assert state_of(engines, "change_sets", cs) == "waiting_approval"
+
+
+def test_t0_set_that_went_to_people_never_takes_the_shortcut(engines) -> None:
+    x = make_desk(engines, "tp")
+    cs, dec = new_approval(engines, x, tier="T0")  # a T0 set someone sent for approval anyway
+    approve(engines, x.seed.approver, dec, "partial")
+    assert close(engines, x.seed.owner, dec) == "partial"
+    with M.as_service(engines["worker"], x.d) as c:
+        c.execute(text(MOVE), {"cs": cs, "to": "validating"})
+    with M.as_service(engines["worker"], x.d) as c, pytest.raises(DBAPIError, match="sent for approval"):
+        c.execute(text(MOVE), {"cs": cs, "to": "approved"})
+
+
+def test_tier_never_drops_below_its_highest(engines, desk: Desk) -> None:
+    cs = f"cs_f{new_suffix()}"
+    with M.as_service(engines["worker"], desk.d) as c:
+        c.execute(
+            text(
+                "INSERT INTO change_sets (id, desk_id, state, title, task_type, maker_kind, maker_id, tier, document) "
+                "VALUES (:id, :d, 'validating', 't', 'invoice_entry', 'ai_employee', :e, 'T1', '{}')"
+            ),
+            {"id": cs, "d": desk.d, "e": desk.seed.employee},
+        )
+        c.execute(text("UPDATE change_sets SET tier = 'T3' WHERE id = :cs"), {"cs": cs})
+    for lower in ("'T1'", "'T0'", "NULL"):
+        with (
+            M.as_service(engines["worker"], desk.d) as c,
+            pytest.raises(DBAPIError, match="never goes below"),
+        ):
+            c.execute(text(f"UPDATE change_sets SET tier = {lower} WHERE id = :cs"), {"cs": cs})
+    with M.as_service(engines["worker"], desk.d) as c:  # nor can the floor itself be lowered
+        c.execute(text("UPDATE change_sets SET tier_floor = 'T0' WHERE id = :cs"), {"cs": cs})
+        floor = c.execute(text("SELECT tier_floor FROM change_sets WHERE id = :cs"), {"cs": cs}).scalar_one()
+    assert floor == "T3"
+
+
+def test_genuine_t0_still_skips_approval(engines, desk: Desk) -> None:
+    cs = f"cs_z{new_suffix()}"
+    with M.as_service(engines["worker"], desk.d) as c:
+        c.execute(
+            text(
+                "INSERT INTO change_sets (id, desk_id, state, title, task_type, maker_kind, maker_id, tier, document) "
+                "VALUES (:id, :d, 'validating', 't', 'filing', 'ai_employee', :e, 'T0', '{}')"
+            ),
+            {"id": cs, "d": desk.d, "e": desk.seed.employee},
+        )
+        assert c.execute(text(MOVE), {"cs": cs, "to": "approved"}).scalar_one() == "approved"
