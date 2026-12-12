@@ -1,6 +1,6 @@
 import type { Ctx } from "./context.ts";
 import { json } from "./http.ts";
-import { appOrigin, clientIp } from "./websession.ts";
+import { clientIp } from "./websession.ts";
 
 /**
  * Forge Office gateway (docs/office/PLAN.md, revision 4, F12). The Office area of the web app calls
@@ -87,6 +87,17 @@ function deskBase(ctx: Ctx): URL | null {
     const u = new URL(ctx.env.DESK_URL);
     if ((u.protocol !== "http:" && u.protocol !== "https:") || u.username || u.password || u.search || u.hash) return null;
     return u;
+  } catch {
+    return null;
+  }
+}
+
+/** FORGE_PUBLIC_URL as an http(s) origin, or null (Office is then refused). */
+function publicOrigin(ctx: Ctx): URL | null {
+  if (!ctx.env.PUBLIC_URL) return null;
+  try {
+    const u = new URL(ctx.env.PUBLIC_URL);
+    return u.protocol === "http:" || u.protocol === "https:" ? new URL(u.origin) : null;
   } catch {
     return null;
   }
@@ -219,7 +230,10 @@ export async function proxyOffice(ctx: Ctx, req: Request, url: URL): Promise<Res
   if (cookie) headers.set("cookie", cookie);
   headers.set("accept-encoding", "identity");
   headers.set("x-forwarded-for", clientIp(req));
-  const origin = new URL(appOrigin(ctx, req));
+  // The public origin comes only from FORGE_PUBLIC_URL: without it, appOrigin would trust a client's
+  // X-Forwarded-Host, and the Desk API checks Origin against what we send here. Office fails closed.
+  const origin = publicOrigin(ctx);
+  if (!origin) return json({ error: "the Office service is not configured" }, 503);
   headers.set("x-forwarded-proto", origin.protocol.replace(":", ""));
   headers.set("x-forwarded-host", origin.host);
 

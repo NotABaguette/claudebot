@@ -94,6 +94,7 @@ beforeEach(async () => {
   h = makeHarness();
   desk = await fakeDesk();
   h.ctx.env.DESK_URL = desk.url;
+  h.ctx.env.PUBLIC_URL = "https://forge.test";
   OFFICE_TIMEOUTS.headersMs = 60_000;
 });
 
@@ -407,6 +408,16 @@ describe("Office gateway: the Desk API down or slow", () => {
     h.ctx.env.DESK_URL = undefined;
     const res = await handle(officeReq("GET", "/office/api/v1/me"), h.ctx);
     expect(res.status).toBe(503);
+  });
+
+  it("refuses without FORGE_PUBLIC_URL instead of trusting a client's X-Forwarded-Host", async () => {
+    h.ctx.env.PUBLIC_URL = undefined;
+    const res = await handle(
+      officeReq("GET", "/office/api/v1/me", { headers: { "x-forwarded-host": "evil.test", "x-forwarded-proto": "https" } }),
+      h.ctx,
+    );
+    expect(res.status).toBe(503);
+    expect(desk.seen).toHaveLength(0);
   });
 
   it("passes the Desk API's own error statuses through unchanged", async () => {

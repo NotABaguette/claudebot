@@ -41,7 +41,12 @@ export function toRequest(req: IncomingMessage, res: ServerResponse, base: strin
 
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
   const headers: Record<string, string | string[]> = {};
-  response.headers.forEach((v, k) => (headers[k] = v));
+  response.headers.forEach((v, k) => {
+    if (k !== "set-cookie") headers[k] = v;
+  });
+  // Headers iteration yields one entry per Set-Cookie line; keep them all, not just the last.
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) headers["set-cookie"] = cookies;
   res.writeHead(response.status, headers);
   if (!response.body) return void res.end();
   if (response.headers.get("content-type")?.includes("text/event-stream")) res.flushHeaders();
