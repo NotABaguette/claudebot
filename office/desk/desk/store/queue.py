@@ -50,6 +50,7 @@ _KIND_RE = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")
 _DESK_RE = re.compile(r"^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$")
 _WORKER_RE = re.compile(r"^[\x21-\x7e]{1,200}$")
 _ACTIVE = "('queued', 'running', 'parked')"
+_DEFAULT_MAX_ATTEMPTS = 5  # server default of jobs.max_attempts (models.JobRow)
 
 
 class QueueError(ValueError):
@@ -112,7 +113,9 @@ def _aware(value: dt.datetime, what: str) -> dt.datetime:
 class PgQueue:
     """``interfaces.Queue`` on PostgreSQL. Thread-safe: every call uses its own pooled connection and
     transaction. Connect as ``desk_worker`` (sees every job) or ``desk_app`` (enqueue and read for the
-    acting user's desks only; pass a ``conn`` already set up with ``models.set_actor``)."""
+    acting user's desks only; pass a ``conn`` already set up with ``models.set_actor``). The app role may
+    enqueue only the kinds of ``desk_person_job_kinds()``, at priority 5 or later, with a dedupe key under
+    its own kind (``<kind>:...``) and the default ``max_attempts`` (migration ``0004_authz``)."""
 
     def __init__(
         self,
@@ -172,13 +175,18 @@ class PgQueue:
             body = json.dumps(dict(payload), ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as e:
             raise QueueError(f"payload must be JSON-serialisable without NaN or infinity: {e}") from e
+        # max_attempts is sent only when it differs from the column default: the app role may not set it
+        # (migration 0004_authz grants it desk_id, kind, payload, priority, dedupe_key and run_after only).
+        extra_col, extra_val = (
+            ("", "") if attempts == _DEFAULT_MAX_ATTEMPTS else (", max_attempts", ", :max_attempts")
+        )
         with self._tx(conn) as c:
             row = c.execute(
                 text(
                     "INSERT INTO jobs "
-                    "  (desk_id, kind, payload, priority, dedupe_key, max_attempts, run_after) "
-                    "VALUES (:desk, :kind, CAST(:payload AS jsonb), :priority, :dedupe, :max_attempts, "
-                    "        coalesce(CAST(:run_after AS timestamptz), now())) "
+                    f"  (desk_id, kind, payload, priority, dedupe_key, run_after{extra_col}) "
+                    "VALUES (:desk, :kind, CAST(:payload AS jsonb), :priority, :dedupe, "
+                    f"        coalesce(CAST(:run_after AS timestamptz), now()){extra_val}) "
                     "ON CONFLICT (coalesce(desk_id, ''), dedupe_key) "
                     f"  WHERE dedupe_key IS NOT NULL AND state IN {_ACTIVE} DO NOTHING "
                     "RETURNING id"

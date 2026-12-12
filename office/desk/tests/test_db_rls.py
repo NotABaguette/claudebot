@@ -145,8 +145,12 @@ def test_member_of_a_cannot_update_b(engines, two_desks, table: str) -> None:
     a, b = two_desks
     col = desk_col(table)
     with M.acting_as(engines["app"], a.owner) as c:
-        res = c.execute(text(f"UPDATE {table} SET {col} = {col} WHERE {col} = :d"), {"d": b.desk})
-        assert res.rowcount == 0
+        try:
+            res = c.execute(text(f"UPDATE {table} SET {col} = {col} WHERE {col} = :d"), {"d": b.desk})
+        except ProgrammingError as e:  # no UPDATE privilege on the desk column at all (0004_authz)
+            assert "permission denied" in str(e)
+        else:
+            assert res.rowcount == 0
 
 
 def test_member_of_a_cannot_insert_into_b(engines, two_desks) -> None:
@@ -417,7 +421,7 @@ def test_eligible_approver_approves_as_themself_only(engines) -> None:
     # An approval in someone else's name is refused (identity comes from the session).
     with (
         M.acting_as(engines["app"], d.owner) as c,
-        pytest.raises(ProgrammingError, match="row-level security"),
+        pytest.raises(ProgrammingError, match=r"row-level security|acting user"),
     ):
         _approve(c, d, f"u-third-{d.suffix}")
     # The same person cannot approve twice.
@@ -477,4 +481,4 @@ def test_change_set_identity_is_frozen(engines) -> None:
 
 def test_s1_db_fixture_is_at_head(s1_db: S1Db, engines) -> None:
     with engines["owner"].connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_rls"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_authz"

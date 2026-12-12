@@ -339,7 +339,7 @@ def test_app_role_enqueues_only_for_its_desks(engines, desks) -> None:
             {"d": a},
         )
     q_app = PgQueue(engines["app"])
-    k = kind()
+    k = "workbook.onboard"  # one of desk_person_job_kinds() (0004_authz)
     with M.acting_as(engines["app"], "u-qa") as c:
         jid = q_app.enqueue(k, {}, a, conn=c)
         assert q_app.get(jid, conn=c).desk_id == a

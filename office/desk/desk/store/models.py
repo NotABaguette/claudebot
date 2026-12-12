@@ -125,6 +125,8 @@ WORKBOOK_STATES = ("onboarding", "awaiting_confirmation", "active", "drift_hold"
 JOB_STATES = ("queued", "running", "parked", "done", "failed", "dead")
 JOB_ACTIVE_STATES = ("queued", "running", "parked")
 CANARY_OUTCOMES = ("pending", "caught", "missed")
+# Desk roles an approval counts under (``owner`` only on a single-approver decision; migration 0004_authz).
+APPROVER_ROLES = ("approver", "second_approver", "owner")
 
 # ---------------------------------------------------------------------------
 # Base and constraint helpers
@@ -714,7 +716,11 @@ class ApprovalRow(Base):
     change set's maker, on-behalf-of person and instruction givers onto the row (any values supplied by the
     caller are overwritten) and refuses the row with a clear message, and the CHECK
     ``separation_of_duties`` refuses it again on those copied columns. The app role may only insert an
-    approval whose ``approver_id`` is the acting user."""
+    approval whose ``approver_id`` is the acting user and who holds an approver role on the desk
+    (``approver`` or ``second_approver``; ``owner`` only on a single-approver decision). The trigger records
+    that role in ``approver_role`` and copies ``single_approver_mode`` from the decision; ``typed_figure_ok``
+    is set only by ``decision_approve()`` (the app has no column privilege for these three). Migration
+    ``0004_authz``."""
 
     __tablename__ = "approvals"
     __table_args__ = (
@@ -722,6 +728,7 @@ class ApprovalRow(Base):
         prefixed("change_set_id", "cs"),
         principal_ref("approver_id"),
         one_of("verdict", APPROVAL_VERDICTS),
+        one_of("approver_role", APPROVER_ROLES, nullable=True),
         CheckConstraint(
             "approver_id <> maker_id AND approver_id IS DISTINCT FROM on_behalf_of_id "
             "AND NOT (instruction_by ? approver_id)",
@@ -743,6 +750,8 @@ class ApprovalRow(Base):
     comment: Mapped[str | None] = mapped_column(Text)
     delegated_from_id: Mapped[str | None] = mapped_column(Text)
     single_approver_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # Set by the trigger from the approver's desk roles (NULL only on rows recorded before 0004_authz).
+    approver_role: Mapped[str | None] = mapped_column(Text)
     # Copied from the change set by the trigger; never trusted from the caller.
     maker_id: Mapped[str] = mapped_column(Text, nullable=False)
     on_behalf_of_id: Mapped[str | None] = mapped_column(Text)

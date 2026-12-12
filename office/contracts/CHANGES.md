@@ -52,6 +52,19 @@ Adding a Python dependency is not a contract change.
   scope a transaction to the job's desk with `as_service`. This is the database half of security rule 5:
   the values come from the verified token or the stored record, never from bot input. **Kind.**
   documentation. **Who.** A1, M1, DK1, every package writing desk data.
+- **Change 5 (clarification, no shape change).** Migration `0004_authz` puts decision, change-set, approval
+  and job authority in the database. A person's actions go through: `decision_approve(id, verdict,
+  typed_figure, cell_verdicts, comment)` (computes `Approval.typed_figure_ok`; approver role `approver` or
+  `second_approver`, or `owner` in single-approver mode), `decision_close_approval(id)` (closes a change
+  approval from its valid approvals and moves the set to `approved`), `decision_resolve(id, option_id,
+  value, note)` (other kinds; roles per kind: model confirmation and drift owner; finding ruling, disputed
+  reading, filing ambiguity owner/approver/second approver; question and shadow disagreement any role),
+  `decision_cancel(id, note)` (owner). Change set state moves only through `change_set_transition(id, to)`
+  (worker) along the `ChangeSetState` graph plus `waiting_approval -> validating` (partial approval re-
+  validates) and `validating -> approved` for T0. The app may start only the jobs of
+  `desk_person_job_kinds()` (`workbook.onboard`, `change_set.revert`, `decision.acted`, `folder.index`),
+  with dedupe keys `<kind>:...`; workers re-check authority from the database, never from the payload.
+  **Kind.** documentation. **Who.** A1, C1, C3, C4, V2, W9, NC2.
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
