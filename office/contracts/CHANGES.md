@@ -78,6 +78,33 @@ Adding a Python dependency is not a contract change.
 - **Who is affected.** S2; readers of evidence (C1, C4, P3, V1) that surface the reason; R0 for the
   translation.
 
+### X1 - 12 December 2026: reader facts the frozen shapes cannot carry
+
+All additive. X1 works without them today: the extra facts travel in X1's own types
+(`desk.xlsx.reader.ReadCell`, a `CellRecord` subclass; `WorkbookDetails`; `ExternalLinkDetails`;
+`desk.xlsx.fingerprint.ContentFingerprint`) and nothing in `types.py` or `interfaces.py` was edited.
+
+- **Change.**
+  1. `interfaces.CellRecord`: add `array_ref: str | None = None` (the array formula range a cell
+     belongs to; the anchor carries the formula) and `formula_kind: Literal["normal", "shared",
+     "array", "data_table"] | None = None`.
+  2. `types.Fingerprint`: add `content_sha256: Sha256 | None = None`; `types.SheetCounts`: add
+     `content_sha256: Sha256 | None = None`. A hash of cell content (type, exact value, formula
+     with shared formulas expanded), merges, validations, conditional formats, tables, hyperlink
+     and comment positions; unchanged by zip order, timestamps, document properties, styles-only
+     edits or shared/inline string re-serialisation. `parts` cannot answer "did the content
+     change", because any re-save rewrites every part.
+  3. `types.ExternalWorkbook`: add `sheet_names: list[SheetName] = []` (W3/W5 need them to map
+     `[1]Sheet!A1` to a linked workbook's sheets before the file is resolved).
+  4. `types.ReasonCode`: add `unsafe_file` for files refused for safety (XML DTD or entities, zip
+     bomb, size and count limits). X1 now uses `unsupported_media_type` with `params.unsafe=true`
+     and `params.cause` (`xml_dtd`, `zip_bomb`, `part_size`, ...).
+- **Kind.** additive (new optional fields with defaults, new enum value).
+- **Why.** Array membership and the content hash are needed by X4 (diff), X5 (proof), W3 (graph)
+  and W7 (row-only versions create no new model version); a typed refusal code lets the app say
+  "refused for safety" instead of "unsupported file".
+- **Who is affected.** X1 (fills them), X4, X5, W3, W5, W7, C1 (reads), R0/R4 (displays the code).
+
 ## Accepted
 
 ### 1.0.0 - P00, 12 December 2026

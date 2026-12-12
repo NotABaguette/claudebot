@@ -40,6 +40,8 @@ dev = [
   # S3: audit chain signing and the PostgreSQL back-end
   "cryptography>=43",
   "psycopg[binary]>=3.2",
+  # X1 reader tests (same pins as the xlsx extra)
+  "lxml>=5", "python-calamine>=0.3", "openpyxl>=3.1.5", "defusedxml>=0.7",
 ]
 
 [build-system]
