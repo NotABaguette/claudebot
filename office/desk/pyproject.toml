@@ -17,7 +17,8 @@ dependencies = [
 # Declared up front from PLAN.md section 2 so that parallel packages do not all
 # edit the same lines. Not installed by default; `uv sync --extra xlsx` etc.
 xlsx = ["lxml>=5", "python-calamine>=0.3", "openpyxl>=3.1.5", "defusedxml>=0.7"]
-pdf = ["pypdfium2>=4.30"]
+# P1: PDFium for parsing, text and rendering; numpy for the gate's ink analysis.
+pdf = ["pypdfium2>=5.0,<6", "numpy>=2.0"]
 db = ["sqlalchemy>=2.0", "alembic>=1.13", "psycopg[binary]>=3.2"]
 api = ["fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27", "sse-starlette>=2.1"]
 mcp = ["mcp>=1.2"]
@@ -45,6 +46,8 @@ dev = [
   "sqlalchemy>=2.0", "alembic>=1.13",
   # X1 reader tests (same pins as the xlsx extra)
   "lxml>=5", "python-calamine>=0.3", "openpyxl>=3.1.5", "defusedxml>=0.7",
+  # P1 PDF tests (same pins as the pdf extra)
+  "pypdfium2>=5.0,<6", "numpy>=2.0",
 ]
 
 [build-system]

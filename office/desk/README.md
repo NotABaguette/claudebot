@@ -360,3 +360,97 @@ Not built: Aspose values here (no library or licence; the two-engine path is tes
 scripted engine); `support_before` of status-transition rules (W8 has no version before the base, so W2
 gives 0/0); exactly which written cell reaches an unresolved item found through the graph (all written
 cells are listed).
+## P1 PDF ingest, text-layer gate, rendering (`desk/pdf/ingest.py`, `textlayer.py`, `render.py`)
+
+`ingest(path | bytes, *, password=None, limits=PdfLimits()) -> PdfDoc`; `page_text(doc, n) -> list[Word]`
+(`page_words` gives `PdfWord`s with page-point boxes, line texts and character statistics);
+`gate(doc, n) -> GateResult` (`gate_report` gives every finding and metric); `render(doc, n, dpi=300) -> PNG
+bytes`; `detect_script(page_text | doc, n)` (N3's `detect_script` on the words). Pages are 1-based everywhere.
+Needs the `pdf` extra (pypdfium2, numpy).
+
+**Library: PDFium (pypdfium2) for parsing, words and rendering.** Chosen by running both candidates on the T0
+invoices. pdfplumber/pdfminer.six returned Persian and Arabic as reversed presentation forms (`ﺵﻭﺮﻓ` for
+`فروش`), `(cid:N)` for unmapped glyphs, and has no text render mode or "no Unicode mapping" signal; it is pure
+Python (slower, a second parser). PDFium is Chrome's continuously fuzzed parser, folds presentation forms to
+letters, flags glyphs without a usable ToUnicode entry (`FPDFText_HasUnicodeMapError`), gives per-glyph boxes,
+render mode and angle, and renders with the same parser and coordinates. Its weakness for Persian: its own bidi
+pass re-orders the character list and mirrors some brackets and not others. So order is not taken from PDFium:
+words are rebuilt from glyph geometry with a compact UAX #9 (rules W2, W4, W5, W7, N1/N2, L2 run on the visual
+sequence, per column segment), and bracket orientation is set by position in the word.
+
+**Coordinates (for `PageRegion` and citations).** Page points: PDF points on the page *as displayed* (CropBox,
+after /Rotate), origin top-left, y down (`PdfWord.box_pt`, `PageInfo.width_pt/height_pt`). Normalised: the
+same divided by the displayed width and height (`Word.box`, the contract `Box`). A PNG from `render` at `dpi`
+shows exactly the displayed page, so pixels = points x dpi / 72. `user_to_display` / `display_to_user` convert
+from and to PDF user space. Word boxes are PDFium's loose glyph boxes (advance width by ascent and descent).
+
+**Safety.** By default every PDFium call runs in a fresh worker (`python -I -m desk.pdf.ingest --worker`) with
+CPU, address-space (Linux), file-size 0, core 0 and descriptor limits, a minimal environment, a wall-clock
+timeout and a cap on the size of its answer; answers are JSON plus PNG bytes, never pickle; crashes, signals and
+floods become typed errors. Pre-scan and limits: file bytes, trailer `/Size` and `obj` headers, pages, page side,
+objects and characters per page, render pixels (checked before allocating). Forms are never initialised (no
+JavaScript, no XFA), nothing is fetched, actions are never followed, attachments never extracted; JavaScript,
+OpenAction, Launch, URI, GoToR, SubmitForm, embedded files, XFA, AcroForm and RichMedia are recorded in
+`PdfDoc.active_content` and refused with `refuse_active_content=True`. Encrypted files are refused unless a
+password is given (owner-password-only files say `opens_with_empty_password=True`; pass `password=""`). Errors:
+`PdfMalformed`, `PdfEncrypted`, `PdfLimitExceeded`, `PdfTimeout` (`DeskError`s; `params.pdf_error`, `limit`,
+`actual`, `maximum`). Memory: the worker's `RLIMIT_AS` is enforced on Linux (production); macOS ignores it, so
+there only the pixel and size limits and the timeout bound a run. `isolate=False` runs the same operations
+in-process (tests; no timeout possible there).
+
+**Gate reasons** (`GATE_REASONS`; blocking unless noted): `no_text_layer`, `unmapped_glyphs`,
+`control_characters`, `private_use_characters`, `legacy_encoding_mojibake` (Latin-1 letters, or UTF-8 read as
+Latin-1), `reversed_rtl_order` (Persian/Arabic words that are known words only reversed, or start with teh
+marbuta), `digits_reversed` (dates and grouped amounts valid only reversed), `missing_spaces` (implausibly long
+words), `invisible_text` (over 5% of characters in render mode 3/7: an OCR layer of unknown quality),
+`hidden_text` (the prompt-injection pattern: any word that adds no pixels, at any share of the page),
+`low_text_coverage` (glyph-like ink not covered by word boxes, after removing text objects and long rules);
+notes: `presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`. `GateResult.reasons` holds the
+blocking codes when not trusted, else the notes.
+
+**Hidden text.** A visible-mode word is shown only if switching off the text objects that draw it
+(`FPDFPageObj_SetIsActive`) changes some pixel in its box by at least 48 grey levels. The page is compared with
+and without the word, so white, near-white, transparent, clipped and covered text (under a later shape or image)
+is caught wherever it sits, also over busy backgrounds where a contrast test on the box sees ink. Each distinct
+set of text objects needs one rendering of only the window its words cover, at most 400 per page (past that,
+neighbouring sets in content order are switched off together). An invisible word (render mode 3/7) is an OCR
+layer only where non-text ink (an image, outlined glyphs; long rules excluded) covers at least 3% of its box;
+over blank paper it is hidden text. Off-page words and words under 1.5 pt are hidden outright. Hidden words
+stay in `page_text` (callers act on the gate). The gate renders at 100 DPI, lowered to fit
+`max_render_pixels` (not below 36 DPI, else `PdfLimitExceeded`); `GateReport.metrics` has `gate_dpi`,
+`hidden_words`, `invisible_unbacked_words` and `visibility_renders`.
+
+**Rendering.** RGB on white, annotations drawn, forms not; PNG with IHDR, pHYs, one IDAT (filter 0, zlib 6),
+IEND only; byte-identical across runs, processes and isolated or in-process mode for one PDFium build
+(`pdfium_version()` names it; pdfium 159.0.8149.0 with pypdfium2 5.15.2 here).
+
+**Fixtures.** T0's six PDFs plus P1's own, built by `tests/pdf_fixtures/generate.py` (a `uv` script; synthetic
+and labelled; byte-identical on rerun except the two encrypted files): visual-order Persian with an intact
+ToUnicode (must be trusted and read logically), private-use and Latin-1 ToUnicode maps, reversed ActualText
+(letters and digits), words without spaces, a scan under an invisible OCR layer, white, tiny and off-page text,
+half text and half image of text, pages rotated 90/180/270 with a CropBox, three pages, two encrypted files,
+active content. `manifest.json` records expected verdicts, reasons and word boxes.
+
+Acceptance (synthetic data; regression results, not accuracy on company files):
+
+- Gate: the T0 broken layer is refused (`unmapped_glyphs`, `control_characters`, `legacy_encoding_mojibake`);
+  the clean English, Persian and Arabic invoices and the bank statement pass; the image-only scan is refused
+  (`no_text_layer`, `low_text_coverage`); every P1 fixture gets its expected verdict and reasons.
+- Words: all 61 + 59 + 53 + 79 T0 words found with boxes within 1.4 pt of the manifest (the broken layer's 59
+  boxes too, with wrong texts); P1's visual-order page and the rotated, cropped pages match their manifests;
+  independently, PDFium's own rendering has ink inside every word box and none outside them.
+- Rendering at 300 DPI is byte-identical (two workers, in-process, a separate interpreter).
+
+T0 findings: its generator draws digit tokens left to right without the bidi rules (`۱۴۰۴-۰۸۷` after Persian
+letters is displayed `۰۸۷-۱۴۰۴` by any UAX #9 renderer, `۱۰٪` as `٪۱۰`), and draws `100)` in the Arabic
+invoice as an opening bracket; the tests compare those tokens order- and bracket-insensitively. Its manifest
+keeps a ZWNJ in `شش‌گوش` that is not in the text layer.
+
+Not built: reading order across columns (lines are read across the page; segments of one line are ordered by
+the line's direction); in a left-to-right line a number just left of right-to-left words is read as preceding
+them (the visual order cannot tell); vertical and rotated text runs are kept in content order (`rotated_text`);
+glyphs PDFium cannot map are reported, not repaired; a qpdf structural check; per-document caching (P3 caches
+by hash); checking that an OCR layer's words match the image ink under them (the gate only requires ink to be
+there); a hidden word drawn exactly under a visible copy of itself counts as shown (PDFium drops such overprints
+as one word). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`, `tests/test_p1_render.py`,
+`tests/test_p1_hidden.py` (the security review's cases, on hand-written synthetic PDFs).

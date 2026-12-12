@@ -100,6 +100,26 @@ with what the contract has no place for.
   `rul_u09` is the R1C1 defect W2 and W3 describe. `support_before` of `rul_r85` is the model's 341/341 in
   T1; W8 has no version before the base, so W2 gives 0/0 (and `support_after` counts every row present in
   both versions, 307/308, where T1 writes 0/1).
+### P1 PDF ingest, text-layer gate, rendering, 12 December 2026 (not blocking)
+
+P1 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited.
+
+- **Change 1.** `ReasonCode` gains `pdf_malformed`, `pdf_encrypted`, `pdf_limit_exceeded` and `pdf_timeout`.
+  **Kind.** additive (new enum values). **Why.** Typed PDF refusals need codes the app can translate; today
+  they reuse `unsupported_media_type` (malformed, encrypted) and `file_too_large` (limits, timeout) with
+  `params.pdf_error` naming the kind (`desk.pdf.ingest.CODE_*`, one place to switch). **Who.** P1 (writes),
+  P3, NC2, A1, R-screens (read).
+- **Change 2.** The error classes `PdfError`, `PdfMalformed`, `PdfEncrypted`, `PdfLimitExceeded`,
+  `PdfTimeout` (now in `desk.pdf.ingest`, subclasses of `DeskError`) and the value types `PdfDoc`, `PageInfo`
+  move to `desk.interfaces`. **Kind.** additive. **Why.** P2 and P3 catch them and pass `PdfDoc` around;
+  `interfaces.py` names `GateResult` and `Word` but no document type. **Who.** P1, P2, P3.
+- **Change 3 (documentation, no shape change).** `page_text(doc, n)`, `gate(doc, n)`, `render(doc, n, dpi)`
+  take 1-based page numbers (as `Citation.page`). `Word.box` is the contract `Box` (normalised, top-left of
+  the displayed page, after /Rotate and CropBox); page points with the same origin are in `PdfWord.box_pt`
+  and pixels are points x dpi / 72 in `render`'s PNG, which is what `PageRegion` needs. `GateResult.reasons`
+  are codes from `desk.pdf.textlayer.GATE_REASONS`: the blocking codes when `trust` is false, informational
+  notes (`presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`) when it is true.
+  `detect_script(page)` takes a `PageText` or `(doc, n)`. `render` returns PNG bytes. **Who.** P2, P3, R0.
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
