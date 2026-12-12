@@ -147,10 +147,17 @@ function Get-DockerDeb([string]$Dest) {
 # The release of a Nextcloud app that the app store lists as compatible with this Nextcloud version, saved as
 # apps/<id>.tar.gz (installed offline by forge-office.sh).
 function Get-NextcloudApp([object[]]$Apps, [string]$Id, [string]$Dest) {
-    $app = @($Apps | Where-Object { $_.id -eq $Id })
-    if ($app.Count -eq 0 -or @($app[0].releases).Count -eq 0) { throw "no release of the Nextcloud app $Id for this Nextcloud" }
-    $rel = @($app[0].releases)[0]
-    Invoke-WebRequest -UseBasicParsing -Uri $rel.download -OutFile (Join-Path $Dest "$Id.tar.gz")
+    # Unroll explicitly: @(Invoke-RestMethod ...) can hold the whole JSON array as ONE element, and then
+    # Where-Object matches it (its .id is every id) and the first app's release is taken for every $Id.
+    $app = $null
+    foreach ($a in $Apps) { foreach ($x in @($a)) { if ([string]$x.id -eq $Id) { $app = $x; break } }; if ($app) { break } }
+    if (-not $app -or @($app.releases).Count -eq 0) { throw "no release of the Nextcloud app $Id for this Nextcloud" }
+    $rel = @($app.releases)[0]
+    $out = Join-Path $Dest "$Id.tar.gz"
+    Invoke-WebRequest -UseBasicParsing -Uri $rel.download -OutFile $out
+    # The archive must hold this app, not another one.
+    $listing = & tar -tzf $out 2>$null
+    if (-not ($listing | Where-Object { $_ -match "^(\./)?$([regex]::Escape($Id))/appinfo/info\.xml$" })) { throw "downloaded archive for $Id does not contain $Id/appinfo/info.xml" }
     return [ordered]@{ version = $rel.version; source = $rel.download; file = "apps/$Id.tar.gz" }
 }
 
