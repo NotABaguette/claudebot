@@ -24,6 +24,13 @@
 		}
 	}
 
+	# The Forge AI panel inside ONLYOFFICE talks to Forge's live-sheet bridge on this same origin (its
+	# Origin==Host check, and the Nextcloud cookies ride along). Only this path goes to Forge here; Forge's own
+	# web app stays on :8443 (it uses absolute paths: /app, /runs, /auth, ...). Host is passed through unchanged.
+	handle /livesheet/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
 	handle {
 		redir /.well-known/carddav /remote.php/dav/ 301
 		redir /.well-known/caldav /remote.php/dav/ 301

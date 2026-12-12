@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Forge Office server tool (Ubuntu 24.04 x86-64, no internet needed).
 #
-#   forge-office.sh install  <bundle-dir>   first install: Docker from the bundled .debs if missing, folders,
-#                                           secrets, images, start, configure Nextcloud + ONLYOFFICE, health
-#   forge-office.sh update   <bundle-dir>   verify sums, back up, load, start, health; rolls back on failure
+#   forge-office.sh install [--accept-test-bundle] <bundle-dir>
+#        first install: Docker from the bundled .debs if missing, folders, secrets, images, start, configure
+#        Nextcloud + ONLYOFFICE, health. Pins the release public key (RELEASE_PUBKEY below) when it is set.
+#   forge-office update [--accept-test-bundle] <bundle-dir>
+#        only from the INSTALLED tool (/usr/local/sbin/forge-office), never from the incoming bundle's copy:
+#        verify sums and the release signature, back up, load, start, health; rolls back on failure. A bundle
+#        without a valid release signature is refused unless --accept-test-bundle is given.
 #   forge-office.sh backup                  database dump + cold copy of every data folder
 #   forge-office.sh rollback [backup-dir]   restore a backup (default: the newest) and the release it came from
 #   forge-office.sh status                  version, containers, health, disk
@@ -30,6 +34,13 @@ DATA=/srv/forge-office
 BACKUPS=$DATA/backups
 SHARED=$DATA/shared
 KEEP_BACKUPS=${FO_KEEP_BACKUPS:-3}
+# The release signing public key ("ssh-ed25519 AAAA... comment"), the same line as $ReleasePublicKey in
+# windows/ForgeOffice.Common.ps1. Empty until the owner creates the key (README.md, "Release signatures").
+RELEASE_PUBKEY=''
+SIGNERS=$ETC/allowed_signers
+# ONLYOFFICE's own network: it may reach only Nextcloud's fixed address there (local-production-linux.json).
+DS_NET_GATEWAY=172.31.252.1
+DS_NEXTCLOUD_IP=172.31.252.2
 HEALTH_TIMEOUT=${FO_HEALTH_TIMEOUT:-900}
 # Folders a backup copies (cold, with the stack stopped) and a rollback restores.
 DATA_PATHS=(srv/forge srv/forge-office/nextcloud srv/forge-office/nextcloud-db srv/forge-office/onlyoffice
@@ -59,8 +70,8 @@ random_secret() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -
 # ---------------------------------------------------------------------------------------------------------------
 # bundle checks
 
-verify_bundle() { # verify_bundle <bundle-dir>
-  local b=$1
+verify_bundle() { # verify_bundle <bundle-dir> <accept-test 0|1>
+  local b=$1 accept_test=${2:-0}
   [ -f "$b/SHA256SUMS" ] && [ -f "$b/VERSION" ] && [ -f "$b/compose.yaml" ] || die "$b is not a Forge Office bundle"
   log "Checking SHA-256 of every file in $b"
   (cd "$b" && sha256sum --check --strict --quiet SHA256SUMS) || die "checksum mismatch: the bundle is damaged or was changed"
@@ -69,13 +80,15 @@ verify_bundle() { # verify_bundle <bundle-dir>
   unlisted=$(cd "$b" && find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.sig ! -name SIGNING -printf '%P\n' |
     sort | comm -23 - <(sed -E 's/^[0-9a-f]{64}  //' SHA256SUMS | sort))
   [ -z "$unlisted" ] || die "files not in SHA256SUMS: $unlisted"
-  if [ -f "$ETC/allowed_signers" ]; then
-    [ -f "$b/SHA256SUMS.sig" ] || die "$ETC/allowed_signers is set up, but the bundle carries no SHA256SUMS.sig"
-    ssh-keygen -Y verify -f "$ETC/allowed_signers" -I forge-office-release -n forge-office-bundle \
-      -s "$b/SHA256SUMS.sig" <"$b/SHA256SUMS" >/dev/null || die "release signature does not verify"
+  # Fail closed: a valid release signature, or an explicit --accept-test-bundle.
+  if [ -f "$SIGNERS" ] && [ -f "$b/SHA256SUMS.sig" ] &&
+    ssh-keygen -Y verify -f "$SIGNERS" -I forge-office-release -n forge-office-bundle \
+      -s "$b/SHA256SUMS.sig" <"$b/SHA256SUMS" >/dev/null 2>&1; then
     log "Release signature verified"
+  elif [ "$accept_test" = 1 ]; then
+    warn "NO VALID RELEASE SIGNATURE (signing: $(cat "$b/SIGNING" 2>/dev/null || echo none); key pinned: $([ -f "$SIGNERS" ] && echo yes || echo no)). Accepting it because --accept-test-bundle was given."
   else
-    log "Signature not checked (no $ETC/allowed_signers); bundle signing: $(cat "$b/SIGNING" 2>/dev/null || echo none)"
+    die "the bundle has no valid release signature (signing: $(cat "$b/SIGNING" 2>/dev/null || echo none); key pinned in $SIGNERS: $([ -f "$SIGNERS" ] && echo yes || echo no)). Refused. For a test build only, add --accept-test-bundle."
   fi
   log "Bundle $(tr -d '[:space:]' <"$b/VERSION") verified"
 }
@@ -236,23 +249,88 @@ seed_onlyoffice_plugins() { # seed_onlyoffice_plugins <release-dir>
   chmod -R a+rX "$DATA/onlyoffice-plugins"
 }
 
-# Plugins shipped in the bundle start with every editor: their GUIDs go into ONLYOFFICE's autostart list.
-register_onlyoffice_plugins() {
-  local guids=() p g
-  for p in "$CURRENT"/onlyoffice-plugins/*/config.json; do
+# ONLYOFFICE settings on top of the image's (node-config loads local-production-linux.json last; compose mounts
+# it read-only, so it survives container re-creation):
+#  - outgoing requests (document download, save callbacks): private and metadata addresses refused, except
+#    Nextcloud's fixed address on ONLYOFFICE's own network;
+#  - incoming API calls only from that network's gateway (Caddy through Docker's proxy), Nextcloud and loopback;
+#  - plugins shipped in the bundle (Forge AI) start with every editor.
+write_onlyoffice_config() { # write_onlyoffice_config <release-dir>
+  local guids="" p g
+  for p in "$1"/onlyoffice-plugins/*/config.json; do
     [ -f "$p" ] || continue
     g=$(sed -n 's/.*"guid"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$p" | head -n 1)
-    [ -n "$g" ] && guids+=("\"$g\"")
+    [ -n "$g" ] && guids="$guids${guids:+,}\"$g\""
   done
-  [ "${#guids[@]}" -gt 0 ] || return 0
-  local list
-  list=$(IFS=,; echo "${guids[*]}")
-  compose "$CURRENT" exec -T onlyoffice sh -c "json -q -I -f /etc/onlyoffice/documentserver/local.json \
-    -e 'this.services=this.services||{};this.services.CoAuthoring=this.services.CoAuthoring||{};this.services.CoAuthoring.plugins={uri:\"/sdkjs-plugins\",autostart:[$list]}' \
-    && supervisorctl restart ds:docservice >/dev/null" || warn "could not register the ONLYOFFICE plugins for autostart"
+  cat >"$DATA/onlyoffice/local-production-linux.json" <<EOF
+{
+  "services": {
+    "CoAuthoring": {
+      "request-filtering-agent": {
+        "allowPrivateIPAddress": false,
+        "allowMetaIPAddress": false,
+        "allowIPAddressList": ["$DS_NEXTCLOUD_IP"],
+        "denyIPAddressList": []
+      },
+      "ipfilter": {
+        "rules": [
+          { "address": "127.0.0.1", "allowed": true },
+          { "address": "$DS_NET_GATEWAY", "allowed": true },
+          { "address": "$DS_NEXTCLOUD_IP", "allowed": true },
+          { "address": "*", "allowed": false }
+        ],
+        "useforwardedheader": false,
+        "errorcode": 403
+      },
+      "plugins": { "uri": "/sdkjs-plugins", "autostart": [$guids] }
+    }
+  }
+}
+EOF
+  chmod 644 "$DATA/onlyoffice/local-production-linux.json"
 }
 
-# Nextcloud side, idempotent: offline mode, ONLYOFFICE connector, the "AI Workspace" external storage.
+# The release public key compiled into this (installed or installing) script, pinned for later updates.
+pin_release_key() {
+  [ -n "$RELEASE_PUBKEY" ] || return 0
+  [ -f "$SIGNERS" ] && return 0
+  printf 'forge-office-release namespaces="forge-office-bundle" %s\n' "$RELEASE_PUBKEY" >"$SIGNERS"
+  chmod 644 "$SIGNERS"
+  log "Pinned the release public key in $SIGNERS"
+}
+
+parse_bundle_args() { # sets ACCEPT_TEST and BUNDLE_DIR
+  ACCEPT_TEST=0 BUNDLE_DIR=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --accept-test-bundle) ACCEPT_TEST=1 ;;
+      -*) die "unknown option $1" ;;
+      *) [ -z "$BUNDLE_DIR" ] || die "one bundle folder only"; BUNDLE_DIR=$1 ;;
+    esac
+    shift
+  done
+  [ -n "$BUNDLE_DIR" ] || die "missing <bundle-dir>"
+  BUNDLE_DIR=$(realpath "$BUNDLE_DIR")
+}
+
+# Installs (or upgrades) a Nextcloud app from the release's apps/<id>.tar.gz and enables it. 1 if not bundled.
+install_app() { # install_app <app-id>
+  local id=$1 tgz want have
+  tgz="$CURRENT/apps/$id.tar.gz"
+  [ -f "$tgz" ] || return 1
+  want=$(tar -xzOf "$tgz" "$id/appinfo/info.xml" | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1)
+  have=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$DATA/nextcloud/custom_apps/$id/appinfo/info.xml" 2>/dev/null | head -n 1 || true)
+  if [ "$want" != "$have" ]; then
+    log "Installing the Nextcloud app $id $want"
+    rm -rf "${DATA:?}/nextcloud/custom_apps/$id"
+    tar -xzf "$tgz" -C "$DATA/nextcloud/custom_apps"
+    chown -R 33:33 "$DATA/nextcloud/custom_apps/$id"
+    [ -z "$have" ] || occ upgrade
+  fi
+  occ app:enable "$id" >/dev/null
+}
+
+# Nextcloud side, idempotent: offline mode, ONLYOFFICE connector, "AI Tasks" link, "AI Workspace" storage.
 configure_nextcloud() {
   local host jwt
   host=$(env_value "$OFFICE_ENV" FORGE_OFFICE_HOST)
@@ -264,23 +342,12 @@ configure_nextcloud() {
   occ config:system:set trusted_domains 0 --value=localhost >/dev/null
   occ config:system:set trusted_domains 1 --value="$host" >/dev/null
   occ config:system:set trusted_domains 2 --value=nextcloud >/dev/null
+  # Forge (host network) checks live-sheet callers' Nextcloud sessions at http://127.0.0.1:8080
+  occ config:system:set trusted_domains 3 --value=127.0.0.1 >/dev/null
   occ config:system:set maintenance_window_start --type=integer --value=1 >/dev/null
 
   # ONLYOFFICE connector from the bundle (the app store is unreachable)
-  local tgz
-  tgz=$(find "$CURRENT/apps" -name 'onlyoffice*.tar.gz' | head -n 1)
-  if [ -n "$tgz" ]; then
-    local want have
-    want=$(tar -xzOf "$tgz" onlyoffice/appinfo/info.xml | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1)
-    have=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$DATA/nextcloud/custom_apps/onlyoffice/appinfo/info.xml" 2>/dev/null | head -n 1 || true)
-    if [ "$want" != "$have" ]; then
-      log "Installing the ONLYOFFICE connector $want"
-      rm -rf "$DATA/nextcloud/custom_apps/onlyoffice"
-      tar -xzf "$tgz" -C "$DATA/nextcloud/custom_apps"
-      chown -R 33:33 "$DATA/nextcloud/custom_apps/onlyoffice"
-      [ -z "$have" ] || occ upgrade
-    fi
-    occ app:enable onlyoffice >/dev/null
+  if install_app onlyoffice; then
     occ config:app:set onlyoffice DocumentServerUrl --value="https://$host/ds/" >/dev/null
     occ config:app:set onlyoffice DocumentServerInternalUrl --value="http://onlyoffice/" >/dev/null
     occ config:app:set onlyoffice StorageUrl --value="http://nextcloud/" >/dev/null
@@ -288,7 +355,17 @@ configure_nextcloud() {
     occ config:app:set onlyoffice jwt_header --value=Authorization >/dev/null
     occ onlyoffice:documentserver --check || warn "ONLYOFFICE check failed (see above); documents may not open"
   else
-    warn "no ONLYOFFICE connector in this release (apps/onlyoffice*.tar.gz)"
+    warn "no ONLYOFFICE connector in this release (apps/onlyoffice.tar.gz)"
+  fi
+
+  # "AI Tasks" in Nextcloud's top bar: Forge's Tasks page (External sites app; opens Forge directly)
+  if install_app external; then
+    local sites
+    sites=$(printf '{"1":{"id":1,"name":"AI Tasks","url":"https://%s:8443/app/tasks","lang":"","type":"link","device":"","icon":"external.svg","groups":[],"redirect":true}}' "$host")
+    occ config:app:set external sites --value="$sites" >/dev/null
+    occ config:app:set external max_site --value=1 >/dev/null
+  else
+    warn "no External sites app in this release (apps/external.tar.gz): no AI Tasks entry"
   fi
 
   # "AI Workspace": the shared folder, visible to every user, changes picked up on every access
@@ -450,13 +527,14 @@ EOF
 }
 
 cmd_install() {
-  local b=${1:-}
-  [ -n "$b" ] || die "usage: forge-office.sh install <bundle-dir>"
-  b=$(realpath "$b")
+  parse_bundle_args "$@"
+  local b=$BUNDLE_DIR
   # Re-running install (after a failed first attempt) is safe: existing secrets and data are kept.
   if [ -L "$CURRENT" ]; then log "Already installed ($(current_version)): running install again, keeping data and secrets"; fi
   read_answers
-  verify_bundle "$b"
+  install -d -m 700 -o root -g root "$ETC"
+  pin_release_key
+  verify_bundle "$b" "$ACCEPT_TEST"
   grep -q 'VERSION_ID="24.04"' /etc/os-release || warn "this is not Ubuntu 24.04; continuing"
   install_docker "$b"
   make_folders
@@ -467,11 +545,11 @@ cmd_install() {
   rel=$(stage_release "$b")
   switch_current "$rel"
   seed_onlyoffice_plugins "$rel"
+  write_onlyoffice_config "$rel"
   log "Starting the stack"
   compose "$CURRENT" up -d --remove-orphans >&2
   wait_healthy || die "the stack did not become healthy; see: forge-office.sh status, docker logs forge-office-<service>-1"
   configure_nextcloud
-  register_onlyoffice_plugins
   wait_healthy || die "not healthy after configuration"
   print_access
 }
@@ -484,19 +562,25 @@ apply_release() { # apply_release <bundle-dir>
   rel=$(stage_release "$1") || return 1
   switch_current "$rel" || return 1
   seed_onlyoffice_plugins "$rel" || return 1
+  write_onlyoffice_config "$rel" || return 1
   compose "$CURRENT" up -d --remove-orphans >&2 || return 1
   wait_healthy || return 1
   configure_nextcloud || return 1
-  register_onlyoffice_plugins || return 1
   wait_healthy
 }
 
 cmd_update() {
-  local b=${1:-}
-  [ -n "$b" ] || die "usage: forge-office.sh update <bundle-dir>"
-  b=$(realpath "$b")
   [ -L "$CURRENT" ] || die "not installed yet; use: forge-office.sh install <bundle-dir>"
-  verify_bundle "$b"
+  # The incoming bundle's own script never verifies itself: only the installed copy runs updates. The bundle's
+  # script becomes the installed one only after verification (stage_release + switch_current).
+  case $(realpath "$0") in
+    "$RELEASES"/*) ;;
+    *) die "run updates with the installed tool: sudo forge-office update [--accept-test-bundle] <bundle-dir>" ;;
+  esac
+  parse_bundle_args "$@"
+  local b=$BUNDLE_DIR
+  pin_release_key
+  verify_bundle "$b" "$ACCEPT_TEST"
   local from to
   from=$(current_version)
   to=$(tr -d '[:space:]' <"$b/VERSION")
@@ -551,7 +635,7 @@ main() {
     backup) need_root; cmd_backup ;;
     rollback) need_root; cmd_rollback "$@" ;;
     status) need_root; print_status ;;
-    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;
+    *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;
   esac
 }
 

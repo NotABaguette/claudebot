@@ -19,6 +19,8 @@ param(
     [Parameter(Mandatory = $true)][string]$User,
     [Parameter(Mandatory = $true)][string]$KeyFile,
     [string]$Bundle,
+    # Install a bundle that is not release-signed (CI test builds). Never for production use.
+    [switch]$AcceptUnsignedTestBundle,
     [string]$Repo = 'NotABaguette/claudebot',
     [string]$WorkDir = (Join-Path $env:USERPROFILE 'ForgeOffice')
 )
@@ -30,11 +32,14 @@ $sudo = Read-Host -AsSecureString "sudo password for $User on $Server"
 
 if ($Bundle) { $dir = Expand-Bundle $Bundle $WorkDir } else { $dir = Get-LatestBundle $Repo $WorkDir }
 Write-Step ('bundle ' + (Split-Path -Leaf $dir))
+Test-BundleIntegrity $dir ([bool]$AcceptUnsignedTestBundle)
+$flag = ''
+if ($AcceptUnsignedTestBundle) { $flag = '--accept-test-bundle ' }
 $remote = Copy-BundleToServer $Server $User $KeyFile $dir
 
 Write-Step "updating $Server"
 $stdin = (ConvertFrom-Secure $sudo) + "`n"
-$code = Invoke-Remote $Server $User $KeyFile "sudo -k -S -p '' bash '$remote/forge-office.sh' update '$remote'" $stdin
+$code = Invoke-Remote $Server $User $KeyFile "sudo -k -S -p '' forge-office update $flag'$remote'" $stdin
 $stdin = $null
 Write-Host ''
 if ($code -eq 0) {

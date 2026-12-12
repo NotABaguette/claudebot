@@ -24,6 +24,8 @@ param(
     [Parameter(Mandatory = $true)][string]$User,
     [Parameter(Mandatory = $true)][string]$KeyFile,
     [string]$Bundle,
+    # Install a bundle that is not release-signed (CI test builds). Never for production use.
+    [switch]$AcceptUnsignedTestBundle,
     [string]$Repo = 'NotABaguette/claudebot',
     [string]$WorkDir = (Join-Path $env:USERPROFILE 'ForgeOffice')
 )
@@ -44,6 +46,9 @@ if ($provider -notmatch '^(openai|anthropic)$') { throw 'API style must be opena
 
 if ($Bundle) { $dir = Expand-Bundle $Bundle $WorkDir } else { $dir = Get-LatestBundle $Repo $WorkDir }
 Write-Step ('bundle ' + (Split-Path -Leaf $dir))
+Test-BundleIntegrity $dir ([bool]$AcceptUnsignedTestBundle)
+$flag = ''
+if ($AcceptUnsignedTestBundle) { $flag = '--accept-test-bundle ' }
 $remote = Copy-BundleToServer $Server $User $KeyFile $dir
 
 Write-Step "installing on $Server (first start of Nextcloud and ONLYOFFICE takes several minutes)"
@@ -51,7 +56,7 @@ Write-Step "installing on $Server (first start of Nextcloud and ONLYOFFICE takes
 $lines = @((ConvertFrom-Secure $sudo), 'FORGE-OFFICE-INPUT', "HOST=$siteHost", "MODEL_BASE_URL=$modelUrl",
     "MODEL_API_KEY=$modelKey", "MODEL_PROVIDER=$provider", 'END')
 $stdin = ($lines -join "`n") + "`n"
-$code = Invoke-Remote $Server $User $KeyFile "sudo -k -S -p '' bash '$remote/forge-office.sh' install '$remote'" $stdin
+$code = Invoke-Remote $Server $User $KeyFile "sudo -k -S -p '' bash '$remote/forge-office.sh' install $flag'$remote'" $stdin
 $stdin = $null; $lines = $null; $modelKey = $null
 if ($code -ne 0) {
     Write-Host ''

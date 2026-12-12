@@ -4,10 +4,15 @@ One package for the air-gapped Ubuntu 24.04 (x86-64) server. It contains:
 
 - **Nextcloud**, the file library, with its own PostgreSQL and Redis: `https://<server>/`
 - **ONLYOFFICE Docs** inside Nextcloud: .xlsx/.docx/.pptx open in the browser with live co-editing (`/ds/`)
-- **Forge**, the AI: `https://<server>:8443/`. Forge has no base-path setting, so it has its own port. Cookies
-  are not port-scoped, so the Nextcloud session cookie also reaches Forge.
+- **Forge**, the AI: `https://<server>:8443/`. Forge's web app uses absolute paths (`/app`, `/runs`, `/auth`,
+  and so on), so it gets its own origin. Nextcloud's top bar has an **AI Tasks** entry that opens
+  `https://<server>:8443/app/tasks` (the External sites app, installed offline).
+- **Forge AI panel** in ONLYOFFICE spreadsheets. It talks to Forge's live-sheet bridge at
+  `https://<server>/livesheet/` on the same origin as Nextcloud, so the user's Nextcloud session signs it in. That
+  path is the only Forge path served on the main host.
 - **AI Workspace**: one folder, `/srv/forge-office/shared`. Every Nextcloud user sees it as "AI Workspace", and
-  Forge sees it at the same path. A file written on either side shows up on the other side straight away.
+  Forge sees it at the same path (`FORGE_OFFICE_SHARED_DIR`). Delegated tasks work in one subfolder per team. A
+  file written on either side shows up on the other side straight away.
 - **Caddy** for HTTPS, using its own certificate authority (no internet needed)
 - the Docker Engine packages, so the server needs nothing from the internet
 
@@ -29,6 +34,9 @@ Open PowerShell in `office\deploy\windows` (from this repository, or from the bu
 ```powershell
 .\Install-ForgeOffice.ps1 -Server 192.168.1.20 -User admin -KeyFile $HOME\.ssh\id_ed25519
 ```
+
+Until the release key is set up (see "Release signatures"), add `-AcceptUnsignedTestBundle`. Without it the
+script refuses bundles that are not release-signed.
 
 The script does the following:
 
@@ -57,6 +65,9 @@ server's `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
    ```bash
    sudo bash forge-office-x.y.z/forge-office.sh install forge-office-x.y.z
    ```
+
+   For a bundle that is not release-signed (any build until the release key exists), add
+   `--accept-test-bundle` before the folder name.
 
    It asks the same questions. The first start of Nextcloud and ONLYOFFICE takes a few minutes.
 
@@ -88,6 +99,17 @@ From a USB stick:
 sudo forge-office update forge-office-x.y.z
 ```
 
+Updates always run through the installed tool, `/usr/local/sbin/forge-office`, and never through the copy of
+the script inside the new bundle. The new bundle's script is installed only after the bundle has passed
+verification.
+
+Updates **fail closed**:
+
+- A bundle without a valid release signature is refused.
+- A CI test build (`unsigned-test`) can only be installed with an explicit `--accept-test-bundle`. In the Windows
+  scripts this is `-AcceptUnsignedTestBundle`. Until the release key exists, every bundle is a test build, so
+  you need that switch for both install and update.
+
 An update runs these steps in order:
 
 1. Checks the SHA-256 of every file in the bundle. It refuses the bundle if any byte differs or if a file is
@@ -108,24 +130,41 @@ sudo forge-office backup      # backup now (the services stop for the copy)
 sudo forge-office rollback    # back to the newest backup and the version it was taken on
 ```
 
-## Release signatures (optional)
+## Release signatures
 
 Every bundle carries `SHA256SUMS`, signed with a throwaway key. Its `SIGNING` file says `unsigned-test`.
 Bundles built from a `v*` tag also get a release signature, attached to that tag's GitHub release
-(`SHA256SUMS.sig`, `SIGNING`, `allowed_signers`). `Update-ForgeOffice.ps1` fetches it automatically.
+(`SHA256SUMS.sig`, `SIGNING`, `allowed_signers`).
 
-To make the server require the release signature:
+The Windows scripts only accept bundles they can trace back to this repository:
 
-1. Copy `allowed_signers` from the release to `/etc/forge-office/allowed_signers`.
-2. From then on, `install` and `update` refuse any bundle that is not release-signed.
+- The artifact must come from the `office-bundle` workflow, from a `push` in this repository (not a fork), to
+  the main branch or a `v*` tag. The name of the artifact alone is not enough.
+- If a `v*` release exists, its bundle is preferred.
+- Before anything is copied, the script checks every file on the PC: the SHA-256 against `SHA256SUMS`, no
+  unlisted files, and the release signature (with `ssh-keygen`, which comes with Windows OpenSSH).
 
-Repository setup, done once by the owner:
+Setting up the release key, done once by the owner:
 
-1. Create the GitHub environment **`release`** under Settings > Environments, with a **required reviewer**.
-2. Add the secret `FORGE_OFFICE_SIGNING_KEY` to it. This is an ssh ed25519 private key, made with
-   `ssh-keygen -t ed25519 -f forge-office-release`.
+1. Make the key pair:
 
-Only the tag-only `release-sign` job can read the secret. That job runs no third-party actions.
+   ```bash
+   ssh-keygen -t ed25519 -C forge-office-release -f forge-office-release
+   ```
+
+2. Paste the one-line public key (`forge-office-release.pub`, starting `ssh-ed25519 AAAA...`) into **both**
+   constants, then commit. A test checks that the two match.
+   - `RELEASE_PUBKEY='...'` in `office/deploy/server/forge-office.sh`
+   - `$script:ReleasePublicKey = '...'` in `office/deploy/windows/ForgeOffice.Common.ps1`
+3. In GitHub, create the environment **`release`** under Settings > Environments, with a **required reviewer**.
+4. Add the private key to that environment as the secret `FORGE_OFFICE_SIGNING_KEY`.
+5. Tag a release, for example `v0.2.0`.
+
+What happens after that:
+
+- Only the tag-only `release-sign` job can read the secret. That job runs no third-party actions.
+- `install` pins the public key on the server, in `/etc/forge-office/allowed_signers`.
+- Every later `update` requires a valid signature by that key.
 
 ## How it fits together (for maintainers)
 
@@ -145,8 +184,25 @@ Only the tag-only `release-sign` job can read the secret. That job runs no third
     It is copied in under its GUID and added to ONLYOFFICE's plugin autostart list.
 - The ONLYOFFICE connector app for Nextcloud is fetched at build time from the Nextcloud app store, in the
   release that matches the bundled Nextcloud. It is installed offline with `occ`.
-- Team machines (the per-chat containers) do not mount the shared folder. Forge's own process does, at
-  `/srv/forge-office/shared`.
+- **Delegated tasks.** Forge mounts each team's subfolder of the shared folder into that team's machine for the
+  task. `FORGE_OFFICE_SHARED_DIR` is set, and the folder sits at the same host path.
+- **Live-sheet bridge.** Forge checks each caller's Nextcloud session at `NEXTCLOUD_INTERNAL_URL`, which is
+  `http://127.0.0.1:8080`, Nextcloud's loopback port. `127.0.0.1` is a trusted domain for this.
+  - The bundle writes the plugin's `settings.js` with `window.FORGE_BASE = ""`, so the panel connects to
+    `wss://<server>/livesheet/ws`.
+  - The panel's code was changed so that an empty value no longer falls back to `/forge`.
+- **ONLYOFFICE isolation.**
+  - Network: ONLYOFFICE sits on its own small network, `ds` (`172.31.252.0/28`). The only other member is
+    Nextcloud, at a fixed address, `172.31.252.2`.
+  - Private and metadata addresses stay refused (`ALLOW_PRIVATE_IP_ADDRESS=false`). The request filter in
+    `/srv/forge-office/onlyoffice/local-production-linux.json` allow-lists only Nextcloud's address. That file
+    is written by `forge-office.sh` and mounted read-only.
+  - Incoming: `ipfilter` admits only loopback, that network's gateway (Caddy, through Docker's proxy) and
+    Nextcloud.
+  - ONLYOFFICE's filter takes addresses, not service names, so the subnet is fixed. If it clashes with your
+    LAN, change it in `compose.yaml` and in `DS_*` in `forge-office.sh`.
+  - Residual risk: ONLYOFFICE can still reach every port of the Nextcloud container. Nextcloud only listens on
+    80 there.
 - CI (`.github/workflows/office-bundle.yml`) runs these checks:
   - builds the bundle
   - installs it on a clean Docker

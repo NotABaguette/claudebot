@@ -9,6 +9,7 @@
 # One host name (FORGE_OFFICE_HOST, the LAN address or DNS name), served by Caddy with its internal CA:
 #   https://HOST/        Nextcloud (the file library)
 #   https://HOST/ds/     ONLYOFFICE Docs (live co-editing of .xlsx/.docx inside Nextcloud)
+#   https://HOST/livesheet/  Forge's live-sheet bridge only (the Forge AI panel in ONLYOFFICE, same origin)
 #   https://HOST:8443/   Forge. Forge has no base-path setting (its web app is built for /app/ and its API sits
 #                        at the root), so it gets its own port. Cookies are not port-scoped, so the Nextcloud
 #                        session cookie reaches Forge too.
@@ -87,6 +88,10 @@ services:
       FORGE_OFFLINE: "1"
       # The model provider is the on-prem LLM gateway, a private address.
       FORGE_ALLOW_PRIVATE_PROVIDER: "1"
+      # Delegated office work: one subfolder per team in the folder Nextcloud shows as "AI Workspace".
+      FORGE_OFFICE_SHARED_DIR: /srv/forge-office/shared
+      # The live-sheet bridge checks the caller's Nextcloud cookies here (Forge is on the host network).
+      NEXTCLOUD_INTERNAL_URL: http://127.0.0.1:8080
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # The same path inside and out: Forge passes host paths (teams/<chat>, brain/..., agent-bin) to the
@@ -160,7 +165,11 @@ services:
       - /srv/forge-office/shared:/srv/forge-office/shared
     ports:
       - "127.0.0.1:8080:80"
-    networks: [nc-db, office]
+    networks:
+      nc-db: {}
+      ds:
+        # ONLYOFFICE's request filter allows exactly this address (forge-office.sh DS_NEXTCLOUD_IP)
+        ipv4_address: 172.31.252.2
     depends_on:
       nextcloud-db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -182,8 +191,10 @@ services:
       JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:?ONLYOFFICE_JWT_SECRET is not set}
       JWT_HEADER: Authorization
       JWT_IN_BODY: "true"
-      # Nextcloud is reached at http://nextcloud/ on the compose network, a private address.
-      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      # Private addresses stay refused. The one exception, Nextcloud's fixed address on the ds network, is
+      # allow-listed in local-production-linux.json (forge-office.sh writes it), with the incoming ipfilter.
+      ALLOW_PRIVATE_IP_ADDRESS: "false"
+      ALLOW_META_IP_ADDRESS: "false"
     volumes:
       - /srv/forge-office/onlyoffice/data:/var/www/onlyoffice/Data
       - /srv/forge-office/onlyoffice/lib:/var/lib/onlyoffice
@@ -191,9 +202,12 @@ services:
       - /srv/forge-office/onlyoffice/logs:/var/log/onlyoffice
       # Seeded from the image at install/update (built-in plugins) plus Forge AI when the bundle carries it.
       - /srv/forge-office/onlyoffice-plugins:/var/www/onlyoffice/documentserver/sdkjs-plugins
+      - /srv/forge-office/onlyoffice/local-production-linux.json:/etc/onlyoffice/documentserver/local-production-linux.json:ro
     ports:
       - "127.0.0.1:8088:80"
-    networks: [office]
+    networks:
+      ds:
+        ipv4_address: 172.31.252.3
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -q true"]
       interval: 20s
@@ -205,5 +219,10 @@ networks:
   # PostgreSQL and Redis: no route out.
   nc-db:
     internal: true
-  # Nextcloud <-> ONLYOFFICE, and the published loopback ports Caddy uses.
-  office: {}
+  # Only Nextcloud and ONLYOFFICE (Caddy, on the host network, reaches both through their loopback ports).
+  # Fixed small subnet: ONLYOFFICE's request filter and ipfilter name addresses, not service names.
+  ds:
+    ipam:
+      config:
+        - subnet: 172.31.252.0/28
+          gateway: 172.31.252.1

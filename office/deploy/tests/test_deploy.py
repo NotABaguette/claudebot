@@ -78,6 +78,28 @@ def test_caddy_routes_one_host():
     assert "handle_path /ds/*" in caddy and "127.0.0.1:8088" in caddy
     assert "reverse_proxy 127.0.0.1:8080" in caddy
     assert "{$FORGE_OFFICE_HOST}:8443" in caddy and "127.0.0.1:8787" in caddy
+    # only the live-sheet bridge is proxied to Forge on the main host, before Nextcloud's catch-all
+    main = caddy.split("{$FORGE_OFFICE_HOST}:8443")[0]
+    assert main.index("handle /livesheet/*") < main.index("reverse_proxy 127.0.0.1:8080")
+    assert main.count("127.0.0.1:8787") == 1
+
+
+def test_forge_office_integration_env():
+    env = COMPOSE["services"]["forge-server"]["environment"]
+    assert env["FORGE_OFFICE_SHARED_DIR"] == "/srv/forge-office/shared"
+    assert env["NEXTCLOUD_INTERNAL_URL"] == "http://127.0.0.1:8080"
+    script = SCRIPT.read_text()
+    assert 'echo "FORGE_PUBLIC_URL=https://$HOST:8443"' in script
+    assert "trusted_domains 3 --value=127.0.0.1" in script
+    assert '"name":"AI Tasks","url":"https://%s:8443/app/tasks"' in script
+    ps = (DEPLOY / "bundle" / "Build-Bundle.ps1").read_text()
+    assert "@('onlyoffice', 'external')" in ps
+    assert 'window.FORGE_BASE = `"`";' in ps
+
+
+def test_plugin_accepts_an_empty_forge_base():
+    js = (REPO / "office" / "onlyoffice-plugin" / "forge-ai" / "forge-ai.js").read_text()
+    assert 'typeof window.FORGE_BASE === "string"' in js
 
 
 def test_every_compose_variable_is_written_by_install():
@@ -153,3 +175,142 @@ def test_workflow_actions_pinned_and_secret_scoped():
     assert sign["environment"] == "release"
     assert "startsWith(github.ref, 'refs/tags/v')" in sign["if"]
     assert not any("uses" in step for step in sign["steps"])
+
+
+# --- signatures fail closed ---------------------------------------------------------------------------------
+
+import shutil  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+def gnu_tools() -> bool:
+    if not shutil.which("sha256sum") or not shutil.which("ssh-keygen"):
+        return False
+    r = subprocess.run(["find", "--version"], capture_output=True, text=True)
+    return r.returncode == 0 and "GNU" in r.stdout
+
+
+def harness(tmp_path: Path, tail: str) -> Path:
+    """The server script without its main call, with paths moved into tmp_path, followed by `tail`."""
+    body = SCRIPT.read_text().replace('main "$@"\n', "")
+    etc = tmp_path / "etc"
+    etc.mkdir(exist_ok=True)
+    rel = tmp_path / "releases"
+    rel.mkdir(exist_ok=True)
+    h = tmp_path / "h.sh"
+    h.write_text(body + f'\nETC={etc}; SIGNERS={etc}/allowed_signers; RELEASES={rel}; CURRENT={tmp_path}/current\n' + tail + "\n")
+    return h
+
+
+def make_bundle(tmp_path: Path, key: Path | None) -> Path:
+    b = tmp_path / "forge-office-9.9.9"
+    (b / "images").mkdir(parents=True)
+    (b / "VERSION").write_text("9.9.9\n")
+    (b / "compose.yaml").write_text("services: {}\n")
+    (b / "images" / "x.tar.gz").write_bytes(b"\x1f\x8b fake")
+    sums = subprocess.run("find . -type f -printf '%P\\n' | LC_ALL=C sort | xargs sha256sum", shell=True, cwd=b,
+                          capture_output=True, text=True, check=True).stdout
+    (b / "SHA256SUMS").write_text(sums)
+    if key:
+        subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(key), "-n", "forge-office-bundle", str(b / "SHA256SUMS")], check=True)
+    return b
+
+
+def run(h: Path, *args: str):
+    return subprocess.run(["bash", str(h), *args], capture_output=True, text=True)
+
+
+@pytest.mark.skipif(not gnu_tools(), reason="needs GNU find, sha256sum and ssh-keygen (runs in CI)")
+def test_verify_bundle_fails_closed(tmp_path):
+    key = tmp_path / "rel"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
+    pub = (tmp_path / "rel.pub").read_text().strip()
+    signed = make_bundle(tmp_path / "s", key)
+    unsigned = make_bundle(tmp_path / "u", None)
+    pin = f'printf \'forge-office-release namespaces="forge-office-bundle" %s\\n\' "{pub}" > "$SIGNERS"'
+
+    # no key pinned, no flag: refused; with the flag: accepted with a warning
+    r = run(harness(tmp_path, 'verify_bundle "$1" "$2"'), str(unsigned), "0")
+    assert r.returncode != 0 and "no valid release signature" in r.stderr
+    r = run(harness(tmp_path, 'verify_bundle "$1" "$2"'), str(unsigned), "1")
+    assert r.returncode == 0 and "NO VALID RELEASE SIGNATURE" in r.stderr
+    # key pinned: a release-signed bundle passes, an unsigned one is refused without the flag
+    r = run(harness(tmp_path, pin + '; verify_bundle "$1" "$2"'), str(signed), "0")
+    assert r.returncode == 0 and "Release signature verified" in r.stderr
+    r = run(harness(tmp_path, pin + '; verify_bundle "$1" "$2"'), str(unsigned), "0")
+    assert r.returncode != 0
+    # a signature by another key does not count
+    other = tmp_path / "other"
+    subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(other)], check=True)
+    forged = make_bundle(tmp_path / "f", other)
+    r = run(harness(tmp_path, pin + '; verify_bundle "$1" "$2"'), str(forged), "0")
+    assert r.returncode != 0
+    # a changed byte fails before any signature question, even with the flag
+    (signed / "compose.yaml").write_text("services: {x: 1}\n")
+    r = run(harness(tmp_path, pin + '; verify_bundle "$1" "$2"'), str(signed), "1")
+    assert r.returncode != 0 and "checksum mismatch" in r.stderr
+
+
+def test_update_runs_only_from_the_installed_tool(tmp_path):
+    (tmp_path / "rel1").mkdir()
+    (tmp_path / "current").symlink_to(tmp_path / "rel1")
+    r = run(harness(tmp_path, 'cmd_update --accept-test-bundle "$1"'), str(tmp_path))
+    assert r.returncode != 0 and "installed tool" in r.stderr
+
+
+def test_install_pins_the_release_key_from_its_own_copy(tmp_path):
+    h = harness(tmp_path, "RELEASE_PUBKEY='ssh-ed25519 AAAAtest k'; pin_release_key; cat \"$SIGNERS\"")
+    r = run(h)
+    assert r.returncode == 0
+    assert r.stdout.strip() == 'forge-office-release namespaces="forge-office-bundle" ssh-ed25519 AAAAtest k'
+    # empty key (the placeholder): nothing pinned
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    h = harness(fresh, 'pin_release_key; test ! -e "$SIGNERS"')
+    assert run(h).returncode == 0
+
+
+def test_release_key_constant_is_the_same_on_both_sides():
+    sh = re.search(r"^RELEASE_PUBKEY='([^']*)'$", SCRIPT.read_text(), re.M).group(1)
+    ps = re.search(r"^\$script:ReleasePublicKey = '([^']*)'$", (DEPLOY / "windows" / "ForgeOffice.Common.ps1").read_text(), re.M).group(1)
+    assert sh == ps
+
+
+def test_windows_accepts_only_trusted_runs_and_verifies_before_copying():
+    common = (DEPLOY / "windows" / "ForgeOffice.Common.ps1").read_text()
+    trusted = common[common.index("function Test-TrustedRun"):common.index("function Get-LatestBundle")]
+    for needle in ("$script:WorkflowPath", "'push'", "$Run.repository.id", "$Run.head_repository.id",
+                   "$script:MainBranch", "-like 'v*'"):
+        assert needle in trusted, needle
+    assert "$script:WorkflowPath = '.github/workflows/office-bundle.yml'" in common
+    get = common[common.index("function Get-LatestBundle"):common.index("function Test-BundleIntegrity")]
+    assert "head_repository_id -eq $repoId" in get and "Test-TrustedRun $run $repoId" in get
+    assert "/releases?" in get  # a v* release is preferred
+    verify = common[common.index("function Test-BundleIntegrity"):]
+    assert "'-Y', 'verify'" in verify and "-AcceptUnsignedTestBundle" in verify
+    for script in ("Install-ForgeOffice.ps1", "Update-ForgeOffice.ps1"):
+        text = (DEPLOY / "windows" / script).read_text()
+        assert "[switch]$AcceptUnsignedTestBundle" in text
+        assert text.index("Test-BundleIntegrity $dir") < text.index("Copy-BundleToServer $Server")
+    update = (DEPLOY / "windows" / "Update-ForgeOffice.ps1").read_text()
+    assert "forge-office update $flag" in update and "forge-office.sh' update" not in update
+
+
+# --- ONLYOFFICE network isolation --------------------------------------------------------------------------
+
+def test_onlyoffice_reaches_only_nextcloud():
+    o = COMPOSE["services"]["onlyoffice"]
+    assert o["environment"]["ALLOW_PRIVATE_IP_ADDRESS"] == "false"
+    assert o["environment"]["ALLOW_META_IP_ADDRESS"] == "false"
+    assert list(o["networks"]) == ["ds"]
+    members = sorted(n for n, s in COMPOSE["services"].items() if "ds" in (s.get("networks") or {}))
+    assert members == ["nextcloud", "onlyoffice"]
+    nc_ip = COMPOSE["services"]["nextcloud"]["networks"]["ds"]["ipv4_address"]
+    text = SCRIPT.read_text()
+    assert f"DS_NEXTCLOUD_IP={nc_ip}" in text
+    assert '"allowPrivateIPAddress": false' in text and '"allowMetaIPAddress": false' in text
+    assert '"allowIPAddressList": ["$DS_NEXTCLOUD_IP"]' in text
+    assert '{ "address": "*", "allowed": false }' in text
+    assert ("/srv/forge-office/onlyoffice/local-production-linux.json:"
+            "/etc/onlyoffice/documentserver/local-production-linux.json:ro") in o["volumes"]

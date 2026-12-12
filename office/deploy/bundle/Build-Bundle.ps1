@@ -8,7 +8,7 @@
   docker save (gzip), and adds:
     compose.yaml (version written in), caddy/Caddyfile, forge-office.sh, README.md, windows/*.ps1,
     debs/      Docker Engine + Compose plugin for Ubuntu 24.04 amd64 (install works without internet),
-    apps/      the Nextcloud ONLYOFFICE connector matching the bundled Nextcloud (from the Nextcloud app store),
+    apps/      the ONLYOFFICE connector and External sites apps matching the bundled Nextcloud (app store),
     onlyoffice-plugins/forge-ai   when office/onlyoffice-plugin/forge-ai exists,
     VERSION, manifest.json, SHA256SUMS (every file), SHA256SUMS.sig + SIGNING.
 
@@ -144,15 +144,14 @@ function Get-DockerDeb([string]$Dest) {
     return $out
 }
 
-# The ONLYOFFICE connector release the Nextcloud app store lists as compatible with this Nextcloud version.
-function Get-OnlyofficeConnector([string]$NextcloudVersion, [string]$Dest) {
-    $apps = Invoke-RestMethod -Uri "https://apps.nextcloud.com/api/v1/platform/$NextcloudVersion/apps.json"
-    $app = @($apps | Where-Object { $_.id -eq 'onlyoffice' })
-    if ($app.Count -eq 0 -or @($app[0].releases).Count -eq 0) { throw "no ONLYOFFICE connector for Nextcloud $NextcloudVersion" }
+# The release of a Nextcloud app that the app store lists as compatible with this Nextcloud version, saved as
+# apps/<id>.tar.gz (installed offline by forge-office.sh).
+function Get-NextcloudApp([object[]]$Apps, [string]$Id, [string]$Dest) {
+    $app = @($Apps | Where-Object { $_.id -eq $Id })
+    if ($app.Count -eq 0 -or @($app[0].releases).Count -eq 0) { throw "no release of the Nextcloud app $Id for this Nextcloud" }
     $rel = @($app[0].releases)[0]
-    $file = Join-Path $Dest 'onlyoffice.tar.gz'
-    Invoke-WebRequest -UseBasicParsing -Uri $rel.download -OutFile $file
-    return [ordered]@{ version = $rel.version; source = $rel.download; file = 'apps/onlyoffice.tar.gz' }
+    Invoke-WebRequest -UseBasicParsing -Uri $rel.download -OutFile (Join-Path $Dest "$Id.tar.gz")
+    return [ordered]@{ version = $rel.version; source = $rel.download; file = "apps/$Id.tar.gz" }
 }
 
 # ------------------------------------------------------------------------------------------------------------
@@ -204,8 +203,10 @@ foreach ($img in $images) {
 $ncEnv = Invoke-Tool 'docker' @('image', 'inspect', '-f', '{{range .Config.Env}}{{println .}}{{end}}', "forge-office-nextcloud:$Version")
 $ncVersion = ([regex]::Match($ncEnv, '(?m)^NEXTCLOUD_VERSION=(\S+)')).Groups[1].Value
 if (-not $ncVersion) { throw 'cannot read NEXTCLOUD_VERSION from the Nextcloud image' }
-Write-Step "ONLYOFFICE connector for Nextcloud $ncVersion"
-$connector = Get-OnlyofficeConnector $ncVersion (Join-Path $Bundle 'apps')
+Write-Step "Nextcloud apps for $ncVersion (ONLYOFFICE connector, External sites)"
+$storeApps = @(Invoke-RestMethod -Uri "https://apps.nextcloud.com/api/v1/platform/$ncVersion/apps.json")
+$ncApps = [ordered]@{}
+foreach ($id in @('onlyoffice', 'external')) { $ncApps[$id] = Get-NextcloudApp $storeApps $id (Join-Path $Bundle 'apps') }
 
 # ---- Docker Engine packages
 $debs = @()
@@ -222,6 +223,8 @@ if (Test-Path -LiteralPath (Join-Path $pluginSrc 'config.json')) {
     Write-Step 'ONLYOFFICE plugin forge-ai'
     Initialize-Folder (Join-Path $Bundle 'onlyoffice-plugins')
     Copy-Item -LiteralPath $pluginSrc -Destination (Join-Path $Bundle 'onlyoffice-plugins/forge-ai') -Recurse
+    # Forge's live-sheet bridge is proxied at /livesheet/ on the editor's own origin (Caddyfile)
+    Write-Utf8 (Join-Path $Bundle 'onlyoffice-plugins/forge-ai/settings.js') ("// Written by Build-Bundle.ps1: Forge's live-sheet bridge is at <same origin>/livesheet (Caddy).`nwindow.FORGE_BASE = `"`";`n")
     $plugins += 'forge-ai'
 } else {
     Write-Step 'no office/onlyoffice-plugin/forge-ai/config.json: bundle has no Forge AI plugin'
@@ -247,7 +250,7 @@ $manifest = [ordered]@{
     built_at   = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
     target     = [ordered]@{ os = 'ubuntu-24.04'; arch = 'amd64' }
     images     = $images
-    components = [ordered]@{ nextcloud = $ncVersion; onlyoffice_connector = $connector; onlyoffice_plugins = $plugins }
+    components = [ordered]@{ nextcloud = $ncVersion; nextcloud_apps = $ncApps; onlyoffice_plugins = $plugins }
     docker_debs = $debs
 }
 Write-Utf8 (Join-Path $Bundle 'manifest.json') (($manifest | ConvertTo-Json -Depth 8) + "`n")

@@ -7,6 +7,12 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $script:ArtifactName = 'forge-office-bundle'
+# Only artifacts of this workflow, pushed to this repository's main branch or a v* tag, are accepted.
+$script:WorkflowPath = '.github/workflows/office-bundle.yml'
+$script:MainBranch = 'claude/lucid-davinci-oc9mhf'
+# The release signing public key ("ssh-ed25519 AAAA... comment"); the same line as RELEASE_PUBKEY in
+# server/forge-office.sh. Empty until the owner creates the key (README.md, "Release signatures").
+$script:ReleasePublicKey = ''
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 function Write-Step([string]$Message) { Write-Host ('==> ' + $Message) }
@@ -31,7 +37,7 @@ function Get-SshOption([string]$KeyFile) {
 # to its standard input as UTF-8 and the stream is closed (that is how the sudo password travels: never on a
 # command line, never in a file). Returns the exit code.
 function Invoke-Program {
-    param([string]$File, [string[]]$ArgList, [string]$StdinText)
+    param([string]$File, [string[]]$ArgList, [string]$StdinText, [byte[]]$StdinBytes)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $File
     $psi.Arguments = (($ArgList | ForEach-Object { ConvertTo-QuotedArg $_ }) -join ' ')
@@ -44,6 +50,7 @@ function Invoke-Program {
             $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
             [Array]::Clear($bytes, 0, $bytes.Length)
         }
+        if ($StdinBytes) { $p.StandardInput.BaseStream.Write($StdinBytes, 0, $StdinBytes.Length) }
         $p.StandardInput.Close()
         $p.WaitForExit()
         return $p.ExitCode
@@ -75,43 +82,112 @@ function Get-GitHubToken {
     return ConvertFrom-Secure $s
 }
 
-# Newest unexpired bundle artifact of the repository's Actions runs, downloaded and unpacked under $WorkDir.
-# For a build of a v* tag, the release signature (SHA256SUMS.sig, SIGNING) from that tag's release replaces the
-# test signature. Returns the bundle folder.
+# True for a workflow run we trust: the office-bundle workflow, a push, in this repository (not a fork), to the
+# main branch or a v* tag.
+function Test-TrustedRun([object]$Run, [long]$RepoId) {
+    if ([string]$Run.path -ne $script:WorkflowPath) { return $false }
+    if ([string]$Run.event -ne 'push') { return $false }
+    if ([long]$Run.repository.id -ne $RepoId -or [long]$Run.head_repository.id -ne $RepoId) { return $false }
+    $branch = [string]$Run.head_branch
+    return ($branch -eq $script:MainBranch -or $branch -like 'v*')
+}
+
+# The bundle to install: the artifact of the newest v* release's run when there is one (with the release's
+# SHA256SUMS.sig and SIGNING), otherwise the newest artifact of a trusted main-branch run (a test bundle).
+# Artifacts are matched by workflow, event, branch and repository id, never by name alone. Returns the folder.
 function Get-LatestBundle([string]$Repo, [string]$WorkDir) {
     $token = Get-GitHubToken
     $headers = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
     $api = "https://api.github.com/repos/$Repo"
-    Write-Step "looking up the newest $script:ArtifactName artifact in $Repo"
-    $list = Invoke-RestMethod -Headers $headers -Uri "$api/actions/artifacts?name=$script:ArtifactName&per_page=30"
-    $art = @($list.artifacts | Where-Object { -not $_.expired } | Sort-Object created_at -Descending)
-    if ($art.Count -eq 0) { throw "no unexpired $script:ArtifactName artifact in $Repo (run the 'Office bundle' workflow)" }
-    $a = $art[0]
-    $branch = ''
-    if ($a.PSObject.Properties['workflow_run'] -and $a.workflow_run) { $branch = [string]$a.workflow_run.head_branch }
-    Write-Step ('artifact {0} from {1}, {2:N0} MB' -f $a.created_at, $branch, ($a.size_in_bytes / 1MB))
+    $repoId = [long](Invoke-RestMethod -Headers $headers -Uri $api).id
+
+    $tag = ''
+    $release = $null
+    $releases = @(Invoke-RestMethod -Headers $headers -Uri "$api/releases?per_page=20")
+    foreach ($r in $releases) {
+        if (-not $r.draft -and -not $r.prerelease -and ([string]$r.tag_name) -like 'v*') { $release = $r; $tag = [string]$r.tag_name; break }
+    }
+
+    Write-Step "looking up $script:ArtifactName artifacts in $Repo"
+    $list = Invoke-RestMethod -Headers $headers -Uri "$api/actions/artifacts?name=$script:ArtifactName&per_page=50"
+    $candidates = @($list.artifacts | Where-Object {
+            -not $_.expired -and $_.workflow_run -and [long]$_.workflow_run.repository_id -eq $repoId -and
+            [long]$_.workflow_run.head_repository_id -eq $repoId
+        } | Sort-Object created_at -Descending)
+    $chosen = $null
+    $fallback = $null
+    $checked = 0
+    foreach ($a in $candidates) {
+        if ($checked -ge 25) { break }
+        $checked++
+        $run = Invoke-RestMethod -Headers $headers -Uri ("$api/actions/runs/{0}" -f $a.workflow_run.id)
+        if (-not (Test-TrustedRun $run $repoId)) { continue }
+        if ($tag -and [string]$run.head_branch -eq $tag) { $chosen = $a; break }
+        if (-not $fallback -and [string]$run.head_branch -eq $script:MainBranch) { $fallback = $a }
+        if (-not $tag -and $fallback) { break }
+    }
+    $fromRelease = $true
+    if (-not $chosen) { $chosen = $fallback; $fromRelease = $false }
+    if (-not $chosen) { throw "no trusted $script:ArtifactName artifact in $Repo (a push build of the office-bundle workflow)" }
+    if ($fromRelease) { Write-Step "release $tag" } else { Write-Step "no release bundle found: newest main-branch build (a TEST bundle)" }
+    Write-Step ('artifact {0}, {1:N0} MB' -f $chosen.created_at, ($chosen.size_in_bytes / 1MB))
+
     $null = New-Item -ItemType Directory -Force -Path $WorkDir
-    $zip = Join-Path $WorkDir ("artifact-{0}.zip" -f $a.id)
+    $zip = Join-Path $WorkDir ("artifact-{0}.zip" -f $chosen.id)
     if (-not (Test-Path -LiteralPath $zip)) {
-        Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $a.archive_download_url -OutFile ($zip + '.part')
+        Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri $chosen.archive_download_url -OutFile ($zip + '.part')
         Move-Item -LiteralPath ($zip + '.part') -Destination $zip
     }
     $dir = Expand-Bundle $zip $WorkDir
-    if ($branch -like 'v*') {
-        try {
-            $rel = Invoke-RestMethod -Headers $headers -Uri "$api/releases/tags/$branch"
-            foreach ($name in @('SHA256SUMS.sig', 'SIGNING')) {
-                $asset = @($rel.assets | Where-Object { $_.name -eq $name })
-                if ($asset.Count -gt 0) {
-                    Invoke-WebRequest -UseBasicParsing -Uri $asset[0].browser_download_url -OutFile (Join-Path $dir $name)
-                }
-            }
-            Write-Step "release signature for $branch added"
-        } catch {
-            Write-Warning "no release signature found for $branch; the bundle keeps its test signature"
+    if ($fromRelease) {
+        foreach ($name in @('SHA256SUMS.sig', 'SIGNING')) {
+            $asset = @($release.assets | Where-Object { $_.name -eq $name })
+            if ($asset.Count -gt 0) { Invoke-WebRequest -UseBasicParsing -Uri $asset[0].browser_download_url -OutFile (Join-Path $dir $name) }
         }
     }
     return $dir
+}
+
+# Checks the bundle on this PC before anything is copied: every file against SHA256SUMS, nothing unlisted, and
+# the release signature over SHA256SUMS against $ReleasePublicKey (ssh-keygen ships with Windows OpenSSH).
+# Without a valid release signature it stops, unless $AcceptTest (-AcceptUnsignedTestBundle).
+function Test-BundleIntegrity([string]$Dir, [bool]$AcceptTest) {
+    Write-Step 'checking SHA-256 of every file'
+    $sumsPath = Join-Path $Dir 'SHA256SUMS'
+    $listed = @{}
+    foreach ($line in [System.IO.File]::ReadAllLines($sumsPath)) {
+        if (-not $line) { continue }
+        $m = [regex]::Match($line, '^([0-9a-f]{64})  (.+)$')
+        if (-not $m.Success) { throw "malformed SHA256SUMS line: $line" }
+        $rel = $m.Groups[2].Value
+        if ($rel -match '(^|/)\.\.(/|$)' -or $rel.StartsWith('/')) { throw "bad path in SHA256SUMS: $rel" }
+        $file = Join-Path $Dir $rel
+        if (-not (Test-Path -LiteralPath $file)) { throw "missing file: $rel" }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant() -ne $m.Groups[1].Value) { throw "checksum mismatch: $rel" }
+        $listed[$rel] = $true
+    }
+    $prefix = (Get-Item -LiteralPath $Dir).FullName.Length + 1
+    foreach ($f in Get-ChildItem -LiteralPath $Dir -Recurse -File) {
+        $rel = $f.FullName.Substring($prefix).Replace('\', '/')
+        if (@('SHA256SUMS', 'SHA256SUMS.sig', 'SIGNING') -contains $rel) { continue }
+        if (-not $listed.ContainsKey($rel)) { throw "file not in SHA256SUMS: $rel" }
+    }
+    $sig = Join-Path $Dir 'SHA256SUMS.sig'
+    $signing = 'none'
+    if (Test-Path -LiteralPath (Join-Path $Dir 'SIGNING')) { $signing = ([System.IO.File]::ReadAllText((Join-Path $Dir 'SIGNING'))).Trim() }
+    $valid = $false
+    if ($script:ReleasePublicKey -and (Test-Path -LiteralPath $sig)) {
+        $signers = Join-Path ([System.IO.Path]::GetTempPath()) ('fo-signers-' + [guid]::NewGuid().ToString('N'))
+        [System.IO.File]::WriteAllText($signers, ('forge-office-release namespaces="forge-office-bundle" ' + $script:ReleasePublicKey + "`n"), $script:Utf8NoBom)
+        try {
+            $code = Invoke-Program 'ssh-keygen' @('-Y', 'verify', '-f', $signers, '-I', 'forge-office-release', '-n', 'forge-office-bundle', '-s', $sig) -StdinBytes ([System.IO.File]::ReadAllBytes($sumsPath))
+            $valid = ($code -eq 0)
+        } finally { Remove-Item -LiteralPath $signers -Force }
+    }
+    if ($valid) { Write-Step 'release signature verified'; return }
+    $why = "no valid release signature (signing: $signing; release key set in the scripts: $([bool]$script:ReleasePublicKey))"
+    if (-not $AcceptTest) { throw "$why. Refused. For a test build only, run again with -AcceptUnsignedTestBundle." }
+    Write-Warning "$why. Continuing because -AcceptUnsignedTestBundle was given: this bundle is NOT release-signed."
 }
 
 # A bundle folder as is, or a .zip (a downloaded artifact) unpacked next to it. Returns the folder.

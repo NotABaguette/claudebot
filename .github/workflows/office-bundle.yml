@@ -114,7 +114,7 @@ jobs:
       - name: Install (forge-office.sh install, answers on stdin as the Windows script sends them)
         run: |
           printf 'not-a-password\nFORGE-OFFICE-INPUT\nHOST=%s\nMODEL_BASE_URL=http://10.255.0.1:4000\nMODEL_API_KEY=ci-key\nMODEL_PROVIDER=openai\nEND\n' "$SITE" |
-            sudo bash "$BUNDLE/forge-office.sh" install "$BUNDLE" | tee install.log
+            sudo bash "$BUNDLE/forge-office.sh" install --accept-test-bundle "$BUNDLE" | tee install.log
           sudo forge-office status
           sudo stat -c '%a %U %n' /etc/forge-office/office.env /srv/forge/config/forge.env | tee perms.txt
           if grep -v '^600 root ' perms.txt; then echo "secret files must be root 600"; exit 1; fi
@@ -132,6 +132,19 @@ jobs:
           occ onlyoffice:documentserver --check
           occ app:list | grep -A1 -E '^\s+- onlyoffice:'
           occ files_external:list | grep 'AI Workspace'
+          occ config:app:get external sites | tee sites.json | grep -q 'AI Tasks'
+          grep -q '8443' sites.json
+          # ONLYOFFICE: private addresses refused except Nextcloud's; Forge AI plugin installed under its GUID
+          docker exec forge-office-onlyoffice-1 cat /etc/onlyoffice/documentserver/local-production-linux.json | tee ds-config.json
+          grep -q '"allowPrivateIPAddress": false' ds-config.json
+          grep -q '"allowIPAddressList": \["172.31.252.2"\]' ds-config.json
+          grep -q 'asc.{6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D}' ds-config.json
+          sudo test -f '/srv/forge-office/onlyoffice-plugins/{6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D}/config.json'
+          "${c[@]}" "https://$SITE/ds/sdkjs-plugins/%7B6F1B2C3D-4E5F-4A6B-9C7D-8E9F0A1B2C3D%7D/settings.js" | grep -F 'window.FORGE_BASE = "";'
+          # the live-sheet bridge answers on the main origin (401 without a Nextcloud session: Forge, not Nextcloud)
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --cacert ca.crt --resolve "$SITE:443:127.0.0.1" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: https://$SITE" "https://$SITE/livesheet/ws?doc=ci")
+          test "$code" = 401
           # a file Forge's side writes appears in Nextcloud at once (filesystem_check_changes=1) and is writable there
           echo "from-forge" | sudo tee /srv/forge-office/shared/from-forge.txt >/dev/null
           "${c[@]}" -u "admin:$pw" -X PROPFIND -H 'Depth: 1' "https://$SITE/remote.php/dav/files/admin/AI%20Workspace/" | grep -q from-forge.txt
@@ -151,9 +164,15 @@ jobs:
         run: |
           cp -r "$BUNDLE" "$RUNNER_TEMP/tampered"
           printf 'x' | dd of="$RUNNER_TEMP/tampered/compose.yaml" bs=1 seek=10 conv=notrunc 2>/dev/null
-          if sudo bash "$RUNNER_TEMP/tampered/forge-office.sh" update "$RUNNER_TEMP/tampered" 2> tamper.err; then exit 1; fi
+          if sudo forge-office update --accept-test-bundle "$RUNNER_TEMP/tampered" 2> tamper.err; then exit 1; fi
           grep -q 'checksum mismatch' tamper.err
           rm -rf "$RUNNER_TEMP/tampered"
+      - name: Fail closed - an unsigned bundle needs --accept-test-bundle; the bundle's own script cannot update
+        run: |
+          if sudo forge-office update "$BUNDLE" 2> unsigned.err; then echo "unsigned bundle accepted"; exit 1; fi
+          grep -q 'no valid release signature' unsigned.err
+          if sudo bash "$BUNDLE/forge-office.sh" update --accept-test-bundle "$BUNDLE" 2> self.err; then exit 1; fi
+          grep -q 'installed tool' self.err
       - name: Update that fails its health check rolls back automatically
         run: |
           b="$RUNNER_TEMP/forge-office-$BUNDLE_VERSION-broken"
@@ -162,7 +181,7 @@ jobs:
           # same images, but Caddy cannot start: the update must fail and come back on the installed release
           sed -i 's#- ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro#- ./caddy/missing:/etc/caddy/Caddyfile:ro#' "$b/compose.yaml"
           (cd "$b" && find . -type f ! -name SHA256SUMS ! -name SHA256SUMS.sig ! -name SIGNING -printf '%P\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS)
-          if sudo FO_HEALTH_TIMEOUT=180 bash "$b/forge-office.sh" update "$b" 2>&1 | tee broken.log; [ "${PIPESTATUS[0]}" -eq 0 ]; then
+          if sudo FO_HEALTH_TIMEOUT=180 forge-office update --accept-test-bundle "$b" 2>&1 | tee broken.log; [ "${PIPESTATUS[0]}" -eq 0 ]; then
             echo "a broken update succeeded"; exit 1
           fi
           grep -q 'rolled back' broken.log
@@ -172,7 +191,7 @@ jobs:
           sudo test -f /srv/forge-office/shared/from-nextcloud.txt
       - name: Update with the same bundle, backup, rollback
         run: |
-          sudo bash "$BUNDLE/forge-office.sh" update "$BUNDLE"
+          sudo forge-office update --accept-test-bundle "$BUNDLE"
           sudo forge-office backup
           sudo forge-office rollback
           sudo forge-office status
