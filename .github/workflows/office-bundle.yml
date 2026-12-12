@@ -1,0 +1,205 @@
+name: Office bundle
+
+# U1 (docs/office/PLAN.md R4.6): build the Forge Office offline bundle, verify it, catch tampering, and install it
+# on a Docker daemon that cannot reach the outside. Also the first task: forge-server in its container drives a
+# team machine through the host's Docker socket with /srv/forge at the same path.
+
+on:
+  push:
+    branches: [claude/lucid-davinci-oc9mhf]
+    paths:
+      - office/deploy/**
+      - office/VERSION
+      - server/**
+      - office/desk/**
+      - .github/workflows/office-bundle.yml
+  workflow_dispatch:
+    inputs:
+      docker_debs:
+        description: Include Docker Engine and Compose plugin packages (docker/) in the bundle
+        type: boolean
+        default: true
+      upload_bundle:
+        description: Upload the whole bundle as an artifact (several GB; counts against artifact storage)
+        type: boolean
+        default: false
+      egress_must_be_zero:
+        description: Fail the air-gap run if the stack tried to open any outbound connection
+        type: boolean
+        default: true
+
+concurrency:
+  group: office-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: "Office bundle: checks (shellcheck, pytest, PSScriptAnalyzer, compose config)"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: ShellCheck
+        run: |
+          shopt -s globstar nullglob
+          files=(office/deploy/**/*.sh)
+          [ -f office/deploy/server/forge-office-update ] && files+=(office/deploy/server/forge-office-update)
+          shellcheck -x "${files[@]}"
+      - name: Verifier, manifest schema and compose rules (pytest)
+        run: uv run --no-project --with jsonschema --with pytest --with pyyaml pytest office/deploy/tests -q
+      - name: PSScriptAnalyzer (Build-Bundle.ps1, Verify-Bundle.ps1)
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # Write-Host is the intended console output of these scripts.
+          $found = Invoke-ScriptAnalyzer -Path office/deploy/bundle -Recurse -Severity Warning,Error -ExcludeRule PSAvoidUsingWriteHost
+          $found | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          if ($found) { exit 1 }
+      - name: docker compose config (the source compose file parses)
+        run: |
+          set -a; . office/deploy/tests/airgap/office.env.ci; set +a
+          FORGE_OFFICE_VERSION=0.0.0-ci FORGE_OFFICE_ENV_FILE=office/deploy/tests/airgap/office.env.ci \
+            docker compose -f office/deploy/compose.yaml config --quiet
+
+  team-machine:
+    name: "Office bundle: forge-server drives a team machine through the host socket (first task)"
+    runs-on: ubuntu-24.04
+    env:
+      FORGE_OFFICE_VERSION: ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build forge-server and forge-workspace images
+        run: |
+          docker build -f office/deploy/images/forge-server.Dockerfile \
+            --build-context support=office/deploy/images/support -t forge-server:ci server
+          docker build -t forge-workspace:ci -f server/deploy/workspace.Dockerfile server/deploy
+      - name: Host layout (/srv/forge, /etc/forge-office/office.env)
+        run: sudo bash office/deploy/tests/ci/prepare-host.sh office/deploy/tests/airgap/office.env.ci
+      - name: Start forge-server from compose.yaml (socket, same-path /srv/forge, host network)
+        run: |
+          compose=(docker compose --project-name forge-office --env-file office/deploy/tests/airgap/office.env.ci -f office/deploy/compose.yaml)
+          "${compose[@]}" up -d --no-deps forge-server
+          for i in $(seq 1 60); do
+            h=$(docker inspect -f '{{.State.Health.Status}}' forge-office-forge-server-1)
+            [ "$h" = healthy ] && break
+            sleep 3
+          done
+          docker logs forge-office-forge-server-1 | tail -20
+          [ "$h" = healthy ] || { echo "forge-server not healthy: $h"; exit 1; }
+      - name: Probe - create a team machine, exec, mounts, internal listener, preview (Forge's DockerRuntime)
+        run: |
+          docker cp office/deploy/tests/ci/probe-team-machine.mjs forge-office-forge-server-1:/tmp/probe.mjs
+          docker exec -e PROBE_KEEP=1 forge-office-forge-server-1 node /tmp/probe.mjs | tee probe.json
+      - name: Check from the host - the team machine's mounts are host paths under /srv/forge
+        run: |
+          name=$(docker ps --filter label=forge.chat=u1-probe --format '{{.Names}}')
+          [ -n "$name" ] || { echo "no team machine labelled forge.chat=u1-probe"; exit 1; }
+          docker inspect -f '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}' "$name" | tee mounts.txt
+          grep -E '^/srv/forge/teams/[^ ]+ -> /workspace$' mounts.txt
+          grep -E '^/srv/forge/agent-bin -> /opt/forge/bin$' mounts.txt
+          sudo cat /srv/forge/teams/*/u1-probe.txt | grep -x from-team-machine
+          docker rm -f "$name"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: office-team-machine-probe
+          path: |
+            probe.json
+            mounts.txt
+          if-no-files-found: ignore
+
+  bundle:
+    name: "Office bundle: build, verify, tamper check, air-gapped install"
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      OUT: /mnt/office-bundle
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 100 # CHANGELOG.md from git log
+      - uses: astral-sh/setup-uv@v5
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo mkdir -p "$OUT" && sudo chown "$(id -u):$(id -g)" "$OUT"
+          df -h / /mnt
+      - name: Version
+        run: echo "BUNDLE_VERSION=$(tr -d '[:space:]' < office/VERSION)-ci.${{ github.run_number }}" >> "$GITHUB_ENV"
+      - name: Build the bundle (Build-Bundle.ps1 under pwsh)
+        shell: pwsh
+        env:
+          SIGNING_KEY: ${{ secrets.FORGE_OFFICE_SIGNING_KEY }}
+          SKIP_DOCKER_DEBS: ${{ (github.event_name == 'workflow_dispatch' && !inputs.docker_debs) && '1' || '0' }}
+        run: |
+          $buildArgs = @('-Version', $env:BUNDLE_VERSION, '-OutDir', $env:OUT)
+          if ($env:SIGNING_KEY) {
+            $key = Join-Path $env:RUNNER_TEMP 'release_key'
+            [System.IO.File]::WriteAllText($key, $env:SIGNING_KEY.Trim() + "`n")
+            chmod 600 $key
+            $buildArgs += @('-SigningKey', $key, '-Release')
+            echo "HAS_RELEASE_KEY=1" >> $env:GITHUB_ENV
+            Write-Host 'signing with the release key from secrets.FORGE_OFFICE_SIGNING_KEY'
+          } else {
+            Write-Host 'no release key secret: ephemeral key, the bundle is marked unsigned-test'
+          }
+          if ($env:SKIP_DOCKER_DEBS -eq '1') { $buildArgs += '-SkipDockerDebs' }
+          try {
+            & ./office/deploy/bundle/Build-Bundle.ps1 @buildArgs
+          } finally {
+            if ($env:SIGNING_KEY) { Remove-Item -Force (Join-Path $env:RUNNER_TEMP 'release_key') }
+          }
+          echo "BUNDLE=$($env:OUT)/forge-office-$($env:BUNDLE_VERSION)" >> $env:GITHUB_ENV
+          echo "SIGNERS=$($env:OUT)/forge-office-$($env:BUNDLE_VERSION).allowed_signers" >> $env:GITHUB_ENV
+      - name: Verify (verify_bundle.py, full JSON Schema, Verify-Bundle.ps1)
+        run: |
+          ls -la "$BUNDLE" "$BUNDLE/images"
+          python3 office/deploy/bundle/verify_bundle.py "$BUNDLE" --allowed-signers "$SIGNERS" --json | tee verify-report.json
+          uv run --no-project --with jsonschema python -c 'import json,sys,jsonschema; jsonschema.validate(json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))); print("manifest valid (jsonschema 2020-12)")' \
+            "$BUNDLE/manifest.json" office/deploy/bundle/manifest.schema.json
+          pwsh -NoProfile -File office/deploy/bundle/Verify-Bundle.ps1 -BundleDir "$BUNDLE" -AllowedSigners "$SIGNERS"
+          if [ "${HAS_RELEASE_KEY:-}" = 1 ]; then
+            python3 office/deploy/bundle/verify_bundle.py "$BUNDLE" --allowed-signers "$SIGNERS" --require-release
+          elif python3 office/deploy/bundle/verify_bundle.py "$BUNDLE" --allowed-signers "$SIGNERS" --require-release; then
+            echo "a test bundle passed --require-release"; exit 1
+          fi
+      - name: No image names a registry (rendered compose.yaml)
+        run: |
+          uv run --no-project --with pyyaml python office/deploy/tests/check_compose.py "$BUNDLE/compose.yaml" --rendered "$BUNDLE_VERSION"
+          ! grep -nE '^\s*image:\s*\S*/' "$BUNDLE/compose.yaml"
+      - name: A single changed byte is caught
+        run: bash office/deploy/tests/ci/tamper-check.sh "$BUNDLE" "$SIGNERS"
+      - name: Air-gapped install (clean daemon, no registry, egress counted)
+        env:
+          EGRESS_MUST_BE_ZERO: ${{ (github.event_name != 'workflow_dispatch' || inputs.egress_must_be_zero) && '1' || '0' }}
+        run: |
+          docker builder prune -af >/dev/null || true
+          sudo --preserve-env=EGRESS_MUST_BE_ZERO bash office/deploy/tests/airgap/airgap-up.sh "$BUNDLE" "$RUNNER_TEMP/airgap-report"
+      - name: Collect reports
+        if: always()
+        run: |
+          mkdir -p reports
+          cp -r "$RUNNER_TEMP/airgap-report" reports/ 2>/dev/null || true
+          cp verify-report.json reports/ 2>/dev/null || true
+          if [ -n "${BUNDLE:-}" ]; then
+            cp "$BUNDLE/manifest.json" "$BUNDLE/manifest.json.sig" "$SIGNERS" reports/ 2>/dev/null || true
+          fi
+          sudo chown -R "$(id -u)" reports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: office-bundle-reports
+          path: reports
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_bundle
+        with:
+          name: forge-office-${{ env.BUNDLE_VERSION }}
+          path: ${{ env.OUT }}
+          compression-level: 0
+          retention-days: 7

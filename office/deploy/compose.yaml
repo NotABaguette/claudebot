@@ -1,0 +1,215 @@
+# Forge Office, the one package (PLAN.md R4.2, U1). Project name: forge-office.
+#
+# Every image is a local tag loaded from the bundle (`docker load`), never pulled: `pull_policy: never`
+# everywhere, and no image name carries a registry. Build-Bundle.ps1 writes this file into the bundle with the
+# version variable in every tag replaced by the release version, so a release folder names its own images and
+# rolling back is starting the previous release's compose.yaml.
+#
+# Run (U2's forge-office-update does this):
+#   docker compose --project-name forge-office --env-file /etc/forge-office/office.env -f compose.yaml up -d
+# The same file is the forge-server container's env_file. Other services get only the variables they need.
+#
+# Networks. forge-server and caddy use the host network: Forge binds its internal listener (model proxy, MCP hub,
+# egress proxy) to the gateway address of the `forge` Docker network it creates for team machines, and reaches a
+# team machine's preview port at its container address; both need the host's network namespace with Forge's code
+# as it is (see README.md, "forge-server in a container"). Everything else sits on compose networks; PostgreSQL
+# and desk-recalc have no route out.
+#
+# Host paths and owners (U2 creates them; see README.md "Host layout"):
+#   /srv/forge                      root      Forge data; mounted at the same path (team-machine bind mounts)
+#   /srv/forge-office/pg            999:999   PostgreSQL data, mode 700
+#   /srv/forge-office/library       10010     file library (desk)
+#   /srv/forge-office/evidence      10010     evidence store (desk)
+#   /srv/forge-office/logs/desk     10010     desk logs
+#   /srv/forge-office/caddy         10020     Caddy's internal CA and certificates, mode 700
+#   /etc/forge-office/tls           root      optional company certificate (read-only)
+
+name: forge-office
+
+x-desk: &desk
+  image: forge-office-desk:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+  pull_policy: never
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=2g
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  environment: &desk-env
+    HOME: /tmp
+    DESK_DATABASE_HOST: postgres
+    DESK_DATABASE_NAME: ${DESK_DATABASE_NAME:-forge_office}
+    DESK_LIBRARY_ROOT: /srv/forge-office/library
+    DESK_EVIDENCE_ROOT: /srv/forge-office/evidence
+    DESK_LOG_DIR: /srv/forge-office/logs/desk
+  volumes: &desk-volumes
+    - /srv/forge-office/library:/srv/forge-office/library
+    - /srv/forge-office/evidence:/srv/forge-office/evidence
+    - /srv/forge-office/logs/desk:/srv/forge-office/logs/desk
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  caddy:
+    image: forge-office-caddy:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    # Non-root. The upstream binary carries the cap_net_bind_service file capability for 80/443, which is why
+    # no-new-privileges is not set here (it would discard file capabilities).
+    user: "10020:10020"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+      FORGE_OFFICE_SITE: ${FORGE_OFFICE_SITE:?FORGE_OFFICE_SITE is not set (host name or IP the department uses)}
+      # "internal" (Caddy's own CA) or "<cert.pem> <key.pem>" under /etc/caddy/tls (the company's certificate)
+      FORGE_OFFICE_TLS: ${FORGE_OFFICE_TLS:-internal}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/forge-office/caddy:/data
+      - /etc/forge-office/tls:/etc/caddy/tls:ro
+    tmpfs:
+      - /config:rw,nosuid,nodev,size=16m,uid=10020,gid=10020
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      forge-server:
+        condition: service_healthy
+
+  forge-server:
+    image: forge-server:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    # Runs as uid 0 inside its container, by design: the Docker socket is root on the host whatever the uid, and
+    # team machines write as root into /srv/forge, which Forge's own file tools must then edit (README.md).
+    user: "0:0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    env_file:
+      - ${FORGE_OFFICE_ENV_FILE:-/etc/forge-office/office.env}
+    environment:
+      FORGE_RUNTIME: docker
+      FORGE_DATA_DIR: /srv/forge
+      FORGE_HOST: 127.0.0.1
+      FORGE_PORT: "8787"
+      # Settings Forge writes from the app (Settings -> Model provider ...) persist with its data.
+      FORGE_ENV_FILE: /srv/forge/config/forge.env
+      FORGE_WORKSPACE_IMAGE: forge-workspace:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+      FORGE_DESK_URL: http://desk-api:8790
+      FORGE_OFFLINE: "1"
+      FORGE_ALLOW_PRIVATE_PROVIDER: "1"
+    # desk-api publishes 127.0.0.1:8790; on the host network its name is that address.
+    extra_hosts:
+      - desk-api:127.0.0.1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The same path inside and out: Forge passes host paths (teams/<chat>, brain/..., agent-bin) to the
+      # Docker daemon as bind-mount sources for team machines, and the daemon resolves them on the host.
+      - /srv/forge:/srv/forge
+    healthcheck:
+      test: ["CMD", "node", "/opt/forge-office/forge-healthcheck.mjs"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  desk-api:
+    <<: *desk
+    # Until A1a lands the image's health stub answers /health and refuses /api/* with 503 (README.md).
+    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "api", "--port", "8790"]
+    environment:
+      <<: *desk-env
+      DESK_ROLE: api
+      DESK_DATABASE_USER: ${DESK_APP_DB_USER:-desk_app_login}
+      DESK_DATABASE_PASSWORD: ${DESK_APP_DB_PASSWORD:-}
+      FORGE_PUBLIC_URL: ${FORGE_PUBLIC_URL:-}
+    ports:
+      - "127.0.0.1:8790:8790"
+    networks: [office-db, office-front]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "api"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  desk-worker:
+    <<: *desk
+    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "worker", "--role", "worker"]
+    environment:
+      <<: *desk-env
+      DESK_ROLE: worker
+      DESK_DATABASE_USER: ${DESK_WORKER_DB_USER:-desk_worker_login}
+      DESK_DATABASE_PASSWORD: ${DESK_WORKER_DB_PASSWORD:-}
+      OFFICE_MODEL_BASE_URL: ${OFFICE_MODEL_BASE_URL:-}
+      OFFICE_MODEL_API_KEY: ${OFFICE_MODEL_API_KEY:-}
+    # office-egress reaches the owner's model gateway on the LAN.
+    networks: [office-db, office-egress]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "worker"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  desk-recalc:
+    <<: *desk
+    command: ["/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "worker", "--role", "recalc"]
+    environment:
+      <<: *desk-env
+      DESK_ROLE: recalc
+      DESK_DATABASE_USER: ${DESK_WORKER_DB_USER:-desk_worker_login}
+      DESK_DATABASE_PASSWORD: ${DESK_WORKER_DB_PASSWORD:-}
+    # Opens untrusted workbooks with LibreOffice: reaches PostgreSQL and nothing else.
+    networks: [office-db]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "/opt/forge-office/desk_stub.py", "health", "recalc"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  postgres:
+    image: forge-office-postgres:${FORGE_OFFICE_VERSION:?FORGE_OFFICE_VERSION is not set}
+    pull_policy: never
+    restart: unless-stopped
+    user: "999:999"
+    shm_size: 256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set}
+      POSTGRES_DB: ${DESK_DATABASE_NAME:-forge_office}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8
+    volumes:
+      - /srv/forge-office/pg:/var/lib/postgresql/data
+    networks: [office-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d \"$$POSTGRES_DB\" -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+networks:
+  # PostgreSQL and every desk service. No route out.
+  office-db:
+    internal: true
+  # desk-api's published port (127.0.0.1:8790) for forge-server. Port publishing needs a non-internal network.
+  office-front: {}
+  # desk-worker to the owner's model gateway.
+  office-egress: {}

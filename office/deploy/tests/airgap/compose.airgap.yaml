@@ -1,0 +1,15 @@
+# CI only, layered over the bundle's compose.yaml: every service in one cgroup slice, so the runner's firewall
+# can count connection attempts from exactly this stack (host-network services included) and nothing else.
+services:
+  caddy:
+    cgroup_parent: forge-office.slice
+  forge-server:
+    cgroup_parent: forge-office.slice
+  desk-api:
+    cgroup_parent: forge-office.slice
+  desk-worker:
+    cgroup_parent: forge-office.slice
+  desk-recalc:
+    cgroup_parent: forge-office.slice
+  postgres:
+    cgroup_parent: forge-office.slice

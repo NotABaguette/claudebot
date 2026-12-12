@@ -1,0 +1,41 @@
+# Forge Office: the one HTTPS address (PLAN.md R4.2). Caddy runs on the host network (compose.yaml) and is the
+# only service listening on a public interface: 443, and 80 for the redirect to HTTPS.
+#
+# FORGE_OFFICE_SITE  host name or IP the department types, e.g. office.company.local or 10.0.0.20
+# FORGE_OFFICE_TLS   "internal" (default): certificates from Caddy's own CA, kept in /data (back it up; install its
+#                    root on the department's PCs), or "<cert> <key>": the company's certificate, mounted read-only
+#                    from /etc/forge-office/tls, e.g. FORGE_OFFICE_TLS=/etc/caddy/tls/office.crt /etc/caddy/tls/office.key
+#
+# Nothing here reaches the internet: no ACME (internal or company certificates only), no OCSP fetches, no admin API.
+
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	ocsp_stapling off
+	# certificates and the internal CA live in $XDG_DATA_HOME/caddy = /data/caddy (host: /srv/forge-office/caddy)
+}
+
+{$FORGE_OFFICE_SITE} {
+	tls {$FORGE_OFFICE_TLS:internal}
+
+	# Office uploads are capped by Forge at OFFICE_MAX_UPLOAD_MB (default 100); leave headroom for the envelope.
+	request_body {
+		max_size 110MB
+	}
+
+	# the web app's files compress well; the API and live streams are left alone
+	@app path /app/*
+	encode @app zstd gzip
+
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+
+# Health, for the container's healthcheck only: loopback, plain HTTP.
+http://127.0.0.1:2080 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+	respond 404
+}
