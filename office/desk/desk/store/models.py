@@ -1426,9 +1426,9 @@ class WorkItemRow(Base):
 class CheckoutRow(Base):
     """A read-only copy prepared for an AI employee (contract ``Checkout``, ``cko_``). The id is the
     download capability: the app may read every column but ``id``. It works once and only before
-    ``expires_at`` (at most an hour after creation): ``checkout_redeem(id, token_sha256)`` (worker) marks it
-    used only for a live token of the checkout's own employee, not while that employee is stopped; never
-    reset."""
+    ``expires_at`` (at most an hour after creation). ``checkout_redeem(id, token_sha256)`` (worker) is the
+    only way to mark it used (no role has UPDATE or DELETE), and only for a live token of the checkout's own
+    employee while that employee is not stopped; never reset."""
 
     __tablename__ = "checkouts"
     __table_args__ = (

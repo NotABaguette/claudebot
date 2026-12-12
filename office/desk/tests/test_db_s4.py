@@ -522,19 +522,43 @@ def test_a_checkout_works_once(s4, two) -> None:
                 "h": "d" * 64,
             },
         )
-    redeem = "UPDATE checkouts SET used_at = now() WHERE id = :k AND used_at IS NULL"
+    redeem = "SELECT employee_id FROM checkout_redeem(:k, :h)"
     with M.as_service(s4["worker"], b.d.desk) as c:
-        assert c.execute(text(redeem), {"k": cko}).rowcount == 0  # other desk
+        assert c.execute(text(redeem), {"k": cko, "h": sha(b.token)}).all() == []  # other desk's token
     with M.as_service(s4["worker"], a.d.desk) as c:
-        assert c.execute(text(redeem), {"k": cko}).rowcount == 1
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).one() == (a.d.employee,)
     with M.as_service(s4["worker"], a.d.desk) as c:
-        assert c.execute(text("UPDATE checkouts SET used_at = now() WHERE id = :k"), {"k": cko}).rowcount == 0
-        assert c.execute(text("UPDATE checkouts SET used_at = NULL WHERE id = :k"), {"k": cko}).rowcount == 0
-    with M.as_service(s4["worker"], a.d.desk) as c, pytest.raises(DBAPIError, match="row-level security"):
-        c.execute(text("UPDATE checkouts SET used_at = NULL WHERE id = :k"), {"k": a.checkout})
-    for col in ("expires_at", "file_version_id"):
+        assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).all() == []  # once
+    with s4["owner"].connect() as c:
+        assert (
+            c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": cko}).scalar_one()
+            is not None
+        )
+
+
+def test_checkout_redeem_is_the_only_way_to_mark_a_checkout_used(s4, two) -> None:
+    """The worker has no UPDATE on checkouts at all: a direct UPDATE would skip the employee and stop checks
+    that checkout_redeem makes."""
+    a, _ = two
+    with M.as_service(s4["worker"], a.d.desk) as c:
+        cko = _checkout(c, a.d)
+    for sql in (
+        "UPDATE checkouts SET used_at = now() WHERE id = :k AND used_at IS NULL",
+        "UPDATE checkouts SET used_at = NULL WHERE id = :k",
+        "UPDATE checkouts SET expires_at = expires_at WHERE id = :k",
+        "DELETE FROM checkouts WHERE id = :k",
+    ):
         with M.as_service(s4["worker"], a.d.desk) as c, pytest.raises(DBAPIError, match="permission denied"):
-            c.execute(text(f"UPDATE checkouts SET {col} = {col} WHERE id = :k"), {"k": a.checkout})
+            c.execute(text(sql), {"k": cko})
+    with s4["owner"].connect() as c:
+        for p in ("UPDATE", "DELETE"):
+            assert not c.execute(
+                text("SELECT has_table_privilege('desk_worker', 'checkouts', :p)"), {"p": p}
+            ).scalar_one()
+        assert not c.execute(
+            text("SELECT has_any_column_privilege('desk_worker', 'checkouts', 'UPDATE')")
+        ).scalar_one()
+        assert c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": cko}).scalar_one() is None
 
 
 def _checkout(
@@ -636,11 +660,6 @@ def test_an_expired_checkout_cannot_be_marked_used(s4, two) -> None:
         cko = _checkout(
             c, a.d, created="now() - interval '10 minutes'", expires="now() - interval '5 minutes'"
         )
-    with M.as_service(s4["worker"], a.d.desk) as c:
-        n = c.execute(
-            text("UPDATE checkouts SET used_at = now() WHERE id = :k AND used_at IS NULL"), {"k": cko}
-        )
-        assert n.rowcount == 0
     with s4["worker"].begin() as c:
         assert (
             c.execute(text("SELECT * FROM checkout_redeem(:k, :h)"), {"k": cko, "h": sha(a.token)}).all()

@@ -28,10 +28,9 @@ Desk-scoped tables, row-level security by desk like S1 (``desk_actor_desks()``, 
   ``desk_person_work_refs_ok()`` finds in the same desk (known ``WorkRefs`` keys, string ids that exist),
   queued and unclaimed, with no worker column; workers read and write their desk's items.
 * ``checkouts``: members read every column but ``id`` (the id is the download capability); workers create
-  them unused and mark one used once before it expires (UPDATE only of ``used_at``, only while it is NULL
-  and ``expires_at > now()``, only to a value). ``checkout_redeem(id, token_sha256)`` (SECURITY DEFINER,
-  worker only) is the redemption path: it marks the checkout used only for a live token of the checkout's
-  own employee, and not while that employee is stopped. A checkout lives at most one hour (CHECK).
+  them unused and have no UPDATE or DELETE. ``checkout_redeem(id, token_sha256)`` (SECURITY DEFINER,
+  worker only) is the only way to mark one used: once, before it expires, and only for a live token of the
+  checkout's own employee while that employee is not stopped. A checkout lives at most one hour (CHECK).
 * ``employee_tokens``: hash only. Members read every column but ``token_sha256``; workers create tokens
   and update only ``last_used_at`` and ``revoked_at`` of an unrevoked token. ``employee_token_resolve(sha)``
   (SECURITY DEFINER, worker only) maps a presented token's hash to (desk, employee, stopped) across desks
@@ -321,22 +320,15 @@ def _privileges_sql() -> str:
         _policy("work_items", "worker_all", "ALL", "desk_worker", SCOPE, SCOPE),
     ]
 
-    # checkouts: members read all but the id; workers create unused, and mark used once before expiry.
+    # checkouts: members read all but the id; workers create them unused. No role may UPDATE or DELETE a
+    # checkout: checkout_redeem() (SECURITY DEFINER) is the only way to mark one used, since only it checks
+    # the employee's token and stop flag.
     out += [
         f"GRANT SELECT ({CHECKOUTS_APP_COLUMNS}) ON checkouts TO desk_app;",
         "GRANT SELECT, INSERT ON checkouts TO desk_worker;",
-        "GRANT UPDATE (used_at) ON checkouts TO desk_worker;",
         _policy("checkouts", "app_select", "SELECT", "desk_app", MEMBER, None),
         _policy("checkouts", "worker_select", "SELECT", "desk_worker", SCOPE, None),
         _policy("checkouts", "worker_insert", "INSERT", "desk_worker", None, f"{SCOPE} AND used_at IS NULL"),
-        _policy(
-            "checkouts",
-            "worker_update",
-            "UPDATE",
-            "desk_worker",
-            f"{SCOPE} AND used_at IS NULL AND expires_at > now()",
-            f"{SCOPE} AND used_at IS NOT NULL",
-        ),
     ]
 
     # employee_tokens: hash only, and never readable by the app.
