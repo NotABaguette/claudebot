@@ -27,7 +27,18 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
-(none)
+### S2 evidence store, 12 December 2026
+
+- **Change.** Add `ReasonCode.evidence_integrity_failed` ("stored or supplied evidence bytes do not
+  match their sha256, or a write-once object would be replaced").
+- **Kind.** additive (new enum value).
+- **Why.** `EvidenceIntegrityError` is a `DeskError` and must carry a `Reason`; no existing code says
+  "integrity". Until accepted, `desk/store/evidence.py` uses `insufficient_evidence` with
+  `params.check` naming the failed check (`forged_hash`, `content_mismatch`, `overwrite_refused`,
+  `invalid_hash`, ...) and `file_too_large` for the size limit. Switching is one constant
+  (`_INTEGRITY_CODE`). Nothing else is blocked.
+- **Who is affected.** S2; readers of evidence (C1, C4, P3, V1) that surface the reason; R0 for the
+  translation.
 
 ## Accepted
 
