@@ -252,6 +252,30 @@ def test_no_network_for_web_functions_or_external_links(lo: LibreOfficeRecalcula
     assert res.values == {("net.xlsx", "S", "A4"): NumberValue(type="number", value=Decimal(3))}
 
 
+def test_local_file_links_are_never_read(lo: LibreOfficeRecalculator, tmp_path: Path) -> None:
+    """A link to a file on the engine's disk, not handed to the recalculation, is never opened:
+    its real value (999) must not leak into the result, by file URL or by plain path."""
+    secret_dir = tmp_path / "elsewhere"
+    secret_dir.mkdir()
+    secret = secret_dir / "Secret.xlsx"
+    sb = Workbook()
+    sb.add_sheet("Data").set("A1", 999)
+    sb.save(str(secret))
+    for i, target in enumerate((secret.as_uri(), str(secret))):
+        wb = Workbook()
+        ws = wb.add_sheet("S")
+        wb.add_external_link(target, ["Data"], {"Data": {"A1": 5}})
+        ws.set("A1", 5, "[1]Data!A1")
+        ws.set("A2", 3, "1+2")
+        p = tmp_path / f"local{i}.xlsx"
+        wb.save(str(p))
+        res = lo.recalculate([p], p, timeout_s=120)
+        got = res.values.get((p.name, "S", "A1"))
+        assert got != NumberValue(type="number", value=Decimal(999)), target
+        assert (p.name, "S", "A1") in res.uncomputed, target
+        assert res.values[(p.name, "S", "A2")] == NumberValue(type="number", value=Decimal(3))
+
+
 def test_macros_never_run(lo: LibreOfficeRecalculator, tmp_path: Path) -> None:
     marker = tmp_path / "macro_ran.txt"
     wb = Workbook(macro=True)

@@ -260,7 +260,7 @@ def test_missing_engine_and_bad_inputs(tmp_path: Path, book: Path) -> None:
 def test_profile_disables_macros_links_and_network() -> None:
     xcu = rc._profile_xcu()
     for needle in (
-        '"Link" oor:op="fuse"><value>2<',
+        '"Link" oor:op="fuse"><value>1<',
         '"MacroSecurityLevel" oor:op="fuse"><value>3<',
         '"DisableMacrosExecution" oor:op="fuse"><value>true<',
         'Import/VBA"><prop oor:name="Executable" oor:op="fuse"><value>false<',

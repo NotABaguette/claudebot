@@ -874,8 +874,9 @@ _XCU_ITEMS = [
     # recalculate every formula on load, never trust cached values
     ("/org.openoffice.Office.Calc/Formula/Load", "OOXMLRecalcMode", "0"),
     ("/org.openoffice.Office.Calc/Formula/Load", "ODFRecalcMode", "0"),
-    # never update links: no external file, DDE, WEBSERVICE or web query is fetched
-    ("/org.openoffice.Office.Calc/Content/Update", "Link", "2"),
+    # never update links: no external file, DDE, WEBSERVICE or web query is fetched.
+    # Calc's link update mode is 0 = always, 1 = never, 2 = on request; only 1 is safe headless.
+    ("/org.openoffice.Office.Calc/Content/Update", "Link", "1"),
     # macros: very high security, execution disabled, VBA neither loaded nor executable
     ("/org.openoffice.Office.Common/Security/Scripting", "MacroSecurityLevel", "3"),
     ("/org.openoffice.Office.Common/Security/Scripting", "DisableMacrosExecution", "true"),
