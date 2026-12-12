@@ -584,6 +584,52 @@ def test_the_app_never_reads_a_checkout_id(s4, two) -> None:
         assert c.execute(text(redeem), {"k": cko, "h": sha(a.token)}).all() == []  # once
 
 
+def test_a_stopped_employee_neither_redeems_nor_resolves(s4, s1_db) -> None:
+    """The per-employee stop flag is a kill switch for the bearer token: a stopped employee's live token
+    neither redeems a checkout nor resolves for the MCP server. Its own desk, so the shared seed stays live."""
+    with s4["owner"].begin() as c:
+        d = seed_s4(c, seed_desk(c, "s4stop"))
+        c.execute(
+            text(
+                "UPDATE employees SET stopped = true, stopped_reason = 'test' WHERE desk_id = :d AND id = :e"
+            ),
+            {"d": d.d.desk, "e": d.d.employee},
+        )
+    with s4["worker"].begin() as c:
+        assert (
+            c.execute(
+                text("SELECT * FROM checkout_redeem(:k, :h)"), {"k": d.checkout, "h": sha(d.token)}
+            ).all()
+            == []
+        )
+        assert c.execute(text("SELECT * FROM employee_token_resolve(:h)"), {"h": sha(d.token)}).all() == []
+    with s4["owner"].connect() as c:
+        assert (
+            c.execute(text("SELECT used_at FROM checkouts WHERE id = :k"), {"k": d.checkout}).scalar_one()
+            is None
+        )
+        assert (
+            c.execute(
+                text("SELECT last_used_at FROM employee_tokens WHERE token_sha256 = :h"), {"h": sha(d.token)}
+            ).scalar_one()
+            is None
+        )
+    with s4["owner"].begin() as c:  # resumed: both work again
+        c.execute(
+            text(
+                "UPDATE employees SET stopped = false, stopped_reason = NULL WHERE desk_id = :d AND id = :e"
+            ),
+            {"d": d.d.desk, "e": d.d.employee},
+        )
+    with s4["worker"].begin() as c:
+        assert c.execute(
+            text("SELECT employee_id FROM checkout_redeem(:k, :h)"), {"k": d.checkout, "h": sha(d.token)}
+        ).one() == (d.d.employee,)
+        assert c.execute(
+            text("SELECT employee_id FROM employee_token_resolve(:h)"), {"h": sha(d.token)}
+        ).one() == (d.d.employee,)
+
+
 def test_an_expired_checkout_cannot_be_marked_used(s4, two) -> None:
     a, _ = two
     with s4["owner"].begin() as c:

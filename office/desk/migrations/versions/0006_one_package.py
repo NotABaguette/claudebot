@@ -31,11 +31,12 @@ Desk-scoped tables, row-level security by desk like S1 (``desk_actor_desks()``, 
   them unused and mark one used once before it expires (UPDATE only of ``used_at``, only while it is NULL
   and ``expires_at > now()``, only to a value). ``checkout_redeem(id, token_sha256)`` (SECURITY DEFINER,
   worker only) is the redemption path: it marks the checkout used only for a live token of the checkout's
-  own employee. A checkout lives at most one hour (CHECK).
+  own employee, and not while that employee is stopped. A checkout lives at most one hour (CHECK).
 * ``employee_tokens``: hash only. Members read every column but ``token_sha256``; workers create tokens
   and update only ``last_used_at`` and ``revoked_at`` of an unrevoked token. ``employee_token_resolve(sha)``
   (SECURITY DEFINER, worker only) maps a presented token's hash to (desk, employee, stopped) across desks
-  for a live token and records its use; the MCP server then scopes itself with ``as_service``.
+  for a live token of an employee that is not stopped (``stopped`` is therefore always false) and records
+  its use; the MCP server then scopes itself with ``as_service``.
 * ``desk_secrets``: encrypted by the service with ``DESK_SECRET_KEY``. Members see which secrets exist
   (name, key id, times), never the ciphertext; workers read and write them.
 
@@ -139,7 +140,9 @@ $$;
 
 FUNCTIONS = """
 -- A presented AI employee token (its SHA-256) to its desk and employee, across desks, for a live token
--- only (not revoked, not expired); records the use. Worker only: the MCP server then calls as_service.
+-- only (not revoked, not expired) of an employee that is not stopped; records the use. Worker only: the MCP
+-- server then calls as_service. A stopped employee's token does not resolve (same rule as checkout_redeem);
+-- the stopped column is kept for the signature and is always false.
 CREATE FUNCTION employee_token_resolve(p_token_sha256 text)
 RETURNS TABLE (desk_id text, employee_id text, stopped boolean)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
@@ -147,23 +150,25 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, p
     FROM {schema}.employees e
     WHERE t.token_sha256 = p_token_sha256 AND t.revoked_at IS NULL
       AND (t.expires_at IS NULL OR t.expires_at > now())
-      AND e.desk_id = t.desk_id AND e.id = t.employee_id
+      AND e.desk_id = t.desk_id AND e.id = t.employee_id AND NOT e.stopped
     RETURNING t.desk_id, t.employee_id, e.stopped
 $$;
 
 -- The one redemption path for a checkout (GET /api/v1/checkouts/{id}/content): the presented bearer
--- token's hash must be a live token of the checkout's own employee, and the checkout unused and unexpired.
--- Marks it used and returns what to serve. Worker only; the app never sees a checkout id.
+-- token's hash must be a live token of the checkout's own employee, that employee not stopped, and the
+-- checkout unused and unexpired. Marks it used and returns what to serve. Worker only; the app never sees a
+-- checkout id.
 CREATE FUNCTION checkout_redeem(p_checkout text, p_token_sha256 text)
 RETURNS TABLE (desk_id text, employee_id text, file_id text, file_version_id text, sha256 text, etag text,
                media_type text, size bigint)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = {schema}, pg_catalog, pg_temp AS $$
     UPDATE {schema}.checkouts c SET used_at = now()
-    FROM {schema}.employee_tokens t
+    FROM {schema}.employee_tokens t, {schema}.employees e
     WHERE c.id = p_checkout AND c.used_at IS NULL AND c.expires_at > now()
       AND t.token_sha256 = p_token_sha256 AND t.revoked_at IS NULL
       AND (t.expires_at IS NULL OR t.expires_at > now())
       AND t.desk_id = c.desk_id AND t.employee_id = c.employee_id
+      AND e.desk_id = c.desk_id AND e.id = c.employee_id AND NOT e.stopped
     RETURNING c.desk_id, c.employee_id, c.file_id, c.file_version_id, c.sha256, c.etag, c.media_type, c.size
 $$;
 

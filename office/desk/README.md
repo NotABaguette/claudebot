@@ -174,9 +174,9 @@ Migration `0006_one_package` adds 19 tables and three NOLOGIN roles (no BYPASSRL
   - `checkouts`: the checkout id is the one-time download capability.
     - Members read every column but `id` (column grant), so no member can read or probe another employee's unused checkout.
     - Workers create checkouts unused. A checkout is marked used once, only before `expires_at` (row policy), and never reset. It lives at most one hour (CHECK `lifetime`; the plan sets no maximum, so this is the schema's own cap).
-    - The redemption path (M1's `GET /api/v1/checkouts/{id}/content`) is `checkout_redeem(id, token_sha256)` (SECURITY DEFINER, worker only). It marks the checkout used and returns what to serve only when the presented bearer token's hash is a live token of the checkout's own employee: the database checks that `employee_id` matches.
+    - The redemption path (M1's `GET /api/v1/checkouts/{id}/content`) is `checkout_redeem(id, token_sha256)` (SECURITY DEFINER, worker only). It marks the checkout used and returns what to serve only when the presented bearer token's hash is a live token of the checkout's own employee: the database checks that `employee_id` matches and that the employee is not stopped.
     - M1 must redeem through this function, not by a direct `UPDATE`. The worker's direct `UPDATE` of `used_at` stays, with the same expiry rule, but it does not check the employee.
-  - `employee_tokens`: hash only; members never read `token_sha256`; `employee_token_resolve(sha256)` (worker only) maps a live token's hash to desk, employee and stopped flag.
+  - `employee_tokens`: hash only; members never read `token_sha256`; `employee_token_resolve(sha256)` (worker only) maps a live token's hash to desk and employee. A stopped employee's token resolves to nothing, just as it cannot redeem a checkout: the stop flag is a kill switch for the token, so the `stopped` column it returns is always false.
   - `desk_secrets`: encrypted with `DESK_SECRET_KEY`, with `key_id` for rotation; members see names only.
 - **Operations tables** (optional desk id, no foreign key):
   - `feedback`: a person files it only as themself and reads only their own. A screenshot is attached by `screenshot_upload_id`, which must name one of the submitter's own `feedback_uploads`. There is no bare content hash, so feedback cannot point at desk evidence or at someone else's upload.
@@ -187,7 +187,7 @@ Migration `0006_one_package` adds 19 tables and three NOLOGIN roles (no BYPASSRL
   - `system_state`: readable by app and workers; written only by `desk_ops`.
 - **Guard triggers:** `desk_caller_kind()` reports members of the three new roles as `app` (most restricted) unless they are also workers. Never grant any of the five roles to the schema owner; give each to its own login role (D1/U1).
 
-Tests: `tests/test_db_s4.py` (65 tests: isolation, sessions, checkouts, tokens, feedback and logs, request, checkout-id, screenshot and expiry attacks (each fails on the unfixed 0006), library constraints, role privileges) and `tests/test_db_schema.py` (apply, roll back to 0005, re-apply; models equal the schema).
+Tests: `tests/test_db_s4.py` (66 tests: isolation, sessions, checkouts, tokens, feedback and logs, request, checkout-id, screenshot, expiry and stopped-employee attacks (each fails on the unfixed 0006), library constraints, role privileges) and `tests/test_db_schema.py` (apply, roll back to 0005, re-apply; models equal the schema).
 
 Known test-order issue (predates S4): running `test_db_rls.py` before `test_db_authz.py` changes the shared session database and fails 7 authz tests; the default order passes.
 
