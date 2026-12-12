@@ -27,7 +27,22 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
-(none)
+### X2 surgical patcher, 12 December 2026
+
+- **Change 1.** New `ReasonCode` values `locked_cell`, `array_formula_range`, `table_structure_cell`,
+  `pivot_table_cell`, `ambiguous_op` and `unsafe_package`.
+  **Kind.** additive. **Why.** X2 refuses these cases today with the closest existing code
+  (`not_input_cell`, `formula_cell`, `patch_failed`) and an English message; the Desk app cannot translate
+  the precise reason. Nothing is blocked: X2 keeps the current mapping until accepted.
+  **Who is affected.** X2 (raises), C1/C4 and the Desk app (display).
+- **Change 2.** `Patcher.apply_cell_ops(src, ops, dst, *, file_id: FileId | None = None)`.
+  **Kind.** additive (keyword with a default). **Why.** `PatchReport.file_id` is required, but an empty op
+  list (the X5 no-op self test) carries no file id. X2 already accepts the keyword; the Protocol lacks it.
+  **Who is affected.** X2, X5.
+- **Change 3.** `PatchReport.cells_styled: list[CellRef]` (default empty): styled empty cells an appended
+  row copies from its style row. **Kind.** additive. **Why.** X5 must not report them as extra cells; today
+  X5 has to recompute them from the op (every cell of the style row inside the table's columns).
+  **Who is affected.** X2, X5.
 
 ## Accepted
 

@@ -29,6 +29,9 @@ dev = [
   "ruff>=0.6",
   "jsonschema>=4.23",
   "openapi-spec-validator>=0.7",
+  # X2 surgical patcher and its tests (same pins as the xlsx extra)
+  "lxml>=5",
+  "openpyxl>=3.1.5",
 ]
 
 [build-system]
