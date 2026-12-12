@@ -1,4 +1,297 @@
+# Forge Office: engineering plan, revision 4: one-package edition
+
+Revision 4, 12 December 2026. **In force.** It replaces the order of work of revision 3, which follows below unchanged and is now the enterprise path (phase 3). `DESIGN.md` still holds for the workbook model (section 3), the safety model (section 4) and the three languages (section 6). Its decisions 1 ("adopt a file platform") and 2 ("staff never log into Forge") are postponed to phase 3 by the owner's direction.
+
+**The owner's direction (12 December, verbatim).**
+
+1. "How about we have a full suite working as one package for now, with the option of external NextCloud and more for when we want to scale into the whole enterprise. Also PDF Ingest, we can also work on it later or while we test the current full Office suite and Desk suite."
+2. "later after my department have tried and we fixed the bugs and added necessary features and proper feedback, we can then scale into full external images and services for NextCloud and such then deploy enterprise"
+3. "my new server is airgapped on local enterprise servers. so a windows script that will fetch the newest updates, push to server via SSH and does everything there for updates and migrations would be perfect (I'm on windows)"
+
+**Where revision 3 stands (read from the tree).** Merged: P00, T0, T1, N1-N3, X1-X6, W1-W3, W8, L1, S1 (migrations 0001-0005), S2, S3, P1 (parked). Present in `server/src`: F1, F2, F6-F9 (private MCP address, context window, team budget, Desk preset, desk skill, data libraries); F3-F5 were not re-checked for this revision. Not started: W4-W7, W9, DK1, DK2, C1-C4, A1, M1, B1, K1, H1, NC1, NC2, P2, P3, R0-R5 (`office/review` holds only generated types), G1, V1-V3, Q1, E1, D1.
+
+## R4.1 Rollout in three phases
+
+| Phase | What | Exit |
+|---|---|---|
+| 1. Pilot | The one package on the owner's air-gapped server, used by the owner's department: desks, file library, workbook models, AI employees that propose, people who view and approve in the web app | E1-lite and U3 green; the department works on its own workbooks |
+| 2. Feedback and fix | The same package, updated from the owner's Windows PC. Bugs and missing features arrive through the in-app feedback button and the owner's health screen. The PDF side track (P2, P3) may run here | The owner's call. Suggested: four weeks with no proof failure, no open blocking feedback item, a restore test passed |
+| 3. Enterprise scale-out | External services: Nextcloud, ONLYOFFICE, Keycloak with AD, separate images and worker hosts, NAS (revision 3: NC1, NC2, DK2, D1, I1-I9). Pilot data moves with MG1 (R4.7), without loss | Revision 3 go-live (I8) |
+
+Phase 2 depends on things that must exist on day one of phase 1, so they are pilot packages: the feedback button and the owner's lists (FB1), usage and error logging the owner can see (FB1), the offline update with backup first and automatic rollback (U1-U3), and backup and restore so pilot data survives every upgrade (U2).
+
+## R4.2 What the one package is
+
+One bundle file, one install command, one address, one backup. Target: a single Linux server with no internet.
+
+```
+browser --HTTPS--> caddy --> forge-server :8787    web app /app (with the Office area), bots, teams, MCP hub
+                                  |  /office/api/*  (forwarded, F12)
+                                  v
+                             desk-api :8790         Desk HTTP API, live stream, MCP server for bots (/mcp)
+                                  |
+   desk-worker (model steps, Forge bridge)      desk-recalc (onboarding, impact analysis, apply; LibreOffice; no route out)
+                                  |
+   postgres 16      library folder (disk or NAS mount)      evidence folder      backups folder
+forge-server --> host Docker --> team machines (forge-workspace)        forge-server, desk-worker --> the owner's vLLM / LiteLLM
+```
+
+| Service | Form | Notes |
+|---|---|---|
+| `caddy` | image | TLS with Caddy's internal CA or a company certificate; the only published port (443) |
+| `forge-server` | image: Node 22, built web app, Docker CLI | Uses the host Docker socket; `/srv/forge` is mounted at the same path so team-machine bind mounts resolve |
+| `desk-api`, `desk-worker`, `desk-recalc` | one image `forge-office-desk`: Python 3.12, the `desk` package with locked dependencies, pinned LibreOffice (from `office/desk/docker/recalc-lo.Dockerfile`), fonts | `desk-recalc` runs every job that opens a workbook (kinds `workbook.onboard`, `change_set.validate`, `change_set.apply`, `library.sweep`) on a network that reaches only PostgreSQL. `desk-worker` runs the jobs that call the model gateway or Forge |
+| `postgres` | image `postgres:16` | Roles `desk_app` and `desk_worker` from S1; login roles and passwords are created at install |
+| `forge-workspace` | image | The team machine. Loaded from the bundle, never built on the server |
+| Model gateway | not bundled | `OFFICE_MODEL_BASE_URL`, key and aliases in `/etc/forge-office/office.env`, used by Forge (`MODEL_BASE_URL`, `FORGE_ALLOW_PRIVATE_PROVIDER=1`) and by L1's allowlist |
+
+**Decisions.**
+
+1. **Docker Compose, everything as images** (`office/deploy/compose.yaml`, project `forge-office`, every `image:` a local tag with `pull_policy: never`). On an air-gapped server a checksummed set of images is the one thing that installs the same way every time, and it rolls back by tag. Forge therefore moves from `install.sh` plus systemd into an image for this edition; `install.sh` and forge-updater stay for internet-connected installs and are not used here. Risk, settled first in U1: Forge managing team machines through the host socket from inside a container. Fallback: Forge as a prebuilt tarball (Node runtime, `dist`, `node_modules` built for the server's architecture) under the existing systemd unit, still delivered in the bundle.
+2. **Nothing reaches the internet** at install, update or run time: no apt, pip, uv, npm, `docker pull`, CDN font, licence check or telemetry. Fonts (Inter; Vazirmatn for Persian and Arabic) are in the web build and the desk image. F13 turns off the Forge features that call out. U3 proves it with egress denied.
+3. **Built-in file library: a folder, with versions, locks and ETags kept by the Desk service.** `LocalLibrary` implements the existing `LibraryClient` and `LibraryProvisioner` protocols (`desk/interfaces.py`); the Nextcloud client (NC1, NC2) is the second backend in phase 3. A plain folder tree with real file names, because the department works in desktop Excel: IT can share the same folder over SMB and the sweep (LB2) records what people save. Nextcloud now would add three services and a second sign-in for a one-department pilot.
+4. **Built-in users and roles** behind a new `Identity` protocol: `LocalIdentity` now (accounts, argon2id hashes, sessions, local groups), `OidcIdentity` (Keycloak federating AD) in phase 3. Each person gets an internal subject id (`usr_...`) at creation that never changes; external identities are linked to it later. Approvals and the audit chain store that id, so they never need rewriting, which a hash-linked chain would not survive.
+5. **Live view: a built-in read-only workbook viewer in the web app. ONLYOFFICE is not in the pilot.** (a) The owner wants to see a proposed change and decide; that needs overlays only our own viewer can draw: changed cells, totals that moved, before and after. (b) Every office editor rebuilds the whole file on save (`DESIGN.md` section 4, rule 3), so an editor would be a second write path to fence. (c) It is a heavy service with its own callbacks and sessions. People keep editing in desktop Excel (download and upload, or the shared folder). The viewer shows cells, number formats, merged cells, RTL sheets and formulas; it does not draw charts, pivots or images, says so, and always offers Download. ONLYOFFICE arrives with Nextcloud in phase 3 as an "open in editor" link; the viewer stays for review.
+6. **One calculation engine in the pilot** (LibreOffice). Aspose.Cells stays behind `Recalculator`; W8 already takes a list of engines and records one that is absent.
+7. **Autonomy is a simple setting.** Per workbook: `shadow` (proposals are shown, never applied) or `assisted` (every change needs a person; the default once the model is confirmed). No T0 or T1 auto-apply, no Batch, no Auto.
+8. **Dev mode on a Mac.** `office/dev/run.sh`: PostgreSQL in Docker, Desk API and workers under `uv run`, LibreOffice.app (X3 already runs there), Forge with `npm run dev` and `FORGE_RUNTIME=local`, the L1 fake gateway. Anything produced with the fake gateway is plumbing only and is labelled so.
+
+## R4.3 Where the review UI lives
+
+**Inside Forge's web app, as an Office area**: `server/web/src/office/`, routes under `/app/office/...`, built as its own chunk. One address and one build; it reuses `ui/kit.tsx`, `styles/app.css`, TanStack Query, the drop zone, the content security policy and the PWA shell; there is no second app to package or sign into.
+
+**It does not reuse Forge's sign-in.** Forge has one operator token (`src/websession.ts`): whoever holds it controls every bot and setting, and it names no person. Approvals need named people and separation of duties, which S1 enforces per subject id. So:
+
+- The Office area signs in with the Desk `Identity` (user name and password) and gets its own cookie, `__Host-office_session`. Its calls go to `/office/api/v1/*`, which Forge forwards to the Desk API (F12) without reading or adding credentials. Same origin, so Forge's CSP is unchanged.
+- Forge's operator screens (Chat, Teams, Automations, Settings) stay behind the operator token. A person without it sees only Office. The owner holds both.
+- Colleagues reach the AI team through Office ("Ask the desk" creates a work item), not through Forge chat.
+
+**R0-R5** are folded into FW0-FW5: R0 to FW0, R5 to FW1, R4 to FW3, R1 and R2 to FW4, R3 to FW5 (without the metrics screen); FW2 (the viewer) is new. `office/review/` is retired: FW0 moves its type generator to `server/web/scripts/` and removes the folder. AG Grid is not added; the grid is a virtualised table. Tests: Vitest with jsdom for `web/src/office/**` (`cd server && npx vitest run -c vitest.web.config.ts`) against handlers built from `office/contracts/examples`; Playwright only in E1-lite.
+
+## R4.4 Work packages
+
+Revision 3 section 1 applies to every package (scope, frozen contracts, tests first, no network, data integrity, three languages). Added rules:
+
+- **Seams.** Code in `desk/api`, `desk/pipeline` and `desk/mcp` imports only the protocols and gets backends from `desk/runtime.py` (`library()`, `identity()`, `recalculators()`, `model_client()`, `queue()`, `evidence()`), chosen by `DESK_LIBRARY`, `DESK_IDENTITY`, `DESK_ENGINES`. A test fails on any direct import of `desk.library.local` or `desk.identity.local` outside `runtime.py`.
+- **No shared files inside a wave.** `desk/api/app.py` includes every `desk/api/routes_*.py` that exposes `router`; workers register job handlers with `@job("<kind>")` in their own `desk/pipeline/*.py`; each Office screen has its own strings file (`office/i18n/<screen>.<lang>.json`). Only S4 writes migrations; a later schema need goes to the coordinator as 0007.
+- **Stateless and portable.** No absolute file-system path in a row, event or response (only `LibraryPath`); no state held in a process between requests or jobs; ids (`fil_`, `fv_`, `usr_`) never change.
+
+| ID | Package | Wave | Depends on |
+|---|---|---|---|
+| P01 | Contract 1.1.0 | 1 | - |
+| S4 | Schema for the one package (migration 0006) | 1 | S1 |
+| W4 | Structure discovery (as revision 3) | 1 | X1, N1-N3 |
+| W7 | Model store, versions, model diff (as revision 3) | 1 | S1, S3 |
+| DK1 | Desks, roles, policies (as revision 3; local groups for AD groups) | 2 (1 if a fifth worker is free) | S1 |
+| ID1 | Identity, local backend | 2 | P01, S4 |
+| LB1 | Library, local backend | 2 | S4 |
+| W5a | Links from lookup formulas and validation lists | 2 | W1, W4 |
+| W6a | Rule miners, single-version kinds | 2 | W2, W3, W4 |
+| F12 | Forge: Office gateway | 2 | - |
+| F13 | Forge: offline mode | 2 | - |
+| FW0 | Office area shell, sign-in, three languages, RTL | 2 | P01 |
+| U1 | Offline bundle builder and images | 2 | - |
+| A1a | Desk API core: sign-in, admin, events, live stream | 3 | ID1, S3 |
+| W9-lite | Onboarding and re-modelling | 3 | W4, W5a, W6a, W7, W3, X5, LB1 |
+| C1 | Change sets: preview, propose, validate, tier | 3 | S1-S3, X2, X5, X6, W8, W7, DK1, LB1 |
+| FW1 | Screens: desks, library, upload | 3 | FW0 |
+| FW2 | Screen: workbook viewer | 3 | FW0 |
+| U2 | Server updater, backup, restore | 3 | U1 |
+| A1b | API: desks, library, viewer data | 4 | A1a, DK1, LB1 |
+| A1c | API: workbooks, change sets, decisions, findings, audit | 4 | A1a, W9-lite, C1 |
+| C2 | Checker step | 4 | C1, L1 |
+| C3-lite | Decisions and approvals | 4 | C1, DK1 |
+| C4-lite | Apply and revert | 4 | C1, LB1, X5 |
+| M1-lite | MCP server and checkout | 4 | C1, W7, LB1, A1a |
+| FB1 | Feedback, usage and error logging | 4 | A1a, FW0 |
+| FW3 | Screens: workbooks and model | 4 | FW0 |
+| FW4 | Screens: decisions inbox and change review | 4 | FW0, FW2 |
+| U3 | Windows script and air-gap test | 4 | U2 |
+| BR1 | Forge bridge and desk team | 5 | M1-lite, C1, F12 |
+| LB2 | Library sweep and human-change capture | 5 | LB1, X4, W2, W7, W9-lite |
+| FW5 | Screens: findings, activity, AI staff, admin | 5 | FW0, FB1 |
+| SD1 | Synthetic demo desk | 5 | A1b, W9-lite |
+| E1-lite | End-to-end test of the package | 6 | all above |
+| MG1 | Enterprise migration tool | phase 3 | NC1, NC2, `OidcIdentity` |
+
+### Wave 1
+
+**P01 Contract 1.1.0.** Paths: `desk/types.py`, `desk/contractgen/`, `desk/interfaces.py`, generated `office/contracts/*`, an accepted entry in `CHANGES.md`. Adds the routes of R4.5 with their types; the `Identity` protocol (`authenticate(username, password)`, `session_create`, `session_resolve(cookie) -> Session{sub, groups, display_name, locale, is_admin}`, `session_revoke`, `get(sub)`, `search(q)`, plus admin calls only the local backend offers); id prefixes `usr_`, `grp_`, `fbk_`; "people are internal subject ids" in place of "Keycloak subject ids"; `nc_file_id` documented as the library's node id for any backend; event types `feedback.created`, `system.updated`, `system.migrated`; reason `not_in_this_edition`. Rules on every entry under "Proposed" in `CHANGES.md` (the merged packages left non-blocking proposals there): accepts what the pilot needs, at least S1 change 3 (`work_items`) and W8 change 1, and marks the rest as waiting. Acceptance: generators in sync; one valid and one invalid example per new type; no MCP tool gains a write; the parameter test (security rule 7) passes with a sheet addressed by index and a range by pattern.
+
+**S4 Schema 0006.** Paths: `desk/store/models.py`, `migrations/versions/0006_one_package.py`, tests. Tables: `users`, `user_sessions`, `groups`, `group_members`, `identity_links` (subject, provider, external subject); `library_nodes` (the integer id stored in `nc_file_id`, parent, name, kind, sha256, size, mtime), `library_versions`, `library_locks`, `library_acl`; `work_items`, `checkouts`, `employee_tokens` (hash only), `desk_secrets` (encrypted with `DESK_SECRET_KEY`); `feedback`, `client_errors`, `usage_events`, `system_state`. Three NOLOGIN roles: `desk_identity`, `desk_library`, `desk_ops`; `desk_app` and `desk_worker` get nothing on identity and library tables. `work_items`, `checkouts`, `employee_tokens` and `desk_secrets` are desk-scoped with RLS like S1. Acceptance: applies, rolls back and re-applies; models equal the migrated schema; a member of desk A reads no work item, checkout or secret of desk B; `desk_app` cannot read a password hash or a session; S1's suites still pass.
+
+**W4** and **W7**: as revision 3 (section 6), with its paths and acceptance unchanged.
+
+### Wave 2
+
+**DK1**: as revision 3; role principals are users or local groups; thresholds as specified; `approval_policy` feeds C3-lite.
+
+**ID1 Identity, local backend.** Paths: `desk/identity/{base,local}.py`, `desk/cli/admin.py`, `tests/identity_conformance.py`. argon2id; at least 12 characters; ten wrong attempts per address in 15 minutes then a wait; sessions are 32 random bytes with only the SHA-256 stored, 12 hours idle and 7 days at most; `desk admin create-user [--admin]`, `reset-password`, `disable`. An instance admin manages accounts and sees feedback and health, and sees a desk's content only as a member. Acceptance: the conformance suite (which `OidcIdentity` must later pass); a disabled user's sessions stop at once; hashes and cookies never appear in logs or the API; `acting_as` receives exactly the session's subject and groups.
+
+**LB1 Library, local backend.** Paths: `desk/library/local.py`, `desk/library/provision.py`, `tests/library_conformance.py`. Root `DESK_LIBRARY_DIR`, one top folder per desk with `Inbox/ Books/ Documents/ Reports/ Archive/`. Current files are plain files; every version's bytes are also kept by hash under `<root>/.desk/versions/` (write-once). ETag is the content's SHA-256. `upload(path, data, if_match_etag)`: row lock on the node, compare, write a temporary file beside the target, fsync, `os.replace`, record the version; a stale ETag raises `LibraryConflict`, a foreign lock `LibraryLocked`. `editing_sessions` returns 1 when an Office owner file `~$<name>` sits beside the file or a person holds a lock. `resolve_in_folder` uses the real path and refuses symlinks. `notify` writes an in-app notification. `user_folder_access` answers from `library_acl`. Acceptance: revision 3's NC1 behaviours against a temporary directory (stale ETag, foreign lock, lock-write-unlock makes exactly one version, read-only principal cannot write); ten concurrent uploads with one ETag give one winner; a kill between write and rename leaves the old file intact; Persian and Arabic names round-trip in NFC; path escapes refused.
+
+**W5a Links.** `desk/model/links.py`: the formula-lookup and validation-list sources of revision 3's W5. Value inclusion is deferred. Acceptance: T1 links of those two kinds found; the orphan supplier code is the link's exception.
+
+**W6a Rule miners.** `desk/model/miners/`: `row_arithmetic`, `total_coverage`, `formula_uniformity`, `unique`, `sequence`, `referential`, `required`, `check_cell`. Acceptance: revision 3's W6 acceptance for these kinds (the hard-coded cell and the short `SUM` range are exceptions; no arithmetic rule on random numbers).
+
+**F12 Forge: Office gateway.** Paths: `server/src/office.ts`, one route in `src/index.ts`, `FORGE_DESK_URL` in `src/env.ts`, `test/office.test.ts`. Forwards `/office/api/*` to the Desk API: public route (the Desk API authenticates), streamed both ways (uploads up to `OFFICE_MAX_UPLOAD_MB`, default 100; server-sent events unbuffered), a fixed header allowlist. It never forwards `Authorization` or Forge's own cookie, and passes only the Office cookie in either direction. Acceptance: an Office session gives no access to any Forge route and the reverse; an event stream arrives chunk by chunk; an oversized upload is refused while streaming; Desk down gives a plain 502.
+
+**F13 Forge: offline mode.** `FORGE_OFFLINE=1`: packs, web search, Telegram, push, OAuth to public hosts and every default call to a public host are off or refused, and the provider must be a private address. First task: list every outbound host in `server/src` and record it. Acceptance: with a resolver that fails every public name the server starts, a run against the fake gateway completes, and no public connection is attempted.
+
+**FW0 Office shell.** Paths: `server/web/src/office/` (`OfficeApp.tsx`, `api.ts`, `session.tsx`, `i18n/`, `components/`), the route and nav entry in `web/src/App.tsx`, `server/vitest.web.config.ts`, `server/web/scripts/gen-types.mjs`. Sign-in form; navigation (Decisions, Changes, Workbooks, Library, Findings, Activity, AI staff, Desk settings, Admin); English, Persian and Arabic with a mirrored layout scoped to the Office root; shared `Amount`, `DateValue` (Gregorian, Jalali, Hijri), `RuleSentence`, `useLiveStream`, a slot for the feedback button; a "synthetic data" banner for demo desks. Acceptance: language switch flips direction; a mixed-direction row renders correctly; without an operator session only Office is reachable; every request stays on the app's origin.
+
+**U1 Offline bundle builder and images.** R4.6.
+
+### Wave 3
+
+**A1a Desk API core.** Paths: `desk/api/{app,deps,routes_auth,routes_admin,routes_events}.py`, `desk/worker.py` (the job runner with `--kinds`). Cookie session, `x-forge-csrf` plus Origin check on every write, `acting_as` per request, 404 for non-members, events with cursor replay read from the database (any replica can serve it), `admin/busy` and a maintenance flag that stops job claims. Acceptance: contract tests for its routes; the stream replays from a cursor after a restart; a write without the header or with a foreign Origin is refused.
+
+**W9-lite Onboarding and re-modelling.** `desk/pipeline/onboard.py`. Job `workbook.onboard`: structure, tables (W4), links (W5a), graph (W3), rules (W6a), engine self-test (X5), model version 1, findings for rule exceptions, one confirmation decision for the owner. Linked workbooks are matched by file name inside the desk's folders and shown for confirmation. On each new version: `rows_only` updates support; anything else holds AI writes to the affected tables and raises a drift decision. No model step in the pilot (rule sentences come from templates). Acceptance: `Purchases.xlsx` and `Logistics.xlsx` onboard through `LocalLibrary` with the manifest's tables, keys and the mined kinds; seeded faults of those kinds become findings; version 5 raises a drift decision; a corrupted workbook is read-only for AI.
+
+**C1 Change sets.** As revision 3, with these limits: writes in one workbook per change set (linked workbooks are read for impact); tier T2 by default and T3 for a value at or above M2, more than 50 cells, any unresolved item, any inferred-rule warning or a checker disagreement; a `shadow` workbook stops at `shadow`. Base and linked files come from the library into a private directory; pre-image and proposed file (cached values injected) go to the evidence store; every move through `change_set_transition`. Acceptance: T1 scenarios S01-S08 and S10 reach the expected state with the manifest's impact report; S09, S11 and S12 are refused with their reasons; a set against a held table is refused; every state change is audited.
+
+**FW1 Desks, library, upload.** `office/screens/{Desks,Library}/`: create a desk, roles for people and groups, thresholds, browse, drag-and-drop upload, download, versions. Acceptance: a member cannot edit roles; an upload over a file someone else changed meanwhile shows the conflict instead of overwriting; Persian and Arabic file names display and sort correctly.
+
+**FW2 Workbook viewer.** `office/screens/Viewer/`: sheet tabs, a virtualised grid over cell windows from the API, merged cells, RTL sheets, formula on selection, dates in the chosen calendar; with a change set, direct cells and moved dependents are highlighted with before and after; refreshes on `file.version_added`. Acceptance: 200,000 rows scroll with bounded memory; the S01 overlay marks the appended row and the moved `Summary` cells; an RTL sheet is mirrored.
+
+**U2 Server updater, backup, restore.** R4.6.
+
+### Wave 4
+
+**A1b** (`routes_desks.py`, `routes_library.py`, `routes_viewer.py`) and **A1c** (`routes_workbooks.py`, `routes_changesets.py`, `routes_decisions.py`, `routes_findings.py`, `routes_audit.py`): the routes of R4.5 over DK1, the library, W7, C1 and S1's functions. Viewer cells come from X1 for a stored version, or from the proposed file by hash. Acceptance: contract tests; a non-member gets 404 on every route; an upload with a stale `If-Match` gets 412.
+
+**C2 Checker step.** As revision 3, with workbook cells and a person's instruction as the evidence (documents join with P3). With no `check` alias of another model family the checker is off, the screens say so, and nothing changes in tiering (everything already needs a person). Acceptance: no maker text in the request; same-family configuration is refused; a disagreement gives T3.
+
+**C3-lite Decisions and approvals.** `desk/pipeline/decisions.py`: opens the change-approval decision when a set reaches `waiting_approval` (approvers from DK1, key figure for T3); acts through S1's `decision_approve`, `decision_close_approval`, `decision_resolve`, `decision_cancel`; a partial approval narrows the set and re-validates; kinds in the pilot: change approval, model confirmation, model drift, finding ruling, question from an AI employee. Delegation and escalation chains are deferred; an overdue decision raises a reminder event. Acceptance: revision 3's C3 rules, each tried through the API.
+
+**C4-lite Apply and revert.** `desk/pipeline/apply.py` over `LibraryClient` only: stop flags; unchanged and not open, then lock, upload with `If-Match`, verify hash, prove against the pre-image (X5), label, unlock; locked or open, then wait and notify, never force; changed since proposal, then `stale` (re-base is deferred). Revert is a new change set with `restore_file`, approved like any other. Recovery for sets found in `applying`. Acceptance: one new version and a passing proof; a human upload between approval and apply gives `stale` and overwrites nothing; revert restores a file whose hash equals the pre-image; a failed proof restores the pre-image and raises an incident.
+
+**M1-lite MCP server and checkout.** `desk/mcp/server.py`, `desk/api/routes_checkout.py`, mounted at `/mcp` in `desk-api`. The tool list equals `mcp_tools.json`; `get_extraction` and `desk_metrics` answer `not_in_this_edition`. One bearer token per AI employee; desk scope enforced; one-time checkout ids. Acceptance: as revision 3's M1 without the Nextcloud and extraction parts.
+
+**FB1 Feedback, usage and error logging.** Paths: `desk/feedback/`, `desk/api/routes_feedback.py`, `server/web/src/office/feedback/`. A button on every Office screen: kind (bug, idea, question), text in any language, an optional pasted or attached screenshot (stored by hash in the evidence store), and automatically the screen, desk, change set, decision or file id in view, app version, language and browser. The owner's lists under Admin: feedback with status (new, planned, fixed in a named version, declined) and export; client errors (error boundary, unhandled rejections, 5xx answers); a usage table (route, person, desk, duration, status; never a payload); health (version, queue depth, dead jobs with their error, last backup, audit verification, disk). Services write JSON logs to a rotated volume. Acceptance: feedback sent from the change review screen carries that change set's id and appears in the owner's list; a thrown render error is recorded once with its screen; no workbook value, password or cookie appears in any log or export (a test greps for planted values).
+
+**FW3 Workbooks and model.** Onboard button and progress; tables, columns, keys, links and rules with support and exceptions; confirm, reject, waive, "confirm all above a threshold"; drift view; dependents of a selected cell. Acceptance, on data from the T1 manifest: the confirm flow; drift acceptance; the dependents list shows the path into `Logistics.xlsx`; rule sentences render in Persian and Arabic with the workbook's own headers.
+
+**FW4 Decisions inbox and change review.** "Waiting for you" ranked by tier and amount, live; the review screen shows the operations, checks and checker verdict, the direct diff, an Impact tab (dependents by workbook and sheet with before and after; rules newly violated, held, pre-existing; unresolved items), and opens the viewer with the overlay; approve, reject, per-cell accept; typed figure for T3; no approve control on one's own items. Acceptance: a newly violated confirmed rule is above the fold and blocks approval; keyboard-only approval; three languages.
+
+**U3 Windows script and air-gap test.** R4.6.
+
+### Waves 5 and 6
+
+**BR1 Forge bridge and desk team.** `desk/desks/provision.py`, `desk/pipeline/bridge.py`. "Add AI team" on a desk: applies Forge's Desk preset (`POST /architect/apply`), creates one Connection per bot to `http://desk-api:8790/mcp` with that employee's token and `botIds`, approves its tools, creates one trigger, stores the ids and the trigger secret. Idempotent and resumable. Work items produce at most one batched trigger event per desk per minute; bots pull with `next_items`. The Desk service holds Forge's app token (one trust zone in this edition; separated in phase 3). Acceptance against a Forge dev server and the fake gateway: one call makes five bots, five scoped connections and one trigger; a rerun changes nothing; a scripted run calls `workbook_model` and `propose_change_set` through Forge's hub and the change set appears.
+
+**LB2 Library sweep and human-change capture.** `desk/library/sweep.py`, `desk/pipeline/human_changes.py`. Every 2 minutes and on upload: files whose size or time changed are hashed; a new hash becomes a version by a person (the uploader, or "shared folder"); the version is diffed (X4), rules are checked, new violations open findings (a person is never blocked), W9-lite re-models, and waiting change sets on that file become `stale`. Acceptance: revision 3's H1 acceptance through `LocalLibrary`; a save over the shared folder is picked up within one sweep; an open `~$` file defers an apply.
+
+**FW5 Findings, activity, AI staff, admin.** Findings with ruling; the file and desk timeline with the audit-chain verification result; AI staff with status, stop and resume and "Ask the desk"; Admin: users and groups, FB1's lists. Acceptance: one flow per action in three languages; Admin is invisible and refused to a non-admin; stopping an employee blocks its next proposal.
+
+**SD1 Synthetic demo desk.** `desk seed-demo` creates the desk "Demo (synthetic data)" with the T1 workbooks and two demo users; every screen of that desk carries the banner; `desk remove-demo` removes it. Never created unless asked for. Acceptance: no screen, export or event of that desk lacks the synthetic label; removal leaves no row or file behind except the audit entries.
+
+**E1-lite End-to-end test.** `office/dev/e2e/`: the Compose stack with real PostgreSQL and LibreOffice, a Forge server, the fake gateway, Playwright. On T1 fixtures: (1) the admin creates an owner and an approver; the owner creates a desk, uploads `Purchases.xlsx` and `Logistics.xlsx`, onboards and confirms the model; (2) the owner asks the desk to add a purchase line; a Forge run scripted through the fake gateway reads the model and proposes scenario S01 through the hub; (3) the impact report shows the supplier's `Summary` total, the supplier balance and the `Logistics.xlsx` cell moving, as in the manifest; (4) the owner, who gave the instruction, has no approve control and the API refuses them; the approver approves in the web UI; (5) the file in the library is the proposed file, the proof passes, the viewer shows the new row, `Logistics.xlsx` is untouched; (6) the audit chain verifies and the timeline names proposer, approver and both hashes; (7) revert restores the pre-image hash; (8) S02 is stopped by the row-arithmetic rule; (9) an upload between approval and apply gives `stale`; (10) feedback sent from the review screen reaches the owner's list. This proves plumbing on synthetic data, not accuracy.
+
+## R4.5 API surface and tables
+
+The browser calls `/office/api/v1/...`; the Desk API serves `/api/v1/...`.
+
+| Area | Routes | Tables (S1 unless marked S4) |
+|---|---|---|
+| Sign-in (new) | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`, `GET /auth/sessions`, `DELETE /auth/sessions/{id}`, `GET /me`, `GET /directory` | `users`, `user_sessions`, `groups` (S4) |
+| Admin (new) | `GET, POST /admin/users`, `PATCH /admin/users/{sub}`, `GET, POST /admin/groups`, `PUT /admin/groups/{id}/members`, `GET /admin/health`, `GET /admin/busy`, `POST /admin/maintenance`, `GET /admin/errors`, `GET /admin/usage`, `GET /admin/feedback`, `PATCH /admin/feedback/{id}`, `GET /admin/feedback/export` | S4 tables, `jobs` |
+| Feedback (new) | `POST /feedback`, `POST /client-errors` | `feedback`, `client_errors` (S4) |
+| Desks | `listDesks`, `createDesk`, `getDesk`, `updateDesk`, `setDeskRoles`, `attachFolder`, `detachFolder`, `setThresholds` | `desks`, `desk_members`, `desk_folders` |
+| Library | `listLibrary`, `getFile`, `getFileTimeline`; new: `POST /desks/{d}/library/upload` (`If-Match` optional), `POST /desks/{d}/library/folders`, `GET /desks/{d}/files/{f}/content`, `GET /desks/{d}/files/{f}/versions` | `files`, `file_versions`; `library_*` (S4) behind `LibraryClient` |
+| Viewer (new) | `GET /desks/{d}/files/{f}/sheets`, `GET /desks/{d}/files/{f}/sheets/{index}/cells?version=&range=&change_set_id=` (at most 5,000 cells) | `file_versions`, evidence store |
+| Workbooks | `listWorkbooks`, `onboardWorkbook`, `getWorkbookModel`, `reviewModel`, `getModelDiff`, `getDependents`, `setAutonomy` (two levels) | `workbook_models`, `model_versions`, `model_rules`, `autonomy_levels`, `jobs` |
+| Change sets | `listChangeSets`, `getChangeSet`, `getImpactReport`, `listCheckResults`, `revertChangeSet` | `change_sets`, `change_ops`, `impact_reports`, `check_results` |
+| Decisions | `listDecisions`, `getDecision`, `actOnDecision` | `decisions`, `approvals` |
+| Findings | `listFindings`, `getFinding`, `ruleOnFinding` | `findings` |
+| AI staff | `listStaff`, `stopEmployee`, `resumeEmployee`; new: `POST /desks/{d}/team`, `POST /desks/{d}/requests`, `GET /desks/{d}/work-items` | `employees`, `forge_instances` (one row); `work_items`, `employee_tokens`, `desk_secrets` (S4) |
+| Activity | `listEvents`, `streamEvents`, `getHumanChange` (with LB2); new: `GET /desks/{d}/audit/verify` | audit chain (S3), `human_changes` |
+| Bots | MCP at `/mcp`; `GET /api/v1/checkouts/{id}/content` | `checkouts` (S4) |
+| Answer `not_in_this_edition` | `listShadowComparisons`, `getExtraction`, `getCitation`, `getCitationCrop`, `getPageImage`, `getDeskMetrics` | unused until later: `extractions`, `extraction_fields`, `shadow_comparisons`, `eval_examples`, `mutation_runs`, `canaries`, `aliases` |
+
+## R4.6 Offline bundle, update from Windows, backup
+
+**U1 Offline bundle builder and images.** Paths: `office/deploy/compose.yaml`, `office/deploy/images/{forge-server,desk}.Dockerfile`, `office/deploy/caddy/Caddyfile`, `office/deploy/bundle/Build-Bundle.ps1` (PowerShell; runs on Windows with Docker Desktop and under `pwsh` on Linux CI), `office/deploy/bundle/manifest.schema.json`, `office/VERSION`, `.github/workflows/office-bundle.yml`.
+
+- **Bundle** `forge-office-<version>/`: `manifest.json` (version, commit, build time, target OS and architecture, every file's size and SHA-256, image names and ids, Alembic head, Forge migration head, disk space needed, versions it can update from), `manifest.json.sig` (made with `ssh-keygen -Y sign`; the server pins the public key at first install), `images/*.tar` (`docker save` of `forge-server`, `forge-office-desk`, `postgres`, `caddy`, `forge-workspace`), `compose.yaml`, `bin/forge-office-update`, `docker/` (Docker Engine and Compose plugin packages for the target OS, for a first install), `RUNBOOK.md`, `CHANGELOG.md`. Python and Node dependencies are resolved from lock files at build time and live inside the images; nothing is resolved on the server. Files are cut into 256 MB parts, each with its checksum, so a copy can resume and unchanged images are skipped.
+- **First task.** Show that `forge-server` in a container creates and drives a team machine through the host socket with `/srv/forge` at the same path; record the result, or switch to the tarball fallback of R4.2.
+- **Acceptance.** The manifest validates and every checksum matches; on a clean Docker daemon with no network, loading the images and `compose up` reach healthy; no `image:` names a registry; the signature verifies and a changed byte is caught.
+
+**U2 Server updater, backup, restore.** Paths: `office/deploy/server/forge-office-update` (bash, ShellCheck clean, bats tests), `office/deploy/server/selfcheck.py`. Layout on the server: `/opt/forge-office/releases/<version>/`, `/etc/forge-office/office.env` (mode 600), `/srv/forge-office/{pg,library,evidence,backups,logs}`, `/srv/forge`.
+
+- **Commands.** `install <bundle>`, `update <bundle>`, `status`, `rollback`, `backup`, `restore <backup>`, `export-feedback`, `diagnostics`, and `migrate-enterprise` (phase 3, R4.7).
+- **`update`, in order.** (1) Verify signature and checksums. (2) Check free disk against the manifest plus the backup size. (3) Set the maintenance flag and wait for idle: Forge `/status/busy` shows no run or busy chat, and Desk `/admin/busy` shows no running job and no change set in `applying`; after a time limit it stops unless forced. (4) Back up: `pg_dump -Fc`, Forge's SQLite by its backup call, the configuration, and hard-linked snapshots of the library, evidence and `/srv/forge`, with checksums. (5) Load images. (6) Stop services in order. (7) Migrate: Alembic to the manifest's head for Desk; Forge applies its own migrations at start. (8) Start. (9) Health checks and `selfcheck`: each database role connects, Alembic is at head, the audit chain verifies over its latest stretch and last checkpoint, the library root is writable, LibreOffice recalculates a bundled workbook to known values, the web app and the sign-in route answer; the model gateway being unreachable is a warning, since it is the owner's. (10) On any failure after step 4: previous images, restored databases and configuration, start, re-check, and report what failed. The library is not rolled back because nothing writes to it while services are stopped. (11) Clear the flag, append `system.updated` to the audit chain, print the report.
+- **Backups** also run nightly from a timer the installer sets up; 14 are kept; `restore` checks every checksum first.
+- **Acceptance.** A forced failing migration rolls back to a working previous version with the same row counts and the same audit-chain head; an update during a running job waits; `restore` onto an empty server reproduces databases, library and evidence by checksum; no secret is printed.
+
+**U3 Windows script and air-gap test.** Paths: `office/deploy/windows/ForgeOffice.ps1` (Windows PowerShell 5.1 and PowerShell 7; only the built-in `ssh`, `scp` and `ssh-keygen`), `ForgeOffice.config.example.json` (host, port, user, key path, pinned host key, release source; no secret), `office/deploy/windows/tests/`, `office/deploy/test/airgap/`.
+
+- **Commands.** `install`, `update`, `status`, `rollback`, `backup`, `feedback` (brings the feedback export and a diagnostics archive back to the PC, which is how phase 2 reports leave the air-gapped server), `migrate-enterprise`.
+- **`update`.** Find the newest release (a CI-built bundle from the release artifacts, or build locally from the branch with `Build-Bundle.ps1`); verify signature and checksums; copy parts over SSH, skipping parts the server already has; run `forge-office-update update`; stream its report; exit non-zero on rollback.
+- **SSH.** Key authentication only (`BatchMode=yes`); the host key is pinned in the script's own known-hosts file with `StrictHostKeyChecking=yes`; the script never asks for, stores or passes a password; on the server the account may run only `forge-office-update` through sudo.
+- **Acceptance.** PSScriptAnalyzer clean; Pester tests for argument handling, checksum failure, resume after a cut copy and a host-key mismatch. End to end against a throwaway Linux machine whose outbound traffic is dropped and counted: first install, an update, a forced failing migration that rolls back cleanly, rollback to the previous version and backup-only all succeed, and the count of outbound attempts to any public address is zero.
+
+## R4.7 Scale-out options kept open
+
+| Seam | Interface | Pilot | Later | Switching requires |
+|---|---|---|---|---|
+| Library | `LibraryClient`, `LibraryProvisioner` | `LocalLibrary` | Nextcloud | NC1, NC2 passing `library_conformance`; per-desk read and applier accounts (DK2); MG1's files step |
+| Identity | `Identity` | `LocalIdentity` | Keycloak with AD | `OidcIdentity` passing `identity_conformance`; `identity_links` filled; groups from token claims |
+| Recalculation | `Recalculator`, `PrecedentTracer` | LibreOffice in `desk-recalc` | Aspose.Cells as second engine; a pool | Licence and the `recalc-aspose` image; `DESK_ENGINES=libreoffice,aspose` |
+| Model gateway | `ModelClient` (L1); Forge provider settings | One address and aliases | LiteLLM in HA, more aliases | Configuration only |
+| Queue and workers | `Queue` (`PgQueue`) | One `desk-worker`, one `desk-recalc` | Many, on several hosts | More replicas; the queue is already safe under concurrent workers |
+| Evidence | `EvidenceStore` | Folder | S3 or Ceph | S2's copy tool, which verifies every hash |
+| API and live stream | Stateless; sessions and events in the database | One `desk-api` | Two or more behind HAProxy | Configuration only |
+| Editor | Link out from the viewer | None | ONLYOFFICE with Nextcloud | A compose profile, then the cluster |
+| Forge | `forge_instances` | One, same host | Several | DK2 in full; a separate credential per instance |
+| Database | Roles only | One PostgreSQL | Patroni | Dump and restore |
+
+**MG1 Enterprise migration tool (specified now, built in phase 3).** `forge-office-update migrate-enterprise`, also reachable from the Windows script, only on explicit confirmation and only with a fresh backup. Pilot data must carry over without loss:
+
+- **Files and versions.** For each file, every stored version is uploaded to Nextcloud in order and read back; its hash must equal `file_versions.sha256`. `fil_` and `fv_` ids stay; only `nc_file_id`, `nc_version` and `etag` take Nextcloud's values. Every version's bytes are confirmed in the evidence store first, so history does not depend on Nextcloud's retention.
+- **Models, change sets, decisions, findings.** Same database, dumped and restored into the cluster; ids unchanged.
+- **Audit chain.** Moved row for row; verified end to end before and after; `system.migrated` appended; checkpoints and the signing key move to IT's vault.
+- **Users.** Internal subject ids stay. `identity_links` is filled by matching user names and e-mail against the directory; unmatched people and the mapping of local groups to AD groups are listed for the owner to settle before cut-over; local passwords are then disabled.
+- **Evidence and Forge.** Evidence through S2's copy tool; Forge's database and `/srv/forge` copied to its new host and the registry updated.
+- **Steps.** Plan (a dry-run report), copy, verify, cut over, and a window in which the pilot stack can be started again untouched.
+- **Acceptance when built.** On the T1 six-version history: counts and hashes equal, the chain verifies, an approval made before migration shows the same approver after, and a pre-migration change set can still be reverted.
+
+## R4.8 Deferred, and why
+
+| Deferred | Why |
+|---|---|
+| P2, P3 (PDF readers, extraction, citations) | The owner's call: later, or as a side track during phase 2; no package in the first waves. P1 is merged and parked. Until P3, evidence is a workbook cell or a person's instruction. **Planned shape, from the owner's note** ("my LLM supports vision, so instead of OCR, you can just fit the images into it, or turn the PDF into pages and feed them into LLM. It is for later or whatever you want. It is an option."): the primary reader is the owner's local vision model (alias `vlm`) on pages rendered by P1 (deterministic, 300 DPI), not a separate OCR engine; ABBYY and Tesseract become optional adapters behind `Reader`. Where P1's gate passes, the text layer is the cross-check. **P3's hard requirement stands**: only words the rendered page shows reach a model as text; the vision reading of the page is that independent reading, and a text-layer word it does not confirm is dropped. Still open for P3: an image-only page has one reading, not two, so its fields need a second independent reading (another model family, a classic reader or a person) before they count as agreed. The same reader can serve images and PDFs dropped into a chat (`MODEL_VISION_TIERS` in Forge) |
+| V1-V3, Q1 (learning capture and replay, shadow comparison and the autonomy ladder, mutation tests, canaries, metrics) | They measure production use, which starts with the pilot. The pilot has no autonomy above `assisted`, so nothing depends on them yet |
+| G1 benchmark runners, F10 harness bench | They need the owner's GPUs and inform model choice, not the loop |
+| K1 reconciliation | Needs documents (P3). Findings in the pilot come from model rule exceptions, human changes and the bots' `open_finding` |
+| W5 value-inclusion links; W6 history and cross-workbook kinds (`status_transition`, `running_balance`, `cross_equality`, `date_order`, `status_domain`, `unit_consistency`) | The eight single-version kinds guard the common errors; the rest follow from phase 2 feedback |
+| Multi-file writes, re-base, delegation and escalation chains, batch review | Each adds states to test; `stale` and re-propose is safe meanwhile |
+| NC1, NC2, DK2 in full, `OidcIdentity`, ONLYOFFICE, Aspose.Cells, D1, I1-I9, high availability | Phase 3 by the owner's direction; every seam is in R4.7 |
+| E-mail and Talk notifications, semantic search, Superset | Not needed for one department |
+
+## R4.9 Decisions needed from the owner
+
+| # | Question | Default if unanswered |
+|---|---|---|
+| 1 | The server's operating system and CPU architecture, and is Docker already on it? | Ubuntu 24.04 LTS, x86-64; the bundle carries Docker Engine for it. Any other system: IT installs Docker Engine 24 or later with the Compose plugin |
+| 2 | An SSH account for updates | A dedicated account with key sign-in, allowed to run only `forge-office-update` through sudo; the owner sends its host name, port and the server's host key |
+| 3 | The model gateway: address, key, model names, and is there a second model family for the checker? | One OpenAI-compatible address with aliases `fast` and `build`; no checker until a second family exists (every change needs a person either way) |
+| 4 | Where the library lives, and may the department open it as a shared folder? | `/srv/forge-office/library` on the server's disk or a NAS mount; web upload and download from day one; the SMB share once LB2 is in. Backups go to a different disk or the NAS |
+| 5 | The address people type, and its certificate | The server's LAN name with Caddy's internal CA, whose root IT installs on staff PCs; a company certificate replaces it at any time |
+| 6 | Where bundles are built | CI builds a bundle per release and the Windows script downloads it; with Docker Desktop on the PC it can build locally instead |
+
+## R4.10 Order of work
+
+1. **Wave 1:** P01, S4, W4, W7 in parallel.
+2. **Waves 2-6** as the map shows. Critical path: S4, LB1, C1, C4-lite, A1c, E1-lite; beside it W4, W6a, W9-lite. U1 to U3 run alongside from wave 2 and need nothing from the Desk code beyond a health route.
+3. **Pilot install** when E1-lite and U3 are green and decisions 1-3 are answered.
+4. **Phase 2** starts with the first feedback export. The PDF side track (P2, then P3) can start any time after wave 4.
+
+---
+
 # Forge Office: engineering plan for stage 0 and the first rollout
+
+**Revision 3, kept in full as the enterprise path: phase 3 of revision 4 above. Where the two differ for the pilot, revision 4 wins.**
 
 Revision 3, 12 December 2026. Companion to `DESIGN.md` (same folder). Each work package is sized for one coding agent. Packages in the same wave do not depend on each other and can run in parallel, each in its own git worktree.
 
