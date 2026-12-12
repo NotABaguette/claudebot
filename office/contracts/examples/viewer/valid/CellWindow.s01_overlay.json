@@ -1,0 +1,54 @@
+{
+  "file": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+    "name": "Purchases.xlsx",
+    "path": "Books/Purchases.xlsx"
+  },
+  "sheet_index": 0,
+  "sheet": "PO_Lines",
+  "range": "A341:H342",
+  "rtl": false,
+  "cells": [
+    {
+      "cell": "A342",
+      "value": {
+        "type": "text",
+        "value": "PO-2025-0342"
+      },
+      "change": "added"
+    },
+    {
+      "cell": "H342",
+      "value": {
+        "type": "number",
+        "value": "1250.75"
+      },
+      "text": "1,250.75",
+      "formula": "=F342*G342",
+      "number_format": "#,##0.00",
+      "change": "added"
+    },
+    {
+      "cell": "H341",
+      "value": {
+        "type": "number",
+        "value": "980"
+      },
+      "text": "980.00",
+      "number_format": "#,##0.00",
+      "style": {
+        "bold": true,
+        "fill_color": "FFF2CC"
+      }
+    }
+  ],
+  "overlay": {
+    "change_set_id": "cs_01HV9A",
+    "state": "waiting_approval",
+    "proposed_sha256": "9f2b1c0e6a4d3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4938",
+    "direct_cells": 2,
+    "moved_cells": 0
+  }
+}

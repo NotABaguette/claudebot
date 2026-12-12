@@ -1,0 +1,37 @@
+{
+  "file": {
+    "file_id": "fil_purchases",
+    "version_id": "fv_purchases_6",
+    "sha256": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+    "name": "Purchases.xlsx",
+    "path": "Books/Purchases.xlsx"
+  },
+  "sheets": [
+    {
+      "index": 0,
+      "name": "PO_Lines",
+      "used_range": "A1:H341",
+      "max_row": 341,
+      "max_column": 8,
+      "frozen_rows": 1
+    },
+    {
+      "index": 1,
+      "name": "Summary",
+      "max_row": 40,
+      "max_column": 6,
+      "not_shown": [
+        "chart",
+        "pivot_table"
+      ]
+    },
+    {
+      "index": 2,
+      "name": "خلاصه",
+      "rtl": true,
+      "visibility": "hidden",
+      "max_row": 0,
+      "max_column": 0
+    }
+  ]
+}

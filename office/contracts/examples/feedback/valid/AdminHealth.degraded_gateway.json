@@ -1,0 +1,53 @@
+{
+  "status": "degraded",
+  "version": "1.1.0",
+  "contract_version": "1.1.0",
+  "edition": "one_package",
+  "maintenance": false,
+  "queue_depth": 2,
+  "running_jobs": 1,
+  "dead_jobs_total": 1,
+  "dead_jobs": [
+    {
+      "id": 418,
+      "kind": "workbook.onboard",
+      "desk_id": "dsk_purchasing",
+      "attempts": 3,
+      "error": "recalc_failed: LibreOffice did not start (cause=start)",
+      "failed_at": "2026-12-12T09:00:00+03:30"
+    }
+  ],
+  "last_backup_at": "2026-12-12T02:00:00+03:30",
+  "last_backup_ok": true,
+  "audit": {
+    "desk_id": "dsk_purchasing",
+    "ok": true,
+    "from_seq": 1,
+    "to_seq": 1842,
+    "entries_checked": 1842,
+    "head_hash": "9f2b1c0e6a4d3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4938",
+    "checkpoint": {
+      "seq": 1800,
+      "root_hash": "bcc73679f56376974a6f57c05d17872f14f7abaf11dc287fec2d54846c4be231",
+      "at": "2026-12-12T08:00:00+03:30",
+      "key_id": "desk-audit-2026",
+      "signature": "MEUCIQDx3l0dBase64Sig=="
+    },
+    "checkpoint_ok": true,
+    "verified_at": "2026-12-12T09:15:00+03:30"
+  },
+  "disk": [
+    {
+      "volume": "library",
+      "total_bytes": 1000000000000,
+      "free_bytes": 820000000000
+    },
+    {
+      "volume": "backups",
+      "total_bytes": 2000000000000,
+      "free_bytes": 1500000000000
+    }
+  ],
+  "model_gateway": "unreachable",
+  "checked_at": "2026-12-12T09:15:00+03:30"
+}

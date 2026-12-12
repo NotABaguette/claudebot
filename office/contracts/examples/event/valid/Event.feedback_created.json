@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "evt_01JF4A1B2D",
+  "seq": 0,
+  "type": "feedback.created",
+  "at": "2026-12-12T09:00:00+03:30",
+  "actor": {
+    "kind": "person",
+    "id": "usr_01JF3P4R5S"
+  },
+  "subject": {
+    "kind": "feedback",
+    "id": "fbk_01JF4A1B2C"
+  },
+  "data": {
+    "feedback_id": "fbk_01JF4A1B2C",
+    "kind": "bug",
+    "screen": "decisions.review"
+  }
+}

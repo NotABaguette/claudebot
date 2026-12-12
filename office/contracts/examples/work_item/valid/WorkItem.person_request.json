@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "itm_01JF5A",
+  "desk_id": "dsk_purchasing",
+  "kind": "person_request",
+  "status": "queued",
+  "priority": 3,
+  "role": "bookkeeper",
+  "title": {
+    "key": "work_item.person_request",
+    "params": {
+      "by": "سارا احمدی"
+    }
+  },
+  "refs": {
+    "file_id": "fil_purchases"
+  },
+  "created_at": "2026-12-12T09:15:00+03:30",
+  "request": "یک ردیف خرید برای سفارش PO-2025-0342 اضافه کنید.",
+  "requested_by": {
+    "kind": "person",
+    "id": "usr_01JF3K8Q2N",
+    "display_name": "سارا احمدی"
+  }
+}

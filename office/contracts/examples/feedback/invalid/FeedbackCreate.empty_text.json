@@ -1,0 +1,13 @@
+{
+  "kind": "question",
+  "text": "",
+  "context": {
+    "screen": "decisions.review",
+    "desk_id": "dsk_purchasing",
+    "change_set_id": "cs_01HV9A",
+    "decision_id": "dec_01HV9C",
+    "app_version": "1.1.0",
+    "language": "fa",
+    "browser": "Edge 131 on Windows 11"
+  }
+}

@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/decision.schema.json",
   "title": "Decision",
   "description": "Something waiting for a person. Canary status is never part of this shape.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "Decision",
     "DecisionAction"
@@ -20,7 +20,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -940,7 +940,7 @@
     },
     "Principal": {
       "additionalProperties": false,
-      "description": "A person or a directory group, as known to Keycloak.",
+      "description": "A person or a group, as known to the Desk identity backend.",
       "properties": {
         "kind": {
           "$ref": "#/$defs/PrincipalKind",
@@ -948,7 +948,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id for a user; group path or name for a group."
+          "description": "Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change; external identities are linked to them."
         },
         "display_name": {
           "anyOf": [
@@ -971,7 +971,7 @@
       "type": "object"
     },
     "PrincipalKind": {
-      "description": "A single user or a directory group (Active Directory through Keycloak).",
+      "description": "A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package\nedition, a directory group (Active Directory through Keycloak) later.",
       "enum": [
         "user",
         "group"
@@ -982,7 +982,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "ShadowComparisonId": {

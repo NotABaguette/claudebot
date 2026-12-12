@@ -3,17 +3,60 @@
   "$id": "https://forge-office.internal/contracts/v1/work_item.schema.json",
   "title": "WorkItem",
   "description": "A unit of work for an AI employee, pulled with next_items.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "WorkItem",
     "NextItemsRequest",
     "WorkItemList",
     "CompleteItemRequest",
     "AskHumanRequest",
-    "AskHumanResult"
+    "AskHumanResult",
+    "DeskRequest"
   ],
   "$ref": "#/$defs/WorkItem",
   "$defs": {
+    "Actor": {
+      "additionalProperties": false,
+      "description": "Who performed an action.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ActorKind",
+          "description": "Person, AI employee or the service."
+        },
+        "id": {
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name to show, in any script."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "title": "Actor",
+      "type": "object"
+    },
+    "ActorKind": {
+      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
+      "enum": [
+        "person",
+        "ai_employee",
+        "service"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
     "AiRole": {
       "description": "Role of an AI employee in a desk team.",
       "enum": [
@@ -168,6 +211,46 @@
       "description": "Desk identifier (prefix dsk_).",
       "title": "DeskId"
     },
+    "DeskRequest": {
+      "additionalProperties": false,
+      "description": "'Ask the desk' (POST /desks/{desk_id}/requests): a person's request becomes a work item of kind\nperson_request; the server records who asked from the session.",
+      "properties": {
+        "text": {
+          "description": "The request, in any language.",
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "refs": {
+          "$ref": "#/$defs/WorkRefs",
+          "description": "Objects it is about."
+        },
+        "priority": {
+          "default": 5,
+          "description": "0 (highest) to 9.",
+          "maximum": 9,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiRole"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Role that should handle it; None lets the desk manager decide."
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "DeskRequest",
+      "type": "object"
+    },
     "EmployeeId": {
       "pattern": "^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
       "type": "string",
@@ -255,6 +338,12 @@
       },
       "title": "NextItemsRequest",
       "type": "object"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
+      "title": "PrincipalRef"
     },
     "Sha256": {
       "pattern": "^[0-9a-f]{64}$",
@@ -363,6 +452,31 @@
           "description": "Created.",
           "format": "date-time",
           "type": "string"
+        },
+        "request": {
+          "anyOf": [
+            {
+              "maxLength": 8000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The person's request as written (any language), for person_request items."
+        },
+        "requested_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Actor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The person who asked, filled by the server from the session (person_request items). Barred from approving change sets that cite this item (separation of duties)."
         }
       },
       "required": [
@@ -394,10 +508,11 @@
         "reconciliation_leftover",
         "question_answered",
         "report_due",
-        "other"
+        "other",
+        "person_request"
       ],
       "type": "string",
-      "description": "Kind of work item.",
+      "description": "Kind of work item. person_request: a person asked the desk (POST requests).",
       "title": "WorkItemKind"
     },
     "WorkItemList": {

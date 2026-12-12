@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/shadow_comparison.schema.json",
   "title": "ShadowComparison",
   "description": "A shadow proposal compared with what a person actually entered (V2).",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "ShadowComparison"
   ],

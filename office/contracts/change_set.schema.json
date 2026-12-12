@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/change_set.schema.json",
   "title": "ChangeSet",
   "description": "A proposed bundle of operations with evidence, against specific file versions. Applied only after\nits checks and approvals, by the Desk service, never by a bot.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "ChangeSet",
     "ChangeSetDraft",
@@ -23,7 +23,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -1695,7 +1695,7 @@
           "type": "integer"
         },
         "files_affected": {
-          "description": "Workbooks with any change or moved value.",
+          "description": "Workbooks with a written cell or a dependent formula.",
           "minimum": 0,
           "type": "integer"
         },
@@ -1869,6 +1869,12 @@
             "$ref": "#/$defs/IntegrityIssue"
           },
           "type": "array"
+        },
+        "count": {
+          "default": 0,
+          "description": "Issues found (issues may list fewer).",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -1921,12 +1927,13 @@
       "description": "A change that looks identical but uses different characters.",
       "properties": {
         "kind": {
-          "description": "Kind.",
+          "description": "Kind. homoglyph: Latin text with a Cyrillic or Greek letter that renders alike.",
           "enum": [
             "arabic_persian_letters",
             "digits_as_text",
             "mixed_digit_sets",
-            "invisible_characters"
+            "invisible_characters",
+            "homoglyph"
           ],
           "type": "string"
         },
@@ -2198,7 +2205,7 @@
     },
     "Principal": {
       "additionalProperties": false,
-      "description": "A person or a directory group, as known to Keycloak.",
+      "description": "A person or a group, as known to the Desk identity backend.",
       "properties": {
         "kind": {
           "$ref": "#/$defs/PrincipalKind",
@@ -2206,7 +2213,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id for a user; group path or name for a group."
+          "description": "Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change; external identities are linked to them."
         },
         "display_name": {
           "anyOf": [
@@ -2229,7 +2236,7 @@
       "type": "object"
     },
     "PrincipalKind": {
-      "description": "A single user or a directory group (Active Directory through Keycloak).",
+      "description": "A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package\nedition, a directory group (Active Directory through Keycloak) later.",
       "enum": [
         "user",
         "group"
@@ -2240,7 +2247,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "ProposeResult": {
@@ -2424,6 +2431,30 @@
           ],
           "default": null,
           "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
         }
       },
       "required": [
@@ -2526,7 +2557,40 @@
         "model_drift",
         "after_the_fact_error",
         "unreplayed_change",
-        "insufficient_evidence"
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
       ],
       "title": "ReasonCode",
       "type": "string"
@@ -3167,6 +3231,7 @@
             "missing_linked_file",
             "external_data_connection",
             "pivot_source",
+            "circular_reference",
             "other"
           ],
           "type": "string"

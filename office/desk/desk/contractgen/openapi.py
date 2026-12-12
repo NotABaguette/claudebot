@@ -1,8 +1,13 @@
 """The Desk API (generated into office/contracts/openapi.yaml).
 
-People use this API through the Desk app; AI employees use the MCP tools instead. Every route
-is under /api/v1, needs an OpenID Connect bearer token (Keycloak) and is scoped by desk
-membership: a desk the caller is not a member of answers 404, never 403.
+People use this API through the Desk app (the Office area of Forge's web app, which reaches it
+as /office/api/v1/...); AI employees use the MCP tools instead and have no route here. Every route
+is under /api/v1 and needs a signed-in person: in the one-package edition the session cookie
+__Host-office_session set by POST /auth/login, in the enterprise edition an OpenID Connect bearer
+token (Keycloak). Every write also needs the x-forge-csrf header and a same-origin Origin. Routes
+are scoped by desk membership: a desk the caller is not a member of answers 404, never 403; the
+/admin routes answer 404 to anyone but an instance admin. Routes marked not_in_this_edition answer
+501 with that reason in the one-package edition.
 """
 
 from __future__ import annotations
@@ -35,6 +40,10 @@ class Route:
     params: list[Param] = field(default_factory=list)
     media: str = "application/json"  # response media type
     description: str | None = None
+    body_media: str = "application/json"  # request body media type
+    public: bool = False  # no session needed (sign-in)
+    extra_errors: dict[str, str] = field(default_factory=dict)
+    set_cookie: bool = False  # answer sets or clears the session cookie
 
 
 def _c(name: str) -> dict[str, Any]:
@@ -71,9 +80,282 @@ ATTACH_AUTH = (
     "granted access."
 )
 
+NOT_IN_THIS_EDITION = {
+    "501": "Not in this edition: the one-package edition answers with reason not_in_this_edition."
+}
+SESSION_COOKIE = "__Host-office_session"
+ADMIN = "Instance admins only; anyone else gets 404."
+SHEET_INDEX = Param(
+    "index", "path", "0-based sheet index (ViewerSheet.index).", {"type": "integer", "minimum": 0}, True
+)
+VERSION_Q = Param("version", "query", "File version; default the current one.", _c("FileVersionId"))
+CHANGE_SET_Q = Param(
+    "change_set_id",
+    "query",
+    "Show this change set's proposed file over the base version (values after, before and change marks).",
+    _c("ChangeSetId"),
+)
+
 ROUTES: list[Route] = [
     Route("get", "/health", "getHealth", "service", "Service health", "Health"),
     Route("get", "/me", "getMe", "service", "The signed-in user and their desks", "Me"),
+    # sign-in (1.1.0)
+    Route(
+        "post",
+        "/auth/login",
+        "login",
+        "auth",
+        "Sign in with user name and password",
+        "LoginResult",
+        body="LoginRequest",
+        public=True,
+        set_cookie=True,
+        extra_errors={"429": "Too many failed sign-ins from this address; wait (reason rate_limited)."},
+        description="Sets the session cookie "
+        + SESSION_COOKIE
+        + " (HttpOnly, Secure, SameSite=Strict, Path=/). "
+        "The session secret is only in that cookie, never in a body. An unknown user, a wrong password and a "
+        "disabled account all answer 401 with reason authentication_failed.",
+    ),
+    Route(
+        "post",
+        "/auth/logout",
+        "logout",
+        "auth",
+        "Sign out (ends this session and clears the cookie)",
+        None,
+        status=204,
+        set_cookie=True,
+    ),
+    Route(
+        "post",
+        "/auth/password",
+        "changePassword",
+        "auth",
+        "Change one's own password (ends every other session)",
+        None,
+        body="PasswordChange",
+        status=204,
+        description="Local accounts only; refused with password_policy for a password under 12 characters "
+        "and authentication_failed for a wrong current password. With an external identity backend it "
+        "answers 501 with reason not_in_this_edition.",
+        extra_errors=NOT_IN_THIS_EDITION,
+    ),
+    Route(
+        "get", "/auth/sessions", "listSessions", "auth", "The caller's sign-in sessions", "AuthSessionPage"
+    ),
+    Route(
+        "delete",
+        "/auth/sessions/{session_id}",
+        "revokeSession",
+        "auth",
+        "End one of the caller's sessions",
+        None,
+        status=204,
+        params=[Param("session_id", "path", "Session handle.", _c("SessionId"), True)],
+    ),
+    Route(
+        "get",
+        "/directory",
+        "searchDirectory",
+        "auth",
+        "Find people and groups (for role and approver pickers)",
+        "DirectoryPage",
+        params=[
+            Param("q", "query", "Words in a name, user name or e-mail.", _c("SearchText"), True),
+            Param("kind", "query", "Only users or only groups.", _c("PrincipalKind")),
+            Param(
+                "limit", "query", "Results.", {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}
+            ),
+        ],
+    ),
+    # admin (1.1.0)
+    Route(
+        "get",
+        "/admin/users",
+        "listUsers",
+        "admin",
+        "Accounts",
+        "UserPage",
+        params=[
+            Param("q", "query", "Words in a name, user name or e-mail.", _c("SearchText")),
+            Param(
+                "disabled",
+                "query",
+                "Only disabled (true) or only enabled (false) accounts.",
+                {"type": "boolean"},
+            ),
+            CURSOR,
+            LIMIT,
+        ],
+        description=ADMIN,
+    ),
+    Route(
+        "post",
+        "/admin/users",
+        "createUser",
+        "admin",
+        "Create an account",
+        "User",
+        body="UserCreate",
+        status=201,
+        description=ADMIN + " The server assigns the internal subject id (usr_...), which never changes.",
+    ),
+    Route(
+        "patch",
+        "/admin/users/{sub}",
+        "updateUser",
+        "admin",
+        "Change, disable or reset the password of an account",
+        "User",
+        body="UserUpdate",
+        params=[Param("sub", "path", "Internal subject id.", _c("UserId"), True)],
+        description=ADMIN + " Disabling or a password reset ends every session of the user at once.",
+    ),
+    Route(
+        "get",
+        "/admin/groups",
+        "listGroups",
+        "admin",
+        "Groups",
+        "GroupPage",
+        params=[Param("q", "query", "Words in the name.", _c("SearchText")), CURSOR, LIMIT],
+        description=ADMIN,
+    ),
+    Route(
+        "post",
+        "/admin/groups",
+        "createGroup",
+        "admin",
+        "Create a group",
+        "Group",
+        body="GroupCreate",
+        status=201,
+        description=ADMIN,
+    ),
+    Route(
+        "put",
+        "/admin/groups/{group_id}/members",
+        "setGroupMembers",
+        "admin",
+        "Replace a group's members",
+        "Group",
+        body="GroupMembersUpdate",
+        params=[Param("group_id", "path", "Group id.", _c("GroupId"), True)],
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/health",
+        "getAdminHealth",
+        "admin",
+        "Version, queue, dead jobs, last backup, audit verification, disk",
+        "AdminHealth",
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/busy",
+        "getBusy",
+        "admin",
+        "Whether a job is running or a change set is applying (the updater waits for idle)",
+        "BusyStatus",
+        description=ADMIN,
+    ),
+    Route(
+        "post",
+        "/admin/maintenance",
+        "setMaintenance",
+        "admin",
+        "Set or clear the maintenance flag (stops job claims)",
+        "BusyStatus",
+        body="MaintenanceRequest",
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/errors",
+        "listClientErrors",
+        "admin",
+        "Errors seen by the web app",
+        "ClientErrorPage",
+        params=[CURSOR, LIMIT],
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/usage",
+        "listUsage",
+        "admin",
+        "Usage table: route, person, desk, duration, status (never a payload)",
+        "UsagePage",
+        params=[
+            Param("from", "query", "Period start (RFC 3339).", _s(format="date-time")),
+            Param("to", "query", "Period end (RFC 3339).", _s(format="date-time")),
+            Param("user_id", "query", "One person.", _c("UserId")),
+            Param("desk_id", "query", "One desk.", _c("DeskId")),
+            CURSOR,
+            LIMIT,
+        ],
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/feedback",
+        "listFeedback",
+        "admin",
+        "Feedback items",
+        "FeedbackPage",
+        params=[
+            Param("status", "query", "Status filter.", _c("FeedbackStatus")),
+            Param("kind", "query", "Kind filter.", _c("FeedbackKind")),
+            CURSOR,
+            LIMIT,
+        ],
+        description=ADMIN,
+    ),
+    Route(
+        "patch",
+        "/admin/feedback/{feedback_id}",
+        "updateFeedback",
+        "admin",
+        "Set a feedback item's status (planned, fixed in a named version, declined)",
+        "Feedback",
+        body="FeedbackUpdate",
+        params=[Param("feedback_id", "path", "Feedback id.", _c("FeedbackId"), True)],
+        description=ADMIN,
+    ),
+    Route(
+        "get",
+        "/admin/feedback/export",
+        "exportFeedback",
+        "admin",
+        "Export feedback and client errors (to carry off an air-gapped server)",
+        "FeedbackExport",
+        description=ADMIN + " Screenshots by hash only; no password, cookie or workbook value.",
+    ),
+    # feedback (1.1.0)
+    Route(
+        "post",
+        "/feedback",
+        "createFeedback",
+        "feedback",
+        "Send feedback from any Office screen",
+        "Feedback",
+        body="FeedbackCreate",
+        status=201,
+        extra_errors={"413": "Screenshot too large."},
+    ),
+    Route(
+        "post",
+        "/client-errors",
+        "reportClientError",
+        "feedback",
+        "Record an error seen by the web app (repeats are counted)",
+        None,
+        body="ClientErrorReport",
+        status=204,
+    ),
     # desks
     Route(
         "get",
@@ -178,6 +460,50 @@ ROUTES: list[Route] = [
         body="StopRequest",
         params=[DESK, _id("employee_id", "emp", "Employee id.")],
     ),
+    Route(
+        "post",
+        "/desks/{desk_id}/team",
+        "provisionTeam",
+        "staff",
+        "Add the desk's AI team in Forge (owner; idempotent, progress on the event stream)",
+        "TeamStatus",
+        body="TeamProvisionRequest",
+        status=202,
+        params=[DESK],
+    ),
+    Route(
+        "post",
+        "/desks/{desk_id}/requests",
+        "createRequest",
+        "staff",
+        "Ask the desk: a person's request becomes a work item for the AI team",
+        "WorkItem",
+        body="DeskRequest",
+        status=201,
+        params=[DESK],
+        description="The server records the asking person from the session (WorkItem.requested_by); that "
+        "person is barred from approving change sets that cite the item.",
+    ),
+    Route(
+        "get",
+        "/desks/{desk_id}/work-items",
+        "listWorkItems",
+        "staff",
+        "Work items of the desk",
+        "WorkItemPage",
+        params=[
+            DESK,
+            Param(
+                "status",
+                "query",
+                "Status filter.",
+                _s(enum=["queued", "claimed", "done", "skipped", "needs_person"]),
+            ),
+            Param("kind", "query", "Kind filter.", _c("WorkItemKind")),
+            CURSOR,
+            LIMIT,
+        ],
+    ),
     # library
     Route(
         "get",
@@ -220,6 +546,101 @@ ROUTES: list[Route] = [
         "A person's write to a workbook",
         "HumanChange",
         params=[DESK, _id("human_change_id", "hch", "Human change id.")],
+    ),
+    Route(
+        "post",
+        "/desks/{desk_id}/library/upload",
+        "uploadFile",
+        "library",
+        "Upload a file or a new version of one (a person's upload; bots have no such route)",
+        "LibraryUploadResult",
+        body_media="application/octet-stream",
+        status=201,
+        params=[
+            DESK,
+            Param("folder_id", "query", "Attached folder.", _c("FolderId"), True),
+            Param(
+                "path",
+                "query",
+                "Path of the file inside the folder, ending in its name.",
+                _c("LibraryPath"),
+                True,
+            ),
+            Param(
+                "If-Match",
+                "header",
+                "ETag the person last saw; a file changed since then is refused with 412 instead of "
+                "overwritten. Omit for a new file.",
+                _s(r'^"[0-9A-Za-z_.:-]{1,128}"$'),
+            ),
+        ],
+        extra_errors={
+            "412": "The file changed since the If-Match ETag (reason file_changed_since_base); "
+            "nothing written.",
+            "413": "Upload too large (reason file_too_large).",
+            "423": "The file is locked or open in an editor (reason file_locked or file_open_in_editor).",
+        },
+        description="The body is the file's bytes. The server resolves the path inside the attached folder "
+        "(path_outside_folder otherwise), writes a new version with the person as author, and never writes "
+        "to a folder attached read-only. An upload over an onboarded workbook is recorded as a person's "
+        "change.",
+    ),
+    Route(
+        "post",
+        "/desks/{desk_id}/library/folders",
+        "createFolder",
+        "library",
+        "Create a folder",
+        "LibraryEntry",
+        body="FolderCreateRequest",
+        status=201,
+        params=[DESK],
+    ),
+    Route(
+        "get",
+        "/desks/{desk_id}/files/{file_id}/content",
+        "getFileContent",
+        "library",
+        "Download a file (current or a given version)",
+        None,
+        media="application/octet-stream",
+        params=[DESK, FILE, VERSION_Q],
+    ),
+    Route(
+        "get",
+        "/desks/{desk_id}/files/{file_id}/versions",
+        "listFileVersions",
+        "library",
+        "Versions of a file, newest first",
+        "FileVersionPage",
+        params=[DESK, FILE, CURSOR, LIMIT],
+    ),
+    # viewer (1.1.0)
+    Route(
+        "get",
+        "/desks/{desk_id}/files/{file_id}/sheets",
+        "listSheets",
+        "viewer",
+        "Sheets of a workbook version, for the viewer",
+        "SheetList",
+        params=[DESK, FILE, VERSION_Q, CHANGE_SET_Q],
+    ),
+    Route(
+        "get",
+        "/desks/{desk_id}/files/{file_id}/sheets/{index}/cells",
+        "getCells",
+        "viewer",
+        "A window of cells (at most 5,000) of one sheet, optionally with a change set drawn over it",
+        "CellWindow",
+        params=[
+            DESK,
+            FILE,
+            SHEET_INDEX,
+            Param("range", "query", "A1 range of the window.", _c("RangeRef"), True),
+            VERSION_Q,
+            CHANGE_SET_Q,
+        ],
+        description="A range of more than 5,000 cells is refused with 422 and reason range_too_large.",
     ),
     # workbooks and models
     Route(
@@ -315,6 +736,7 @@ ROUTES: list[Route] = [
         "Shadow comparisons",
         "ShadowComparisonPage",
         params=[DESK, Param("file_id", "query", "Workbook.", _c("FileId")), CURSOR, LIMIT],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
     # change sets
     Route(
@@ -457,6 +879,7 @@ ROUTES: list[Route] = [
         "An extraction",
         "Extraction",
         params=[DESK, _id("extraction_id", "ext", "Extraction id.")],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
     Route(
         "get",
@@ -466,6 +889,7 @@ ROUTES: list[Route] = [
         "A citation",
         "Citation",
         params=[DESK, _id("citation_id", "cit", "Citation id.")],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
     Route(
         "get",
@@ -476,6 +900,7 @@ ROUTES: list[Route] = [
         None,
         media="image/png",
         params=[DESK, _id("citation_id", "cit", "Citation id.")],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
     Route(
         "get",
@@ -491,6 +916,7 @@ ROUTES: list[Route] = [
             Param("page", "path", "1-based page.", {"type": "integer", "minimum": 1}, True),
             Param("dpi", "query", "Resolution.", {"type": "integer", "enum": [72, 150, 300], "default": 150}),
         ],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
     # events and metrics
     Route(
@@ -523,6 +949,15 @@ ROUTES: list[Route] = [
     ),
     Route(
         "get",
+        "/desks/{desk_id}/audit/verify",
+        "verifyAudit",
+        "events",
+        "Verify the audit chain over the stretch holding this desk's entries",
+        "AuditVerification",
+        params=[DESK],
+    ),
+    Route(
+        "get",
         "/desks/{desk_id}/metrics",
         "getDeskMetrics",
         "metrics",
@@ -533,6 +968,7 @@ ROUTES: list[Route] = [
             Param("from", "query", "Period start (RFC 3339).", _s(format="date-time")),
             Param("to", "query", "Period end (RFC 3339).", _s(format="date-time")),
         ],
+        extra_errors=NOT_IN_THIS_EDITION,
     ),
 ]
 
@@ -587,6 +1023,11 @@ def build(components: dict[str, Any]) -> dict[str, Any]:
             ]
         if r.body:
             op["requestBody"] = {"required": True, "content": {"application/json": {"schema": _ref(r.body)}}}
+        elif r.body_media != "application/json":
+            op["requestBody"] = {
+                "required": True,
+                "content": {r.body_media: {"schema": {"type": "string", "contentMediaType": r.body_media}}},
+            }
         responses: dict[str, Any] = {}
         if r.status == 204:
             responses["204"] = {"description": "Done."}
@@ -595,12 +1036,27 @@ def build(components: dict[str, Any]) -> dict[str, Any]:
                 "description": "PNG image.",
                 "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}},
             }
+        elif r.media == "application/octet-stream":
+            responses[str(r.status)] = {
+                "description": "The file's bytes (Content-Disposition names the file; ETag is the "
+                "version's).",
+                "content": {r.media: {"schema": {"type": "string", "format": "binary"}}},
+            }
         else:
             responses[str(r.status)] = {
                 "description": "OK." if r.media == "application/json" else "Event stream.",
                 "content": {r.media: {"schema": _ref(r.response)}},
             }
-        for code, desc in ERRORS.items():
+        if r.set_cookie:
+            responses[str(r.status)]["headers"] = {
+                "Set-Cookie": {
+                    "description": "Sets (sign-in) or clears (sign-out) the session cookie "
+                    + SESSION_COOKIE
+                    + ".",
+                    "schema": {"type": "string"},
+                }
+            }
+        for code, desc in {**ERRORS, **r.extra_errors}.items():
             if code == "401" and r.path == "/health":
                 continue
             responses[code] = {
@@ -608,7 +1064,7 @@ def build(components: dict[str, Any]) -> dict[str, Any]:
                 "content": {"application/json": {"schema": _ref("ApiError")}},
             }
         op["responses"] = responses
-        if r.path == "/health":
+        if r.path == "/health" or r.public:
             op["security"] = []
         paths.setdefault("/api/v1" + r.path, {})[r.method] = op
     return {
@@ -620,17 +1076,25 @@ def build(components: dict[str, Any]) -> dict[str, Any]:
         },
         "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
         "servers": [{"url": "/"}],
-        "security": [{"oidc": []}],
+        "security": [{"office_session": []}, {"oidc": []}],
         "tags": [{"name": n} for n in dict.fromkeys(r.tag for r in ROUTES)],
         "paths": paths,
         "components": {
             "securitySchemes": {
+                "office_session": {
+                    "type": "apiKey",
+                    "in": "cookie",
+                    "name": SESSION_COOKIE,
+                    "description": "One-package edition: the session cookie set by POST /auth/login "
+                    "(HttpOnly, Secure, SameSite=Strict). Writes also need the x-forge-csrf header and a "
+                    "same-origin Origin.",
+                },
                 "oidc": {
                     "type": "http",
                     "scheme": "bearer",
                     "bearerFormat": "JWT",
                     "description": "OpenID Connect access token from Keycloak.",
-                }
+                },
             },
             "schemas": components,
         },

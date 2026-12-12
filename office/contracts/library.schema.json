@@ -3,7 +3,7 @@
   "$id": "https://forge-office.internal/contracts/v1/library.schema.json",
   "title": "FileInfo",
   "description": "Everything about one library file.",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
   "x-named-types": [
     "FileInfo",
     "LibraryEntry",
@@ -14,7 +14,9 @@
     "HumanChange",
     "WorkbookStatus",
     "LibraryListRequest",
-    "LibrarySearchRequest"
+    "LibrarySearchRequest",
+    "LibraryUploadResult",
+    "FolderCreateRequest"
   ],
   "$ref": "#/$defs/FileInfo",
   "$defs": {
@@ -28,7 +30,7 @@
         },
         "id": {
           "$ref": "#/$defs/PrincipalRef",
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
+          "description": "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -394,6 +396,54 @@
           ],
           "default": null,
           "description": "AI change set whose value a person overwrote."
+        },
+        "formula_before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Formula before (A1 text as stored, leading '=')."
+        },
+        "formula_after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Formula after (A1 text as stored, leading '=')."
+        },
+        "before_address": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the cell was before its row or column moved; absent for added cells."
+        },
+        "changed": {
+          "description": "What changed in this cell (empty when unknown).",
+          "items": {
+            "enum": [
+              "value",
+              "formula",
+              "format"
+            ],
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -847,6 +897,26 @@
       "type": "string",
       "description": "Finding identifier (prefix fnd_).",
       "title": "FindingId"
+    },
+    "FolderCreateRequest": {
+      "additionalProperties": false,
+      "description": "Create a folder in an attached folder (POST /desks/{desk_id}/library/folders).",
+      "properties": {
+        "folder_id": {
+          "$ref": "#/$defs/FolderId",
+          "description": "Attached folder."
+        },
+        "path": {
+          "$ref": "#/$defs/LibraryPath",
+          "description": "Path of the new folder inside the attached folder, ending in its name."
+        }
+      },
+      "required": [
+        "folder_id",
+        "path"
+      ],
+      "title": "FolderCreateRequest",
+      "type": "object"
     },
     "FolderId": {
       "pattern": "^fld_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
@@ -1348,6 +1418,31 @@
       "title": "LibrarySearchRequest",
       "type": "object"
     },
+    "LibraryUploadResult": {
+      "additionalProperties": false,
+      "description": "Result of a person's upload (POST /desks/{desk_id}/library/upload): a new file or a new version.",
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/LibraryEntry",
+          "description": "The file after the upload."
+        },
+        "version": {
+          "$ref": "#/$defs/FileVersion",
+          "description": "The version the upload created."
+        },
+        "created": {
+          "description": "True for a new file; false for a new version of an existing file.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entry",
+        "version",
+        "created"
+      ],
+      "title": "LibraryUploadResult",
+      "type": "object"
+    },
     "LockState": {
       "additionalProperties": false,
       "description": "Library lock and editor state of a file.",
@@ -1386,12 +1481,13 @@
       "description": "A change that looks identical but uses different characters.",
       "properties": {
         "kind": {
-          "description": "Kind.",
+          "description": "Kind. homoglyph: Latin text with a Cyrillic or Greek letter that renders alike.",
           "enum": [
             "arabic_persian_letters",
             "digits_as_text",
             "mixed_digit_sets",
-            "invisible_characters"
+            "invisible_characters",
+            "homoglyph"
           ],
           "type": "string"
         },
@@ -1451,7 +1547,7 @@
     "PrincipalRef": {
       "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
       "type": "string",
-      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "description": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no control characters. External identities (a Keycloak subject, a directory group path) are linked to these ids and never replace them.",
       "title": "PrincipalRef"
     },
     "RangeRef": {
@@ -1536,6 +1632,30 @@
           ],
           "default": null,
           "description": "Cell this concerns, if any."
+        },
+        "table_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Slug"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table of the workbook model this concerns, if any."
+        },
+        "row_key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowKey"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Row (by key) this concerns, if any."
         }
       },
       "required": [
@@ -1638,7 +1758,40 @@
         "model_drift",
         "after_the_fact_error",
         "unreplayed_change",
-        "insufficient_evidence"
+        "insufficient_evidence",
+        "not_in_this_edition",
+        "authentication_failed",
+        "password_policy",
+        "range_too_large",
+        "maintenance_mode",
+        "impact_limit_exceeded",
+        "diff_limit_exceeded",
+        "graph_limit_exceeded",
+        "recalc_timeout",
+        "engine_unavailable",
+        "new_hidden_sheet",
+        "invalid_rule",
+        "audit_chain_broken",
+        "evidence_integrity_failed",
+        "unsafe_file",
+        "locked_cell",
+        "array_formula_range",
+        "table_structure_cell",
+        "pivot_table_cell",
+        "ambiguous_op",
+        "unsafe_package",
+        "url_not_allowed",
+        "model_output_invalid",
+        "model_unavailable",
+        "model_context_exceeded",
+        "model_auth_failed",
+        "model_error",
+        "ladder_exhausted",
+        "checker_same_family",
+        "pdf_malformed",
+        "pdf_encrypted",
+        "pdf_limit_exceeded",
+        "pdf_timeout"
       ],
       "title": "ReasonCode",
       "type": "string"

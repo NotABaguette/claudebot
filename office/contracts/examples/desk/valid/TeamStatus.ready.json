@@ -1,0 +1,18 @@
+{
+  "desk_id": "dsk_purchasing",
+  "state": "ready",
+  "team": {
+    "forge_instance_id": "fgi_local",
+    "forge_team_id": "team_7",
+    "trigger_id": "trg_12",
+    "employees": [
+      {
+        "id": "emp_mgr",
+        "role": "desk_manager",
+        "display_name": "Desk manager",
+        "model_alias": "build"
+      }
+    ]
+  },
+  "updated_at": "2026-12-12T09:15:00+03:30"
+}

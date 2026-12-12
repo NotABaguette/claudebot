@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "fbk_01JF4A1B2C",
+  "kind": "bug",
+  "text": "ستون مبلغ در صفحهٔ بررسی تغییر چپ‌چین نمایش داده می‌شود.",
+  "status": "fixed",
+  "fixed_in_version": "1.1.2",
+  "owner_note": "Amount cells now follow the sheet direction.",
+  "screenshot_sha256": "9f2b1c0e6a4d3b2a19f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a4938",
+  "context": {
+    "screen": "decisions.review",
+    "desk_id": "dsk_purchasing",
+    "change_set_id": "cs_01HV9A",
+    "decision_id": "dec_01HV9C",
+    "app_version": "1.1.0",
+    "language": "fa",
+    "browser": "Edge 131 on Windows 11"
+  },
+  "by": {
+    "kind": "person",
+    "id": "usr_01JF3P4R5S",
+    "display_name": "Omar Haddad"
+  },
+  "created_at": "2026-12-12T09:00:00+03:30",
+  "updated_at": "2026-12-19T09:00:00+03:30"
+}

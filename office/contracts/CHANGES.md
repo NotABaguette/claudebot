@@ -27,7 +27,118 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
-### S1 database schema and work queue, 12 December 2026 (not blocking)
+None pending: every proposal left by the merged packages was ruled in 1.1.0 (see Accepted).
+
+## Accepted
+
+### 1.1.0 - P01 (one-package edition), 12 December 2026
+
+Additive (minor version): no existing field, route or type changed meaning; existing enums only gained values;
+descriptions that named Keycloak or Nextcloud now name the backend-neutral concept. Generated files, OpenAPI
+(75 operations, 32 new) and the MCP tool list (15 tools, none gained a write) regenerated.
+
+**New for the one-package edition (PLAN.md R4.4 P01, R4.5).**
+
+- Identifiers: `usr_` (`UserId`, a person's internal subject id, never changed; external identities are linked
+  to it), `grp_` (`GroupId`), `fbk_` (`FeedbackId`), and `ses_` (`SessionId`, the public handle of a sign-in
+  session, needed to list and revoke sessions; never the secret). "People are Keycloak subject ids" is now
+  "people are internal subject ids" (`Principal`, `Actor`, `PrincipalRef`). `DeskFolder.nc_file_id` and
+  `LibraryStat.nc_file_id` are documented as the library's node id for any backend.
+- Routes: sign-in (`login`, `logout`, `changePassword`, `listSessions`, `revokeSession`, `searchDirectory`;
+  `getMe` gains `username`, `groups`, `is_admin`, `password_change_required`); admin (`listUsers`, `createUser`,
+  `updateUser`, `listGroups`, `createGroup`, `setGroupMembers`, `getAdminHealth`, `getBusy`, `setMaintenance`,
+  `listClientErrors`, `listUsage`, `listFeedback`, `updateFeedback`, `exportFeedback`); feedback
+  (`createFeedback`, `reportClientError`); library (`uploadFile` with optional `If-Match` and 412,
+  `createFolder`, `getFileContent`, `listFileVersions`); viewer (`listSheets`, `getCells`: sheet by index,
+  range by `RangeRef` pattern, at most 5,000 cells); AI staff (`provisionTeam`, `createRequest`,
+  `listWorkItems`); activity (`verifyAudit`). `listShadowComparisons`, `getExtraction`, `getCitation`,
+  `getCitationCrop`, `getPageImage`, `getDeskMetrics` (and the MCP tools `get_extraction`, `desk_metrics`)
+  document a 501 with reason `not_in_this_edition`.
+- Security scheme `office_session` (cookie `__Host-office_session`) beside `oidc`. Passwords are request-only
+  (`Password`, `NewPassword`: `writeOnly`, hidden from `repr`); no response type has a password, hash, token,
+  cookie or secret property (`test_no_response_carries_a_password_or_session_secret`). The session secret is
+  only in the cookie; `LoginResult` carries `Me` and `AuthSession`.
+- Types (schema files `identity`, `feedback`, `viewer` are new): `LoginRequest`, `LoginResult`, `AuthSession`,
+  `PasswordChange`, `User`, `UserCreate`, `UserUpdate`, `ExternalIdentity`, `Group`, `GroupCreate`,
+  `GroupMembersUpdate`; `Feedback`, `FeedbackCreate`, `FeedbackContext`, `ScreenshotUpload`, `FeedbackUpdate`,
+  `FeedbackExport`, `ClientErrorReport`, `ClientErrorRecord`, `UsageRecord`, `AdminHealth`, `DeadJob`,
+  `DiskUsage`, `BusyStatus`, `MaintenanceRequest`; `LibraryUploadResult`, `FolderCreateRequest`; `SheetList`,
+  `ViewerSheet`, `ViewerCell`, `CellStyle`, `CellOverlay`, `CellWindow`; `TeamProvisionRequest`, `TeamStatus`,
+  `DeskRequest`; `AuditVerification`; pages `UserPage`, `GroupPage`, `DirectoryPage`, `AuthSessionPage`,
+  `FeedbackPage`, `ClientErrorPage`, `UsagePage`, `FileVersionPage`, `WorkItemPage`. `WorkItem` gains
+  `request` and `requested_by` (the asking person, barred from approving); `WorkItemKind` gains
+  `person_request`.
+- Events: `feedback.created` {feedback_id, kind, screen}, `system.updated` {from_version, to_version,
+  alembic_head, rolled_back}, `system.migrated` {from_edition, to_edition, files, versions}; `SubjectRef.kind`
+  gains `feedback` and `system`.
+- Reason codes: `not_in_this_edition`, `authentication_failed`, `password_policy`, `range_too_large`,
+  `maintenance_mode`.
+- `desk/interfaces.py`: `Identity` (`authenticate`, `session_create`, `session_resolve`, `session_revoke`,
+  `sessions`, `get`, `search`) and `IdentityAdmin` (local backend only: users, groups, own password, external
+  links); `Session {sub, groups, display_name, locale, is_admin, session_id, expires_at}`, `NewSession`
+  (cookie hidden from `repr`); errors `AuthenticationFailed`, `TooManyAttempts`, `PasswordRejected`,
+  `NotInThisEdition`.
+
+**Rulings on the proposals left by the merged packages.** "Accepted" means the shape is in 1.1.0; owners switch
+their interim constants (`_LIMIT_CODE`, `_INTERIM_CODE`, `_BROKEN_CODE`, `_INTEGRITY_CODE`,
+`desk.pdf.ingest.CODE_*`, `HIDDEN_SHEET_RULE` ...) in their own packages; P01 did not edit implementation
+modules.
+
+| Proposal | Ruling | Reason |
+|---|---|---|
+| S1 change 1 (`Queue.heartbeat`, `signal`, `worker=`, `permanent=`) | Accepted | Leases and parked jobs are needed by `desk-worker` and `desk-recalc`; `PgQueue` already has them |
+| S1 change 2 (`Job.priority` 0-9, lower first) | Accepted | Documented on `Queue.enqueue` |
+| S1 change 3 (`work_items` table) | Accepted | S4 owns the table (R4.4); `WorkItem.requested_by`, `request`, kind `person_request` and the work-item routes added |
+| S1 change 4 (`acting_as` from the authenticated caller) | Amended, accepted | Values are the `Identity` session's `sub` (`usr_`) and `groups` (`grp_`), not Keycloak ids; documented on `Session` |
+| W8 change 1 (`impact_limit_exceeded`) | Accepted | Required by R4.4 |
+| W8 changes 2, 3 (what `analyze` raises; engines that cannot run) | Accepted | Documented on `ImpactAnalyzer.analyze`, using `engine_unavailable` (X3 change 3) |
+| W8 change 4 (`files_affected` wording) | Accepted | Description now matches what W8 and T1 count; documentation correction |
+| W8 change 5 (`IntegrityResult.count`) | Accepted | Optional field, default 0; the review screen needs the true count |
+| W8 change 6 (`IntegrityIssue.detail` keys) | Accepted | Recorded here as the template catalogue R0/FW translate |
+| W8 notes for T1 | Noted | Fixture matters, no contract change |
+| P1 change 1 (`pdf_*` reason codes) | Accepted | Additive codes; P1 switches `CODE_*` when the PDF side track resumes |
+| P1 change 2 (move PDF errors, `PdfDoc`, `PageInfo` to interfaces) | Rejected for 1.1.0 | P1 is parked; moving classes means editing `desk.pdf.ingest`. Re-propose with P2 |
+| P1 change 3 (1-based pages, box conventions) | Accepted | Documentation |
+| P1 change 4 (`GateResult.basis`) | Accepted, already merged | In `interfaces.py` since the fourth P1 review; P3's hard requirement stands |
+| P1 change 5 (0004/0005 authority in the database) | Accepted | Documentation; "Keycloak subject id" reads "internal subject id" |
+| X6 change 1 (`Reason.table_id`, `row_key`) | Accepted | Optional fields; the resolver and review screen name the row |
+| X6 change 2 (`no_new_hidden_sheets`, `new_hidden_sheet`) | Accepted | Additive enum values |
+| X6 change 3 (resolver documentation) | Accepted | No dedicated `limit_exceeded` code; `op_not_allowed` with `params.limit` stays |
+| X6 change 4 (`only_cell_write_parts_changed`) | Accepted | Additive enum value for the positive allowlist |
+| X5 change 1 (`Prover.prove` keywords) | Accepted | Matches `PostApplyProver` |
+| X5 change 2 (`cells_styled` cross-check) | Accepted | Follows X2 changes 2 and 3 |
+| X5 change 3 (`reversible_patch` wording) | Accepted | Byte identity is unachievable; description now says what X5 checks (documentation correction) |
+| X5 convention (`part_changed`, `count_changed`) | Noted | No shape change |
+| X4 change 1 (`CellDiff` formula, `before_address`, `changed`) | Accepted | LB2 and the review screen need formula edits and moved rows |
+| X4 change 2 (`diff_limit_exceeded`) | Accepted | Additive code |
+| X4 change 3 (`homoglyph`) | Accepted | Additive value |
+| X4 change 4 (`Diff.structure`, `StructureChange` in the contract) | Rejected for 1.1.0 | Not needed before LB2; moving X4's type means editing `desk.xlsx.diff`. Re-propose with LB2 |
+| X3 change 1 (Aspose values convention) | Accepted | Documentation |
+| X3 change 2 (`Recalculator.recalculate(key=)`) | Accepted | Matches `LibreOfficeRecalculator` |
+| X3 change 3 (`recalc_timeout`, `engine_unavailable`) | Accepted | Additive codes |
+| X3 change 4 (`PrecedentTracer` reference form) | Accepted | Documented on `trace` |
+| W3 change 1 (`graph_limit_exceeded`) | Accepted | Additive code |
+| W3 change 2 (`circular_reference`, `DependencySummary.cycles`) | Accepted | Additive value and optional field |
+| W3 change 3 (`to_summary(file_id)`, `verify_book`) | Accepted | Matches `FormulaDependencyGraph`; W9-lite needs linked workbooks |
+| W2 change 1 (pinned grammar) | Accepted | `RULE_GRAMMAR` replaced by W2's grammar (a superset); W6a writes to it |
+| W2 change 2 (`check`/`check_all` keywords) | Accepted | Matches `RuleEngine` |
+| W2 change 3 (`ReferentialRule.where`) | Accepted | W6a's referential miner and T1 `rul_r57` need it |
+| W2 change 4 (`UnitConsistencyRule.selector_lookup`) | Rejected for 1.1.0 | `unit_consistency` is deferred (R4.8); re-propose with the W6 history kinds |
+| W2 change 5 (`SequenceRule.pattern` doc) | Accepted | Description updated |
+| W2 change 6 (warn threshold vs T1) | Contract stands | 99% stays; the T1 fixture changes (`rul_r10`, `rul_r23`) |
+| W2 change 7 (`invalid_rule`) | Accepted | Additive code |
+| W1 (`Ref.spill`, `approximate`, `unresolved`; `ParsedFormula.dynamic_kinds`, `error_code`) | Accepted | Optional dataclass fields; `ParsedFormulaDetail` keeps comparing as before |
+| S3 change 1 (`audit_chain_broken`) | Accepted | Additive code; `AuditVerification.reason` uses it |
+| S3 change 2 (`prev_hash` as ASCII hex; real test vector) | Accepted | `AuditEntry.first.json` hash regenerated with S3's code (`fe17716b...`); the checkpoint signature stays a placeholder (needs the signing key) |
+| S3 change 3 (checkpoint message) | Accepted | Documentation |
+| S2 (`evidence_integrity_failed`) | Accepted | Additive code |
+| X1 (`CellRecord.array_ref`, `formula_kind`; `content_sha256`; `ExternalWorkbook.sheet_names`; `unsafe_file`) | Amended, accepted | `formula_kind` also allows `shared_unparsed`, which X1 emits; W7 needs the content hash |
+| L1 (eight model reason codes) | Accepted | Additive codes |
+| X2 changes 1-3 (six codes, `apply_cell_ops(file_id=)`, `cells_styled`) | Accepted | Additive; matches `SurgicalPatcher` |
+
+**Proposals as submitted** (kept for the record; all ruled above):
+
+#### S1 database schema and work queue, 12 December 2026 (not blocking)
 
 - **Change 1.** `interfaces.Queue` gains what `PgQueue` already provides: `heartbeat(job_id, worker,
   lease_s=300.0) -> bool`; `signal(event, desk) -> int` (resume jobs parked on `event`); keyword
@@ -52,7 +163,7 @@ Adding a Python dependency is not a contract change.
   scope a transaction to the job's desk with `as_service`. This is the database half of security rule 5:
   the values come from the verified token or the stored record, never from bot input. **Kind.**
   documentation. **Who.** A1, M1, DK1, every package writing desk data.
-### W8 impact analysis, 12 December 2026 (not blocking)
+#### W8 impact analysis, 12 December 2026 (not blocking)
 
 W8 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. `desk/model/impact.py`
 returns a plain `ImpactReport`; `analyze_detailed` returns `ImpactAnalysis` (a dataclass around the report)
@@ -100,7 +211,7 @@ with what the contract has no place for.
   `rul_u09` is the R1C1 defect W2 and W3 describe. `support_before` of `rul_r85` is the model's 341/341 in
   T1; W8 has no version before the base, so W2 gives 0/0 (and `support_after` counts every row present in
   both versions, 307/308, where T1 writes 0/1).
-### P1 PDF ingest, text-layer gate, rendering, 12 December 2026 (not blocking)
+#### P1 PDF ingest, text-layer gate, rendering, 12 December 2026 (not blocking)
 
 P1 is built on the frozen shapes; nothing in `types.py` was edited. `interfaces.py` gained one optional field
 (Change 4), at the coordinator's direction in the fourth security review.
@@ -148,7 +259,7 @@ P1 is built on the frozen shapes; nothing in `types.py` was edited. `interfaces.
   not show, whatever `GateResult.trust` says: what a person sees is what the model reads. **Who.** P1
   (writes), P3 (must enforce), C2, M1 (read).
 
-### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
+#### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 
 - **Change 1.** `Reason` gains `table_id: Slug | None = None` and `row_key: RowKey | None = None`.
   **Kind.** additive (new optional fields). **Why.** The resolver must name op index, table, key and
@@ -181,7 +292,7 @@ P1 is built on the frozen shapes; nothing in `types.py` was edited. `interfaces.
 
   New or changed data-validation formulas are classified like cell formulas. **Who.** X6, C1, R2.
 
-### X5 post-apply proof, 12 December 2026 (not blocking)
+#### X5 post-apply proof, 12 December 2026 (not blocking)
 
 X5 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited.
 
@@ -209,7 +320,7 @@ X5 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was e
   unreadable result is `part_changed` with `part` absent; `count_changed` puts `"<sheet> <field>=<n>"` in
   `expected`. A changed shared-formula master is reported on every cell whose expanded formula changed.
 
-### X4 cell diff, 12 December 2026 (not blocking)
+#### X4 cell diff, 12 December 2026 (not blocking)
 
 X4 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. `desk/xlsx/diff.py`
 returns `CellDiffResult`, a subclass of the `Diff` dataclass, carrying what the contract has no place for.
@@ -248,7 +359,7 @@ returns `CellDiffResult`, a subclass of the `Diff` dataclass, carrying what the 
 - **Note for the T1 fixture owner (no contract change).** In `expected/model_*.json`
   `ColumnModel.header_cells` holds cell references (`["A1"]`) instead of header text; X4 uses `header`.
 
-### X3 calculation engines, 12 December 2026 (not blocking)
+#### X3 calculation engines, 12 December 2026 (not blocking)
 
 - **Change 1 (settles the open T1 gap "no Aspose values"; convention, no shape change).** Aspose values
   are carried exactly like LibreOffice values: one `EngineValue` with `source="aspose"` next to the
@@ -278,7 +389,7 @@ returns `CellDiffResult`, a subclass of the `Diff` dataclass, carrying what the 
   defined names and structured references resolved; direct, static precedents only (`INDIRECT` and
   `OFFSET` targets are not evaluated). W3 `verify` already accepts this form. **Who.** X3, W3.
 
-### W3 formula dependency graph, 12 December 2026 (not blocking)
+#### W3 formula dependency graph, 12 December 2026 (not blocking)
 
 - **Change 1.** Add `ReasonCode.graph_limit_exceeded` ("a dependency-graph build or query went past
   one of its bounds"). **Kind.** additive. **Why.** `GraphLimitExceeded` must carry a `Reason`; until
@@ -303,7 +414,7 @@ returns `CellDiffResult`, a subclass of the `Diff` dataclass, carrying what the 
   appears in `functions` as `".XLOOKUP"`. W3's acceptance test compares everything else exactly and
   names these three exceptions.
 
-### W2 rule language and evaluator, 12 December 2026 (not blocking)
+#### W2 rule language and evaluator, 12 December 2026 (not blocking)
 
 W2 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited. Items 1 and 2
 document what `desk/model/rules.py` already does; items 3-5 are needed to express two T1 rules exactly.
@@ -368,7 +479,7 @@ T1 fixture issues found (for the T1 owner, not contract changes): the expected `
 uniform (585/585). The manifest's status-transition support (341, 156) counts something other than
 rows present in two consecutive versions (W2 tests 1,033 and 937 over the six versions, none violated).
 
-### W1, 12 December 2026: reference details on `Ref` and `ParsedFormula` (not blocking)
+#### W1, 12 December 2026: reference details on `Ref` and `ParsedFormula` (not blocking)
 
 - **Change.** In `desk/interfaces.py` (no wire schema changes):
   - `Ref`: add `spill: bool = False` (an `A1#` / `ANCHORARRAY` spill anchor, size unknown),
@@ -387,7 +498,7 @@ rows present in two consecutive versions (W2 tests 1,033 and 937 over the six ve
   W1-specific extra.
 - **Who is affected.** W3, W5, W8, W9 (readers); W1 (writer).
 
-### S3 audit chain, 12 December 2026
+#### S3 audit chain, 12 December 2026
 
 - **Change 1.** Add `ReasonCode.audit_chain_broken` ("the audit chain or a checkpoint failed
   verification"). **Kind.** additive. **Why.** `AuditChainBroken` must carry a `Reason`; until accepted,
@@ -406,7 +517,7 @@ rows present in two consecutive versions (W2 tests 1,033 and 937 over the six ve
   in UTC (`...Z`). The evidence-store object is the checkpoint's canonical JSON without
   `evidence_sha256`. **Kind.** documentation.
 
-### S2 evidence store, 12 December 2026
+#### S2 evidence store, 12 December 2026
 
 - **Change.** Add `ReasonCode.evidence_integrity_failed` ("stored or supplied evidence bytes do not
   match their sha256, or a write-once object would be replaced").
@@ -419,7 +530,7 @@ rows present in two consecutive versions (W2 tests 1,033 and 937 over the six ve
 - **Who is affected.** S2; readers of evidence (C1, C4, P3, V1) that surface the reason; R0 for the
   translation.
 
-### X1 - 12 December 2026: reader facts the frozen shapes cannot carry
+#### X1 - 12 December 2026: reader facts the frozen shapes cannot carry
 
 All additive. X1 works without them today: the extra facts travel in X1's own types
 (`desk.xlsx.reader.ReadCell`, a `CellRecord` subclass; `WorkbookDetails`; `ExternalLinkDetails`;
@@ -446,7 +557,7 @@ All additive. X1 works without them today: the extra facts travel in X1's own ty
   "refused for safety" instead of "unsupported file".
 - **Who is affected.** X1 (fills them), X4, X5, W3, W5, W7, C1 (reads), R0/R4 (displays the code).
 
-### L1 reason codes for model calls - L1, 12 December 2026
+#### L1 reason codes for model calls - L1, 12 December 2026
 
 - **Change.** Add to `ReasonCode` in `desk/types.py`: `url_not_allowed`, `model_output_invalid`,
   `model_unavailable`, `model_context_exceeded`, `model_auth_failed`, `model_error`, `ladder_exhausted`,
@@ -461,7 +572,7 @@ All additive. X1 works without them today: the extra facts travel in X1's own ty
 - **Who is affected.** L1 (writes); C1, C2, P2, P3, V1 and the Desk app (read and translate reason
   codes); R0's translation catalogue gains eight entries.
 
-### X2 surgical patcher, 12 December 2026
+#### X2 surgical patcher, 12 December 2026
 
 - **Change 1.** New `ReasonCode` values `locked_cell`, `array_formula_range`, `table_structure_cell`,
   `pivot_table_cell`, `ambiguous_op` and `unsafe_package`.
@@ -477,8 +588,6 @@ All additive. X1 works without them today: the extra facts travel in X1's own ty
   row copies from its style row. **Kind.** additive. **Why.** X5 must not report them as extra cells; today
   X5 has to recompute them from the op (every cell of the style row inside the table's columns).
   **Who is affected.** X2, X5.
-
-## Accepted
 
 ### 1.0.0 - P00, 12 December 2026
 

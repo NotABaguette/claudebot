@@ -1,0 +1,10 @@
+{
+  "username": "o.haddad",
+  "display_name": "Omar Haddad",
+  "email": "o.haddad@example.internal",
+  "locale": "ar",
+  "initial_password": "correct horse battery",
+  "groups": [
+    "grp_purchasing"
+  ]
+}

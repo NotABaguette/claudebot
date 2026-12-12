@@ -1,25 +1,40 @@
 openapi: 3.1.0
 info:
   title: Forge Office Desk API
-  version: 1.0.0
+  version: 1.1.0
   description: 'The Desk API (generated into office/contracts/openapi.yaml).
 
 
-    People use this API through the Desk app; AI employees use the MCP tools instead. Every route
+    People use this API through the Desk app (the Office area of Forge''s web app, which reaches it
 
-    is under /api/v1, needs an OpenID Connect bearer token (Keycloak) and is scoped by desk
+    as /office/api/v1/...); AI employees use the MCP tools instead and have no route here. Every route
 
-    membership: a desk the caller is not a member of answers 404, never 403.'
+    is under /api/v1 and needs a signed-in person: in the one-package edition the session cookie
+
+    __Host-office_session set by POST /auth/login, in the enterprise edition an OpenID Connect bearer
+
+    token (Keycloak). Every write also needs the x-forge-csrf header and a same-origin Origin. Routes
+
+    are scoped by desk membership: a desk the caller is not a member of answers 404, never 403; the
+
+    /admin routes answer 404 to anyone but an instance admin. Routes marked not_in_this_edition answer
+
+    501 with that reason in the one-package edition.'
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
 - url: /
 security:
+- office_session: []
 - oidc: []
 tags:
 - name: service
+- name: auth
+- name: admin
+- name: feedback
 - name: desks
 - name: staff
 - name: library
+- name: viewer
 - name: workbooks
 - name: changes
 - name: decisions
@@ -109,6 +124,1211 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags:
+      - auth
+      summary: Sign in with user name and password
+      description: Sets the session cookie __Host-office_session (HttpOnly, Secure, SameSite=Strict, Path=/). The
+        session secret is only in that cookie, never in a body. An unknown user, a wrong password and a disabled
+        account all answer 401 with reason authentication_failed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+          headers:
+            Set-Cookie:
+              description: Sets (sign-in) or clears (sign-out) the session cookie __Host-office_session.
+              schema:
+                type: string
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Too many failed sign-ins from this address; wait (reason rate_limited).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      security: []
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - auth
+      summary: Sign out (ends this session and clears the cookie)
+      responses:
+        '204':
+          description: Done.
+          headers:
+            Set-Cookie:
+              description: Sets (sign-in) or clears (sign-out) the session cookie __Host-office_session.
+              schema:
+                type: string
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/password:
+    post:
+      operationId: changePassword
+      tags:
+      - auth
+      summary: Change one's own password (ends every other session)
+      description: Local accounts only; refused with password_policy for a password under 12 characters and authentication_failed
+        for a wrong current password. With an external identity backend it answers 501 with reason not_in_this_edition.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/sessions:
+    get:
+      operationId: listSessions
+      tags:
+      - auth
+      summary: The caller's sign-in sessions
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/auth/sessions/{session_id}:
+    delete:
+      operationId: revokeSession
+      tags:
+      - auth
+      summary: End one of the caller's sessions
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        description: Session handle.
+        schema:
+          $ref: '#/components/schemas/SessionId'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/directory:
+    get:
+      operationId: searchDirectory
+      tags:
+      - auth
+      summary: Find people and groups (for role and approver pickers)
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: Words in a name, user name or e-mail.
+        schema:
+          $ref: '#/components/schemas/SearchText'
+      - name: kind
+        in: query
+        required: false
+        description: Only users or only groups.
+        schema:
+          $ref: '#/components/schemas/PrincipalKind'
+      - name: limit
+        in: query
+        required: false
+        description: Results.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectoryPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      tags:
+      - admin
+      summary: Accounts
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Words in a name, user name or e-mail.
+        schema:
+          $ref: '#/components/schemas/SearchText'
+      - name: disabled
+        in: query
+        required: false
+        description: Only disabled (true) or only enabled (false) accounts.
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: &id001
+          $ref: '#/components/schemas/Cursor'
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: &id002
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 50
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createUser
+      tags:
+      - admin
+      summary: Create an account
+      description: Instance admins only; anyone else gets 404. The server assigns the internal subject id (usr_...),
+        which never changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/users/{sub}:
+    patch:
+      operationId: updateUser
+      tags:
+      - admin
+      summary: Change, disable or reset the password of an account
+      description: Instance admins only; anyone else gets 404. Disabling or a password reset ends every session
+        of the user at once.
+      parameters:
+      - name: sub
+        in: path
+        required: true
+        description: Internal subject id.
+        schema:
+          $ref: '#/components/schemas/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/groups:
+    get:
+      operationId: listGroups
+      tags:
+      - admin
+      summary: Groups
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Words in the name.
+        schema:
+          $ref: '#/components/schemas/SearchText'
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createGroup
+      tags:
+      - admin
+      summary: Create a group
+      description: Instance admins only; anyone else gets 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/groups/{group_id}/members:
+    put:
+      operationId: setGroupMembers
+      tags:
+      - admin
+      summary: Replace a group's members
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: group_id
+        in: path
+        required: true
+        description: Group id.
+        schema:
+          $ref: '#/components/schemas/GroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupMembersUpdate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/health:
+    get:
+      operationId: getAdminHealth
+      tags:
+      - admin
+      summary: Version, queue, dead jobs, last backup, audit verification, disk
+      description: Instance admins only; anyone else gets 404.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHealth'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/busy:
+    get:
+      operationId: getBusy
+      tags:
+      - admin
+      summary: Whether a job is running or a change set is applying (the updater waits for idle)
+      description: Instance admins only; anyone else gets 404.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusyStatus'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/maintenance:
+    post:
+      operationId: setMaintenance
+      tags:
+      - admin
+      summary: Set or clear the maintenance flag (stops job claims)
+      description: Instance admins only; anyone else gets 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRequest'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusyStatus'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/errors:
+    get:
+      operationId: listClientErrors
+      tags:
+      - admin
+      summary: Errors seen by the web app
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientErrorPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/usage:
+    get:
+      operationId: listUsage
+      tags:
+      - admin
+      summary: 'Usage table: route, person, desk, duration, status (never a payload)'
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: from
+        in: query
+        required: false
+        description: Period start (RFC 3339).
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: Period end (RFC 3339).
+        schema:
+          type: string
+          format: date-time
+      - name: user_id
+        in: query
+        required: false
+        description: One person.
+        schema:
+          $ref: '#/components/schemas/UserId'
+      - name: desk_id
+        in: query
+        required: false
+        description: One desk.
+        schema:
+          $ref: '#/components/schemas/DeskId'
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsagePage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/feedback:
+    get:
+      operationId: listFeedback
+      tags:
+      - admin
+      summary: Feedback items
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: Status filter.
+        schema:
+          $ref: '#/components/schemas/FeedbackStatus'
+      - name: kind
+        in: query
+        required: false
+        description: Kind filter.
+        schema:
+          $ref: '#/components/schemas/FeedbackKind'
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/feedback/{feedback_id}:
+    patch:
+      operationId: updateFeedback
+      tags:
+      - admin
+      summary: Set a feedback item's status (planned, fixed in a named version, declined)
+      description: Instance admins only; anyone else gets 404.
+      parameters:
+      - name: feedback_id
+        in: path
+        required: true
+        description: Feedback id.
+        schema:
+          $ref: '#/components/schemas/FeedbackId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackUpdate'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/feedback/export:
+    get:
+      operationId: exportFeedback
+      tags:
+      - admin
+      summary: Export feedback and client errors (to carry off an air-gapped server)
+      description: Instance admins only; anyone else gets 404. Screenshots by hash only; no password, cookie or
+        workbook value.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackExport'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/feedback:
+    post:
+      operationId: createFeedback
+      tags:
+      - feedback
+      summary: Send feedback from any Office screen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackCreate'
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Screenshot too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/client-errors:
+    post:
+      operationId: reportClientError
+      tags:
+      - feedback
+      summary: Record an error seen by the web app (repeats are counted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientErrorReport'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks:
     get:
       operationId: listDesks
@@ -120,17 +1340,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: &id002
-          $ref: '#/components/schemas/Cursor'
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: &id003
-          type: integer
-          minimum: 1
-          maximum: 500
-          default: 50
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -232,7 +1447,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: &id001
+        schema: &id003
           type: string
           pattern: ^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
       responses:
@@ -282,7 +1497,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       requestBody:
         required: true
         content:
@@ -337,7 +1552,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       requestBody:
         required: true
         content:
@@ -397,7 +1612,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       requestBody:
         required: true
         content:
@@ -452,7 +1667,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: folder_id
         in: path
         required: true
@@ -504,7 +1719,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       requestBody:
         required: true
         content:
@@ -559,7 +1774,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       responses:
         '200':
           description: OK.
@@ -608,7 +1823,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: employee_id
         in: path
         required: true
@@ -670,7 +1885,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: employee_id
         in: path
         required: true
@@ -721,6 +1936,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/team:
+    post:
+      operationId: provisionTeam
+      tags:
+      - staff
+      summary: Add the desk's AI team in Forge (owner; idempotent, progress on the event stream)
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamProvisionRequest'
+      responses:
+        '202':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamStatus'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/requests:
+    post:
+      operationId: createRequest
+      tags:
+      - staff
+      summary: 'Ask the desk: a person''s request becomes a work item for the AI team'
+      description: The server records the asking person from the session (WorkItem.requested_by); that person is
+        barred from approving change sets that cite the item.
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeskRequest'
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItem'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/work-items:
+    get:
+      operationId: listWorkItems
+      tags:
+      - staff
+      summary: Work items of the desk
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: status
+        in: query
+        required: false
+        description: Status filter.
+        schema:
+          type: string
+          enum:
+          - queued
+          - claimed
+          - done
+          - skipped
+          - needs_person
+      - name: kind
+        in: query
+        required: false
+        description: Kind filter.
+        schema:
+          $ref: '#/components/schemas/WorkItemKind'
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/library:
     get:
       operationId: listLibrary
@@ -732,7 +2136,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: folder_id
         in: query
         required: false
@@ -749,12 +2153,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -803,7 +2207,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -859,7 +2263,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -869,12 +2273,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -923,7 +2327,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: human_change_id
         in: path
         required: true
@@ -968,6 +2372,428 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/library/upload:
+    post:
+      operationId: uploadFile
+      tags:
+      - library
+      summary: Upload a file or a new version of one (a person's upload; bots have no such route)
+      description: The body is the file's bytes. The server resolves the path inside the attached folder (path_outside_folder
+        otherwise), writes a new version with the person as author, and never writes to a folder attached read-only.
+        An upload over an onboarded workbook is recorded as a person's change.
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: folder_id
+        in: query
+        required: true
+        description: Attached folder.
+        schema:
+          $ref: '#/components/schemas/FolderId'
+      - name: path
+        in: query
+        required: true
+        description: Path of the file inside the folder, ending in its name.
+        schema:
+          $ref: '#/components/schemas/LibraryPath'
+      - name: If-Match
+        in: header
+        required: false
+        description: ETag the person last saw; a file changed since then is refused with 412 instead of overwritten.
+          Omit for a new file.
+        schema:
+          type: string
+          pattern: ^"[0-9A-Za-z_.:-]{1,128}"$
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              contentMediaType: application/octet-stream
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryUploadResult'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '412':
+          description: The file changed since the If-Match ETag (reason file_changed_since_base); nothing written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Upload too large (reason file_too_large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '423':
+          description: The file is locked or open in an editor (reason file_locked or file_open_in_editor).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/library/folders:
+    post:
+      operationId: createFolder
+      tags:
+      - library
+      summary: Create a folder
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderCreateRequest'
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryEntry'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/files/{file_id}/content:
+    get:
+      operationId: getFileContent
+      tags:
+      - library
+      summary: Download a file (current or a given version)
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: file_id
+        in: path
+        required: true
+        description: Library file id.
+        schema: *id004
+      - name: version
+        in: query
+        required: false
+        description: File version; default the current one.
+        schema: &id005
+          $ref: '#/components/schemas/FileVersionId'
+      responses:
+        '200':
+          description: The file's bytes (Content-Disposition names the file; ETag is the version's).
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/files/{file_id}/versions:
+    get:
+      operationId: listFileVersions
+      tags:
+      - library
+      summary: Versions of a file, newest first
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: file_id
+        in: path
+        required: true
+        description: Library file id.
+        schema: *id004
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor from the previous page.
+        schema: *id001
+      - name: limit
+        in: query
+        required: false
+        description: Page size.
+        schema: *id002
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileVersionPage'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/files/{file_id}/sheets:
+    get:
+      operationId: listSheets
+      tags:
+      - viewer
+      summary: Sheets of a workbook version, for the viewer
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: file_id
+        in: path
+        required: true
+        description: Library file id.
+        schema: *id004
+      - name: version
+        in: query
+        required: false
+        description: File version; default the current one.
+        schema: *id005
+      - name: change_set_id
+        in: query
+        required: false
+        description: Show this change set's proposed file over the base version (values after, before and change
+          marks).
+        schema: &id006
+          $ref: '#/components/schemas/ChangeSetId'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SheetList'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/files/{file_id}/sheets/{index}/cells:
+    get:
+      operationId: getCells
+      tags:
+      - viewer
+      summary: A window of cells (at most 5,000) of one sheet, optionally with a change set drawn over it
+      description: A range of more than 5,000 cells is refused with 422 and reason range_too_large.
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      - name: file_id
+        in: path
+        required: true
+        description: Library file id.
+        schema: *id004
+      - name: index
+        in: path
+        required: true
+        description: 0-based sheet index (ViewerSheet.index).
+        schema:
+          type: integer
+          minimum: 0
+      - name: range
+        in: query
+        required: true
+        description: A1 range of the window.
+        schema:
+          $ref: '#/components/schemas/RangeRef'
+      - name: version
+        in: query
+        required: false
+        description: File version; default the current one.
+        schema: *id005
+      - name: change_set_id
+        in: query
+        required: false
+        description: Show this change set's proposed file over the base version (values after, before and change
+          marks).
+        schema: *id006
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CellWindow'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/workbooks:
     get:
       operationId: listWorkbooks
@@ -979,17 +2805,17 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: cursor
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -1038,7 +2864,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1092,7 +2918,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1153,7 +2979,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1220,7 +3046,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1286,7 +3112,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1352,7 +3178,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: path
         required: true
@@ -1412,7 +3238,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: file_id
         in: query
         required: false
@@ -1423,12 +3249,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -1466,6 +3292,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/change-sets:
     get:
       operationId: listChangeSets
@@ -1477,7 +3309,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: state
         in: query
         required: false
@@ -1494,12 +3326,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -1548,7 +3380,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: change_set_id
         in: path
         required: true
@@ -1604,7 +3436,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: change_set_id
         in: path
         required: true
@@ -1660,7 +3492,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: change_set_id
         in: path
         required: true
@@ -1716,7 +3548,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: change_set_id
         in: path
         required: true
@@ -1778,7 +3610,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: status
         in: query
         required: false
@@ -1805,12 +3637,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -1859,7 +3691,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: decision_id
         in: path
         required: true
@@ -1917,7 +3749,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: decision_id
         in: path
         required: true
@@ -1979,7 +3811,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: status
         in: query
         required: false
@@ -1996,12 +3828,12 @@ paths:
         in: query
         required: false
         description: Cursor from the previous page.
-        schema: *id002
+        schema: *id001
       - name: limit
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -2050,7 +3882,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: finding_id
         in: path
         required: true
@@ -2106,7 +3938,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: finding_id
         in: path
         required: true
@@ -2168,7 +4000,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: extraction_id
         in: path
         required: true
@@ -2213,6 +4045,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/citations/{citation_id}:
     get:
       operationId: getCitation
@@ -2224,7 +4062,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: citation_id
         in: path
         required: true
@@ -2269,6 +4107,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/citations/{citation_id}/crop:
     get:
       operationId: getCitationCrop
@@ -2280,7 +4124,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: citation_id
         in: path
         required: true
@@ -2326,6 +4170,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/documents/{sha256}/pages/{page}:
     get:
       operationId: getPageImage
@@ -2337,7 +4187,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: sha256
         in: path
         required: true
@@ -2401,6 +4251,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/events:
     get:
       operationId: listEvents
@@ -2412,7 +4268,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: after_seq
         in: query
         required: false
@@ -2424,7 +4280,7 @@ paths:
         in: query
         required: false
         description: Page size.
-        schema: *id003
+        schema: *id002
       responses:
         '200':
           description: OK.
@@ -2473,7 +4329,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: Last-Event-ID
         in: header
         required: false
@@ -2518,6 +4374,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/desks/{desk_id}/audit/verify:
+    get:
+      operationId: verifyAudit
+      tags:
+      - events
+      summary: Verify the audit chain over the stretch holding this desk's entries
+      parameters:
+      - name: desk_id
+        in: path
+        required: true
+        description: Desk id.
+        schema: *id003
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditVerification'
+        '400':
+          description: Malformed request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Not found, or not a member of the desk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: Conflict with the current state (e.g. decision already decided, stale version).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Request valid JSON but refused; reasons say why.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/desks/{desk_id}/metrics:
     get:
       operationId: getDeskMetrics
@@ -2529,7 +4434,7 @@ paths:
         in: path
         required: true
         description: Desk id.
-        schema: *id001
+        schema: *id003
       - name: from
         in: query
         required: false
@@ -2581,8 +4486,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '501':
+          description: 'Not in this edition: the one-package edition answers with reason not_in_this_edition.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   securitySchemes:
+    office_session:
+      type: apiKey
+      in: cookie
+      name: __Host-office_session
+      description: 'One-package edition: the session cookie set by POST /auth/login (HttpOnly, Secure, SameSite=Strict).
+        Writes also need the x-forge-csrf header and a same-origin Origin.'
     oidc:
       type: http
       scheme: bearer
@@ -2598,8 +4515,9 @@ components:
           description: Person, AI employee or the service.
         id:
           $ref: '#/components/schemas/PrincipalRef'
-          description: Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).
-            Always filled by the server from the authenticated caller or the stored record, never from bot input.
+          description: Internal subject id usr_... (person), employee id emp_... (AI employee) or component name
+            (service). Always filled by the server from the authenticated caller or the stored record, never from
+            bot input.
         display_name:
           anyOf:
           - type: string
@@ -2649,6 +4567,99 @@ components:
       - name
       - content
       title: AddFileOp
+      type: object
+    AdminHealth:
+      additionalProperties: false
+      description: The owner's health screen (GET /admin/health, instance admin).
+      properties:
+        status:
+          description: Overall status.
+          enum:
+          - ok
+          - degraded
+          - down
+          type: string
+        version:
+          $ref: '#/components/schemas/AppVersion'
+          description: Installed version of the package.
+        contract_version:
+          description: Contract version (CONTRACT_VERSION).
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+          type: string
+        edition:
+          description: Edition.
+          enum:
+          - one_package
+          - enterprise
+          type: string
+        maintenance:
+          description: 'Maintenance flag set: no job is claimed.'
+          type: boolean
+        queue_depth:
+          description: Jobs waiting.
+          minimum: 0
+          type: integer
+        running_jobs:
+          description: Jobs running.
+          minimum: 0
+          type: integer
+        dead_jobs_total:
+          description: Jobs failed for good.
+          minimum: 0
+          type: integer
+        dead_jobs:
+          description: The latest dead jobs, newest first.
+          items:
+            $ref: '#/components/schemas/DeadJob'
+          maxItems: 50
+          type: array
+        last_backup_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          default: null
+          description: Last backup.
+        last_backup_ok:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          description: Last backup passed its checks.
+        audit:
+          anyOf:
+          - $ref: '#/components/schemas/AuditVerification'
+          - type: 'null'
+          default: null
+          description: Latest audit-chain verification.
+        disk:
+          description: Space per volume.
+          items:
+            $ref: '#/components/schemas/DiskUsage'
+          type: array
+        model_gateway:
+          description: The owner's model gateway (unreachable is a warning, not a failure of the package).
+          enum:
+          - ok
+          - unreachable
+          - not_configured
+          type: string
+        checked_at:
+          description: When checked.
+          format: date-time
+          type: string
+      required:
+      - status
+      - version
+      - contract_version
+      - edition
+      - maintenance
+      - queue_depth
+      - running_jobs
+      - dead_jobs_total
+      - model_gateway
+      - checked_at
+      title: AdminHealth
       type: object
     AggregateQuantity:
       additionalProperties: false
@@ -2892,6 +4903,11 @@ components:
       - message
       title: ApiError
       type: object
+    AppVersion:
+      pattern: ^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$
+      type: string
+      description: Version label of the app or service, e.g. 1.1.0 or 2026.12.12-3.
+      title: AppVersion
     AppendRowOp:
       additionalProperties: false
       description: 'Patcher input: append one row at a sheet row index, copying styles and filling formulas down.'
@@ -3192,6 +5208,148 @@ components:
       - event
       title: AuditEntry
       type: object
+    AuditVerification:
+      additionalProperties: false
+      description: 'Result of verifying the audit chain (S3): every entry''s hash recomputed over a stretch of the
+        chain and
+
+        the last signed checkpoint checked. GET /desks/{desk_id}/audit/verify covers the stretch holding that
+
+        desk''s entries; the health screen shows the latest stretch.'
+      properties:
+        desk_id:
+          anyOf:
+          - $ref: '#/components/schemas/DeskId'
+          - type: 'null'
+          default: null
+          description: Desk asked about; None for the whole chain.
+        ok:
+          description: Every entry and the checkpoint verified.
+          type: boolean
+        from_seq:
+          description: First chain sequence checked.
+          minimum: 1
+          type: integer
+        to_seq:
+          description: Last chain sequence checked.
+          minimum: 0
+          type: integer
+        entries_checked:
+          description: Entries recomputed.
+          minimum: 0
+          type: integer
+        head_hash:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256'
+          - type: 'null'
+          default: null
+          description: Hash of the entry at to_seq.
+        checkpoint:
+          anyOf:
+          - $ref: '#/components/schemas/Checkpoint'
+          - type: 'null'
+          default: null
+          description: Latest checkpoint at or before to_seq.
+        checkpoint_ok:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          description: The checkpoint's signature and hash verified.
+        first_bad_seq:
+          anyOf:
+          - minimum: 1
+            type: integer
+          - type: 'null'
+          default: null
+          description: First entry that failed, if any.
+        reason:
+          anyOf:
+          - $ref: '#/components/schemas/Reason'
+          - type: 'null'
+          default: null
+          description: Why it failed (audit_chain_broken).
+        verified_at:
+          description: When verified.
+          format: date-time
+          type: string
+      required:
+      - ok
+      - from_seq
+      - to_seq
+      - entries_checked
+      - verified_at
+      title: AuditVerification
+      type: object
+    AuthSession:
+      additionalProperties: false
+      description: A sign-in session as its owner sees it. Carries the public handle only, never the session secret.
+      properties:
+        id:
+          $ref: '#/components/schemas/SessionId'
+          description: Public session handle (for DELETE /auth/sessions/{session_id}).
+        created_at:
+          description: Signed in.
+          format: date-time
+          type: string
+        last_seen_at:
+          description: Last request.
+          format: date-time
+          type: string
+        idle_expires_at:
+          description: Ends at this time unless used (12 hours after the last request).
+          format: date-time
+          type: string
+        expires_at:
+          description: Ends at this time at the latest (7 days after sign-in).
+          format: date-time
+          type: string
+        current:
+          default: false
+          description: The session making this request.
+          type: boolean
+        client:
+          anyOf:
+          - maxLength: 200
+            pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,300}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Short label of the browser and system, derived from the User-Agent.
+        address:
+          anyOf:
+          - pattern: ^[0-9A-Fa-f:.]{2,45}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Network address the session signed in from.
+      required:
+      - id
+      - created_at
+      - last_seen_at
+      - idle_expires_at
+      - expires_at
+      title: AuthSession
+      type: object
+    AuthSessionPage:
+      additionalProperties: false
+      description: The caller's sign-in sessions.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/AuthSession'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: AuthSessionPage
+      type: object
     AutonomyChange:
       additionalProperties: false
       description: Owner sets an autonomy level (promotion needs the evidence).
@@ -3372,6 +5530,38 @@ components:
       - y1
       title: Box
       type: object
+    BusyStatus:
+      additionalProperties: false
+      description: 'Whether the Desk service is busy (GET /admin/busy): the updater waits until busy is false.'
+      properties:
+        busy:
+          description: A job is running or a change set is applying.
+          type: boolean
+        running_jobs:
+          description: Jobs running.
+          minimum: 0
+          type: integer
+        applying_change_sets:
+          description: Change sets in state applying.
+          minimum: 0
+          type: integer
+        maintenance:
+          description: Maintenance flag set.
+          type: boolean
+        maintenance_reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          default: null
+          description: Why, as set.
+      required:
+      - busy
+      - running_jobs
+      - applying_change_sets
+      - maintenance
+      title: BusyStatus
+      type: object
     Calendar:
       description: 'Calendar of a date as written. hijri means Umm al-Qura. unknown: could not be decided (never
         guessed).'
@@ -3461,10 +5651,66 @@ components:
           - type: 'null'
           default: null
           description: AI change set whose value a person overwrote.
+        formula_before:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          description: Formula before (A1 text as stored, leading '=').
+        formula_after:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          description: Formula after (A1 text as stored, leading '=').
+        before_address:
+          anyOf:
+          - $ref: '#/components/schemas/CellAddress'
+          - type: 'null'
+          default: null
+          description: Where the cell was before its row or column moved; absent for added cells.
+        changed:
+          description: What changed in this cell (empty when unknown).
+          items:
+            enum:
+            - value
+            - formula
+            - format
+            type: string
+          type: array
       required:
       - address
       - kind
       title: CellDiff
+      type: object
+    CellOverlay:
+      additionalProperties: false
+      description: The change set drawn over a viewer window.
+      properties:
+        change_set_id:
+          $ref: '#/components/schemas/ChangeSetId'
+          description: Change set.
+        state:
+          $ref: '#/components/schemas/ChangeSetState'
+          description: Its state.
+        proposed_sha256:
+          $ref: '#/components/schemas/Sha256'
+          description: Proposed file the values come from (evidence store).
+        direct_cells:
+          description: Cells in this window written by the change set.
+          minimum: 0
+          type: integer
+        moved_cells:
+          description: Formula cells in this window whose value moved.
+          minimum: 0
+          type: integer
+      required:
+      - change_set_id
+      - state
+      - proposed_sha256
+      - direct_cells
+      - moved_cells
+      title: CellOverlay
       type: object
     CellQuantity:
       additionalProperties: false
@@ -3512,6 +5758,78 @@ components:
       - op_index
       title: CellSelection
       type: object
+    CellStyle:
+      additionalProperties: false
+      description: What the viewer draws of a cell's style.
+      properties:
+        bold:
+          default: false
+          description: Bold.
+          type: boolean
+        italic:
+          default: false
+          description: Italic.
+          type: boolean
+        underline:
+          default: false
+          description: Underlined.
+          type: boolean
+        strike:
+          default: false
+          description: Struck through.
+          type: boolean
+        font_color:
+          anyOf:
+          - pattern: ^[0-9A-F]{6}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Font colour, RGB hex.
+        fill_color:
+          anyOf:
+          - pattern: ^[0-9A-F]{6}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Fill colour, RGB hex.
+        h_align:
+          anyOf:
+          - enum:
+            - general
+            - left
+            - center
+            - right
+            - justify
+            - fill
+            - distributed
+            type: string
+          - type: 'null'
+          default: null
+          description: Horizontal alignment.
+        v_align:
+          anyOf:
+          - enum:
+            - top
+            - center
+            - bottom
+            type: string
+          - type: 'null'
+          default: null
+          description: Vertical alignment.
+        wrap:
+          default: false
+          description: Wrap text.
+          type: boolean
+        indent:
+          anyOf:
+          - maximum: 250
+            minimum: 0
+            type: integer
+          - type: 'null'
+          default: null
+          description: Indent level.
+      title: CellStyle
+      type: object
     CellValue:
       discriminator:
         mapping:
@@ -3554,6 +5872,55 @@ components:
       - selection
       - verdict
       title: CellVerdict
+      type: object
+    CellWindow:
+      additionalProperties: false
+      description: 'A window of cells for the viewer (GET /desks/{desk_id}/files/{file_id}/sheets/{index}/cells).
+        At most
+
+        5,000 cells: a larger range is refused (422, range_too_large).'
+      properties:
+        file:
+          $ref: '#/components/schemas/FileVersionRef'
+          description: Version read (the base version when a change set is shown).
+        sheet_index:
+          description: Sheet index.
+          minimum: 0
+          type: integer
+        sheet:
+          $ref: '#/components/schemas/SheetName'
+          description: Sheet name.
+        range:
+          $ref: '#/components/schemas/RangeRef'
+          description: Range of the window.
+        rtl:
+          description: Right-to-left sheet.
+          type: boolean
+        cells:
+          description: Non-empty and changed cells, row by row.
+          items:
+            $ref: '#/components/schemas/ViewerCell'
+          maxItems: 5000
+          type: array
+        merged:
+          description: Merged ranges intersecting the window.
+          items:
+            $ref: '#/components/schemas/RangeRef'
+          type: array
+        overlay:
+          anyOf:
+          - $ref: '#/components/schemas/CellOverlay'
+          - type: 'null'
+          default: null
+          description: The change set shown, if asked for.
+      required:
+      - file
+      - sheet_index
+      - sheet
+      - range
+      - rtl
+      - cells
+      title: CellWindow
       type: object
     ChangeOp:
       discriminator:
@@ -4335,6 +6702,131 @@ components:
       type: string
       description: Citation identifier (prefix cit_).
       title: CitationId
+    ClientErrorPage:
+      additionalProperties: false
+      description: A page of distinct client errors, latest first.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/ClientErrorRecord'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: ClientErrorPage
+      type: object
+    ClientErrorRecord:
+      additionalProperties: false
+      description: A distinct client error in the owner's list; repeats are counted, not stored again.
+      properties:
+        fingerprint:
+          $ref: '#/components/schemas/Sha256'
+          description: Hash of kind, message, screen and the first stack frame.
+        report:
+          $ref: '#/components/schemas/ClientErrorReport'
+          description: The latest report.
+        count:
+          description: Reports received.
+          minimum: 1
+          type: integer
+        first_seen_at:
+          description: First received.
+          format: date-time
+          type: string
+        last_seen_at:
+          description: Last received.
+          format: date-time
+          type: string
+        user_id:
+          anyOf:
+          - $ref: '#/components/schemas/UserId'
+          - type: 'null'
+          default: null
+          description: Who reported it last; None when signed out.
+      required:
+      - fingerprint
+      - report
+      - count
+      - first_seen_at
+      - last_seen_at
+      title: ClientErrorRecord
+      type: object
+    ClientErrorReport:
+      additionalProperties: false
+      description: 'An error seen by the web app (POST /client-errors): an error boundary, an unhandled rejection
+        or a 5xx
+
+        answer. The app sends no workbook value, request or response body, password or cookie in it.'
+      properties:
+        kind:
+          description: Kind of error.
+          enum:
+          - render_error
+          - unhandled_rejection
+          - http_error
+          type: string
+        message:
+          description: Error message.
+          maxLength: 2000
+          minLength: 1
+          type: string
+        stack:
+          anyOf:
+          - maxLength: 16000
+            type: string
+          - type: 'null'
+          default: null
+          description: Stack trace.
+        screen:
+          $ref: '#/components/schemas/ScreenId'
+          description: Screen where it happened.
+        http_status:
+          anyOf:
+          - maximum: 599
+            minimum: 400
+            type: integer
+          - type: 'null'
+          default: null
+          description: HTTP status, for http_error.
+        operation_id:
+          anyOf:
+          - pattern: ^[A-Za-z][A-Za-z0-9]{0,63}$
+            type: string
+          - type: 'null'
+          default: null
+          description: API operation, for http_error.
+        app_version:
+          $ref: '#/components/schemas/AppVersion'
+          description: App version.
+        language:
+          $ref: '#/components/schemas/Lang'
+          description: Interface language.
+        browser:
+          anyOf:
+          - pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,300}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Browser and system label.
+        occurred_at:
+          description: When it happened (client clock).
+          format: date-time
+          type: string
+      required:
+      - kind
+      - message
+      - screen
+      - app_version
+      - language
+      - occurred_at
+      title: ClientErrorReport
+      type: object
     ClosedPeriod:
       additionalProperties: false
       description: 'A closed accounting period: changes dated within it are T3.'
@@ -4951,6 +7443,43 @@ components:
       - calendar
       title: DateValue
       type: object
+    DeadJob:
+      additionalProperties: false
+      description: A queue job that failed for good.
+      properties:
+        id:
+          description: Job id.
+          minimum: 1
+          type: integer
+        kind:
+          $ref: '#/components/schemas/JobKind'
+          description: Job kind.
+        desk_id:
+          anyOf:
+          - $ref: '#/components/schemas/DeskId'
+          - type: 'null'
+          default: null
+          description: Desk.
+        attempts:
+          description: Attempts made.
+          minimum: 0
+          type: integer
+        error:
+          description: Last error (no document content).
+          maxLength: 2000
+          type: string
+        failed_at:
+          description: When it failed for good.
+          format: date-time
+          type: string
+      required:
+      - id
+      - kind
+      - attempts
+      - error
+      - failed_at
+      title: DeadJob
+      type: object
     DecimalStr:
       description: Exact decimal number as a string with ASCII digits, e.g. "-1250.75". Never a JSON float.
       pattern: ^-?(0|[1-9][0-9]*)(\.[0-9]+)?$
@@ -5348,6 +7877,11 @@ components:
           items:
             $ref: '#/components/schemas/GraphVerification'
           type: array
+        cycles:
+          default: 0
+          description: Circular reference groups found.
+          minimum: 0
+          type: integer
       required:
       - formula_cells
       - region_count
@@ -5637,7 +8171,8 @@ components:
           description: 'Nextcloud path relative to the attaching user''s root (no leading ''/''). Display only:
             the folder is addressed by nc_file_id.'
         nc_file_id:
-          description: Nextcloud file id that pins the folder checked at attach time.
+          description: 'The library''s node id that pins the folder checked at attach time, for any backend: the
+            Nextcloud file id, or the built-in library''s node id (library_nodes). The name is kept for compatibility.'
           minimum: 1
           type: integer
         access:
@@ -5814,6 +8349,37 @@ components:
           description: Team folder size.
       title: DeskQuotas
       type: object
+    DeskRequest:
+      additionalProperties: false
+      description: '''Ask the desk'' (POST /desks/{desk_id}/requests): a person''s request becomes a work item of
+        kind
+
+        person_request; the server records who asked from the session.'
+      properties:
+        text:
+          description: The request, in any language.
+          maxLength: 8000
+          minLength: 1
+          type: string
+        refs:
+          $ref: '#/components/schemas/WorkRefs'
+          description: Objects it is about.
+        priority:
+          default: 5
+          description: 0 (highest) to 9.
+          maximum: 9
+          minimum: 0
+          type: integer
+        role:
+          anyOf:
+          - $ref: '#/components/schemas/AiRole'
+          - type: 'null'
+          default: null
+          description: Role that should handle it; None lets the desk manager decide.
+      required:
+      - text
+      title: DeskRequest
+      type: object
     DeskRole:
       description: Role of a person or group on a desk.
       enum:
@@ -5946,6 +8512,25 @@ components:
       - op_index
       title: DirectChange
       type: object
+    DirectoryPage:
+      additionalProperties: false
+      description: People and groups matching a directory search.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/Principal'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: DirectoryPage
+      type: object
     DiscoveryInfo:
       additionalProperties: false
       description: How a model version was discovered.
@@ -5977,6 +8562,33 @@ components:
       - started_at
       - finished_at
       title: DiscoveryInfo
+      type: object
+    DiskUsage:
+      additionalProperties: false
+      description: Space on one of the package's volumes.
+      properties:
+        volume:
+          description: Volume.
+          enum:
+          - library
+          - evidence
+          - backups
+          - logs
+          - database
+          type: string
+        total_bytes:
+          description: Size.
+          minimum: 0
+          type: integer
+        free_bytes:
+          description: Free.
+          minimum: 0
+          type: integer
+      required:
+      - volume
+      - total_bytes
+      - free_bytes
+      title: DiskUsage
       type: object
     DocumentCheck:
       additionalProperties: false
@@ -6043,6 +8655,12 @@ components:
       - sha256
       title: DocumentRef
       type: object
+    Email:
+      maxLength: 320
+      pattern: ^[^\s@\x00-\x1f\x7f]{1,64}@[^\s@\x00-\x1f\x7f]{1,255}$
+      type: string
+      description: E-mail address (shape checked only).
+      title: Email
     EmployeeId:
       pattern: ^emp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
       type: string
@@ -6140,7 +8758,8 @@ components:
           description: No-op patch passes the proof.
         reversible_patch:
           $ref: '#/components/schemas/SelfTestStep'
-          description: A patch and its reverse restore identical bytes.
+          description: A patch and its reverse both pass the proof and restore the original content (X1 content
+            fingerprint, the cell's value and style).
         engines:
           description: Per-engine results.
           items:
@@ -6491,7 +9110,13 @@ components:
       title: EventPage
       type: object
     EventType:
-      description: Event types on the audit chain and the live stream.
+      description: 'Event types on the audit chain and the live stream. Data keys of the 1.1.0 types:
+
+        feedback.created {feedback_id, kind, screen} (service-wide, no desk_id, no feedback text);
+
+        system.updated {from_version, to_version, alembic_head, rolled_back} (service-wide, appended by the updater);
+
+        system.migrated {from_edition, to_edition, files, versions} (service-wide, appended by MG1).'
       enum:
       - change_set.created
       - change_set.state_changed
@@ -6510,6 +9135,9 @@ components:
       - work_item.changed
       - desk.changed
       - audit.checkpoint
+      - feedback.created
+      - system.updated
+      - system.migrated
       title: EventType
       type: string
     EvidenceContent:
@@ -6571,6 +9199,30 @@ components:
       type: string
       description: Row expression in the rule grammar documented on Rule, over column ids of the rule's table.
       title: Expression
+    ExternalIdentity:
+      additionalProperties: false
+      description: 'An external identity linked to an internal subject id (identity_links). Linking never changes
+        the
+
+        internal id, so approvals and the audit chain keep naming the same person.'
+      properties:
+        provider:
+          description: Identity provider, e.g. keycloak or active_directory.
+          pattern: ^[a-z][a-z0-9_-]{0,31}$
+          type: string
+        subject:
+          $ref: '#/components/schemas/PrincipalRef'
+          description: The provider's subject id or account name.
+        linked_at:
+          description: When linked.
+          format: date-time
+          type: string
+      required:
+      - provider
+      - subject
+      - linked_at
+      title: ExternalIdentity
+      type: object
     ExternalWorkbook:
       additionalProperties: false
       description: An external link of the workbook.
@@ -6593,6 +9245,11 @@ components:
         resolved:
           description: Whether the target was found in the library.
           type: boolean
+        sheet_names:
+          description: Sheet names of the linked workbook as cached in the link.
+          items:
+            $ref: '#/components/schemas/SheetName'
+          type: array
       required:
       - index
       - target
@@ -6753,6 +9410,269 @@ components:
       type: string
       description: Extraction identifier (prefix ext_).
       title: ExtractionId
+    Feedback:
+      additionalProperties: false
+      description: A feedback item in the owner's list (FB1).
+      properties:
+        schema_version:
+          const: 1
+          default: 1
+          description: Contract schema version of this document.
+          type: integer
+        id:
+          $ref: '#/components/schemas/FeedbackId'
+          description: Feedback id.
+        kind:
+          $ref: '#/components/schemas/FeedbackKind'
+          description: Bug, idea or question.
+        text:
+          description: The user's text, as written.
+          maxLength: 8000
+          minLength: 1
+          type: string
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+          description: Owner's status.
+        fixed_in_version:
+          anyOf:
+          - $ref: '#/components/schemas/AppVersion'
+          - type: 'null'
+          default: null
+          description: Version that fixed it (status fixed only).
+        owner_note:
+          anyOf:
+          - maxLength: 4000
+            type: string
+          - type: 'null'
+          default: null
+          description: Owner's note.
+        screenshot_sha256:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256'
+          - type: 'null'
+          default: null
+          description: Screenshot in the evidence store.
+        context:
+          $ref: '#/components/schemas/FeedbackContext'
+          description: Screen and objects in view when sent.
+        by:
+          $ref: '#/components/schemas/Actor'
+          description: Who sent it, filled by the server from the session.
+        created_at:
+          description: Sent.
+          format: date-time
+          type: string
+        updated_at:
+          description: Last status change.
+          format: date-time
+          type: string
+      required:
+      - id
+      - kind
+      - text
+      - status
+      - context
+      - by
+      - created_at
+      - updated_at
+      title: Feedback
+      type: object
+    FeedbackContext:
+      additionalProperties: false
+      description: 'What the user was looking at, filled automatically by the app. The server keeps only ids the
+        user may
+
+        see (ids of desks the user is not a member of are dropped).'
+      properties:
+        screen:
+          $ref: '#/components/schemas/ScreenId'
+          description: Screen in view.
+        desk_id:
+          anyOf:
+          - $ref: '#/components/schemas/DeskId'
+          - type: 'null'
+          default: null
+          description: Desk in view.
+        change_set_id:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeSetId'
+          - type: 'null'
+          default: null
+          description: Change set in view.
+        decision_id:
+          anyOf:
+          - $ref: '#/components/schemas/DecisionId'
+          - type: 'null'
+          default: null
+          description: Decision in view.
+        file_id:
+          anyOf:
+          - $ref: '#/components/schemas/FileId'
+          - type: 'null'
+          default: null
+          description: File in view.
+        finding_id:
+          anyOf:
+          - $ref: '#/components/schemas/FindingId'
+          - type: 'null'
+          default: null
+          description: Finding in view.
+        work_item_id:
+          anyOf:
+          - $ref: '#/components/schemas/WorkItemId'
+          - type: 'null'
+          default: null
+          description: Work item in view.
+        app_version:
+          $ref: '#/components/schemas/AppVersion'
+          description: App version.
+        language:
+          $ref: '#/components/schemas/Lang'
+          description: Interface language.
+        browser:
+          anyOf:
+          - pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,300}$
+            type: string
+          - type: 'null'
+          default: null
+          description: Browser and system label.
+      required:
+      - screen
+      - app_version
+      - language
+      title: FeedbackContext
+      type: object
+    FeedbackCreate:
+      additionalProperties: false
+      description: 'Send feedback (POST /feedback): any signed-in user, from any Office screen.'
+      properties:
+        kind:
+          $ref: '#/components/schemas/FeedbackKind'
+          description: Bug, idea or question.
+        text:
+          description: What happened or what is wanted, in any language.
+          maxLength: 8000
+          minLength: 1
+          type: string
+        screenshot:
+          anyOf:
+          - $ref: '#/components/schemas/ScreenshotUpload'
+          - type: 'null'
+          default: null
+          description: Optional screenshot.
+        context:
+          $ref: '#/components/schemas/FeedbackContext'
+          description: Screen and objects in view.
+      required:
+      - kind
+      - text
+      - context
+      title: FeedbackCreate
+      type: object
+    FeedbackExport:
+      additionalProperties: false
+      description: 'The owner''s export (GET /admin/feedback/export): feedback and client errors, to carry off an
+        air-gapped
+
+        server. Screenshots are referenced by hash only. No password, cookie or workbook value.'
+      properties:
+        schema_version:
+          const: 1
+          default: 1
+          description: Contract schema version of this document.
+          type: integer
+        generated_at:
+          description: When exported.
+          format: date-time
+          type: string
+        version:
+          $ref: '#/components/schemas/AppVersion'
+          description: Installed version of the package.
+        contract_version:
+          description: Contract version.
+          pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+          type: string
+        feedback:
+          description: Feedback items.
+          items:
+            $ref: '#/components/schemas/Feedback'
+          type: array
+        client_errors:
+          description: Distinct client errors.
+          items:
+            $ref: '#/components/schemas/ClientErrorRecord'
+          type: array
+      required:
+      - generated_at
+      - version
+      - contract_version
+      title: FeedbackExport
+      type: object
+    FeedbackId:
+      pattern: ^fbk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
+      type: string
+      description: Feedback item identifier (prefix fbk_).
+      title: FeedbackId
+    FeedbackKind:
+      enum:
+      - bug
+      - idea
+      - question
+      type: string
+      description: 'Kind of feedback: a bug, an idea or a question.'
+      title: FeedbackKind
+    FeedbackPage:
+      additionalProperties: false
+      description: A page of feedback items, newest first.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/Feedback'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: FeedbackPage
+      type: object
+    FeedbackStatus:
+      enum:
+      - new
+      - planned
+      - fixed
+      - declined
+      type: string
+      description: 'Owner''s status of a feedback item: new, planned, fixed (in a named version) or declined.'
+      title: FeedbackStatus
+    FeedbackUpdate:
+      additionalProperties: false
+      description: Set a feedback item's status (PATCH /admin/feedback/{feedback_id}, instance admin).
+      properties:
+        status:
+          $ref: '#/components/schemas/FeedbackStatus'
+          description: New status.
+        fixed_in_version:
+          anyOf:
+          - $ref: '#/components/schemas/AppVersion'
+          - type: 'null'
+          default: null
+          description: Version that fixed it (status fixed only).
+        owner_note:
+          anyOf:
+          - maxLength: 4000
+            type: string
+          - type: 'null'
+          default: null
+          description: Owner's note.
+      required:
+      - status
+      title: FeedbackUpdate
+      type: object
     FieldValue:
       discriminator:
         mapping:
@@ -6897,6 +9817,25 @@ components:
       type: string
       description: Identifier of one stored version of a library file (prefix fv_).
       title: FileVersionId
+    FileVersionPage:
+      additionalProperties: false
+      description: A page of a file's versions, newest first.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/FileVersion'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: FileVersionPage
+      type: object
     FileVersionRef:
       additionalProperties: false
       description: One exact version of a library file.
@@ -7212,6 +10151,14 @@ components:
           default: false
           description: Workbook structure protection on.
           type: boolean
+        content_sha256:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256'
+          - type: 'null'
+          default: null
+          description: Hash of cell content (type, exact value, formula with shared formulas expanded), merges,
+            validations, conditional formats, tables, hyperlink and comment positions; unchanged by zip order, timestamps,
+            document properties, styles-only edits or string re-serialisation.
       required:
       - sha256
       - parts
@@ -7228,6 +10175,21 @@ components:
         bidi_stripped, toman_converted, multiplier_applied, negative_parentheses, trailing_minus, unparseable, ambiguous_calendar,
         future_date, checksum_failed, lookalike_characters, half_space_removed.'
       title: Flag
+    FolderCreateRequest:
+      additionalProperties: false
+      description: Create a folder in an attached folder (POST /desks/{desk_id}/library/folders).
+      properties:
+        folder_id:
+          $ref: '#/components/schemas/FolderId'
+          description: Attached folder.
+        path:
+          $ref: '#/components/schemas/LibraryPath'
+          description: Path of the new folder inside the attached folder, ending in its name.
+      required:
+      - folder_id
+      - path
+      title: FolderCreateRequest
+      type: object
     FolderId:
       pattern: ^fld_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
       type: string
@@ -7481,6 +10443,115 @@ components:
       - verified_at
       title: GraphVerification
       type: object
+    Group:
+      additionalProperties: false
+      description: 'A local group of people (the one-package edition''s stand-in for a directory group). Desk roles
+        may be
+
+        given to a group.'
+      properties:
+        id:
+          $ref: '#/components/schemas/GroupId'
+          description: Group id; never changes.
+        name:
+          $ref: '#/components/schemas/GroupName'
+          description: Name; unique.
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          default: null
+          description: Description.
+        members:
+          description: Members.
+          items:
+            $ref: '#/components/schemas/UserId'
+          type: array
+        external_group:
+          anyOf:
+          - $ref: '#/components/schemas/PrincipalRef'
+          - type: 'null'
+          default: null
+          description: Directory group this group maps to after the enterprise migration.
+        created_at:
+          description: Created.
+          format: date-time
+          type: string
+      required:
+      - id
+      - name
+      - created_at
+      title: Group
+      type: object
+    GroupCreate:
+      additionalProperties: false
+      description: Create a group (POST /admin/groups, instance admin).
+      properties:
+        name:
+          $ref: '#/components/schemas/GroupName'
+          description: Name; unique (name_conflict otherwise).
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          default: null
+          description: Description.
+        members:
+          description: First members.
+          items:
+            $ref: '#/components/schemas/UserId'
+          maxItems: 10000
+          type: array
+      required:
+      - name
+      title: GroupCreate
+      type: object
+    GroupId:
+      pattern: ^grp_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
+      type: string
+      description: 'Group identifier (prefix grp_): a local group in the one-package edition; later mapped to a
+        directory group.'
+      title: GroupId
+    GroupMembersUpdate:
+      additionalProperties: false
+      description: Replace a group's members (PUT /admin/groups/{group_id}/members, instance admin).
+      properties:
+        members:
+          description: All members.
+          items:
+            $ref: '#/components/schemas/UserId'
+          maxItems: 10000
+          type: array
+      required:
+      - members
+      title: GroupMembersUpdate
+      type: object
+    GroupName:
+      pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,128}$
+      type: string
+      description: Group name, any script, 1-128 characters, no control or bidi-control character, Unicode NFC.
+      title: GroupName
+    GroupPage:
+      additionalProperties: false
+      description: A page of groups.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/Group'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: GroupPage
+      type: object
     Health:
       additionalProperties: false
       description: Service health.
@@ -7587,6 +10658,8 @@ components:
           - no_new_volatile_functions
           - no_data_leaking_functions
           - defined_names_intact
+          - no_new_hidden_sheets
+          - only_cell_write_parts_changed
           type: string
         ok:
           description: Passed.
@@ -7767,7 +10840,7 @@ components:
           minimum: 0
           type: integer
         files_affected:
-          description: Workbooks with any change or moved value.
+          description: Workbooks with a written cell or a dependent formula.
           minimum: 0
           type: integer
         rules_checked:
@@ -7981,6 +11054,11 @@ components:
           items:
             $ref: '#/components/schemas/IntegrityIssue'
           type: array
+        count:
+          default: 0
+          description: Issues found (issues may list fewer).
+          minimum: 0
+          type: integer
       required:
       - check
       - ok
@@ -7999,6 +11077,12 @@ components:
       - waived
       title: ItemStatus
       type: string
+    JobKind:
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$
+      type: string
+      description: Queue job kind, dotted slug, e.g. workbook.onboard or change_set.apply.
+      title: JobKind
     JsonScalar:
       anyOf:
       - type: string
@@ -8262,6 +11346,25 @@ components:
       - query
       title: LibrarySearchRequest
       type: object
+    LibraryUploadResult:
+      additionalProperties: false
+      description: 'Result of a person''s upload (POST /desks/{desk_id}/library/upload): a new file or a new version.'
+      properties:
+        entry:
+          $ref: '#/components/schemas/LibraryEntry'
+          description: The file after the upload.
+        version:
+          $ref: '#/components/schemas/FileVersion'
+          description: The version the upload created.
+        created:
+          description: True for a new file; false for a new version of an existing file.
+          type: boolean
+      required:
+      - entry
+      - version
+      - created
+      title: LibraryUploadResult
+      type: object
     Link:
       additionalProperties: false
       description: A relation between tables, within or across workbooks.
@@ -8432,17 +11535,54 @@ components:
       - locked
       title: LockState
       type: object
+    LoginRequest:
+      additionalProperties: false
+      description: 'Sign in (POST /auth/login). On success the server sets the session cookie __Host-office_session
+
+        (HttpOnly, Secure, SameSite=Strict, Path=/); the session secret never appears in a response body. Ten wrong
+
+        attempts from one address within 15 minutes make that address wait (429, reason rate_limited). An unknown
+
+        user, a wrong password and a disabled account give the same answer (401, reason authentication_failed).'
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+          description: Sign-in name.
+        password:
+          $ref: '#/components/schemas/Password'
+          description: Password as typed.
+      required:
+      - username
+      - password
+      title: LoginRequest
+      type: object
+    LoginResult:
+      additionalProperties: false
+      description: Answer to a successful sign-in (the cookie is in the Set-Cookie header, not here).
+      properties:
+        me:
+          $ref: '#/components/schemas/Me'
+          description: The signed-in user, their desks and groups.
+        session:
+          $ref: '#/components/schemas/AuthSession'
+          description: The new session.
+      required:
+      - me
+      - session
+      title: LoginResult
+      type: object
     LookalikeNote:
       additionalProperties: false
       description: A change that looks identical but uses different characters.
       properties:
         kind:
-          description: Kind.
+          description: 'Kind. homoglyph: Latin text with a Cyrillic or Greek letter that renders alike.'
           enum:
           - arabic_persian_letters
           - digits_as_text
           - mixed_digit_sets
           - invisible_characters
+          - homoglyph
           type: string
         detail:
           anyOf:
@@ -8454,6 +11594,27 @@ components:
       - kind
       title: LookalikeNote
       type: object
+    MaintenanceRequest:
+      additionalProperties: false
+      description: 'Set or clear the maintenance flag (POST /admin/maintenance). While set, no job is claimed and
+        writes
+
+        answer 503 with reason maintenance_mode; reads keep working.'
+      properties:
+        enabled:
+          description: Set (true) or clear (false).
+          type: boolean
+        reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          default: null
+          description: Why (shown to users).
+      required:
+      - enabled
+      title: MaintenanceRequest
+      type: object
     Me:
       additionalProperties: false
       description: The signed-in user.
@@ -8463,7 +11624,7 @@ components:
           description: User.
         language:
           $ref: '#/components/schemas/Lang'
-          description: Preferred language (from Nextcloud).
+          description: Preferred language (from the identity backend).
         desks:
           description: Desks.
           items:
@@ -8476,6 +11637,26 @@ components:
         is_it_admin:
           default: false
           description: Sees all desks and quotas.
+          type: boolean
+        username:
+          anyOf:
+          - $ref: '#/components/schemas/Username'
+          - type: 'null'
+          default: null
+          description: Sign-in name, when the backend has one.
+        groups:
+          description: Groups the user belongs to.
+          items:
+            $ref: '#/components/schemas/Principal'
+          type: array
+        is_admin:
+          default: false
+          description: 'Instance admin: manages accounts and groups and sees feedback, errors, usage and health.
+            Sees a desk''s content only as a member of that desk.'
+          type: boolean
+        password_change_required:
+          default: false
+          description: The user must choose a new password (POST /auth/password) before anything else.
           type: boolean
       required:
       - user
@@ -8867,6 +12048,15 @@ components:
       - to
       title: MoveOp
       type: object
+    NewPassword:
+      format: password
+      maxLength: 1024
+      minLength: 12
+      type: string
+      writeOnly: true
+      description: 'A new password of at least 12 characters. Request bodies only: never in any response, log, event
+        or export.'
+      title: NewPassword
     NextItemsRequest:
       additionalProperties: false
       description: 'next_items tool input: claim up to limit items for the calling employee.'
@@ -9007,6 +12197,29 @@ components:
       - subject
       title: OpenFindingRequest
       type: object
+    Password:
+      format: password
+      maxLength: 1024
+      minLength: 1
+      type: string
+      writeOnly: true
+      description: 'A password as typed. Request bodies only: never in any response, log, event or export.'
+      title: Password
+    PasswordChange:
+      additionalProperties: false
+      description: Change one's own password (POST /auth/password). Every other session of the user ends.
+      properties:
+        current_password:
+          $ref: '#/components/schemas/Password'
+          description: The current password.
+        new_password:
+          $ref: '#/components/schemas/NewPassword'
+          description: The new password, at least 12 characters.
+      required:
+      - current_password
+      - new_password
+      title: PasswordChange
+      type: object
     PatchReport:
       additionalProperties: false
       description: What the surgical patcher did (X2).
@@ -9034,6 +12247,11 @@ components:
           description: Table objects whose reference was extended.
           items:
             type: string
+          type: array
+        cells_styled:
+          description: Empty cells styled from the style row of an appended row (not written).
+          items:
+            $ref: '#/components/schemas/CellRef'
           type: array
       required:
       - file_id
@@ -9073,14 +12291,15 @@ components:
       type: object
     Principal:
       additionalProperties: false
-      description: A person or a directory group, as known to Keycloak.
+      description: A person or a group, as known to the Desk identity backend.
       properties:
         kind:
           $ref: '#/components/schemas/PrincipalKind'
           description: User or group.
         id:
           $ref: '#/components/schemas/PrincipalRef'
-          description: Keycloak subject id for a user; group path or name for a group.
+          description: Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change;
+            external identities are linked to them.
         display_name:
           anyOf:
           - type: string
@@ -9093,7 +12312,9 @@ components:
       title: Principal
       type: object
     PrincipalKind:
-      description: A single user or a directory group (Active Directory through Keycloak).
+      description: 'A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package
+
+        edition, a directory group (Active Directory through Keycloak) later.'
       enum:
       - user
       - group
@@ -9102,7 +12323,9 @@ components:
     PrincipalRef:
       pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,256}$
       type: string
-      description: Keycloak subject id or group path, as stored by the server; no control characters.
+      description: Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; no
+        control characters. External identities (a Keycloak subject, a directory group path) are linked to these
+        ids and never replace them.
       title: PrincipalRef
     ProducedValue:
       additionalProperties: false
@@ -9391,6 +12614,18 @@ components:
           - type: 'null'
           default: null
           description: Cell this concerns, if any.
+        table_id:
+          anyOf:
+          - $ref: '#/components/schemas/Slug'
+          - type: 'null'
+          default: null
+          description: Table of the workbook model this concerns, if any.
+        row_key:
+          anyOf:
+          - $ref: '#/components/schemas/RowKey'
+          - type: 'null'
+          default: null
+          description: Row (by key) this concerns, if any.
       required:
       - code
       - message
@@ -9492,6 +12727,39 @@ components:
       - after_the_fact_error
       - unreplayed_change
       - insufficient_evidence
+      - not_in_this_edition
+      - authentication_failed
+      - password_policy
+      - range_too_large
+      - maintenance_mode
+      - impact_limit_exceeded
+      - diff_limit_exceeded
+      - graph_limit_exceeded
+      - recalc_timeout
+      - engine_unavailable
+      - new_hidden_sheet
+      - invalid_rule
+      - audit_chain_broken
+      - evidence_integrity_failed
+      - unsafe_file
+      - locked_cell
+      - array_formula_range
+      - table_structure_cell
+      - pivot_table_cell
+      - ambiguous_op
+      - unsafe_package
+      - url_not_allowed
+      - model_output_invalid
+      - model_unavailable
+      - model_context_exceeded
+      - model_auth_failed
+      - model_error
+      - ladder_exhausted
+      - checker_same_family
+      - pdf_malformed
+      - pdf_encrypted
+      - pdf_limit_exceeded
+      - pdf_timeout
       title: ReasonCode
       type: string
     ReferentialRule:
@@ -9575,6 +12843,12 @@ components:
           - exact
           - match_key
           type: string
+        where:
+          anyOf:
+          - $ref: '#/components/schemas/Condition'
+          - type: 'null'
+          default: null
+          description: Only rows meeting this condition are tested.
       required:
       - id
       - file_ids
@@ -9862,6 +13136,11 @@ components:
       - roles
       title: RolesUpdate
       type: object
+    RouteTemplate:
+      pattern: ^/[A-Za-z0-9_{}/.-]{0,255}$
+      type: string
+      description: API route template without ids, e.g. /api/v1/desks/{desk_id}/files/{file_id}.
+      title: RouteTemplate
     RowArithmeticRule:
       additionalProperties: false
       description: target column = expression over other columns of the same row, within tolerance.
@@ -9992,37 +13271,74 @@ components:
         use this grammar (no other syntax is accepted; W2 rejects malformed expressions at load):
 
 
-        expr      := term (("+" | "-") term)*
+        Lexical rules (whitespace between tokens is ignored):
 
-        term      := unary (("*" | "/") unary)*
+        NUMBER    := DIGIT+ ("." DIGIT+)?             ASCII digits only, at most 30 digits
 
-        unary     := "-" unary | atom
+        IDENT     := [a-z][a-z0-9_]{0,63}             a column id of the rule''s table, or a defined name (below)
 
-        atom      := NUMBER | COLUMN | call | "(" expr ")"
+        STRING    := ''"'' CHAR* ''"'' | "''" CHAR* "''"    no escapes, no control characters, at most 256 characters
 
-        call      := FUNC "(" [expr ("," expr)*] ")"
+        keywords  := and or not in true false         reserved: never read as column ids
 
-        FUNC      := "round" | "abs" | "min" | "max" | "coalesce" | "prev"
+        Grammar (lowest precedence first; comparisons do not chain, so a < b < c is rejected):
 
-        cond      := disj
+        or_expr   := and_expr ("or" and_expr)*
 
-        disj      := conj ("or" conj)*
+        and_expr  := not_expr ("and" not_expr)*
 
-        conj      := neg ("and" neg)*
+        not_expr  := "not" not_expr | cmp_expr
 
-        neg       := "not" neg | cmp | "present(" COLUMN ")" | "empty(" COLUMN ")" | "(" cond ")"
+        cmp_expr  := add_expr [ CMPOP add_expr | ["not"] "in" "[" literal ("," literal)* "]" ]
 
-        cmp       := expr ("=" | "!=" | "<" | "<=" | ">" | ">=") expr | COLUMN "in" "[" STRING ("," STRING)* "]"
+        CMPOP     := "=" | "==" | "!=" | "<>" | "<" | "<=" | ">" | ">="      (== is =, <> is !=)
 
-        NUMBER    := [0-9]+ ("." [0-9]+)?
+        add_expr  := mul_expr (("+" | "-") mul_expr)*
 
-        COLUMN    := [a-z][a-z0-9_]*        (a column id of the rule''s table)
+        mul_expr  := unary (("*" | "/") unary)*
 
-        STRING    := ''"'' any characters except ''"'' ''"''
+        unary     := ("-" | "+") unary | atom
 
-        prev(c)   is the value of column c in the previous row of the same partition (running_balance only).
+        atom      := NUMBER | STRING | "true" | "false" | IDENT | call | "(" or_expr ")"
 
-        Evaluation is exact decimal arithmetic on normalised values; empty cells are 0 in expr and absent in present().
+        call      := FUNC "(" [or_expr ("," or_expr)*] ")"
+
+        literal   := ["-"] NUMBER | STRING | "true" | "false"                (1-64 per list)
+
+        Functions: round(x) and round(x, n) (n an integer literal -15..15, half away from zero as Excel), abs(x),
+
+        min(a, b, ...) and max(a, b, ...) (2-16 arguments), coalesce(a, b, ...) (first non-empty, 2-16), present(col)
+
+        and empty(col) (conditions), prev(col) (value of col in the previous row of the same partition; running_balance
+
+        only).
+
+        Typing: a condition (required.when, aggregate.where, referential.where) is a comparison, an in test,
+
+        present/empty, true/false, or not/and/or of those; an expression is a value. row_arithmetic and running_balance
+
+        expressions may be written as the right-hand side alone (qty * unit_price) or as an equation with the target
+
+        column on one side (amount == qty * unit_price); both mean the same rule. Text literals are not allowed
+        in
+
+        arithmetic.
+
+        Identifiers resolve to column ids of the rule''s table, then (case-insensitively) to an ASCII defined name
+        of the
+
+        home workbook whose refers_to is a number or one cell.
+
+        Limits: 500 characters, 200 tokens, nesting depth 32, 256 tree nodes; evaluation work (rows x nodes) is
+        bounded
+
+        per rule.
+
+        Values: exact decimal arithmetic (34 digits); numeric comparisons at 15 significant digits (Excel precision)
+
+        before the tolerance; an empty cell is 0 in arithmetic and "" against text; error values propagate through
+
+        arithmetic and make comparisons false; a checked value that is an error value is a violation.
 
         '
       title: Rule
@@ -10286,6 +13602,41 @@ components:
       - expression
       title: RunningBalanceRule
       type: object
+    ScreenId:
+      maxLength: 128
+      pattern: ^[a-z][a-z0-9_]*(\.[a-z0-9_]+){0,7}$
+      type: string
+      description: Office screen identifier, dotted slug, e.g. decisions.review or library.
+      title: ScreenId
+    ScreenshotUpload:
+      additionalProperties: false
+      description: 'A pasted or attached screenshot, base64 in the request (at most about 5 MB of image). The server
+        stores
+
+        the bytes by hash in the evidence store and keeps only the hash on the feedback item.'
+      properties:
+        media_type:
+          description: Image type (the server sniffs it again).
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
+          type: string
+        data_base64:
+          description: Image bytes, standard base64.
+          maxLength: 7000000
+          pattern: ^[A-Za-z0-9+/]+={0,2}$
+          type: string
+      required:
+      - media_type
+      - data_base64
+      title: ScreenshotUpload
+      type: object
+    SearchText:
+      pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,100}$
+      type: string
+      description: Words to search for (any script), 1-100 characters, no control or bidi-control character, NFC.
+      title: SearchText
     SelfTestStep:
       additionalProperties: false
       description: One step of the engine self-test.
@@ -10380,7 +13731,10 @@ components:
           - type: string
           - type: 'null'
           default: null
-          description: Pattern with {n} for the number, e.g. PO-{n}.
+          description: A template with one {n} for the number (PO-{n}), or else a restricted regular expression
+            (literals, '.', \d \w \s, escaped punctuation, simple classes, ? * + {m} {m,n} up to 64, ^ $; no groups,
+            alternation, backreferences or lookaround), matched in linear time; the sequence number is the last
+            run of digits.
         partition_by:
           description: Columns separating independent sequences.
           items:
@@ -10399,6 +13753,12 @@ components:
       - order
       title: SequenceRule
       type: object
+    SessionId:
+      pattern: ^ses_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
+      type: string
+      description: 'Public handle of a sign-in session (prefix ses_), used to list and revoke sessions. Never the
+        session secret: that travels only in the __Host-office_session cookie.'
+      title: SessionId
     SetCellOp:
       additionalProperties: false
       description: Set one input cell outside any table (e.g. a parameter cell).
@@ -10653,6 +14013,12 @@ components:
           description: Hyperlinks.
           minimum: 0
           type: integer
+        content_sha256:
+          anyOf:
+          - $ref: '#/components/schemas/Sha256'
+          - type: 'null'
+          default: null
+          description: Content hash of this sheet (as Fingerprint.content_sha256).
       required:
       - sheet
       - cells
@@ -10668,6 +14034,29 @@ components:
       - comments
       - hyperlinks
       title: SheetCounts
+      type: object
+    SheetList:
+      additionalProperties: false
+      description: Sheets of a workbook version (GET /desks/{desk_id}/files/{file_id}/sheets).
+      properties:
+        file:
+          $ref: '#/components/schemas/FileVersionRef'
+          description: Version listed (the base version when change_set_id is given).
+        change_set_id:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeSetId'
+          - type: 'null'
+          default: null
+          description: Change set whose proposed file is listed, if asked for.
+        sheets:
+          description: Sheets in workbook order.
+          items:
+            $ref: '#/components/schemas/ViewerSheet'
+          type: array
+      required:
+      - file
+      - sheets
+      title: SheetList
       type: object
     SheetModel:
       additionalProperties: false
@@ -10987,6 +14376,8 @@ components:
           - work_item
           - human_change
           - audit
+          - feedback
+          - system
           type: string
         id:
           description: Its id.
@@ -11189,6 +14580,56 @@ components:
       type: string
       description: Kind of work, used for autonomy per workbook and task type, e.g. invoice_entry, filing.
       title: TaskType
+    TeamProvisionRequest:
+      additionalProperties: false
+      description: 'Add the desk''s AI team (POST /desks/{desk_id}/team, owner). Idempotent: a rerun changes nothing.'
+      properties:
+        roles:
+          description: Roles to create, at most one employee each.
+          items:
+            $ref: '#/components/schemas/AiRole'
+          maxItems: 5
+          minItems: 1
+          type: array
+      title: TeamProvisionRequest
+      type: object
+    TeamStatus:
+      additionalProperties: false
+      description: Provisioning state of the desk's AI team.
+      properties:
+        desk_id:
+          $ref: '#/components/schemas/DeskId'
+          description: Desk.
+        state:
+          description: State.
+          enum:
+          - queued
+          - provisioning
+          - ready
+          - failed
+          type: string
+        team:
+          anyOf:
+          - $ref: '#/components/schemas/AiTeam'
+          - type: 'null'
+          default: null
+          description: The team, once ready.
+        reason:
+          anyOf:
+          - $ref: '#/components/schemas/Reason'
+          - type: 'null'
+          default: null
+          description: Why it failed.
+        updated_at:
+          description: Last change.
+          format: date-time
+          type: string
+      required:
+      - desk_id
+      - state
+      - updated_at
+      title: TeamStatus
+      type: object
     TextFieldValue:
       additionalProperties: false
       description: A text field value.
@@ -11698,6 +15139,7 @@ components:
           - missing_linked_file
           - external_data_connection
           - pivot_source
+          - circular_reference
           - other
           type: string
         location:
@@ -11786,6 +15228,275 @@ components:
       - values
       title: UpdateRowOp
       type: object
+    UsagePage:
+      additionalProperties: false
+      description: A page of usage records, newest first.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/UsageRecord'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: UsagePage
+      type: object
+    UsageRecord:
+      additionalProperties: false
+      description: 'One API request in the usage table: route, person, desk, duration, status. Never a payload.'
+      properties:
+        at:
+          description: When.
+          format: date-time
+          type: string
+        method:
+          description: HTTP method.
+          enum:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          type: string
+        route:
+          $ref: '#/components/schemas/RouteTemplate'
+          description: Route template (no ids, no query).
+        operation_id:
+          anyOf:
+          - pattern: ^[A-Za-z][A-Za-z0-9]{0,63}$
+            type: string
+          - type: 'null'
+          default: null
+          description: API operation.
+        status:
+          description: HTTP status.
+          maximum: 599
+          minimum: 100
+          type: integer
+        duration_ms:
+          description: Duration in milliseconds.
+          minimum: 0
+          type: integer
+        user_id:
+          anyOf:
+          - $ref: '#/components/schemas/UserId'
+          - type: 'null'
+          default: null
+          description: Signed-in person, if any.
+        desk_id:
+          anyOf:
+          - $ref: '#/components/schemas/DeskId'
+          - type: 'null'
+          default: null
+          description: Desk of the route, if any.
+      required:
+      - at
+      - method
+      - route
+      - status
+      - duration_ms
+      title: UsageRecord
+      type: object
+    User:
+      additionalProperties: false
+      description: A person's account as an instance admin sees it. Never carries a password or a password hash.
+      properties:
+        id:
+          $ref: '#/components/schemas/UserId'
+          description: Internal subject id; never changes.
+        username:
+          $ref: '#/components/schemas/Username'
+          description: Sign-in name.
+        display_name:
+          description: Name to show, any script.
+          maxLength: 200
+          minLength: 1
+          type: string
+        email:
+          anyOf:
+          - $ref: '#/components/schemas/Email'
+          - type: 'null'
+          default: null
+          description: E-mail address.
+        locale:
+          $ref: '#/components/schemas/Lang'
+          default: en
+          description: Preferred language.
+        is_admin:
+          default: false
+          description: Instance admin.
+          type: boolean
+        disabled:
+          default: false
+          description: 'Disabled: cannot sign in, and every session ended when it was disabled.'
+          type: boolean
+        password_change_required:
+          default: false
+          description: Must choose a new password at the next sign-in.
+          type: boolean
+        groups:
+          description: Groups the user belongs to.
+          items:
+            $ref: '#/components/schemas/GroupId'
+          type: array
+        external_identities:
+          description: Linked external identities.
+          items:
+            $ref: '#/components/schemas/ExternalIdentity'
+          type: array
+        created_at:
+          description: Created.
+          format: date-time
+          type: string
+        last_sign_in_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          default: null
+          description: Last successful sign-in.
+      required:
+      - id
+      - username
+      - display_name
+      - created_at
+      title: User
+      type: object
+    UserCreate:
+      additionalProperties: false
+      description: Create an account (POST /admin/users, instance admin). The internal subject id is assigned by
+        the server.
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+          description: Sign-in name; unique (name_conflict otherwise).
+        display_name:
+          description: Name to show, any script.
+          maxLength: 200
+          minLength: 1
+          type: string
+        email:
+          anyOf:
+          - $ref: '#/components/schemas/Email'
+          - type: 'null'
+          default: null
+          description: E-mail address.
+        locale:
+          $ref: '#/components/schemas/Lang'
+          default: en
+          description: Preferred language.
+        is_admin:
+          default: false
+          description: Instance admin.
+          type: boolean
+        initial_password:
+          $ref: '#/components/schemas/NewPassword'
+          description: First password, at least 12 characters.
+        password_change_required:
+          default: true
+          description: Must choose a new password at the first sign-in.
+          type: boolean
+        groups:
+          description: Groups to add the user to.
+          items:
+            $ref: '#/components/schemas/GroupId'
+          type: array
+      required:
+      - username
+      - display_name
+      - initial_password
+      title: UserCreate
+      type: object
+    UserId:
+      pattern: ^usr_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$
+      type: string
+      description: A person's internal subject id (prefix usr_). Given at account creation and never changed; external
+        identities (Keycloak, Active Directory) are linked to it later, so approvals and the audit chain never need
+        rewriting.
+      title: UserId
+    UserPage:
+      additionalProperties: false
+      description: A page of accounts.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/User'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: UserPage
+      type: object
+    UserUpdate:
+      additionalProperties: false
+      description: 'Change an account (PATCH /admin/users/{sub}, instance admin). Absent fields are unchanged. Disabling
+        ends
+
+        every session of the user at once; a password reset ends every session too.'
+      properties:
+        display_name:
+          anyOf:
+          - maxLength: 200
+            minLength: 1
+            type: string
+          - type: 'null'
+          default: null
+          description: Name to show.
+        email:
+          anyOf:
+          - $ref: '#/components/schemas/Email'
+          - type: 'null'
+          default: null
+          description: E-mail address.
+        locale:
+          anyOf:
+          - $ref: '#/components/schemas/Lang'
+          - type: 'null'
+          default: null
+          description: Preferred language.
+        is_admin:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          description: Instance admin.
+        disabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          description: Disable or enable the account.
+        new_password:
+          anyOf:
+          - $ref: '#/components/schemas/NewPassword'
+          - type: 'null'
+          default: null
+          description: Reset the password.
+        password_change_required:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          default: null
+          description: Require a new password at the next sign-in.
+      title: UserUpdate
+      type: object
+    Username:
+      pattern: ^[a-z0-9][a-z0-9._@-]{0,127}$
+      type: string
+      description: 'Sign-in name: lower-case ASCII letters, digits and . _ @ -, at most 128 characters.'
+      title: Username
     ValueSource:
       description: 'Where a cell value came from: cached in the file, or recalculated by an engine.'
       enum:
@@ -11844,6 +15555,147 @@ components:
       - op_index
       - verdict
       title: ValueVerdict
+      type: object
+    ViewerCell:
+      additionalProperties: false
+      description: One cell of a viewer window.
+      properties:
+        cell:
+          $ref: '#/components/schemas/CellRef'
+          description: Cell.
+        value:
+          $ref: '#/components/schemas/CellValue'
+          description: Value (the proposed value when a change set is shown).
+        text:
+          anyOf:
+          - maxLength: 1024
+            type: string
+          - type: 'null'
+          default: null
+          description: The value formatted with its number format, as the server renders it.
+        formula:
+          anyOf:
+          - maxLength: 8192
+            type: string
+          - type: 'null'
+          default: null
+          description: Formula (A1, leading '='), if any.
+        number_format:
+          anyOf:
+          - maxLength: 255
+            type: string
+          - type: 'null'
+          default: null
+          description: Number format code.
+        style:
+          anyOf:
+          - $ref: '#/components/schemas/CellStyle'
+          - type: 'null'
+          default: null
+          description: Style, when not default.
+        merge:
+          anyOf:
+          - $ref: '#/components/schemas/RangeRef'
+          - type: 'null'
+          default: null
+          description: Merged range anchored at this cell (on the anchor only).
+        change:
+          anyOf:
+          - enum:
+            - direct
+            - added
+            - dependent
+            type: string
+          - type: 'null'
+          default: null
+          description: 'With a change set: written by it, in an appended row, or a formula whose value moved.'
+        before:
+          anyOf:
+          - $ref: '#/components/schemas/CellValue'
+          - type: 'null'
+          default: null
+          description: 'With a change set: the value in the base version.'
+      required:
+      - cell
+      - value
+      title: ViewerCell
+      type: object
+    ViewerSheet:
+      additionalProperties: false
+      description: One sheet of a workbook as the viewer lists it.
+      properties:
+        index:
+          description: 0-based position in the workbook; the viewer addresses sheets by index.
+          minimum: 0
+          type: integer
+        name:
+          $ref: '#/components/schemas/SheetName'
+          description: Sheet name as in the workbook.
+        kind:
+          default: worksheet
+          description: Sheet kind.
+          enum:
+          - worksheet
+          - chartsheet
+          - dialogsheet
+          - macrosheet
+          type: string
+        visibility:
+          default: visible
+          description: Visibility.
+          enum:
+          - visible
+          - hidden
+          - very_hidden
+          type: string
+        rtl:
+          default: false
+          description: Right-to-left sheet.
+          type: boolean
+        used_range:
+          anyOf:
+          - $ref: '#/components/schemas/RangeRef'
+          - type: 'null'
+          default: null
+          description: Range holding content; None for an empty sheet.
+        max_row:
+          description: Last used row (0 when empty).
+          minimum: 0
+          type: integer
+        max_column:
+          description: Last used column number (0 when empty).
+          minimum: 0
+          type: integer
+        frozen_rows:
+          default: 0
+          description: Frozen rows.
+          minimum: 0
+          type: integer
+        frozen_columns:
+          default: 0
+          description: Frozen columns.
+          minimum: 0
+          type: integer
+        not_shown:
+          description: Content on this sheet the viewer does not draw; the app says so and offers Download.
+          items:
+            enum:
+            - chart
+            - pivot_table
+            - image
+            - shape
+            - comment
+            - sparkline
+            - form_control
+            - conditional_format
+            type: string
+          type: array
+      required:
+      - index
+      - name
+      - max_row
+      - max_column
+      title: ViewerSheet
       type: object
     WorkItem:
       additionalProperties: false
@@ -11913,6 +15765,20 @@ components:
           description: Created.
           format: date-time
           type: string
+        request:
+          anyOf:
+          - maxLength: 8000
+            type: string
+          - type: 'null'
+          default: null
+          description: The person's request as written (any language), for person_request items.
+        requested_by:
+          anyOf:
+          - $ref: '#/components/schemas/Actor'
+          - type: 'null'
+          default: null
+          description: The person who asked, filled by the server from the session (person_request items). Barred
+            from approving change sets that cite this item (separation of duties).
       required:
       - id
       - desk_id
@@ -11940,8 +15806,9 @@ components:
       - question_answered
       - report_due
       - other
+      - person_request
       type: string
-      description: Kind of work item.
+      description: 'Kind of work item. person_request: a person asked the desk (POST requests).'
       title: WorkItemKind
     WorkItemList:
       additionalProperties: false
@@ -11955,6 +15822,25 @@ components:
       required:
       - items
       title: WorkItemList
+      type: object
+    WorkItemPage:
+      additionalProperties: false
+      description: A page of work items.
+      properties:
+        items:
+          description: Items.
+          items:
+            $ref: '#/components/schemas/WorkItem'
+          type: array
+        next_cursor:
+          anyOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+          default: null
+          description: Cursor for the next page; None at the end.
+      required:
+      - items
+      title: WorkItemPage
       type: object
     WorkRefs:
       additionalProperties: false

@@ -45,7 +45,7 @@ from pydantic import (
     model_validator,
 )
 
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "1.1.0"
 """Semantic version of the whole contract set. Additive changes bump the minor."""
 
 SCHEMA_VERSION = 1
@@ -136,6 +136,10 @@ HumanChangeId = TypeAliasType("HumanChangeId", _id("hch"))
 WorkItemId = TypeAliasType("WorkItemId", _id("itm"))
 CheckoutId = TypeAliasType("CheckoutId", _id("cko"))
 ForgeInstanceId = TypeAliasType("ForgeInstanceId", _id("fgi"))
+UserId = TypeAliasType("UserId", _id("usr"))
+GroupId = TypeAliasType("GroupId", _id("grp"))
+FeedbackId = TypeAliasType("FeedbackId", _id("fbk"))
+SessionId = TypeAliasType("SessionId", _id("ses"))
 
 A1_CELL = r"\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}"
 CellRef = TypeAliasType("CellRef", Annotated[str, StringConstraints(pattern=rf"^{A1_CELL}$")])
@@ -266,6 +270,65 @@ PrincipalRef = TypeAliasType(
     Annotated[str, StringConstraints(pattern=r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,256}$")],
 )
 
+# --- People, sign-in and the owner's lists (contract 1.1.0) -----------------------------------------
+
+Username = TypeAliasType(
+    "Username", Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._@-]{0,127}$")]
+)
+GroupName = TypeAliasType(
+    "GroupName",
+    Annotated[
+        str,
+        StringConstraints(pattern=r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,128}$"),
+        AfterValidator(_check_nfc),
+    ],
+)
+Email = TypeAliasType(
+    "Email",
+    Annotated[
+        str,
+        StringConstraints(pattern=r"^[^\s@\x00-\x1f\x7f]{1,64}@[^\s@\x00-\x1f\x7f]{1,255}$", max_length=320),
+    ],
+)
+Password = TypeAliasType(
+    "Password",
+    Annotated[
+        str,
+        StringConstraints(min_length=1, max_length=1024),
+        Field(json_schema_extra={"writeOnly": True, "format": "password"}),
+    ],
+)
+NewPassword = TypeAliasType(
+    "NewPassword",
+    Annotated[
+        str,
+        StringConstraints(min_length=12, max_length=1024),
+        Field(json_schema_extra={"writeOnly": True, "format": "password"}),
+    ],
+)
+SearchText = TypeAliasType(
+    "SearchText",
+    Annotated[
+        str,
+        StringConstraints(pattern=r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,100}$"),
+        AfterValidator(_check_nfc),
+    ],
+)
+ScreenId = TypeAliasType(
+    "ScreenId",
+    Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+){0,7}$", max_length=128)],
+)
+AppVersion = TypeAliasType(
+    "AppVersion", Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$")]
+)
+JobKind = TypeAliasType(
+    "JobKind",
+    Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,3}$", max_length=64)],
+)
+RouteTemplate = TypeAliasType(
+    "RouteTemplate", Annotated[str, StringConstraints(pattern=r"^/[A-Za-z0-9_{}/.-]{0,255}$")]
+)
+
 _TYPE_ALIAS_DOCS: dict[str, str] = {
     "DecimalStr": 'Exact decimal number as a string with ASCII digits, e.g. "-1250.75". Never a JSON float.',
     "Sha256": "Lower-case hex SHA-256 of exact bytes.",
@@ -291,6 +354,25 @@ _TYPE_ALIAS_DOCS: dict[str, str] = {
     "WorkItemId": "Work item identifier (prefix itm_).",
     "CheckoutId": "One-time checkout (download) identifier (prefix cko_).",
     "ForgeInstanceId": "Registered Forge instance identifier (prefix fgi_).",
+    "UserId": "A person's internal subject id (prefix usr_). Given at account creation and never changed; external "
+    "identities (Keycloak, Active Directory) are linked to it later, so approvals and the audit chain never need "
+    "rewriting.",
+    "GroupId": "Group identifier (prefix grp_): a local group in the one-package edition; later mapped to a "
+    "directory group.",
+    "FeedbackId": "Feedback item identifier (prefix fbk_).",
+    "SessionId": "Public handle of a sign-in session (prefix ses_), used to list and revoke sessions. Never the "
+    "session secret: that travels only in the __Host-office_session cookie.",
+    "Username": "Sign-in name: lower-case ASCII letters, digits and . _ @ -, at most 128 characters.",
+    "GroupName": "Group name, any script, 1-128 characters, no control or bidi-control character, Unicode NFC.",
+    "Email": "E-mail address (shape checked only).",
+    "Password": "A password as typed. Request bodies only: never in any response, log, event or export.",
+    "NewPassword": "A new password of at least 12 characters. Request bodies only: never in any response, log, "
+    "event or export.",
+    "SearchText": "Words to search for (any script), 1-100 characters, no control or bidi-control character, NFC.",
+    "ScreenId": "Office screen identifier, dotted slug, e.g. decisions.review or library.",
+    "AppVersion": "Version label of the app or service, e.g. 1.1.0 or 2026.12.12-3.",
+    "JobKind": "Queue job kind, dotted slug, e.g. workbook.onboard or change_set.apply.",
+    "RouteTemplate": "API route template without ids, e.g. /api/v1/desks/{desk_id}/files/{file_id}.",
     "CellRef": "A1 cell reference, optionally absolute, e.g. B7 or $B$7.",
     "RangeRef": "A1 cell or range reference, whole column (A:C) or whole row (3:5).",
     "SheetName": "Worksheet name exactly as in the workbook (any script, at most 31 characters).",
@@ -314,7 +396,9 @@ _TYPE_ALIAS_DOCS: dict[str, str] = {
     "the server sniffs content itself and never trusts this for handling.",
     "Tag": "Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.",
     "Cursor": "Opaque page cursor issued by the server (base64url, at most 512 characters).",
-    "PrincipalRef": "Keycloak subject id or group path, as stored by the server; no control characters.",
+    "PrincipalRef": "Internal subject id (usr_...) of a person, or group id (grp_...), as stored by the server; "
+    "no control characters. External identities (a Keycloak subject, a directory group path) are linked to these "
+    "ids and never replace them.",
 }
 
 
@@ -351,7 +435,8 @@ class ActorKind(StrEnum):
 
 
 class PrincipalKind(StrEnum):
-    """A single user or a directory group (Active Directory through Keycloak)."""
+    """A single user (internal subject id usr_...) or a group: a local group (grp_...) in the one-package
+    edition, a directory group (Active Directory through Keycloak) later."""
 
     user = "user"
     group = "group"
@@ -586,6 +671,41 @@ class ReasonCode(StrEnum):
     after_the_fact_error = "after_the_fact_error"
     unreplayed_change = "unreplayed_change"
     insufficient_evidence = "insufficient_evidence"
+    # contract 1.1.0: the one-package edition, sign-in and the owner's lists (P01)
+    not_in_this_edition = "not_in_this_edition"
+    authentication_failed = "authentication_failed"
+    password_policy = "password_policy"
+    range_too_large = "range_too_large"
+    maintenance_mode = "maintenance_mode"
+    # contract 1.1.0: accepted proposals of the merged packages (CHANGES.md)
+    impact_limit_exceeded = "impact_limit_exceeded"
+    diff_limit_exceeded = "diff_limit_exceeded"
+    graph_limit_exceeded = "graph_limit_exceeded"
+    recalc_timeout = "recalc_timeout"
+    engine_unavailable = "engine_unavailable"
+    new_hidden_sheet = "new_hidden_sheet"
+    invalid_rule = "invalid_rule"
+    audit_chain_broken = "audit_chain_broken"
+    evidence_integrity_failed = "evidence_integrity_failed"
+    unsafe_file = "unsafe_file"
+    locked_cell = "locked_cell"
+    array_formula_range = "array_formula_range"
+    table_structure_cell = "table_structure_cell"
+    pivot_table_cell = "pivot_table_cell"
+    ambiguous_op = "ambiguous_op"
+    unsafe_package = "unsafe_package"
+    url_not_allowed = "url_not_allowed"
+    model_output_invalid = "model_output_invalid"
+    model_unavailable = "model_unavailable"
+    model_context_exceeded = "model_context_exceeded"
+    model_auth_failed = "model_auth_failed"
+    model_error = "model_error"
+    ladder_exhausted = "ladder_exhausted"
+    checker_same_family = "checker_same_family"
+    pdf_malformed = "pdf_malformed"
+    pdf_encrypted = "pdf_encrypted"
+    pdf_limit_exceeded = "pdf_limit_exceeded"
+    pdf_timeout = "pdf_timeout"
 
 
 # ---------------------------------------------------------------------------
@@ -625,10 +745,13 @@ class MessageTemplate(Contract):
 
 
 class Principal(Contract):
-    """A person or a directory group, as known to Keycloak."""
+    """A person or a group, as known to the Desk identity backend."""
 
     kind: PrincipalKind = d("User or group.")
-    id: PrincipalRef = d("Keycloak subject id for a user; group path or name for a group.")
+    id: PrincipalRef = d(
+        "Internal subject id (usr_...) for a user; group id (grp_...) for a group. Ids never change; external "
+        "identities are linked to them."
+    )
     display_name: str | None = d("Name to show, in any script.", default=None)
 
 
@@ -637,7 +760,7 @@ class Actor(Contract):
 
     kind: ActorKind = d("Person, AI employee or the service.")
     id: PrincipalRef = d(
-        "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). "
+        "Internal subject id usr_... (person), employee id emp_... (AI employee) or component name (service). "
         "Always filled by the server from the authenticated caller or the stored record, never from bot input."
     )
     display_name: str | None = d("Name to show, in any script.", default=None)
@@ -684,6 +807,8 @@ class Reason(Contract):
     )
     column_id: Slug | None = d("Column of the workbook model this concerns, if any.", default=None)
     address: CellAddress | None = d("Cell this concerns, if any.", default=None)
+    table_id: Slug | None = d("Table of the workbook model this concerns, if any.", default=None)
+    row_key: RowKey | None = d("Row (by key) this concerns, if any.", default=None)
 
 
 class Support(Contract):
@@ -1195,7 +1320,12 @@ class SequenceRule(_RuleBase):
     column_id: Slug = d("Sequenced column.")
     order: Literal["increasing", "strictly_increasing"] = d("Required order.")
     gaps_allowed: bool = d("Whether numeric gaps are allowed.", default=True)
-    pattern: str | None = d("Pattern with {n} for the number, e.g. PO-{n}.", default=None)
+    pattern: str | None = d(
+        "A template with one {n} for the number (PO-{n}), or else a restricted regular expression (literals, '.', "
+        "\\d \\w \\s, escaped punctuation, simple classes, ? * + {m} {m,n} up to 64, ^ $; no groups, alternation, "
+        "backreferences or lookaround), matched in linear time; the sequence number is the last run of digits.",
+        default=None,
+    )
     partition_by: list[Slug] = d("Columns separating independent sequences.", default_factory=list)
 
 
@@ -1208,6 +1338,7 @@ class ReferentialRule(_RuleBase):
     target: LinkEnd = d("Referenced table and key columns (file_id set when cross-workbook).")
     link_id: Slug | None = d("Link of the model this rule was derived from.", default=None)
     match: Literal["exact", "match_key"] = d("Compare exactly or by folded match key.", default="match_key")
+    where: Condition | None = d("Only rows meeting this condition are tested.", default=None)
 
 
 class DateOrderRule(_RuleBase):
@@ -1291,22 +1422,39 @@ Rule = TypeAliasType(
 )
 
 RULE_GRAMMAR = r"""
-expr      := term (("+" | "-") term)*
-term      := unary (("*" | "/") unary)*
-unary     := "-" unary | atom
-atom      := NUMBER | COLUMN | call | "(" expr ")"
-call      := FUNC "(" [expr ("," expr)*] ")"
-FUNC      := "round" | "abs" | "min" | "max" | "coalesce" | "prev"
-cond      := disj
-disj      := conj ("or" conj)*
-conj      := neg ("and" neg)*
-neg       := "not" neg | cmp | "present(" COLUMN ")" | "empty(" COLUMN ")" | "(" cond ")"
-cmp       := expr ("=" | "!=" | "<" | "<=" | ">" | ">=") expr | COLUMN "in" "[" STRING ("," STRING)* "]"
-NUMBER    := [0-9]+ ("." [0-9]+)?
-COLUMN    := [a-z][a-z0-9_]*        (a column id of the rule's table)
-STRING    := '"' any characters except '"' '"'
-prev(c)   is the value of column c in the previous row of the same partition (running_balance only).
-Evaluation is exact decimal arithmetic on normalised values; empty cells are 0 in expr and absent in present().
+Lexical rules (whitespace between tokens is ignored):
+NUMBER    := DIGIT+ ("." DIGIT+)?             ASCII digits only, at most 30 digits
+IDENT     := [a-z][a-z0-9_]{0,63}             a column id of the rule's table, or a defined name (below)
+STRING    := '"' CHAR* '"' | "'" CHAR* "'"    no escapes, no control characters, at most 256 characters
+keywords  := and or not in true false         reserved: never read as column ids
+Grammar (lowest precedence first; comparisons do not chain, so a < b < c is rejected):
+or_expr   := and_expr ("or" and_expr)*
+and_expr  := not_expr ("and" not_expr)*
+not_expr  := "not" not_expr | cmp_expr
+cmp_expr  := add_expr [ CMPOP add_expr | ["not"] "in" "[" literal ("," literal)* "]" ]
+CMPOP     := "=" | "==" | "!=" | "<>" | "<" | "<=" | ">" | ">="      (== is =, <> is !=)
+add_expr  := mul_expr (("+" | "-") mul_expr)*
+mul_expr  := unary (("*" | "/") unary)*
+unary     := ("-" | "+") unary | atom
+atom      := NUMBER | STRING | "true" | "false" | IDENT | call | "(" or_expr ")"
+call      := FUNC "(" [or_expr ("," or_expr)*] ")"
+literal   := ["-"] NUMBER | STRING | "true" | "false"                (1-64 per list)
+Functions: round(x) and round(x, n) (n an integer literal -15..15, half away from zero as Excel), abs(x),
+min(a, b, ...) and max(a, b, ...) (2-16 arguments), coalesce(a, b, ...) (first non-empty, 2-16), present(col)
+and empty(col) (conditions), prev(col) (value of col in the previous row of the same partition; running_balance
+only).
+Typing: a condition (required.when, aggregate.where, referential.where) is a comparison, an in test,
+present/empty, true/false, or not/and/or of those; an expression is a value. row_arithmetic and running_balance
+expressions may be written as the right-hand side alone (qty * unit_price) or as an equation with the target
+column on one side (amount == qty * unit_price); both mean the same rule. Text literals are not allowed in
+arithmetic.
+Identifiers resolve to column ids of the rule's table, then (case-insensitively) to an ASCII defined name of the
+home workbook whose refers_to is a number or one cell.
+Limits: 500 characters, 200 tokens, nesting depth 32, 256 tree nodes; evaluation work (rows x nodes) is bounded
+per rule.
+Values: exact decimal arithmetic (34 digits); numeric comparisons at 15 significant digits (Excel precision)
+before the tolerance; an empty cell is 0 in arithmetic and "" against text; error values propagate through
+arithmetic and make comparisons false; a checked value that is an error value is a violation.
 """
 _TYPE_ALIAS_DOCS["Rule"] = (
     "A machine-checkable invariant of a workbook, discriminated by kind. Expressions and conditions use "
@@ -1503,6 +1651,9 @@ class ExternalWorkbook(Contract):
     )
     file_id: FileId | None = d("Library file the target resolved to.", default=None)
     resolved: bool = d("Whether the target was found in the library.")
+    sheet_names: list[SheetName] = d(
+        "Sheet names of the linked workbook as cached in the link.", default_factory=list
+    )
 
 
 class UnresolvedItem(Contract):
@@ -1518,6 +1669,7 @@ class UnresolvedItem(Contract):
         "missing_linked_file",
         "external_data_connection",
         "pivot_source",
+        "circular_reference",
         "other",
     ] = d("What could not be resolved.")
     location: RangeAddress = d("Where it is.")
@@ -1548,6 +1700,7 @@ class DependencySummary(Contract):
     regions: list[FormulaRegion] = d("Formula regions.", default_factory=list)
     external_workbooks: list[ExternalWorkbook] = d("External links.", default_factory=list)
     verification: list[GraphVerification] = d("Engine verifications.", default_factory=list)
+    cycles: int = d("Circular reference groups found.", default=0, ge=0)
 
 
 class SheetCounts(Contract):
@@ -1566,6 +1719,9 @@ class SheetCounts(Contract):
     images: int = d("Images.", ge=0)
     comments: int = d("Comments and notes.", ge=0)
     hyperlinks: int = d("Hyperlinks.", ge=0)
+    content_sha256: Sha256 | None = d(
+        "Content hash of this sheet (as Fingerprint.content_sha256).", default=None
+    )
 
 
 class Fingerprint(Contract):
@@ -1578,6 +1734,12 @@ class Fingerprint(Contract):
     external_links: int = d("Number of external links.", ge=0)
     has_macros: bool = d("Has a VBA project part.")
     workbook_protected: bool = d("Workbook structure protection on.", default=False)
+    content_sha256: Sha256 | None = d(
+        "Hash of cell content (type, exact value, formula with shared formulas expanded), merges, validations, "
+        "conditional formats, tables, hyperlink and comment positions; unchanged by zip order, timestamps, "
+        "document properties, styles-only edits or string re-serialisation.",
+        default=None,
+    )
 
 
 class SelfTestStep(Contract):
@@ -1605,7 +1767,10 @@ class EngineSelfTest(Contract):
     ok: bool = d("All steps passed; otherwise the workbook is read-only for AI.")
     ran_at: AwareDatetime = d("When it ran.")
     noop_patch: SelfTestStep = d("No-op patch passes the proof.")
-    reversible_patch: SelfTestStep = d("A patch and its reverse restore identical bytes.")
+    reversible_patch: SelfTestStep = d(
+        "A patch and its reverse both pass the proof and restore the original content (X1 content fingerprint, "
+        "the cell's value and style)."
+    )
     engines: list[EngineCheck] = d("Per-engine results.", default_factory=list)
 
 
@@ -2006,9 +2171,9 @@ class OpResolution(Contract):
 class LookalikeNote(Contract):
     """A change that looks identical but uses different characters."""
 
-    kind: Literal["arabic_persian_letters", "digits_as_text", "mixed_digit_sets", "invisible_characters"] = d(
-        "Kind."
-    )
+    kind: Literal[
+        "arabic_persian_letters", "digits_as_text", "mixed_digit_sets", "invisible_characters", "homoglyph"
+    ] = d("Kind. homoglyph: Latin text with a Cyrillic or Greek letter that renders alike.")
     detail: str | None = d("Which characters.", default=None)
 
 
@@ -2106,6 +2271,7 @@ class IntegrityResult(Contract):
     ] = d("Check.")
     ok: bool = d("Passed.")
     issues: list[IntegrityIssue] = d("Problems found.", default_factory=list)
+    count: int = d("Issues found (issues may list fewer).", default=0, ge=0)
 
 
 class UnresolvedReach(Contract):
@@ -2128,7 +2294,7 @@ class ImpactSummary(Contract):
     direct_cells: int = d("Cells written.", ge=0)
     dependent_cells: int = d("Dependent formula cells.", ge=0)
     moved_cells: int = d("Dependent cells whose value changed.", ge=0)
-    files_affected: int = d("Workbooks with any change or moved value.", ge=0)
+    files_affected: int = d("Workbooks with a written cell or a dependent formula.", ge=0)
     rules_checked: int = d("Rules checked.", ge=0)
     newly_violated: int = d("Rules newly violated.", ge=0)
     unresolved: int = d("Unresolved items reached.", ge=0)
@@ -2202,6 +2368,9 @@ class PatchReport(Contract):
     cells_written: int = d("Cells written.", ge=0)
     rows_appended: int = d("Rows appended.", ge=0)
     tables_extended: list[str] = d("Table objects whose reference was extended.", default_factory=list)
+    cells_styled: list[CellRef] = d(
+        "Empty cells styled from the style row of an appended row (not written).", default_factory=list
+    )
 
 
 class HygieneResult(Contract):
@@ -2214,6 +2383,8 @@ class HygieneResult(Contract):
         "no_new_volatile_functions",
         "no_data_leaking_functions",
         "defined_names_intact",
+        "no_new_hidden_sheets",
+        "only_cell_write_parts_changed",
     ] = d("Rule.")
     ok: bool = d("Passed.")
     addresses: list[CellAddress] = d("Offending cells.", default_factory=list)
@@ -2440,7 +2611,11 @@ class DeskFolder(Contract):
         "Nextcloud path relative to the attaching user's root (no leading '/'). Display only: the folder is "
         "addressed by nc_file_id."
     )
-    nc_file_id: int = d("Nextcloud file id that pins the folder checked at attach time.", ge=1)
+    nc_file_id: int = d(
+        "The library's node id that pins the folder checked at attach time, for any backend: the Nextcloud file "
+        "id, or the built-in library's node id (library_nodes). The name is kept for compatibility.",
+        ge=1,
+    )
     access: Literal["read", "write"] = d(
         "Most the desk may do here: write only if the attaching user could write. Read-only folders are never "
         "changed by the desk."
@@ -2933,6 +3108,14 @@ class CellDiff(Contract):
     overwrote_change_set_id: ChangeSetId | None = d(
         "AI change set whose value a person overwrote.", default=None
     )
+    formula_before: str | None = d("Formula before (A1 text as stored, leading '=').", default=None)
+    formula_after: str | None = d("Formula after (A1 text as stored, leading '=').", default=None)
+    before_address: CellAddress | None = d(
+        "Where the cell was before its row or column moved; absent for added cells.", default=None
+    )
+    changed: list[Literal["value", "formula", "format"]] = d(
+        "What changed in this cell (empty when unknown).", default_factory=list
+    )
 
 
 class HumanChange(Contract):
@@ -2985,9 +3168,12 @@ WorkItemKind = TypeAliasType(
         "question_answered",
         "report_due",
         "other",
+        "person_request",
     ],
 )
-_TYPE_ALIAS_DOCS["WorkItemKind"] = "Kind of work item."
+_TYPE_ALIAS_DOCS["WorkItemKind"] = (
+    "Kind of work item. person_request: a person asked the desk (POST requests)."
+)
 
 
 class WorkRefs(Contract):
@@ -3019,6 +3205,16 @@ class WorkItem(Contract):
         "Claim expiry; then the item returns to the queue.", default=None
     )
     created_at: AwareDatetime = d("Created.")
+    request: str | None = d(
+        "The person's request as written (any language), for person_request items.",
+        default=None,
+        max_length=8000,
+    )
+    requested_by: Actor | None = d(
+        "The person who asked, filled by the server from the session (person_request items). Barred from "
+        "approving change sets that cite this item (separation of duties).",
+        default=None,
+    )
 
 
 class NextItemsRequest(Contract):
@@ -3067,7 +3263,10 @@ class AskHumanResult(Contract):
 
 
 class EventType(StrEnum):
-    """Event types on the audit chain and the live stream."""
+    """Event types on the audit chain and the live stream. Data keys of the 1.1.0 types:
+    feedback.created {feedback_id, kind, screen} (service-wide, no desk_id, no feedback text);
+    system.updated {from_version, to_version, alembic_head, rolled_back} (service-wide, appended by the updater);
+    system.migrated {from_edition, to_edition, files, versions} (service-wide, appended by MG1)."""
 
     change_set_created = "change_set.created"
     change_set_state_changed = "change_set.state_changed"
@@ -3086,6 +3285,9 @@ class EventType(StrEnum):
     work_item_changed = "work_item.changed"
     desk_changed = "desk.changed"
     audit_checkpoint = "audit.checkpoint"
+    feedback_created = "feedback.created"
+    system_updated = "system.updated"
+    system_migrated = "system.migrated"
 
 
 class SubjectRef(Contract):
@@ -3103,6 +3305,8 @@ class SubjectRef(Contract):
         "work_item",
         "human_change",
         "audit",
+        "feedback",
+        "system",
     ] = d("Kind.")
     id: str = d("Its id.")
 
@@ -3425,10 +3629,20 @@ class Me(Contract):
     """The signed-in user."""
 
     user: Principal = d("User.")
-    language: Lang = d("Preferred language (from Nextcloud).")
+    language: Lang = d("Preferred language (from the identity backend).")
     desks: list[DeskMembership] = d("Desks.")
     can_create_desk: bool = d("May create desks.", default=True)
     is_it_admin: bool = d("Sees all desks and quotas.", default=False)
+    username: Username | None = d("Sign-in name, when the backend has one.", default=None)
+    groups: list[Principal] = d("Groups the user belongs to.", default_factory=list)
+    is_admin: bool = d(
+        "Instance admin: manages accounts and groups and sees feedback, errors, usage and health. Sees a desk's "
+        "content only as a member of that desk.",
+        default=False,
+    )
+    password_change_required: bool = d(
+        "The user must choose a new password (POST /auth/password) before anything else.", default=False
+    )
 
 
 class Health(Contract):
@@ -3562,6 +3776,533 @@ class DependentsResult(Contract):
     unresolved: list[UnresolvedItem] = d("Unresolved items that may depend on it.", default_factory=list)
 
 
+# ---------------------------------------------------------------------------
+# Sign-in, people and groups (contract 1.1.0; ID1, A1a, FW0, FW5)
+#
+# Passwords travel only in request bodies (writeOnly) and never in a response, log, event or export. The
+# session secret travels only in the __Host-office_session cookie; responses carry the public SessionId.
+# ---------------------------------------------------------------------------
+
+_NO_CONTROL = r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,300}$"
+
+
+class LoginRequest(Contract):
+    """Sign in (POST /auth/login). On success the server sets the session cookie __Host-office_session
+    (HttpOnly, Secure, SameSite=Strict, Path=/); the session secret never appears in a response body. Ten wrong
+    attempts from one address within 15 minutes make that address wait (429, reason rate_limited). An unknown
+    user, a wrong password and a disabled account give the same answer (401, reason authentication_failed)."""
+
+    username: Username = d("Sign-in name.")
+    password: Password = d("Password as typed.", repr=False)
+
+
+class AuthSession(Contract):
+    """A sign-in session as its owner sees it. Carries the public handle only, never the session secret."""
+
+    id: SessionId = d("Public session handle (for DELETE /auth/sessions/{session_id}).")
+    created_at: AwareDatetime = d("Signed in.")
+    last_seen_at: AwareDatetime = d("Last request.")
+    idle_expires_at: AwareDatetime = d("Ends at this time unless used (12 hours after the last request).")
+    expires_at: AwareDatetime = d("Ends at this time at the latest (7 days after sign-in).")
+    current: bool = d("The session making this request.", default=False)
+    client: str | None = d(
+        "Short label of the browser and system, derived from the User-Agent.",
+        default=None,
+        pattern=_NO_CONTROL,
+        max_length=200,
+    )
+    address: str | None = d(
+        "Network address the session signed in from.", default=None, pattern=r"^[0-9A-Fa-f:.]{2,45}$"
+    )
+
+
+class LoginResult(Contract):
+    """Answer to a successful sign-in (the cookie is in the Set-Cookie header, not here)."""
+
+    me: Me = d("The signed-in user, their desks and groups.")
+    session: AuthSession = d("The new session.")
+
+
+class PasswordChange(Contract):
+    """Change one's own password (POST /auth/password). Every other session of the user ends."""
+
+    current_password: Password = d("The current password.", repr=False)
+    new_password: NewPassword = d("The new password, at least 12 characters.", repr=False)
+
+
+class ExternalIdentity(Contract):
+    """An external identity linked to an internal subject id (identity_links). Linking never changes the
+    internal id, so approvals and the audit chain keep naming the same person."""
+
+    provider: str = d(
+        "Identity provider, e.g. keycloak or active_directory.", pattern=r"^[a-z][a-z0-9_-]{0,31}$"
+    )
+    subject: PrincipalRef = d("The provider's subject id or account name.")
+    linked_at: AwareDatetime = d("When linked.")
+
+
+class User(Contract):
+    """A person's account as an instance admin sees it. Never carries a password or a password hash."""
+
+    id: UserId = d("Internal subject id; never changes.")
+    username: Username = d("Sign-in name.")
+    display_name: str = d("Name to show, any script.", min_length=1, max_length=200)
+    email: Email | None = d("E-mail address.", default=None)
+    locale: Lang = d("Preferred language.", default=Lang.en)
+    is_admin: bool = d("Instance admin.", default=False)
+    disabled: bool = d(
+        "Disabled: cannot sign in, and every session ended when it was disabled.", default=False
+    )
+    password_change_required: bool = d("Must choose a new password at the next sign-in.", default=False)
+    groups: list[GroupId] = d("Groups the user belongs to.", default_factory=list)
+    external_identities: list[ExternalIdentity] = d("Linked external identities.", default_factory=list)
+    created_at: AwareDatetime = d("Created.")
+    last_sign_in_at: AwareDatetime | None = d("Last successful sign-in.", default=None)
+
+
+class UserCreate(Contract):
+    """Create an account (POST /admin/users, instance admin). The internal subject id is assigned by the server."""
+
+    username: Username = d("Sign-in name; unique (name_conflict otherwise).")
+    display_name: str = d("Name to show, any script.", min_length=1, max_length=200)
+    email: Email | None = d("E-mail address.", default=None)
+    locale: Lang = d("Preferred language.", default=Lang.en)
+    is_admin: bool = d("Instance admin.", default=False)
+    initial_password: NewPassword = d("First password, at least 12 characters.", repr=False)
+    password_change_required: bool = d("Must choose a new password at the first sign-in.", default=True)
+    groups: list[GroupId] = d("Groups to add the user to.", default_factory=list)
+
+
+class UserUpdate(Contract):
+    """Change an account (PATCH /admin/users/{sub}, instance admin). Absent fields are unchanged. Disabling ends
+    every session of the user at once; a password reset ends every session too."""
+
+    display_name: str | None = d("Name to show.", default=None, min_length=1, max_length=200)
+    email: Email | None = d("E-mail address.", default=None)
+    locale: Lang | None = d("Preferred language.", default=None)
+    is_admin: bool | None = d("Instance admin.", default=None)
+    disabled: bool | None = d("Disable or enable the account.", default=None)
+    new_password: NewPassword | None = d("Reset the password.", default=None, repr=False)
+    password_change_required: bool | None = d("Require a new password at the next sign-in.", default=None)
+
+
+class Group(Contract):
+    """A local group of people (the one-package edition's stand-in for a directory group). Desk roles may be
+    given to a group."""
+
+    id: GroupId = d("Group id; never changes.")
+    name: GroupName = d("Name; unique.")
+    description: str | None = d("Description.", default=None, max_length=2000)
+    members: list[UserId] = d("Members.", default_factory=list)
+    external_group: PrincipalRef | None = d(
+        "Directory group this group maps to after the enterprise migration.", default=None
+    )
+    created_at: AwareDatetime = d("Created.")
+
+
+class GroupCreate(Contract):
+    """Create a group (POST /admin/groups, instance admin)."""
+
+    name: GroupName = d("Name; unique (name_conflict otherwise).")
+    description: str | None = d("Description.", default=None, max_length=2000)
+    members: list[UserId] = d("First members.", default_factory=list, max_length=10000)
+
+
+class GroupMembersUpdate(Contract):
+    """Replace a group's members (PUT /admin/groups/{group_id}/members, instance admin)."""
+
+    members: list[UserId] = d("All members.", max_length=10000)
+
+
+# ---------------------------------------------------------------------------
+# Feedback, client errors, usage and health (contract 1.1.0; FB1, FW5, U2)
+# ---------------------------------------------------------------------------
+
+FeedbackKind = TypeAliasType("FeedbackKind", Literal["bug", "idea", "question"])
+FeedbackStatus = TypeAliasType("FeedbackStatus", Literal["new", "planned", "fixed", "declined"])
+_TYPE_ALIAS_DOCS["FeedbackKind"] = "Kind of feedback: a bug, an idea or a question."
+_TYPE_ALIAS_DOCS["FeedbackStatus"] = (
+    "Owner's status of a feedback item: new, planned, fixed (in a named version) or declined."
+)
+
+
+class ScreenshotUpload(Contract):
+    """A pasted or attached screenshot, base64 in the request (at most about 5 MB of image). The server stores
+    the bytes by hash in the evidence store and keeps only the hash on the feedback item."""
+
+    media_type: Literal["image/png", "image/jpeg", "image/webp"] = d(
+        "Image type (the server sniffs it again)."
+    )
+    data_base64: str = d(
+        "Image bytes, standard base64.", pattern=r"^[A-Za-z0-9+/]+={0,2}$", max_length=7_000_000
+    )
+
+
+class FeedbackContext(Contract):
+    """What the user was looking at, filled automatically by the app. The server keeps only ids the user may
+    see (ids of desks the user is not a member of are dropped)."""
+
+    screen: ScreenId = d("Screen in view.")
+    desk_id: DeskId | None = d("Desk in view.", default=None)
+    change_set_id: ChangeSetId | None = d("Change set in view.", default=None)
+    decision_id: DecisionId | None = d("Decision in view.", default=None)
+    file_id: FileId | None = d("File in view.", default=None)
+    finding_id: FindingId | None = d("Finding in view.", default=None)
+    work_item_id: WorkItemId | None = d("Work item in view.", default=None)
+    app_version: AppVersion = d("App version.")
+    language: Lang = d("Interface language.")
+    browser: str | None = d("Browser and system label.", default=None, pattern=_NO_CONTROL)
+
+
+class FeedbackCreate(Contract):
+    """Send feedback (POST /feedback): any signed-in user, from any Office screen."""
+
+    kind: FeedbackKind = d("Bug, idea or question.")
+    text: str = d("What happened or what is wanted, in any language.", min_length=1, max_length=8000)
+    screenshot: ScreenshotUpload | None = d("Optional screenshot.", default=None)
+    context: FeedbackContext = d("Screen and objects in view.")
+
+
+def _fixed_needs_version(status: str | None, version: str | None) -> None:
+    if (status == "fixed") != (version is not None):
+        raise ValueError("fixed_in_version is given exactly when status is fixed")
+
+
+class Feedback(Contract):
+    """A feedback item in the owner's list (FB1)."""
+
+    schema_version: Literal[1] = d("Contract schema version of this document.", default=1)
+    id: FeedbackId = d("Feedback id.")
+    kind: FeedbackKind = d("Bug, idea or question.")
+    text: str = d("The user's text, as written.", min_length=1, max_length=8000)
+    status: FeedbackStatus = d("Owner's status.")
+    fixed_in_version: AppVersion | None = d("Version that fixed it (status fixed only).", default=None)
+    owner_note: str | None = d("Owner's note.", default=None, max_length=4000)
+    screenshot_sha256: Sha256 | None = d("Screenshot in the evidence store.", default=None)
+    context: FeedbackContext = d("Screen and objects in view when sent.")
+    by: Actor = d("Who sent it, filled by the server from the session.")
+    created_at: AwareDatetime = d("Sent.")
+    updated_at: AwareDatetime = d("Last status change.")
+
+    @model_validator(mode="after")
+    def _fixed(self) -> Feedback:
+        _fixed_needs_version(self.status, self.fixed_in_version)
+        return self
+
+
+class FeedbackUpdate(Contract):
+    """Set a feedback item's status (PATCH /admin/feedback/{feedback_id}, instance admin)."""
+
+    status: FeedbackStatus = d("New status.")
+    fixed_in_version: AppVersion | None = d("Version that fixed it (status fixed only).", default=None)
+    owner_note: str | None = d("Owner's note.", default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def _fixed(self) -> FeedbackUpdate:
+        _fixed_needs_version(self.status, self.fixed_in_version)
+        return self
+
+
+class ClientErrorReport(Contract):
+    """An error seen by the web app (POST /client-errors): an error boundary, an unhandled rejection or a 5xx
+    answer. The app sends no workbook value, request or response body, password or cookie in it."""
+
+    kind: Literal["render_error", "unhandled_rejection", "http_error"] = d("Kind of error.")
+    message: str = d("Error message.", min_length=1, max_length=2000)
+    stack: str | None = d("Stack trace.", default=None, max_length=16000)
+    screen: ScreenId = d("Screen where it happened.")
+    http_status: int | None = d("HTTP status, for http_error.", default=None, ge=400, le=599)
+    operation_id: str | None = d(
+        "API operation, for http_error.", default=None, pattern=r"^[A-Za-z][A-Za-z0-9]{0,63}$"
+    )
+    app_version: AppVersion = d("App version.")
+    language: Lang = d("Interface language.")
+    browser: str | None = d("Browser and system label.", default=None, pattern=_NO_CONTROL)
+    occurred_at: AwareDatetime = d("When it happened (client clock).")
+
+
+class ClientErrorRecord(Contract):
+    """A distinct client error in the owner's list; repeats are counted, not stored again."""
+
+    fingerprint: Sha256 = d("Hash of kind, message, screen and the first stack frame.")
+    report: ClientErrorReport = d("The latest report.")
+    count: int = d("Reports received.", ge=1)
+    first_seen_at: AwareDatetime = d("First received.")
+    last_seen_at: AwareDatetime = d("Last received.")
+    user_id: UserId | None = d("Who reported it last; None when signed out.", default=None)
+
+
+class UsageRecord(Contract):
+    """One API request in the usage table: route, person, desk, duration, status. Never a payload."""
+
+    at: AwareDatetime = d("When.")
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = d("HTTP method.")
+    route: RouteTemplate = d("Route template (no ids, no query).")
+    operation_id: str | None = d("API operation.", default=None, pattern=r"^[A-Za-z][A-Za-z0-9]{0,63}$")
+    status: int = d("HTTP status.", ge=100, le=599)
+    duration_ms: int = d("Duration in milliseconds.", ge=0)
+    user_id: UserId | None = d("Signed-in person, if any.", default=None)
+    desk_id: DeskId | None = d("Desk of the route, if any.", default=None)
+
+
+class AuditVerification(Contract):
+    """Result of verifying the audit chain (S3): every entry's hash recomputed over a stretch of the chain and
+    the last signed checkpoint checked. GET /desks/{desk_id}/audit/verify covers the stretch holding that
+    desk's entries; the health screen shows the latest stretch."""
+
+    desk_id: DeskId | None = d("Desk asked about; None for the whole chain.", default=None)
+    ok: bool = d("Every entry and the checkpoint verified.")
+    from_seq: int = d("First chain sequence checked.", ge=1)
+    to_seq: int = d("Last chain sequence checked.", ge=0)
+    entries_checked: int = d("Entries recomputed.", ge=0)
+    head_hash: Sha256 | None = d("Hash of the entry at to_seq.", default=None)
+    checkpoint: Checkpoint | None = d("Latest checkpoint at or before to_seq.", default=None)
+    checkpoint_ok: bool | None = d("The checkpoint's signature and hash verified.", default=None)
+    first_bad_seq: int | None = d("First entry that failed, if any.", default=None, ge=1)
+    reason: Reason | None = d("Why it failed (audit_chain_broken).", default=None)
+    verified_at: AwareDatetime = d("When verified.")
+
+    @model_validator(mode="after")
+    def _reason_when_failed(self) -> AuditVerification:
+        if not self.ok and self.reason is None:
+            raise ValueError("a failed verification carries a reason")
+        return self
+
+
+class DeadJob(Contract):
+    """A queue job that failed for good."""
+
+    id: int = d("Job id.", ge=1)
+    kind: JobKind = d("Job kind.")
+    desk_id: DeskId | None = d("Desk.", default=None)
+    attempts: int = d("Attempts made.", ge=0)
+    error: str = d("Last error (no document content).", max_length=2000)
+    failed_at: AwareDatetime = d("When it failed for good.")
+
+
+class DiskUsage(Contract):
+    """Space on one of the package's volumes."""
+
+    volume: Literal["library", "evidence", "backups", "logs", "database"] = d("Volume.")
+    total_bytes: int = d("Size.", ge=0)
+    free_bytes: int = d("Free.", ge=0)
+
+
+class AdminHealth(Contract):
+    """The owner's health screen (GET /admin/health, instance admin)."""
+
+    status: Literal["ok", "degraded", "down"] = d("Overall status.")
+    version: AppVersion = d("Installed version of the package.")
+    contract_version: str = d("Contract version (CONTRACT_VERSION).", pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$")
+    edition: Literal["one_package", "enterprise"] = d("Edition.")
+    maintenance: bool = d("Maintenance flag set: no job is claimed.")
+    queue_depth: int = d("Jobs waiting.", ge=0)
+    running_jobs: int = d("Jobs running.", ge=0)
+    dead_jobs_total: int = d("Jobs failed for good.", ge=0)
+    dead_jobs: list[DeadJob] = d("The latest dead jobs, newest first.", default_factory=list, max_length=50)
+    last_backup_at: AwareDatetime | None = d("Last backup.", default=None)
+    last_backup_ok: bool | None = d("Last backup passed its checks.", default=None)
+    audit: AuditVerification | None = d("Latest audit-chain verification.", default=None)
+    disk: list[DiskUsage] = d("Space per volume.", default_factory=list)
+    model_gateway: Literal["ok", "unreachable", "not_configured"] = d(
+        "The owner's model gateway (unreachable is a warning, not a failure of the package)."
+    )
+    checked_at: AwareDatetime = d("When checked.")
+
+
+class BusyStatus(Contract):
+    """Whether the Desk service is busy (GET /admin/busy): the updater waits until busy is false."""
+
+    busy: bool = d("A job is running or a change set is applying.")
+    running_jobs: int = d("Jobs running.", ge=0)
+    applying_change_sets: int = d("Change sets in state applying.", ge=0)
+    maintenance: bool = d("Maintenance flag set.")
+    maintenance_reason: str | None = d("Why, as set.", default=None, max_length=500)
+
+
+class MaintenanceRequest(Contract):
+    """Set or clear the maintenance flag (POST /admin/maintenance). While set, no job is claimed and writes
+    answer 503 with reason maintenance_mode; reads keep working."""
+
+    enabled: bool = d("Set (true) or clear (false).")
+    reason: str | None = d("Why (shown to users).", default=None, max_length=500)
+
+
+class FeedbackExport(Contract):
+    """The owner's export (GET /admin/feedback/export): feedback and client errors, to carry off an air-gapped
+    server. Screenshots are referenced by hash only. No password, cookie or workbook value."""
+
+    schema_version: Literal[1] = d("Contract schema version of this document.", default=1)
+    generated_at: AwareDatetime = d("When exported.")
+    version: AppVersion = d("Installed version of the package.")
+    contract_version: str = d("Contract version.", pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$")
+    feedback: list[Feedback] = d("Feedback items.", default_factory=list)
+    client_errors: list[ClientErrorRecord] = d("Distinct client errors.", default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Library upload and the workbook viewer (contract 1.1.0; LB1, A1b, FW1, FW2)
+# ---------------------------------------------------------------------------
+
+
+class LibraryUploadResult(Contract):
+    """Result of a person's upload (POST /desks/{desk_id}/library/upload): a new file or a new version."""
+
+    entry: LibraryEntry = d("The file after the upload.")
+    version: FileVersion = d("The version the upload created.")
+    created: bool = d("True for a new file; false for a new version of an existing file.")
+
+
+class FolderCreateRequest(Contract):
+    """Create a folder in an attached folder (POST /desks/{desk_id}/library/folders)."""
+
+    folder_id: FolderId = d("Attached folder.")
+    path: LibraryPath = d("Path of the new folder inside the attached folder, ending in its name.")
+
+
+class CellStyle(Contract):
+    """What the viewer draws of a cell's style."""
+
+    bold: bool = d("Bold.", default=False)
+    italic: bool = d("Italic.", default=False)
+    underline: bool = d("Underlined.", default=False)
+    strike: bool = d("Struck through.", default=False)
+    font_color: str | None = d("Font colour, RGB hex.", default=None, pattern=r"^[0-9A-F]{6}$")
+    fill_color: str | None = d("Fill colour, RGB hex.", default=None, pattern=r"^[0-9A-F]{6}$")
+    h_align: Literal["general", "left", "center", "right", "justify", "fill", "distributed"] | None = d(
+        "Horizontal alignment.", default=None
+    )
+    v_align: Literal["top", "center", "bottom"] | None = d("Vertical alignment.", default=None)
+    wrap: bool = d("Wrap text.", default=False)
+    indent: int | None = d("Indent level.", default=None, ge=0, le=250)
+
+
+class ViewerSheet(Contract):
+    """One sheet of a workbook as the viewer lists it."""
+
+    index: int = d("0-based position in the workbook; the viewer addresses sheets by index.", ge=0)
+    name: SheetName = d("Sheet name as in the workbook.")
+    kind: Literal["worksheet", "chartsheet", "dialogsheet", "macrosheet"] = d(
+        "Sheet kind.", default="worksheet"
+    )
+    visibility: Literal["visible", "hidden", "very_hidden"] = d("Visibility.", default="visible")
+    rtl: bool = d("Right-to-left sheet.", default=False)
+    used_range: RangeRef | None = d("Range holding content; None for an empty sheet.", default=None)
+    max_row: int = d("Last used row (0 when empty).", ge=0)
+    max_column: int = d("Last used column number (0 when empty).", ge=0)
+    frozen_rows: int = d("Frozen rows.", default=0, ge=0)
+    frozen_columns: int = d("Frozen columns.", default=0, ge=0)
+    not_shown: list[
+        Literal[
+            "chart",
+            "pivot_table",
+            "image",
+            "shape",
+            "comment",
+            "sparkline",
+            "form_control",
+            "conditional_format",
+        ]
+    ] = d(
+        "Content on this sheet the viewer does not draw; the app says so and offers Download.",
+        default_factory=list,
+    )
+
+
+class SheetList(Contract):
+    """Sheets of a workbook version (GET /desks/{desk_id}/files/{file_id}/sheets)."""
+
+    file: FileVersionRef = d("Version listed (the base version when change_set_id is given).")
+    change_set_id: ChangeSetId | None = d(
+        "Change set whose proposed file is listed, if asked for.", default=None
+    )
+    sheets: list[ViewerSheet] = d("Sheets in workbook order.")
+
+
+class ViewerCell(Contract):
+    """One cell of a viewer window."""
+
+    cell: CellRef = d("Cell.")
+    value: CellValue = d("Value (the proposed value when a change set is shown).")
+    text: str | None = d(
+        "The value formatted with its number format, as the server renders it.", default=None, max_length=1024
+    )
+    formula: str | None = d("Formula (A1, leading '='), if any.", default=None, max_length=8192)
+    number_format: str | None = d("Number format code.", default=None, max_length=255)
+    style: CellStyle | None = d("Style, when not default.", default=None)
+    merge: RangeRef | None = d("Merged range anchored at this cell (on the anchor only).", default=None)
+    change: Literal["direct", "added", "dependent"] | None = d(
+        "With a change set: written by it, in an appended row, or a formula whose value moved.", default=None
+    )
+    before: CellValue | None = d("With a change set: the value in the base version.", default=None)
+
+
+class CellOverlay(Contract):
+    """The change set drawn over a viewer window."""
+
+    change_set_id: ChangeSetId = d("Change set.")
+    state: ChangeSetState = d("Its state.")
+    proposed_sha256: Sha256 = d("Proposed file the values come from (evidence store).")
+    direct_cells: int = d("Cells in this window written by the change set.", ge=0)
+    moved_cells: int = d("Formula cells in this window whose value moved.", ge=0)
+
+
+class CellWindow(Contract):
+    """A window of cells for the viewer (GET /desks/{desk_id}/files/{file_id}/sheets/{index}/cells). At most
+    5,000 cells: a larger range is refused (422, range_too_large)."""
+
+    file: FileVersionRef = d("Version read (the base version when a change set is shown).")
+    sheet_index: int = d("Sheet index.", ge=0)
+    sheet: SheetName = d("Sheet name.")
+    range: RangeRef = d("Range of the window.")
+    rtl: bool = d("Right-to-left sheet.")
+    cells: list[ViewerCell] = d("Non-empty and changed cells, row by row.", max_length=5000)
+    merged: list[RangeRef] = d("Merged ranges intersecting the window.", default_factory=list)
+    overlay: CellOverlay | None = d("The change set shown, if asked for.", default=None)
+
+
+# ---------------------------------------------------------------------------
+# AI team and people's requests (contract 1.1.0; BR1, FW5)
+# ---------------------------------------------------------------------------
+
+
+class TeamProvisionRequest(Contract):
+    """Add the desk's AI team (POST /desks/{desk_id}/team, owner). Idempotent: a rerun changes nothing."""
+
+    roles: list[AiRole] = d(
+        "Roles to create, at most one employee each.",
+        default_factory=lambda: list(AiRole),
+        min_length=1,
+        max_length=5,
+    )
+
+    @model_validator(mode="after")
+    def _unique(self) -> TeamProvisionRequest:
+        if len(set(self.roles)) != len(self.roles):
+            raise ValueError("each role at most once")
+        return self
+
+
+class TeamStatus(Contract):
+    """Provisioning state of the desk's AI team."""
+
+    desk_id: DeskId = d("Desk.")
+    state: Literal["queued", "provisioning", "ready", "failed"] = d("State.")
+    team: AiTeam | None = d("The team, once ready.", default=None)
+    reason: Reason | None = d("Why it failed.", default=None)
+    updated_at: AwareDatetime = d("Last change.")
+
+
+class DeskRequest(Contract):
+    """'Ask the desk' (POST /desks/{desk_id}/requests): a person's request becomes a work item of kind
+    person_request; the server records who asked from the session."""
+
+    text: str = d("The request, in any language.", min_length=1, max_length=8000)
+    refs: WorkRefs = d("Objects it is about.", default_factory=WorkRefs)
+    priority: int = d("0 (highest) to 9.", default=5, ge=0, le=9)
+    role: AiRole | None = d("Role that should handle it; None lets the desk manager decide.", default=None)
+
+
 def _page(name: str, item: Any, doc: str) -> type[Contract]:
     return type(
         name,
@@ -3586,6 +4327,17 @@ TimelinePage = _page("TimelinePage", TimelineEntry, "A page of timeline entries,
 ShadowComparisonPage = _page("ShadowComparisonPage", ShadowComparison, "A page of shadow comparisons.")
 CheckResultPage = _page("CheckResultPage", CheckResult, "Check results of a change set.")
 AiEmployeePage = _page("AiEmployeePage", AiEmployee, "AI employees of a desk.")
+UserPage = _page("UserPage", User, "A page of accounts.")
+GroupPage = _page("GroupPage", Group, "A page of groups.")
+DirectoryPage = _page("DirectoryPage", Principal, "People and groups matching a directory search.")
+AuthSessionPage = _page("AuthSessionPage", AuthSession, "The caller's sign-in sessions.")
+FeedbackPage = _page("FeedbackPage", Feedback, "A page of feedback items, newest first.")
+ClientErrorPage = _page(
+    "ClientErrorPage", ClientErrorRecord, "A page of distinct client errors, latest first."
+)
+UsagePage = _page("UsagePage", UsageRecord, "A page of usage records, newest first.")
+FileVersionPage = _page("FileVersionPage", FileVersion, "A page of a file's versions, newest first.")
+WorkItemPage = _page("WorkItemPage", WorkItem, "A page of work items.")
 
 OpIssue = Reason
 """PLAN name for an operation issue; the wire shape is Reason."""

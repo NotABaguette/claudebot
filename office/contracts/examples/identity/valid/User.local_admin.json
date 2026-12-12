@@ -1,0 +1,13 @@
+{
+  "id": "usr_01JF3K8Q2N",
+  "username": "s.ahmadi",
+  "display_name": "سارا احمدی",
+  "email": "s.ahmadi@example.internal",
+  "locale": "fa",
+  "is_admin": true,
+  "groups": [
+    "grp_purchasing"
+  ],
+  "created_at": "2026-12-12T09:00:00+03:30",
+  "last_sign_in_at": "2026-12-12T09:15:00+03:30"
+}

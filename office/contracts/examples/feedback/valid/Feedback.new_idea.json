@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "fbk_01JF4D5E6F",
+  "kind": "idea",
+  "text": "Show the supplier's balance next to the Summary total.",
+  "status": "new",
+  "context": {
+    "screen": "workbooks.model",
+    "desk_id": "dsk_purchasing",
+    "app_version": "1.1.0",
+    "language": "en"
+  },
+  "by": {
+    "kind": "person",
+    "id": "usr_01JF3K8Q2N",
+    "display_name": "سارا احمدی"
+  },
+  "created_at": "2026-12-12T09:00:00+03:30",
+  "updated_at": "2026-12-12T09:00:00+03:30"
+}
