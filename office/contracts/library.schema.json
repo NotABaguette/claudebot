@@ -12,7 +12,9 @@
     "Checkout",
     "InspectResult",
     "HumanChange",
-    "WorkbookStatus"
+    "WorkbookStatus",
+    "LibraryListRequest",
+    "LibrarySearchRequest"
   ],
   "$ref": "#/$defs/FileInfo",
   "$defs": {
@@ -25,10 +27,8 @@
           "description": "Person, AI employee or the service."
         },
         "id": {
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -475,8 +475,8 @@
           "description": "Library ETag at checkout."
         },
         "media_type": {
-          "description": "Media type.",
-          "type": "string"
+          "$ref": "#/$defs/MediaType",
+          "description": "Media type."
         },
         "size": {
           "description": "Bytes.",
@@ -484,7 +484,8 @@
           "type": "integer"
         },
         "download_path": {
-          "description": "Path to fetch the bytes once, relative to the Desk service.",
+          "description": "Server-generated URL path to fetch the bytes once, relative to the Desk service.",
+          "pattern": "^/api/v1/checkouts/cko_[0-9A-Za-z][0-9A-Za-z_-]{0,63}/content$",
           "type": "string"
         },
         "expires_at": {
@@ -509,6 +510,12 @@
       "type": "string",
       "description": "One-time checkout (download) identifier (prefix cko_).",
       "title": "CheckoutId"
+    },
+    "Cursor": {
+      "pattern": "^[A-Za-z0-9_-]{1,512}$",
+      "type": "string",
+      "description": "Opaque page cursor issued by the server (base64url, at most 512 characters).",
+      "title": "Cursor"
     },
     "DateCellValue": {
       "additionalProperties": false,
@@ -686,6 +693,15 @@
       "title": "FileInfo",
       "type": "object"
     },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
+    },
     "FileVersion": {
       "additionalProperties": false,
       "description": "One stored version of a file.",
@@ -796,26 +812,26 @@
         "name": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/FileName"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "File name at that version, for display."
+          "description": "File name at that version, for display (server-filled)."
         },
         "path": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/LibraryPath"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Library path at that version, for display."
+          "description": "Path relative to its attached folder at that version, for display (server-filled)."
         }
       },
       "required": [
@@ -1091,21 +1107,21 @@
           "type": "string"
         },
         "name": {
-          "description": "Name.",
-          "type": "string"
+          "$ref": "#/$defs/FileName",
+          "description": "Name."
         },
         "folder_id": {
           "$ref": "#/$defs/FolderId",
           "description": "Attached folder it lies in."
         },
         "path": {
-          "description": "Path relative to the attached folder.",
-          "type": "string"
+          "$ref": "#/$defs/LibraryPath",
+          "description": "Path relative to the attached folder, ending in name."
         },
         "media_type": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/MediaType"
             },
             {
               "type": "null"
@@ -1159,7 +1175,7 @@
         "tags": {
           "description": "Collaborative tags.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Tag"
           },
           "type": "array"
         },
@@ -1180,6 +1196,62 @@
       "title": "LibraryEntry",
       "type": "object"
     },
+    "LibraryListRequest": {
+      "additionalProperties": false,
+      "description": "library_list tool input.",
+      "properties": {
+        "folder_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Attached folder; None lists the attached folders."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path inside it; None for its root (needs folder_id)."
+        },
+        "recursive": {
+          "default": false,
+          "description": "Include subfolders.",
+          "type": "boolean"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cursor from a previous page."
+        },
+        "limit": {
+          "default": 100,
+          "description": "Entries.",
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "title": "LibraryListRequest",
+      "type": "object"
+    },
     "LibraryPage": {
       "additionalProperties": false,
       "description": "A page of library entries.",
@@ -1194,7 +1266,7 @@
         "next_cursor": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/Cursor"
             },
             {
               "type": "null"
@@ -1208,6 +1280,72 @@
         "items"
       ],
       "title": "LibraryPage",
+      "type": "object"
+    },
+    "LibraryPath": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253}))*$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.",
+      "title": "LibraryPath"
+    },
+    "LibrarySearchRequest": {
+      "additionalProperties": false,
+      "description": "library_search tool input.",
+      "properties": {
+        "query": {
+          "description": "Words to find in names and paths (any script).",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "folder_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FolderId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit to one attached folder."
+        },
+        "media_types": {
+          "description": "Limit to media types.",
+          "items": {
+            "$ref": "#/$defs/MediaType"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "modified_after": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only files modified after."
+        },
+        "limit": {
+          "default": 20,
+          "description": "Results.",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "LibrarySearchRequest",
       "type": "object"
     },
     "LockState": {
@@ -1276,6 +1414,13 @@
       "title": "LookalikeNote",
       "type": "object"
     },
+    "MediaType": {
+      "maxLength": 127,
+      "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$",
+      "type": "string",
+      "description": "Media type type/subtype in lower case without parameters, e.g. text/csv. Informational: the server sniffs content itself and never trusts this for handling.",
+      "title": "MediaType"
+    },
     "ModelVersionId": {
       "pattern": "^mv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
       "type": "string",
@@ -1302,6 +1447,12 @@
       ],
       "title": "NumberValue",
       "type": "object"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
     },
     "RangeRef": {
       "pattern": "^(\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6}(:\\$?[A-Z]{1,3}\\$?[1-9][0-9]{0,6})?|\\$?[A-Z]{1,3}:\\$?[A-Z]{1,3}|\\$?[1-9][0-9]{0,6}:\\$?[1-9][0-9]{0,6})$",
@@ -1475,6 +1626,10 @@
         "proof_failed_after_apply",
         "employee_stopped",
         "rate_limited",
+        "invalid_library_path",
+        "path_outside_folder",
+        "folder_access_denied",
+        "instruction_not_found",
         "max_resubmissions",
         "superseded",
         "cancelled_by_person",
@@ -1558,6 +1713,12 @@
       "title": "TableHold",
       "type": "object"
     },
+    "Tag": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,64}$",
+      "type": "string",
+      "description": "Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.",
+      "title": "Tag"
+    },
     "TaskType": {
       "pattern": "^[a-z][a-z0-9_]{0,63}$",
       "type": "string",
@@ -1595,8 +1756,8 @@
           "description": "Workbook."
         },
         "name": {
-          "description": "File name.",
-          "type": "string"
+          "$ref": "#/$defs/FileName",
+          "description": "File name."
         },
         "onboarding": {
           "description": "Onboarding state.",

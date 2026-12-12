@@ -37,6 +37,12 @@ class Route:
     description: str | None = None
 
 
+def _c(name: str) -> dict[str, Any]:
+    """Parameter schema that reuses a contract type, so a query or path parameter obeys exactly the rules
+    of the body field it mirrors (one definition, no parser differential)."""
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
 def _s(pattern: str | None = None, **kw: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"type": "string", **kw}
     if pattern:
@@ -46,7 +52,7 @@ def _s(pattern: str | None = None, **kw: Any) -> dict[str, Any]:
 
 DESK = Param("desk_id", "path", "Desk id.", _s(r"^dsk_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$"), True)
 FILE = Param("file_id", "path", "Library file id.", _s(r"^fil_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$"), True)
-CURSOR = Param("cursor", "query", "Cursor from the previous page.", _s())
+CURSOR = Param("cursor", "query", "Cursor from the previous page.", _c("Cursor"))
 LIMIT = Param(
     "limit", "query", "Page size.", {"type": "integer", "minimum": 1, "maximum": 500, "default": 50}
 )
@@ -55,6 +61,15 @@ LIMIT = Param(
 def _id(name: str, prefix: str, desc: str) -> Param:
     return Param(name, "path", desc, _s(rf"^{prefix}_[0-9A-Za-z][0-9A-Za-z_-]{{0,63}}$"), True)
 
+
+ATTACH_AUTH = (
+    "Folder attach authorisation: the path is a LibraryPath relative to the calling user's Nextcloud root. "
+    "Before attaching, the server canonicalises it and verifies, AS THE CALLING USER (with the user's own "
+    "delegated token, never a service or read account), that the user has at least read access to that "
+    "folder in Nextcloud. Otherwise it answers 422 with reason folder_access_denied (the same answer for a "
+    "folder that does not exist, so existence is not disclosed). Only then are the desk's service accounts "
+    "granted access."
+)
 
 ROUTES: list[Route] = [
     Route("get", "/health", "getHealth", "service", "Service health", "Health"),
@@ -78,6 +93,7 @@ ROUTES: list[Route] = [
         "Desk",
         body="DeskCreate",
         status=201,
+        description=ATTACH_AUTH,
     ),
     Route("get", "/desks/{desk_id}", "getDesk", "desks", "A desk", "Desk", params=[DESK]),
     Route(
@@ -110,6 +126,7 @@ ROUTES: list[Route] = [
         body="AttachFolderRequest",
         status=201,
         params=[DESK],
+        description=ATTACH_AUTH,
     ),
     Route(
         "delete",
@@ -171,8 +188,8 @@ ROUTES: list[Route] = [
         "LibraryPage",
         params=[
             DESK,
-            Param("folder_id", "query", "Attached folder.", _s()),
-            Param("path", "query", "Path inside it.", _s()),
+            Param("folder_id", "query", "Attached folder.", _c("FolderId")),
+            Param("path", "query", "Path inside it (LibraryPath); omit for its root.", _c("LibraryPath")),
             CURSOR,
             LIMIT,
         ],
@@ -262,8 +279,8 @@ ROUTES: list[Route] = [
         params=[
             DESK,
             FILE,
-            Param("from", "query", "Older model version.", _s(), True),
-            Param("to", "query", "Newer model version.", _s(), True),
+            Param("from", "query", "Older model version.", _c("ModelVersionId"), True),
+            Param("to", "query", "Newer model version.", _c("ModelVersionId"), True),
         ],
     ),
     Route(
@@ -276,8 +293,8 @@ ROUTES: list[Route] = [
         params=[
             DESK,
             FILE,
-            Param("sheet", "query", "Sheet.", _s(), True),
-            Param("cell", "query", "A1 cell.", _s(), True),
+            Param("sheet", "query", "Sheet.", _c("SheetName"), True),
+            Param("cell", "query", "A1 cell.", _c("CellRef"), True),
         ],
     ),
     Route(
@@ -297,7 +314,7 @@ ROUTES: list[Route] = [
         "workbooks",
         "Shadow comparisons",
         "ShadowComparisonPage",
-        params=[DESK, Param("file_id", "query", "Workbook.", _s()), CURSOR, LIMIT],
+        params=[DESK, Param("file_id", "query", "Workbook.", _c("FileId")), CURSOR, LIMIT],
     ),
     # change sets
     Route(
@@ -309,8 +326,8 @@ ROUTES: list[Route] = [
         "ChangeSetPage",
         params=[
             DESK,
-            Param("state", "query", "Filter by state.", _s()),
-            Param("file_id", "query", "Filter by file.", _s()),
+            Param("state", "query", "Filter by state.", _c("ChangeSetState")),
+            Param("file_id", "query", "Filter by file.", _c("FileId")),
             CURSOR,
             LIMIT,
         ],
@@ -363,8 +380,8 @@ ROUTES: list[Route] = [
         "DecisionPage",
         params=[
             DESK,
-            Param("status", "query", "open, decided or cancelled.", _s()),
-            Param("kind", "query", "Decision kind.", _s()),
+            Param("status", "query", "Decision status.", _s(enum=["open", "decided", "cancelled"])),
+            Param("kind", "query", "Decision kind.", _c("DecisionKind")),
             Param("mine", "query", "Only decisions waiting for the caller.", {"type": "boolean"}),
             CURSOR,
             LIMIT,
@@ -400,7 +417,17 @@ ROUTES: list[Route] = [
         "findings",
         "Findings",
         "FindingPage",
-        params=[DESK, Param("status", "query", "Status filter.", _s()), CURSOR, LIMIT],
+        params=[
+            DESK,
+            Param(
+                "status",
+                "query",
+                "Status filter.",
+                _s(enum=["open", "resolved", "not_a_problem", "closed_not_reproduced", "waived"]),
+            ),
+            CURSOR,
+            LIMIT,
+        ],
     ),
     Route(
         "get",
@@ -492,7 +519,7 @@ ROUTES: list[Route] = [
         "Live server-sent events; each SSE 'id' is the event seq and 'data' one Event as JSON",
         "Event",
         media="text/event-stream",
-        params=[DESK, Param("Last-Event-ID", "header", "Resume after this seq.", _s())],
+        params=[DESK, Param("Last-Event-ID", "header", "Resume after this seq.", _s(r"^[0-9]{1,19}$"))],
     ),
     Route(
         "get",
@@ -517,6 +544,10 @@ def referenced_models() -> set[str]:
             names.add(r.response)
         if r.body:
             names.add(r.body)
+        for p in r.params:
+            ref = p.schema.get("$ref")
+            if ref:
+                names.add(ref.rsplit("/", 1)[1])
     return names
 
 

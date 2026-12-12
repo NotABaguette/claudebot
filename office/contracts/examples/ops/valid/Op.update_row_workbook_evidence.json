@@ -1,0 +1,22 @@
+{
+  "op": "update_row",
+  "file_id": "fil_purchases",
+  "table": "invoices",
+  "key": {
+    "invoice_no": "INV-1043"
+  },
+  "values": {
+    "rate": {
+      "value": "3.6725",
+      "evidence": [
+        {
+          "kind": "workbook",
+          "file_id": "fil_fx_rates",
+          "version_id": "fv_fx_0312",
+          "sheet": "نرخ ارز",
+          "cell": "C4"
+        }
+      ]
+    }
+  }
+}

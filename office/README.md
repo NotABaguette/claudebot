@@ -35,7 +35,7 @@ TypeScript types from `review/src/api/types.ts`. Never hand-edit generated files
 
 ## P00 Contracts and skeleton: what was built
 
-- `office/desk/desk/types.py`: pydantic v2 models for every wire shape (230 models, all fields
+- `office/desk/desk/types.py`: pydantic v2 models for every wire shape (233 models, all fields
   documented), contract version 1.0.0.
 - `office/desk/desk/contractgen/`: generator for 19 JSON Schemas (2020-12), `openapi.yaml`
   (OpenAPI 3.1, 43 operations under `/api/v1`) and `mcp_tools.json` (the 15 tools of PLAN, none of

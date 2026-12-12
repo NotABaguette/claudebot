@@ -19,10 +19,8 @@
           "description": "Person, AI employee or the service."
         },
         "id": {
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -949,10 +947,8 @@
           "description": "User or group."
         },
         "id": {
-          "description": "Keycloak subject id for a user; group path or name for a group.",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id for a user; group path or name for a group."
         },
         "display_name": {
           "anyOf": [
@@ -982,6 +978,12 @@
       ],
       "title": "PrincipalKind",
       "type": "string"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
     },
     "ShadowComparisonId": {
       "pattern": "^shc_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",

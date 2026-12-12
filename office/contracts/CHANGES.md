@@ -35,3 +35,12 @@ Adding a Python dependency is not a contract change.
 
 Initial contract set: 19 JSON Schemas, OpenAPI 3.1 Desk API (43 operations), 15 MCP tools, pydantic
 models (`desk/types.py`), Protocol stubs (`desk/interfaces.py`), generated TypeScript types.
+
+Security revision before the freeze (still 1.0.0, nothing had been merged): shared `LibraryPath` and
+`FileName` types on every path and name field and on the `listLibrary` `path` parameter; `ChangeSetDraft`
+loses `on_behalf_of`; `InstructionEvidence` becomes a reference (`decision_id` or `work_item_id`) and the
+server-filled `ResolvedInstruction` lives in `ChangeSet.instructions`; `WorkbookEvidence` names file,
+version, sheet and cell only; new types `MediaType`, `Tag`, `Cursor`, `PrincipalRef`, `WorkItemKind`;
+new reason codes `invalid_library_path`, `path_outside_folder`, `folder_access_denied`,
+`instruction_not_found`; typed route parameters; `ChangeSetApplier` protocol and `user_can_read` /
+`resolve_in_folder` requirements in `desk/interfaces.py`. See "Security rules" in README.md.

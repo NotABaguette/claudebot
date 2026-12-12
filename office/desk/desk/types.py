@@ -33,6 +33,7 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, TypeAliasType
 
 from pydantic import (
+    AfterValidator,
     AwareDatetime,
     BaseModel,
     BeforeValidator,
@@ -171,6 +172,100 @@ Ratio = TypeAliasType("Ratio", Annotated[float, Field(ge=0.0, le=1.0)])
 JsonScalar = TypeAliasType("JsonScalar", str | int | bool | None)
 """A JSON scalar other than a float (exact numbers are decimal strings)."""
 
+# --- Library paths and file names -------------------------------------------
+# One rule set for every library path and file name, written as a single regular expression that means
+# the same in pydantic (Rust regex), Python ``re``, ECMAScript and the JSON Schema validators built on them:
+# no lookaround, only ``\xHH`` and ``\uHHHH`` escapes. A segment (a file or folder name) is 1-255 characters,
+# is not '.' or '..', and contains no '/', no '\', no C0/C1 control character (U+0000-U+001F, U+007F-U+009F)
+# and no bidirectional embedding, override or isolate (U+202A-U+202E, U+2066-U+2069: they make a name display
+# differently from what it is). A path is 1 or more segments joined by single '/', at most 1024 characters,
+# with no leading or trailing '/'. The text must already be in Unicode NFC: non-NFC input is REJECTED, not
+# normalised, so the string a client sent is exactly the string the server checks, stores and audits.
+# Schema validation is not the security boundary: at apply and read time the server canonicalises the path
+# again and checks it lies inside the desk's attached folder (see LibraryClient in desk/interfaces.py).
+
+PATH_SEGMENT_FORBIDDEN = r"/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩"
+_SEG_CHAR = rf"[^{PATH_SEGMENT_FORBIDDEN}]"
+_SEG_FIRST = rf"[^{PATH_SEGMENT_FORBIDDEN}.]"
+PATH_SEGMENT = (
+    rf"(?:{_SEG_FIRST}{_SEG_CHAR}{{0,254}}|\.{_SEG_FIRST}{_SEG_CHAR}{{0,253}}|\.\.{_SEG_CHAR}{{1,253}})"
+)
+"""One path segment: 1-255 allowed characters, not '.' or '..' (no lookaround, so every engine agrees)."""
+FILE_NAME_PATTERN = rf"^{PATH_SEGMENT}$"
+LIBRARY_PATH_PATTERN = rf"^{PATH_SEGMENT}(?:/{PATH_SEGMENT})*$"
+LIBRARY_PATH_MAX = 1024
+
+
+def _check_library_text(v: str) -> str:
+    """Rules a regular expression cannot state (or states differently across engines)."""
+    import re
+    import unicodedata
+
+    # Python's '$' also matches before a final newline; fullmatch here keeps Python callers strict.
+    if not re.fullmatch(LIBRARY_PATH_PATTERN, v):
+        raise ValueError("not a valid library path or name")
+    if unicodedata.normalize("NFC", v) != v:
+        raise ValueError("library paths and names must be in Unicode NFC; normalise before sending")
+    return v
+
+
+def _check_nfc(v: str) -> str:
+    import unicodedata
+
+    if unicodedata.normalize("NFC", v) != v:
+        raise ValueError("text must be in Unicode NFC; normalise before sending")
+    return v
+
+
+LibraryPath = TypeAliasType(
+    "LibraryPath",
+    Annotated[
+        str,
+        StringConstraints(pattern=LIBRARY_PATH_PATTERN, min_length=1, max_length=LIBRARY_PATH_MAX),
+        AfterValidator(_check_library_text),
+        Field(json_schema_extra={"x-unicode-normalization": "NFC"}),
+    ],
+)
+"""Relative library path: '/'-separated segments, no '.', '..' or empty segment, no leading or trailing
+'/', no backslash, control or bidi-control character, NFC, at most 1024 characters, 255 per segment."""
+
+FileName = TypeAliasType(
+    "FileName",
+    Annotated[
+        str,
+        StringConstraints(pattern=FILE_NAME_PATTERN, min_length=1, max_length=255),
+        AfterValidator(_check_library_text),
+        Field(json_schema_extra={"x-unicode-normalization": "NFC"}),
+    ],
+)
+"""One file or folder name: a single LibraryPath segment."""
+
+MediaType = TypeAliasType(
+    "MediaType",
+    Annotated[
+        str,
+        StringConstraints(
+            pattern=r"^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$", max_length=127
+        ),
+    ],
+)
+
+Tag = TypeAliasType(
+    "Tag",
+    Annotated[
+        str,
+        StringConstraints(pattern=r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,64}$"),
+        AfterValidator(_check_nfc),
+    ],
+)
+
+Cursor = TypeAliasType("Cursor", Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,512}$")])
+
+PrincipalRef = TypeAliasType(
+    "PrincipalRef",
+    Annotated[str, StringConstraints(pattern=r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,256}$")],
+)
+
 _TYPE_ALIAS_DOCS: dict[str, str] = {
     "DecimalStr": 'Exact decimal number as a string with ASCII digits, e.g. "-1250.75". Never a JSON float.',
     "Sha256": "Lower-case hex SHA-256 of exact bytes.",
@@ -208,6 +303,18 @@ _TYPE_ALIAS_DOCS: dict[str, str] = {
     "Currency": "ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.",
     "Ratio": "Fraction in [0, 1].",
     "JsonScalar": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
+    "LibraryPath": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', "
+    "no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no "
+    "bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never "
+    "normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it "
+    "again and checks containment under the desk's folder root before any library access.",
+    "FileName": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', "
+    "no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+    "MediaType": "Media type type/subtype in lower case without parameters, e.g. text/csv. Informational: "
+    "the server sniffs content itself and never trusts this for handling.",
+    "Tag": "Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.",
+    "Cursor": "Opaque page cursor issued by the server (base64url, at most 512 characters).",
+    "PrincipalRef": "Keycloak subject id or group path, as stored by the server; no control characters.",
 }
 
 
@@ -464,6 +571,11 @@ class ReasonCode(StrEnum):
     proof_failed_after_apply = "proof_failed_after_apply"
     employee_stopped = "employee_stopped"
     rate_limited = "rate_limited"
+    # library paths, folder access and identity (security)
+    invalid_library_path = "invalid_library_path"
+    path_outside_folder = "path_outside_folder"
+    folder_access_denied = "folder_access_denied"
+    instruction_not_found = "instruction_not_found"
     # lifecycle and diff
     max_resubmissions = "max_resubmissions"
     superseded = "superseded"
@@ -516,9 +628,7 @@ class Principal(Contract):
     """A person or a directory group, as known to Keycloak."""
 
     kind: PrincipalKind = d("User or group.")
-    id: str = d(
-        "Keycloak subject id for a user; group path or name for a group.", min_length=1, max_length=256
-    )
+    id: PrincipalRef = d("Keycloak subject id for a user; group path or name for a group.")
     display_name: str | None = d("Name to show, in any script.", default=None)
 
 
@@ -526,10 +636,9 @@ class Actor(Contract):
     """Who performed an action."""
 
     kind: ActorKind = d("Person, AI employee or the service.")
-    id: str = d(
-        "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-        min_length=1,
-        max_length=256,
+    id: PrincipalRef = d(
+        "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). "
+        "Always filled by the server from the authenticated caller or the stored record, never from bot input."
     )
     display_name: str | None = d("Name to show, in any script.", default=None)
 
@@ -714,8 +823,10 @@ class FileVersionRef(Contract):
     file_id: FileId = d("Library file.")
     version_id: FileVersionId = d("Version of that file.")
     sha256: Sha256 = d("Hash of the version's bytes.")
-    name: str | None = d("File name at that version, for display.", default=None)
-    path: str | None = d("Library path at that version, for display.", default=None)
+    name: FileName | None = d("File name at that version, for display (server-filled).", default=None)
+    path: LibraryPath | None = d(
+        "Path relative to its attached folder at that version, for display (server-filled).", default=None
+    )
 
 
 class DocumentRef(Contract):
@@ -724,7 +835,7 @@ class DocumentRef(Contract):
     sha256: Sha256 = d("Hash of the document bytes; the primary identity of a document.")
     file_id: FileId | None = d("Library file it came from, if any.", default=None)
     version_id: FileVersionId | None = d("Library version it came from, if any.", default=None)
-    name: str | None = d("File name for display.", default=None)
+    name: FileName | None = d("File name for display.", default=None)
     pages: int | None = d("Number of pages.", default=None, ge=1)
 
 
@@ -1385,7 +1496,11 @@ class ExternalWorkbook(Contract):
     """An external link of the workbook."""
 
     index: int = d("Number of the externalLink part.", ge=1)
-    target: str = d("Target path as stored in the link.")
+    target: str = d(
+        "Target as stored in the link, verbatim and untrusted (may be absolute, a URL or contain '..'). "
+        "Display only: never used as a library path; links resolve only through file_id.",
+        max_length=2048,
+    )
     file_id: FileId | None = d("Library file the target resolved to.", default=None)
     resolved: bool = d("Whether the target was found in the library.")
 
@@ -1620,21 +1735,56 @@ class CitationEvidence(Contract):
 
 
 class InstructionEvidence(Contract):
-    """The value was given by a person."""
+    """The value was given by a person. A bot only points at the stored record that holds the instruction;
+    it never states who the person was or what they said. The server resolves the reference (it must belong
+    to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "oneOf": [
+                {
+                    "properties": {"decision_id": {"type": "string", "description": "Given."}},
+                    "required": ["decision_id"],
+                },
+                {
+                    "properties": {"work_item_id": {"type": "string", "description": "Given."}},
+                    "required": ["work_item_id"],
+                },
+            ]
+        }
+    )
 
     kind: Literal["instruction"] = d("Evidence kind.")
-    decision_id: DecisionId | None = d("Decision (ask_human answer) that gave it.", default=None)
-    by: Actor = d("The person.")
-    quote: str = d("The instruction as given, verbatim.", max_length=4000)
+    decision_id: DecisionId | None = d("Answered decision (ask_human answer) that gave it.", default=None)
+    work_item_id: WorkItemId | None = d(
+        "Work item whose person-written instructions gave it (decision_id preferred).", default=None
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> InstructionEvidence:
+        if (self.decision_id is None) == (self.work_item_id is None):
+            raise ValueError("give exactly one of decision_id or work_item_id")
+        return self
+
+
+class ResolvedInstruction(Contract):
+    """Server-filled record of a person's instruction cited by a change set. Never accepted from a bot."""
+
+    decision_id: DecisionId | None = d("Decision it came from.", default=None)
+    work_item_id: WorkItemId | None = d("Work item it came from.", default=None)
+    by: Actor = d("The person, from the stored record.")
+    quote: str = d("The instruction as stored, verbatim.", max_length=4000)
     at: AwareDatetime = d("When it was given.")
 
 
 class WorkbookEvidence(Contract):
-    """The value is copied from another workbook cell."""
+    """The value is copied from another workbook cell. The server resolves the version's hash, name and path."""
 
     kind: Literal["workbook"] = d("Evidence kind.")
-    file: FileVersionRef = d("Source workbook version.")
-    address: CellAddress = d("Source cell.")
+    file_id: FileId = d("Source workbook.")
+    version_id: FileVersionId = d("Source workbook version (from checkout or file_info).")
+    sheet: SheetName = d("Source sheet.")
+    cell: CellRef = d("Source cell.")
 
 
 EvidenceRef = TypeAliasType(
@@ -1696,7 +1846,7 @@ class InlineContent(Contract):
     """File content sent inline (small generated reports)."""
 
     kind: Literal["inline_base64"] = d("Content kind.")
-    media_type: str = d("Media type, e.g. text/csv.")
+    media_type: MediaType = d("Media type, e.g. text/csv.")
     data: str = d("Base64 bytes, at most 10 MiB decoded.", max_length=14_000_000)
 
 
@@ -1705,7 +1855,7 @@ class EvidenceContent(Contract):
 
     kind: Literal["evidence"] = d("Content kind.")
     sha256: Sha256 = d("Evidence-store hash.")
-    media_type: str = d("Media type.")
+    media_type: MediaType = d("Media type.")
 
 
 FileContent = TypeAliasType(
@@ -1717,15 +1867,8 @@ _TYPE_ALIAS_DOCS["FileContent"] = "Content of a new file: inline base64 or an ev
 class FolderPath(Contract):
     """A folder inside one of the desk's attached folders."""
 
-    model_config = ConfigDict(regex_engine="python-re")
-
     folder_id: FolderId = d("Attached folder.")
-    path: str = d(
-        "Relative path inside it: '' for its root, '/'-separated segments, no leading or trailing '/', "
-        "no '.' or '..' segment.",
-        pattern=r"^(?!.*(?:^|/)\.{1,2}(?:/|$))(?:[^/]+(?:/[^/]+)*)?$",
-        max_length=1024,
-    )
+    path: LibraryPath | None = d("Path inside it; None for its root.", default=None)
 
 
 class AddFileOp(Contract):
@@ -1733,7 +1876,7 @@ class AddFileOp(Contract):
 
     op: Literal["add_file"] = d("Operation kind.")
     folder: FolderPath = d("Destination folder.")
-    name: str = d("File name.", min_length=1, max_length=255, pattern=r"^[^/\\]+$")
+    name: FileName = d("File name.")
     content: FileContent = d("Content.")
     note: str | None = d("Why, in a sentence.", default=None, max_length=2000)
 
@@ -1752,7 +1895,7 @@ class RenameOp(Contract):
 
     op: Literal["rename"] = d("Operation kind.")
     file_id: FileId = d("File.")
-    new_name: str = d("New file name.", min_length=1, max_length=255, pattern=r"^[^/\\]+$")
+    new_name: FileName = d("New file name.")
     note: str | None = d("Why, in a sentence.", default=None, max_length=2000)
 
 
@@ -1761,8 +1904,8 @@ class TagOp(Contract):
 
     op: Literal["tag"] = d("Operation kind.")
     file_id: FileId = d("File.")
-    add: list[str] = d("Tags to add.", default_factory=list)
-    remove: list[str] = d("Tags to remove.", default_factory=list)
+    add: list[Tag] = d("Tags to add.", default_factory=list, max_length=20)
+    remove: list[Tag] = d("Tags to remove.", default_factory=list, max_length=20)
     note: str | None = d("Why, in a sentence.", default=None, max_length=2000)
 
 
@@ -1905,7 +2048,7 @@ class DependentGroup(Contract):
     """Dependent formulas of one sheet of one workbook."""
 
     file_id: FileId = d("Workbook.")
-    workbook_name: str = d("File name for display.")
+    workbook_name: FileName = d("File name for display.")
     sheet: SheetName = d("Sheet.")
     count: int = d("Dependent cells in this group, including those not listed.", ge=0)
     cells: list[DependentCell] = d("Listed cells (moved cells first).", default_factory=list)
@@ -2194,7 +2337,14 @@ class ChangeSet(Contract):
     task_type: TaskType = d("Task type for autonomy accounting.")
     maker: Actor = d("AI employee (or service for reverts) that proposed it.")
     maker_model: ModelInfo | None = d("Model that produced the values.", default=None)
-    on_behalf_of: Principal | None = d("Person the bot acted for; can never approve it.", default=None)
+    on_behalf_of: Principal | None = d(
+        "Person the bot acted for; can never approve it. Derived by the server from the work item or decision "
+        "the change set answers, never taken from bot input.",
+        default=None,
+    )
+    instructions: list[ResolvedInstruction] = d(
+        "Server-resolved person instructions cited as evidence by the ops.", default_factory=list
+    )
     work_item_id: WorkItemId | None = d("Work item it answers.", default=None)
     files: list[ChangeSetFile] = d("Files touched (all locked together at apply).", min_length=1)
     ops: list[ChangeOp] = d("Operations in order.", min_length=1)
@@ -2227,14 +2377,14 @@ class BaseFile(Contract):
 
 
 class ChangeSetDraft(Contract):
-    """What a bot sends to preview_change_set and propose_change_set."""
+    """What a bot sends to preview_change_set and propose_change_set. It carries no identity: the maker is
+    the authenticated employee and the on-behalf-of person is derived from work_item_id or cited decisions."""
 
     files: list[BaseFile] = d("Every file the ops touch, with base versions.", min_length=1)
     ops: list[Op] = d("Operations.", min_length=1, max_length=500)
     title: str = d("Short title.", min_length=1, max_length=300)
     summary: str | None = d("What and why.", default=None, max_length=8000)
     task_type: TaskType = d("Task type.")
-    on_behalf_of: str | None = d("Keycloak subject of the person the bot acts for, if any.", default=None)
     work_item_id: WorkItemId | None = d("Work item it answers.", default=None)
     previous_attempt_id: ChangeSetId | None = d("Rejected change set this resubmits.", default=None)
 
@@ -2284,7 +2434,7 @@ class DeskFolder(Contract):
     """A folder attached to a desk; the desk works only inside its folders."""
 
     id: FolderId = d("Folder id.")
-    path: str = d("Nextcloud path as seen by the desk's read account.")
+    path: LibraryPath = d("Nextcloud path relative to the attaching user's root (no leading '/').")
     kind: Literal["team_folder", "attached", "shared_in"] = d(
         "team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk."
     )
@@ -2637,15 +2787,15 @@ class LibraryEntry(Contract):
 
     file_id: FileId = d("File id (also for folders).")
     kind: Literal["file", "folder"] = d("Kind.")
-    name: str = d("Name.")
+    name: FileName = d("Name.")
     folder_id: FolderId = d("Attached folder it lies in.")
-    path: str = d("Path relative to the attached folder.")
-    media_type: str | None = d("Media type, for files.", default=None)
+    path: LibraryPath = d("Path relative to the attached folder, ending in name.")
+    media_type: MediaType | None = d("Media type, for files.", default=None)
     size: int | None = d("Bytes, for files.", default=None, ge=0)
     modified_at: AwareDatetime = d("Last modification.")
     version_id: FileVersionId | None = d("Current version.", default=None)
     etag: str | None = d("Library ETag.", default=None)
-    tags: list[str] = d("Collaborative tags.", default_factory=list)
+    tags: list[Tag] = d("Collaborative tags.", default_factory=list)
     onboarded: bool = d("A workbook with a model.", default=False)
 
 
@@ -2653,7 +2803,7 @@ class LibraryPage(Contract):
     """A page of library entries."""
 
     items: list[LibraryEntry] = d("Entries.")
-    next_cursor: str | None = d("Cursor for the next page.", default=None)
+    next_cursor: Cursor | None = d("Cursor for the next page.", default=None)
 
 
 class FileVersion(Contract):
@@ -2690,7 +2840,7 @@ class WorkbookStatus(Contract):
     """Onboarding and model state of a workbook."""
 
     file_id: FileId = d("Workbook.")
-    name: str = d("File name.")
+    name: FileName = d("File name.")
     onboarding: Literal[
         "not_onboarded",
         "queued",
@@ -2726,9 +2876,12 @@ class Checkout(Contract):
     id: CheckoutId = d("One-time download id.")
     file: FileVersionRef = d("Version checked out.")
     etag: str | None = d("Library ETag at checkout.", default=None)
-    media_type: str = d("Media type.")
+    media_type: MediaType = d("Media type.")
     size: int = d("Bytes.", ge=0)
-    download_path: str = d("Path to fetch the bytes once, relative to the Desk service.")
+    download_path: str = d(
+        "Server-generated URL path to fetch the bytes once, relative to the Desk service.",
+        pattern=r"^/api/v1/checkouts/cko_[0-9A-Za-z][0-9A-Za-z_-]{0,63}/content$",
+    )
     expires_at: AwareDatetime = d("Expiry.")
 
 
@@ -2809,6 +2962,24 @@ class TimelineEntry(Contract):
 # ---------------------------------------------------------------------------
 
 
+WorkItemKind = TypeAliasType(
+    "WorkItemKind",
+    Literal[
+        "document_received",
+        "extraction_ready",
+        "entry_needed",
+        "change_set_rejected",
+        "decision_returned",
+        "finding_to_investigate",
+        "reconciliation_leftover",
+        "question_answered",
+        "report_due",
+        "other",
+    ],
+)
+_TYPE_ALIAS_DOCS["WorkItemKind"] = "Kind of work item."
+
+
 class WorkRefs(Contract):
     """Objects a work item or question refers to."""
 
@@ -2826,18 +2997,7 @@ class WorkItem(Contract):
     schema_version: Literal[1] = d("Contract schema version of this document.", default=1)
     id: WorkItemId = d("Item id.")
     desk_id: DeskId = d("Desk.")
-    kind: Literal[
-        "document_received",
-        "extraction_ready",
-        "entry_needed",
-        "change_set_rejected",
-        "decision_returned",
-        "finding_to_investigate",
-        "reconciliation_leftover",
-        "question_answered",
-        "report_due",
-        "other",
-    ] = d("Kind.")
+    kind: WorkItemKind = d("Kind.")
     status: Literal["queued", "claimed", "done", "skipped", "needs_person"] = d("Status.")
     priority: int = d("0 (highest) to 9.", ge=0, le=9)
     role: AiRole | None = d("Role expected to handle it.", default=None)
@@ -2855,7 +3015,7 @@ class NextItemsRequest(Contract):
     """next_items tool input: claim up to limit items for the calling employee."""
 
     limit: int = d("Items to claim.", default=5, ge=1, le=50)
-    kinds: list[str] = d("Only these kinds; empty for any.", default_factory=list)
+    kinds: list[WorkItemKind] = d("Only these kinds; empty for any.", default_factory=list)
 
 
 class WorkItemList(Contract):
@@ -3159,7 +3319,7 @@ class LibrarySearchRequest(Contract):
 
     query: str = d("Words to find in names and paths (any script).", min_length=1, max_length=500)
     folder_id: FolderId | None = d("Limit to one attached folder.", default=None)
-    media_types: list[str] = d("Limit to media types.", default_factory=list)
+    media_types: list[MediaType] = d("Limit to media types.", default_factory=list, max_length=20)
     modified_after: AwareDatetime | None = d("Only files modified after.", default=None)
     limit: int = d("Results.", default=20, ge=1, le=100)
 
@@ -3168,9 +3328,9 @@ class LibraryListRequest(Contract):
     """library_list tool input."""
 
     folder_id: FolderId | None = d("Attached folder; None lists the attached folders.", default=None)
-    path: str = d("Path inside it.", default="")
+    path: LibraryPath | None = d("Path inside it; None for its root (needs folder_id).", default=None)
     recursive: bool = d("Include subfolders.", default=False)
-    cursor: str | None = d("Cursor from a previous page.", default=None)
+    cursor: Cursor | None = d("Cursor from a previous page.", default=None)
     limit: int = d("Entries.", default=100, ge=1, le=500)
 
 
@@ -3278,7 +3438,17 @@ class DeskCreate(Contract):
     approvers: list[Principal] = d("Approvers.", default_factory=list)
     second_approvers: list[Principal] = d("Second approvers.", default_factory=list)
     folder: Literal["new_team_folder", "attach_existing"] = d("Create a team folder or attach one.")
-    attach_path: str | None = d("Path to attach for attach_existing.", default=None)
+    attach_path: LibraryPath | None = d(
+        "Folder to attach for attach_existing, relative to the creating user's Nextcloud root. The server "
+        "checks the creating user can read it, as that user, before attaching.",
+        default=None,
+    )
+
+    @model_validator(mode="after")
+    def _attach_path_iff_attach(self) -> DeskCreate:
+        if (self.folder == "attach_existing") != (self.attach_path is not None):
+            raise ValueError("attach_path is required for attach_existing and not allowed otherwise")
+        return self
 
 
 class DeskUpdate(Contract):
@@ -3299,7 +3469,10 @@ class RolesUpdate(Contract):
 class AttachFolderRequest(Contract):
     """Attach a folder to the desk."""
 
-    path: str = d("Nextcloud path visible to the desk's read account.", min_length=1)
+    path: LibraryPath = d(
+        "Folder to attach, relative to the calling user's Nextcloud root. The server checks the caller can "
+        "read it, as that user (never as a service account), before attaching; otherwise folder_access_denied."
+    )
     create_layout: bool = d("Create the standard layout in it.", default=False)
 
 
@@ -3319,7 +3492,9 @@ class ModelItemReview(Contract):
     """Review of one model item."""
 
     entity: Literal["table", "column", "key", "link", "rule", "unresolved"] = d("Item kind.")
-    id: str = d("Item id (slug or rule id).")
+    id: str = d(
+        "Item id (slug or rule id).", pattern=r"^([a-z][a-z0-9_]{0,63}|rul_[0-9A-Za-z][0-9A-Za-z_-]{0,63})$"
+    )
     table_id: Slug | None = d("Table, for columns and keys.", default=None)
     action: Literal["confirm", "reject", "waive", "edit"] = d("Action.")
     edit: dict[str, Any] | None = d(
@@ -3384,7 +3559,7 @@ def _page(name: str, item: Any, doc: str) -> type[Contract]:
         {
             "__doc__": doc,
             "__module__": __name__,
-            "__annotations__": {"items": list[item], "next_cursor": str | None},
+            "__annotations__": {"items": list[item], "next_cursor": Cursor | None},
             "items": d("Items."),
             "next_cursor": d("Cursor for the next page; None at the end.", default=None),
         },

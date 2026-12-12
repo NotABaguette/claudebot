@@ -21,10 +21,8 @@
           "description": "Person, AI employee or the service."
         },
         "id": {
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -320,6 +318,12 @@
       ],
       "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
       "title": "JsonScalar"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
     },
     "Sha256": {
       "pattern": "^[0-9a-f]{64}$",

@@ -121,7 +121,7 @@ paths:
         required: false
         description: Cursor from the previous page.
         schema: &id002
-          type: string
+          $ref: '#/components/schemas/Cursor'
       - name: limit
         in: query
         required: false
@@ -173,6 +173,11 @@ paths:
       tags:
       - desks
       summary: Create a desk (self-service)
+      description: 'Folder attach authorisation: the path is a LibraryPath relative to the calling user''s Nextcloud
+        root. Before attaching, the server canonicalises it and verifies, AS THE CALLING USER (with the user''s
+        own delegated token, never a service or read account), that the user has at least read access to that folder
+        in Nextcloud. Otherwise it answers 422 with reason folder_access_denied (the same answer for a folder that
+        does not exist, so existence is not disclosed). Only then are the desk''s service accounts granted access.'
       requestBody:
         required: true
         content:
@@ -382,6 +387,11 @@ paths:
       tags:
       - desks
       summary: Attach a folder
+      description: 'Folder attach authorisation: the path is a LibraryPath relative to the calling user''s Nextcloud
+        root. Before attaching, the server canonicalises it and verifies, AS THE CALLING USER (with the user''s
+        own delegated token, never a service or read account), that the user has at least read access to that folder
+        in Nextcloud. Otherwise it answers 422 with reason folder_access_denied (the same answer for a folder that
+        does not exist, so existence is not disclosed). Only then are the desk''s service accounts granted access.'
       parameters:
       - name: desk_id
         in: path
@@ -728,13 +738,13 @@ paths:
         required: false
         description: Attached folder.
         schema:
-          type: string
+          $ref: '#/components/schemas/FolderId'
       - name: path
         in: query
         required: false
-        description: Path inside it.
+        description: Path inside it (LibraryPath); omit for its root.
         schema:
-          type: string
+          $ref: '#/components/schemas/LibraryPath'
       - name: cursor
         in: query
         required: false
@@ -1221,13 +1231,13 @@ paths:
         required: true
         description: Older model version.
         schema:
-          type: string
+          $ref: '#/components/schemas/ModelVersionId'
       - name: to
         in: query
         required: true
         description: Newer model version.
         schema:
-          type: string
+          $ref: '#/components/schemas/ModelVersionId'
       responses:
         '200':
           description: OK.
@@ -1287,13 +1297,13 @@ paths:
         required: true
         description: Sheet.
         schema:
-          type: string
+          $ref: '#/components/schemas/SheetName'
       - name: cell
         in: query
         required: true
         description: A1 cell.
         schema:
-          type: string
+          $ref: '#/components/schemas/CellRef'
       responses:
         '200':
           description: OK.
@@ -1408,7 +1418,7 @@ paths:
         required: false
         description: Workbook.
         schema:
-          type: string
+          $ref: '#/components/schemas/FileId'
       - name: cursor
         in: query
         required: false
@@ -1473,13 +1483,13 @@ paths:
         required: false
         description: Filter by state.
         schema:
-          type: string
+          $ref: '#/components/schemas/ChangeSetState'
       - name: file_id
         in: query
         required: false
         description: Filter by file.
         schema:
-          type: string
+          $ref: '#/components/schemas/FileId'
       - name: cursor
         in: query
         required: false
@@ -1772,15 +1782,19 @@ paths:
       - name: status
         in: query
         required: false
-        description: open, decided or cancelled.
+        description: Decision status.
         schema:
           type: string
+          enum:
+          - open
+          - decided
+          - cancelled
       - name: kind
         in: query
         required: false
         description: Decision kind.
         schema:
-          type: string
+          $ref: '#/components/schemas/DecisionKind'
       - name: mine
         in: query
         required: false
@@ -1972,6 +1986,12 @@ paths:
         description: Status filter.
         schema:
           type: string
+          enum:
+          - open
+          - resolved
+          - not_a_problem
+          - closed_not_reproduced
+          - waived
       - name: cursor
         in: query
         required: false
@@ -2460,6 +2480,7 @@ paths:
         description: Resume after this seq.
         schema:
           type: string
+          pattern: ^[0-9]{1,19}$
       responses:
         '200':
           description: Event stream.
@@ -2576,10 +2597,9 @@ components:
           $ref: '#/components/schemas/ActorKind'
           description: Person, AI employee or the service.
         id:
+          $ref: '#/components/schemas/PrincipalRef'
           description: Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).
-          maxLength: 256
-          minLength: 1
-          type: string
+            Always filled by the server from the authenticated caller or the stored record, never from bot input.
         display_name:
           anyOf:
           - type: string
@@ -2611,11 +2631,8 @@ components:
           $ref: '#/components/schemas/FolderPath'
           description: Destination folder.
         name:
+          $ref: '#/components/schemas/FileName'
           description: File name.
-          maxLength: 255
-          minLength: 1
-          pattern: ^[^/\\]+$
-          type: string
         content:
           $ref: '#/components/schemas/FileContent'
           description: Content.
@@ -2747,7 +2764,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -3140,9 +3157,9 @@ components:
       description: Attach a folder to the desk.
       properties:
         path:
-          description: Nextcloud path visible to the desk's read account.
-          minLength: 1
-          type: string
+          $ref: '#/components/schemas/LibraryPath'
+          description: Folder to attach, relative to the calling user's Nextcloud root. The server checks the caller
+            can read it, as that user (never as a service account), before attaching; otherwise folder_access_denied.
         create_layout:
           default: false
           description: Create the standard layout in it.
@@ -3617,7 +3634,13 @@ components:
           - $ref: '#/components/schemas/Principal'
           - type: 'null'
           default: null
-          description: Person the bot acted for; can never approve it.
+          description: Person the bot acted for; can never approve it. Derived by the server from the work item
+            or decision the change set answers, never taken from bot input.
+        instructions:
+          description: Server-resolved person instructions cited as evidence by the ops.
+          items:
+            $ref: '#/components/schemas/ResolvedInstruction'
+          type: array
         work_item_id:
           anyOf:
           - $ref: '#/components/schemas/WorkItemId'
@@ -3739,7 +3762,10 @@ components:
       type: object
     ChangeSetDraft:
       additionalProperties: false
-      description: What a bot sends to preview_change_set and propose_change_set.
+      description: 'What a bot sends to preview_change_set and propose_change_set. It carries no identity: the maker
+        is
+
+        the authenticated employee and the on-behalf-of person is derived from work_item_id or cited decisions.'
       properties:
         files:
           description: Every file the ops touch, with base versions.
@@ -3769,12 +3795,6 @@ components:
         task_type:
           $ref: '#/components/schemas/TaskType'
           description: Task type.
-        on_behalf_of:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          description: Keycloak subject of the person the bot acts for, if any.
         work_item_id:
           anyOf:
           - $ref: '#/components/schemas/WorkItemId'
@@ -3839,7 +3859,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -4103,7 +4123,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -4149,14 +4169,15 @@ components:
           default: null
           description: Library ETag at checkout.
         media_type:
+          $ref: '#/components/schemas/MediaType'
           description: Media type.
-          type: string
         size:
           description: Bytes.
           minimum: 0
           type: integer
         download_path:
-          description: Path to fetch the bytes once, relative to the Desk service.
+          description: Server-generated URL path to fetch the bytes once, relative to the Desk service.
+          pattern: ^/api/v1/checkouts/cko_[0-9A-Za-z][0-9A-Za-z_-]{0,63}/content$
           type: string
         expires_at:
           description: Expiry.
@@ -4766,6 +4787,11 @@ components:
       type: string
       description: ISO 4217 currency code, e.g. AED, IRR, USD. Toman is a display unit of IRR (x10), not a currency.
       title: Currency
+    Cursor:
+      pattern: ^[A-Za-z0-9_-]{1,512}$
+      type: string
+      description: Opaque page cursor issued by the server (base64url, at most 512 characters).
+      title: Cursor
     DataKind:
       description: Kind of data a figure was computed on. Only production figures may be called accuracy.
       enum:
@@ -5146,7 +5172,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -5387,8 +5413,8 @@ components:
           $ref: '#/components/schemas/FileId'
           description: Workbook.
         workbook_name:
+          $ref: '#/components/schemas/FileName'
           description: File name for display.
-          type: string
         sheet:
           $ref: '#/components/schemas/SheetName'
           description: Sheet.
@@ -5589,10 +5615,11 @@ components:
           type: string
         attach_path:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/LibraryPath'
           - type: 'null'
           default: null
-          description: Path to attach for attach_existing.
+          description: Folder to attach for attach_existing, relative to the creating user's Nextcloud root. The
+            server checks the creating user can read it, as that user, before attaching.
       required:
       - name
       - folder
@@ -5606,8 +5633,8 @@ components:
           $ref: '#/components/schemas/FolderId'
           description: Folder id.
         path:
-          description: Nextcloud path as seen by the desk's read account.
-          type: string
+          $ref: '#/components/schemas/LibraryPath'
+          description: Nextcloud path relative to the attaching user's root (no leading '/').
         kind:
           description: 'team_folder: created for the desk; attached: an existing folder; shared_in: shared with
             the desk.'
@@ -5731,7 +5758,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -5987,7 +6014,7 @@ components:
           description: Library version it came from, if any.
         name:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/FileName'
           - type: 'null'
           default: null
           description: File name for display.
@@ -6441,7 +6468,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -6483,8 +6510,8 @@ components:
           $ref: '#/components/schemas/Sha256'
           description: Evidence-store hash.
         media_type:
+          $ref: '#/components/schemas/MediaType'
           description: Media type.
-          type: string
       required:
       - kind
       - sha256
@@ -6539,7 +6566,9 @@ components:
           minimum: 1
           type: integer
         target:
-          description: Target path as stored in the link.
+          description: 'Target as stored in the link, verbatim and untrusted (may be absolute, a URL or contain
+            ''..''). Display only: never used as a library path; links resolve only through file_id.'
+          maxLength: 2048
           type: string
         file_id:
           anyOf:
@@ -6776,6 +6805,15 @@ components:
       - entry
       title: FileInfo
       type: object
+    FileName:
+      maxLength: 255
+      minLength: 1
+      pattern: ^(?:[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,254}|\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,253}|\.\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,253})$
+      type: string
+      x-unicode-normalization: NFC
+      description: 'One file or folder name: a single LibraryPath segment of 1-255 characters, not ''.'' or ''..'',
+        no ''/'', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).'
+      title: FileName
     FileRequest:
       additionalProperties: false
       description: Input naming one file (file_info).
@@ -6860,16 +6898,16 @@ components:
           description: Hash of the version's bytes.
         name:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/FileName'
           - type: 'null'
           default: null
-          description: File name at that version, for display.
+          description: File name at that version, for display (server-filled).
         path:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/LibraryPath'
           - type: 'null'
           default: null
-          description: Library path at that version, for display.
+          description: Path relative to its attached folder at that version, for display (server-filled).
       required:
       - file_id
       - version_id
@@ -7028,7 +7066,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -7189,14 +7227,13 @@ components:
           $ref: '#/components/schemas/FolderId'
           description: Attached folder.
         path:
-          description: 'Relative path inside it: '''' for its root, ''/''-separated segments, no leading or trailing
-            ''/'', no ''.'' or ''..'' segment.'
-          maxLength: 1024
-          pattern: ^(?!.*(?:^|/)\.{1,2}(?:/|$))(?:[^/]+(?:/[^/]+)*)?$
-          type: string
+          anyOf:
+          - $ref: '#/components/schemas/LibraryPath'
+          - type: 'null'
+          default: null
+          description: Path inside it; None for its root.
       required:
       - folder_id
-      - path
       title: FolderPath
       type: object
     ForgeInstanceId:
@@ -7755,8 +7792,8 @@ components:
           description: Content kind.
           type: string
         media_type:
+          $ref: '#/components/schemas/MediaType'
           description: Media type, e.g. text/csv.
-          type: string
         data:
           description: Base64 bytes, at most 10 MiB decoded.
           maxLength: 14000000
@@ -7851,7 +7888,24 @@ components:
       type: object
     InstructionEvidence:
       additionalProperties: false
-      description: The value was given by a person.
+      description: 'The value was given by a person. A bot only points at the stored record that holds the instruction;
+
+        it never states who the person was or what they said. The server resolves the reference (it must belong
+
+        to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.'
+      oneOf:
+      - properties:
+          decision_id:
+            description: Given.
+            type: string
+        required:
+        - decision_id
+      - properties:
+          work_item_id:
+            description: Given.
+            type: string
+        required:
+        - work_item_id
       properties:
         kind:
           const: instruction
@@ -7862,23 +7916,15 @@ components:
           - $ref: '#/components/schemas/DecisionId'
           - type: 'null'
           default: null
-          description: Decision (ask_human answer) that gave it.
-        by:
-          $ref: '#/components/schemas/Actor'
-          description: The person.
-        quote:
-          description: The instruction as given, verbatim.
-          maxLength: 4000
-          type: string
-        at:
-          description: When it was given.
-          format: date-time
-          type: string
+          description: Answered decision (ask_human answer) that gave it.
+        work_item_id:
+          anyOf:
+          - $ref: '#/components/schemas/WorkItemId'
+          - type: 'null'
+          default: null
+          description: Work item whose person-written instructions gave it (decision_id preferred).
       required:
       - kind
-      - by
-      - quote
-      - at
       title: InstructionEvidence
       type: object
     IntegrityIssue:
@@ -8040,17 +8086,17 @@ components:
           - folder
           type: string
         name:
+          $ref: '#/components/schemas/FileName'
           description: Name.
-          type: string
         folder_id:
           $ref: '#/components/schemas/FolderId'
           description: Attached folder it lies in.
         path:
-          description: Path relative to the attached folder.
-          type: string
+          $ref: '#/components/schemas/LibraryPath'
+          description: Path relative to the attached folder, ending in name.
         media_type:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/MediaType'
           - type: 'null'
           default: null
           description: Media type, for files.
@@ -8080,7 +8126,7 @@ components:
         tags:
           description: Collaborative tags.
           items:
-            type: string
+            $ref: '#/components/schemas/Tag'
           type: array
         onboarded:
           default: false
@@ -8106,16 +8152,18 @@ components:
           default: null
           description: Attached folder; None lists the attached folders.
         path:
-          default: ''
-          description: Path inside it.
-          type: string
+          anyOf:
+          - $ref: '#/components/schemas/LibraryPath'
+          - type: 'null'
+          default: null
+          description: Path inside it; None for its root (needs folder_id).
         recursive:
           default: false
           description: Include subfolders.
           type: boolean
         cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor from a previous page.
@@ -8138,7 +8186,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page.
@@ -8146,6 +8194,18 @@ components:
       - items
       title: LibraryPage
       type: object
+    LibraryPath:
+      maxLength: 1024
+      minLength: 1
+      pattern: ^(?:[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,254}|\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,253}|\.\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,254}|\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩.][^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{0,253}|\.\.[^/\\\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,253}))*$
+      type: string
+      x-unicode-normalization: NFC
+      description: 'Relative library path: ''/''-separated segments (each a FileName), no leading or trailing ''/'',
+        no empty, ''.'' or ''..'' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no
+        bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never
+        normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again
+        and checks containment under the desk''s folder root before any library access.'
+      title: LibraryPath
     LibrarySearchRequest:
       additionalProperties: false
       description: library_search tool input.
@@ -8164,7 +8224,8 @@ components:
         media_types:
           description: Limit to media types.
           items:
-            type: string
+            $ref: '#/components/schemas/MediaType'
+          maxItems: 20
           type: array
         modified_after:
           anyOf:
@@ -8404,6 +8465,13 @@ components:
       - desks
       title: Me
       type: object
+    MediaType:
+      maxLength: 127
+      pattern: ^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$
+      type: string
+      description: 'Media type type/subtype in lower case without parameters, e.g. text/csv. Informational: the
+        server sniffs content itself and never trusts this for handling.'
+      title: MediaType
     MessageTemplate:
       additionalProperties: false
       description: 'A translatable message: a template key from the Desk app''s catalogue plus parameters.
@@ -8678,6 +8746,7 @@ components:
           type: string
         id:
           description: Item id (slug or rule id).
+          pattern: ^([a-z][a-z0-9_]{0,63}|rul_[0-9A-Za-z][0-9A-Za-z_-]{0,63})$
           type: string
         table_id:
           anyOf:
@@ -8793,7 +8862,7 @@ components:
         kinds:
           description: Only these kinds; empty for any.
           items:
-            type: string
+            $ref: '#/components/schemas/WorkItemKind'
           type: array
       title: NextItemsRequest
       type: object
@@ -8992,10 +9061,8 @@ components:
           $ref: '#/components/schemas/PrincipalKind'
           description: User or group.
         id:
+          $ref: '#/components/schemas/PrincipalRef'
           description: Keycloak subject id for a user; group path or name for a group.
-          maxLength: 256
-          minLength: 1
-          type: string
         display_name:
           anyOf:
           - type: string
@@ -9014,6 +9081,11 @@ components:
       - group
       title: PrincipalKind
       type: string
+    PrincipalRef:
+      pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,256}$
+      type: string
+      description: Keycloak subject id or group path, as stored by the server; no control characters.
+      title: PrincipalRef
     ProducedValue:
       additionalProperties: false
       description: What the AI produced.
@@ -9389,6 +9461,10 @@ components:
       - proof_failed_after_apply
       - employee_stopped
       - rate_limited
+      - invalid_library_path
+      - path_outside_folder
+      - folder_access_denied
+      - instruction_not_found
       - max_resubmissions
       - superseded
       - cancelled_by_person
@@ -9506,11 +9582,8 @@ components:
           $ref: '#/components/schemas/FileId'
           description: File.
         new_name:
+          $ref: '#/components/schemas/FileName'
           description: New file name.
-          maxLength: 255
-          minLength: 1
-          pattern: ^[^/\\]+$
-          type: string
         note:
           anyOf:
           - maxLength: 2000
@@ -9625,6 +9698,39 @@ components:
       - column_id
       - value
       title: ResolvedCell
+      type: object
+    ResolvedInstruction:
+      additionalProperties: false
+      description: Server-filled record of a person's instruction cited by a change set. Never accepted from a bot.
+      properties:
+        decision_id:
+          anyOf:
+          - $ref: '#/components/schemas/DecisionId'
+          - type: 'null'
+          default: null
+          description: Decision it came from.
+        work_item_id:
+          anyOf:
+          - $ref: '#/components/schemas/WorkItemId'
+          - type: 'null'
+          default: null
+          description: Work item it came from.
+        by:
+          $ref: '#/components/schemas/Actor'
+          description: The person, from the stored record.
+        quote:
+          description: The instruction as stored, verbatim.
+          maxLength: 4000
+          type: string
+        at:
+          description: When it was given.
+          format: date-time
+          type: string
+      required:
+      - by
+      - quote
+      - at
+      title: ResolvedInstruction
       type: object
     ResolvedOp:
       discriminator:
@@ -10466,7 +10572,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -11020,6 +11126,11 @@ components:
       - row_count
       title: TableModel
       type: object
+    Tag:
+      pattern: ^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]{1,64}$
+      type: string
+      description: 'Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.'
+      title: Tag
     TagOp:
       additionalProperties: false
       description: Add or remove collaborative tags on a file.
@@ -11034,12 +11145,14 @@ components:
         add:
           description: Tags to add.
           items:
-            type: string
+            $ref: '#/components/schemas/Tag'
+          maxItems: 20
           type: array
         remove:
           description: Tags to remove.
           items:
-            type: string
+            $ref: '#/components/schemas/Tag'
+          maxItems: 20
           type: array
         note:
           anyOf:
@@ -11250,7 +11363,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.
@@ -11730,19 +11843,8 @@ components:
           $ref: '#/components/schemas/DeskId'
           description: Desk.
         kind:
+          $ref: '#/components/schemas/WorkItemKind'
           description: Kind.
-          enum:
-          - document_received
-          - extraction_ready
-          - entry_needed
-          - change_set_rejected
-          - decision_returned
-          - finding_to_investigate
-          - reconciliation_leftover
-          - question_answered
-          - report_due
-          - other
-          type: string
         status:
           description: Status.
           enum:
@@ -11808,6 +11910,21 @@ components:
       type: string
       description: Work item identifier (prefix itm_).
       title: WorkItemId
+    WorkItemKind:
+      enum:
+      - document_received
+      - extraction_ready
+      - entry_needed
+      - change_set_rejected
+      - decision_returned
+      - finding_to_investigate
+      - reconciliation_leftover
+      - question_answered
+      - report_due
+      - other
+      type: string
+      description: Kind of work item.
+      title: WorkItemKind
     WorkItemList:
       additionalProperties: false
       description: Claimed items.
@@ -11865,22 +11982,31 @@ components:
       type: object
     WorkbookEvidence:
       additionalProperties: false
-      description: The value is copied from another workbook cell.
+      description: The value is copied from another workbook cell. The server resolves the version's hash, name
+        and path.
       properties:
         kind:
           const: workbook
           description: Evidence kind.
           type: string
-        file:
-          $ref: '#/components/schemas/FileVersionRef'
-          description: Source workbook version.
-        address:
-          $ref: '#/components/schemas/CellAddress'
+        file_id:
+          $ref: '#/components/schemas/FileId'
+          description: Source workbook.
+        version_id:
+          $ref: '#/components/schemas/FileVersionId'
+          description: Source workbook version (from checkout or file_info).
+        sheet:
+          $ref: '#/components/schemas/SheetName'
+          description: Source sheet.
+        cell:
+          $ref: '#/components/schemas/CellRef'
           description: Source cell.
       required:
       - kind
-      - file
-      - address
+      - file_id
+      - version_id
+      - sheet
+      - cell
       title: WorkbookEvidence
       type: object
     WorkbookModel:
@@ -12022,8 +12148,8 @@ components:
           $ref: '#/components/schemas/FileId'
           description: Workbook.
         name:
+          $ref: '#/components/schemas/FileName'
           description: File name.
-          type: string
         onboarding:
           description: Onboarding state.
           enum:
@@ -12097,7 +12223,7 @@ components:
           type: array
         next_cursor:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Cursor'
           - type: 'null'
           default: null
           description: Cursor for the next page; None at the end.

@@ -33,10 +33,8 @@
           "description": "Person, AI employee or the service."
         },
         "id": {
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input."
         },
         "display_name": {
           "anyOf": [
@@ -395,7 +393,7 @@
         "name": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/FileName"
             },
             {
               "type": "null"
@@ -489,6 +487,15 @@
       "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
       "title": "FileId"
     },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
+    },
     "FileVersionId": {
       "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
       "type": "string",
@@ -514,26 +521,26 @@
         "name": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/FileName"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "File name at that version, for display."
+          "description": "File name at that version, for display (server-filled)."
         },
         "path": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/LibraryPath"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "Library path at that version, for display."
+          "description": "Path relative to its attached folder at that version, for display (server-filled)."
         }
       },
       "required": [
@@ -567,6 +574,15 @@
       ],
       "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
       "title": "JsonScalar"
+    },
+    "LibraryPath": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253}))*$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.",
+      "title": "LibraryPath"
     },
     "LocalizedText": {
       "additionalProperties": false,
@@ -752,10 +768,8 @@
           "description": "User or group."
         },
         "id": {
-          "description": "Keycloak subject id for a user; group path or name for a group.",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
+          "$ref": "#/$defs/PrincipalRef",
+          "description": "Keycloak subject id for a user; group path or name for a group."
         },
         "display_name": {
           "anyOf": [
@@ -785,6 +799,12 @@
       ],
       "title": "PrincipalKind",
       "type": "string"
+    },
+    "PrincipalRef": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,256}$",
+      "type": "string",
+      "description": "Keycloak subject id or group path, as stored by the server; no control characters.",
+      "title": "PrincipalRef"
     },
     "RangeAddress": {
       "additionalProperties": false,
@@ -1023,6 +1043,10 @@
         "proof_failed_after_apply",
         "employee_stopped",
         "rate_limited",
+        "invalid_library_path",
+        "path_outside_folder",
+        "folder_access_denied",
+        "instruction_not_found",
         "max_resubmissions",
         "superseded",
         "cancelled_by_person",

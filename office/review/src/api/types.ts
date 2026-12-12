@@ -48,7 +48,10 @@ export interface paths {
         /** Desks the user belongs to (all desks for IT) */
         get: operations["listDesks"];
         put?: never;
-        /** Create a desk (self-service) */
+        /**
+         * Create a desk (self-service)
+         * @description Folder attach authorisation: the path is a LibraryPath relative to the calling user's Nextcloud root. Before attaching, the server canonicalises it and verifies, AS THE CALLING USER (with the user's own delegated token, never a service or read account), that the user has at least read access to that folder in Nextcloud. Otherwise it answers 422 with reason folder_access_denied (the same answer for a folder that does not exist, so existence is not disclosed). Only then are the desk's service accounts granted access.
+         */
         post: operations["createDesk"];
         delete?: never;
         options?: never;
@@ -100,7 +103,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Attach a folder */
+        /**
+         * Attach a folder
+         * @description Folder attach authorisation: the path is a LibraryPath relative to the calling user's Nextcloud root. Before attaching, the server canonicalises it and verifies, AS THE CALLING USER (with the user's own delegated token, never a service or read account), that the user has at least read access to that folder in Nextcloud. Otherwise it answers 422 with reason folder_access_denied (the same answer for a folder that does not exist, so existence is not disclosed). Only then are the desk's service accounts granted access.
+         */
         post: operations["attachFolder"];
         delete?: never;
         options?: never;
@@ -717,8 +723,8 @@ export interface components {
         Actor: {
             /** @description Person, AI employee or the service. */
             kind: components["schemas"]["ActorKind"];
-            /** @description Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). */
-            id: string;
+            /** @description Keycloak subject id (person), employee id emp_... (AI employee) or component name (service). Always filled by the server from the authenticated caller or the stored record, never from bot input. */
+            id: components["schemas"]["PrincipalRef"];
             /**
              * @description Name to show, in any script.
              * @default null
@@ -744,7 +750,7 @@ export interface components {
             /** @description Destination folder. */
             folder: components["schemas"]["FolderPath"];
             /** @description File name. */
-            name: string;
+            name: components["schemas"]["FileName"];
             /** @description Content. */
             content: components["schemas"]["FileContent"];
             /**
@@ -838,7 +844,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * AiRole
@@ -1103,8 +1109,8 @@ export interface components {
          * @description Attach a folder to the desk.
          */
         AttachFolderRequest: {
-            /** @description Nextcloud path visible to the desk's read account. */
-            path: string;
+            /** @description Folder to attach, relative to the calling user's Nextcloud root. The server checks the caller can read it, as that user (never as a service account), before attaching; otherwise folder_access_denied. */
+            path: components["schemas"]["LibraryPath"];
             /**
              * @description Create the standard layout in it.
              * @default false
@@ -1418,10 +1424,12 @@ export interface components {
              */
             maker_model?: components["schemas"]["ModelInfo"] | null;
             /**
-             * @description Person the bot acted for; can never approve it.
+             * @description Person the bot acted for; can never approve it. Derived by the server from the work item or decision the change set answers, never taken from bot input.
              * @default null
              */
             on_behalf_of?: components["schemas"]["Principal"] | null;
+            /** @description Server-resolved person instructions cited as evidence by the ops. */
+            instructions?: components["schemas"]["ResolvedInstruction"][];
             /**
              * @description Work item it answers.
              * @default null
@@ -1495,7 +1503,8 @@ export interface components {
         };
         /**
          * ChangeSetDraft
-         * @description What a bot sends to preview_change_set and propose_change_set.
+         * @description What a bot sends to preview_change_set and propose_change_set. It carries no identity: the maker is
+         *     the authenticated employee and the on-behalf-of person is derived from work_item_id or cited decisions.
          */
         ChangeSetDraft: {
             /** @description Every file the ops touch, with base versions. */
@@ -1511,11 +1520,6 @@ export interface components {
             summary?: string | null;
             /** @description Task type. */
             task_type: components["schemas"]["TaskType"];
-            /**
-             * @description Keycloak subject of the person the bot acts for, if any.
-             * @default null
-             */
-            on_behalf_of?: string | null;
             /**
              * @description Work item it answers.
              * @default null
@@ -1566,7 +1570,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * ChangeSetRef
@@ -1738,7 +1742,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * CheckerVerdict
@@ -1767,10 +1771,10 @@ export interface components {
              */
             etag?: string | null;
             /** @description Media type. */
-            media_type: string;
+            media_type: components["schemas"]["MediaType"];
             /** @description Bytes. */
             size: number;
-            /** @description Path to fetch the bytes once, relative to the Desk service. */
+            /** @description Server-generated URL path to fetch the bytes once, relative to the Desk service. */
             download_path: string;
             /**
              * Format: date-time
@@ -2198,6 +2202,11 @@ export interface components {
          */
         Currency: string;
         /**
+         * Cursor
+         * @description Opaque page cursor issued by the server (base64url, at most 512 characters).
+         */
+        Cursor: string;
+        /**
          * DataKind
          * @description Kind of data a figure was computed on. Only production figures may be called accuracy.
          * @enum {string}
@@ -2470,7 +2479,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * DecisionRefs
@@ -2639,7 +2648,7 @@ export interface components {
             /** @description Workbook. */
             file_id: components["schemas"]["FileId"];
             /** @description File name for display. */
-            workbook_name: string;
+            workbook_name: components["schemas"]["FileName"];
             /** @description Sheet. */
             sheet: components["schemas"]["SheetName"];
             /** @description Dependent cells in this group, including those not listed. */
@@ -2762,10 +2771,10 @@ export interface components {
              */
             folder: "new_team_folder" | "attach_existing";
             /**
-             * @description Path to attach for attach_existing.
+             * @description Folder to attach for attach_existing, relative to the creating user's Nextcloud root. The server checks the creating user can read it, as that user, before attaching.
              * @default null
              */
-            attach_path?: string | null;
+            attach_path?: components["schemas"]["LibraryPath"] | null;
         };
         /**
          * DeskFolder
@@ -2774,8 +2783,8 @@ export interface components {
         DeskFolder: {
             /** @description Folder id. */
             id: components["schemas"]["FolderId"];
-            /** @description Nextcloud path as seen by the desk's read account. */
-            path: string;
+            /** @description Nextcloud path relative to the attaching user's root (no leading '/'). */
+            path: components["schemas"]["LibraryPath"];
             /**
              * @description team_folder: created for the desk; attached: an existing folder; shared_in: shared with the desk.
              * @enum {string}
@@ -2871,7 +2880,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * DeskQuotas
@@ -3070,7 +3079,7 @@ export interface components {
              * @description File name for display.
              * @default null
              */
-            name?: string | null;
+            name?: components["schemas"]["FileName"] | null;
             /**
              * @description Number of pages.
              * @default null
@@ -3411,7 +3420,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * EventType
@@ -3432,7 +3441,7 @@ export interface components {
             /** @description Evidence-store hash. */
             sha256: components["schemas"]["Sha256"];
             /** @description Media type. */
-            media_type: string;
+            media_type: components["schemas"]["MediaType"];
         };
         /**
          * EvidenceRef
@@ -3457,7 +3466,7 @@ export interface components {
         ExternalWorkbook: {
             /** @description Number of the externalLink part. */
             index: number;
-            /** @description Target path as stored in the link. */
+            /** @description Target as stored in the link, verbatim and untrusted (may be absolute, a URL or contain '..'). Display only: never used as a library path; links resolve only through file_id. */
             target: string;
             /**
              * @description Library file the target resolved to.
@@ -3599,6 +3608,11 @@ export interface components {
             extraction_ids?: components["schemas"]["ExtractionId"][];
         };
         /**
+         * FileName
+         * @description One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).
+         */
+        FileName: string;
+        /**
          * FileRequest
          * @description Input naming one file (file_info).
          */
@@ -3662,15 +3676,15 @@ export interface components {
             /** @description Hash of the version's bytes. */
             sha256: components["schemas"]["Sha256"];
             /**
-             * @description File name at that version, for display.
+             * @description File name at that version, for display (server-filled).
              * @default null
              */
-            name?: string | null;
+            name?: components["schemas"]["FileName"] | null;
             /**
-             * @description Library path at that version, for display.
+             * @description Path relative to its attached folder at that version, for display (server-filled).
              * @default null
              */
-            path?: string | null;
+            path?: components["schemas"]["LibraryPath"] | null;
         };
         /**
          * Finding
@@ -3784,7 +3798,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * FindingRuling
@@ -3900,8 +3914,11 @@ export interface components {
         FolderPath: {
             /** @description Attached folder. */
             folder_id: components["schemas"]["FolderId"];
-            /** @description Relative path inside it: '' for its root, '/'-separated segments, no leading or trailing '/', no '.' or '..' segment. */
-            path: string;
+            /**
+             * @description Path inside it; None for its root.
+             * @default null
+             */
+            path?: components["schemas"]["LibraryPath"] | null;
         };
         /**
          * ForgeInstanceId
@@ -4265,7 +4282,7 @@ export interface components {
              */
             kind: "inline_base64";
             /** @description Media type, e.g. text/csv. */
-            media_type: string;
+            media_type: components["schemas"]["MediaType"];
             /** @description Base64 bytes, at most 10 MiB decoded. */
             data: string;
         };
@@ -4332,7 +4349,9 @@ export interface components {
         };
         /**
          * InstructionEvidence
-         * @description The value was given by a person.
+         * @description The value was given by a person. A bot only points at the stored record that holds the instruction;
+         *     it never states who the person was or what they said. The server resolves the reference (it must belong
+         *     to this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.
          */
         InstructionEvidence: {
             /**
@@ -4341,20 +4360,22 @@ export interface components {
              */
             kind: "instruction";
             /**
-             * @description Decision (ask_human answer) that gave it.
+             * @description Answered decision (ask_human answer) that gave it.
              * @default null
              */
             decision_id?: components["schemas"]["DecisionId"] | null;
-            /** @description The person. */
-            by: components["schemas"]["Actor"];
-            /** @description The instruction as given, verbatim. */
-            quote: string;
             /**
-             * Format: date-time
-             * @description When it was given.
+             * @description Work item whose person-written instructions gave it (decision_id preferred).
+             * @default null
              */
-            at: string;
-        };
+            work_item_id?: components["schemas"]["WorkItemId"] | null;
+        } & ({
+            /** @description Given. */
+            decision_id: string;
+        } | {
+            /** @description Given. */
+            work_item_id: string;
+        });
         /**
          * IntegrityIssue
          * @description A formula-integrity problem at a cell.
@@ -4464,16 +4485,16 @@ export interface components {
              */
             kind: "file" | "folder";
             /** @description Name. */
-            name: string;
+            name: components["schemas"]["FileName"];
             /** @description Attached folder it lies in. */
             folder_id: components["schemas"]["FolderId"];
-            /** @description Path relative to the attached folder. */
-            path: string;
+            /** @description Path relative to the attached folder, ending in name. */
+            path: components["schemas"]["LibraryPath"];
             /**
              * @description Media type, for files.
              * @default null
              */
-            media_type?: string | null;
+            media_type?: components["schemas"]["MediaType"] | null;
             /**
              * @description Bytes, for files.
              * @default null
@@ -4495,7 +4516,7 @@ export interface components {
              */
             etag?: string | null;
             /** @description Collaborative tags. */
-            tags?: string[];
+            tags?: components["schemas"]["Tag"][];
             /**
              * @description A workbook with a model.
              * @default false
@@ -4513,10 +4534,10 @@ export interface components {
              */
             folder_id?: components["schemas"]["FolderId"] | null;
             /**
-             * @description Path inside it.
-             * @default
+             * @description Path inside it; None for its root (needs folder_id).
+             * @default null
              */
-            path?: string;
+            path?: components["schemas"]["LibraryPath"] | null;
             /**
              * @description Include subfolders.
              * @default false
@@ -4526,7 +4547,7 @@ export interface components {
              * @description Cursor from a previous page.
              * @default null
              */
-            cursor?: string | null;
+            cursor?: components["schemas"]["Cursor"] | null;
             /**
              * @description Entries.
              * @default 100
@@ -4544,8 +4565,13 @@ export interface components {
              * @description Cursor for the next page.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
+        /**
+         * LibraryPath
+         * @description Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.
+         */
+        LibraryPath: string;
         /**
          * LibrarySearchRequest
          * @description library_search tool input.
@@ -4559,7 +4585,7 @@ export interface components {
              */
             folder_id?: components["schemas"]["FolderId"] | null;
             /** @description Limit to media types. */
-            media_types?: string[];
+            media_types?: components["schemas"]["MediaType"][];
             /**
              * @description Only files modified after.
              * @default null
@@ -4734,6 +4760,11 @@ export interface components {
              */
             is_it_admin?: boolean;
         };
+        /**
+         * MediaType
+         * @description Media type type/subtype in lower case without parameters, e.g. text/csv. Informational: the server sniffs content itself and never trusts this for handling.
+         */
+        MediaType: string;
         /**
          * MessageTemplate
          * @description A translatable message: a template key from the Desk app's catalogue plus parameters.
@@ -4997,7 +5028,7 @@ export interface components {
              */
             limit?: number;
             /** @description Only these kinds; empty for any. */
-            kinds?: string[];
+            kinds?: components["schemas"]["WorkItemKind"][];
         };
         /**
          * NumberFieldValue
@@ -5117,7 +5148,7 @@ export interface components {
             /** @description User or group. */
             kind: components["schemas"]["PrincipalKind"];
             /** @description Keycloak subject id for a user; group path or name for a group. */
-            id: string;
+            id: components["schemas"]["PrincipalRef"];
             /**
              * @description Name to show, in any script.
              * @default null
@@ -5130,6 +5161,11 @@ export interface components {
          * @enum {string}
          */
         PrincipalKind: "user" | "group";
+        /**
+         * PrincipalRef
+         * @description Keycloak subject id or group path, as stored by the server; no control characters.
+         */
+        PrincipalRef: string;
         /**
          * ProducedValue
          * @description What the AI produced.
@@ -5334,7 +5370,7 @@ export interface components {
          *     The Desk app translates each code; adding a code is an additive contract change.
          * @enum {string}
          */
-        ReasonCode: "unknown_file" | "file_not_in_desk" | "base_version_mismatch" | "workbook_not_onboarded" | "workbook_read_only_for_ai" | "model_not_confirmed" | "table_held_for_drift" | "unknown_table" | "unknown_column" | "unknown_key" | "duplicate_key" | "key_columns_missing" | "calculated_column" | "not_input_cell" | "formula_cell" | "merged_non_anchor" | "missing_sheet" | "type_mismatch" | "unparseable_value" | "calendar_mismatch" | "ambiguous_calendar" | "unit_mismatch" | "currency_mismatch" | "digit_set_mismatch" | "required_missing" | "op_not_allowed" | "folder_outside_desk" | "name_conflict" | "file_too_large" | "unsupported_media_type" | "patch_failed" | "proof_extra_cell" | "proof_missing_cell" | "proof_formula_changed" | "proof_style_changed" | "proof_part_changed" | "proof_count_changed" | "proof_value_mismatch" | "confirmed_rule_violated" | "unconfirmed_rule_warning" | "new_error_value" | "formula_replaced" | "uniformity_broken" | "aggregation_not_covering" | "reference_to_empty" | "unresolved_reached" | "engine_disagreement" | "uncomputed_cell" | "recalc_failed" | "linked_file_missing" | "protection_changed" | "new_external_link" | "new_macro" | "new_volatile_function" | "data_leaking_function" | "defined_names_changed" | "missing_evidence" | "citation_not_found" | "citation_value_mismatch" | "evidence_outside_desk" | "checker_disagrees" | "checker_cannot_tell" | "checker_failed" | "above_m1" | "above_m2" | "closed_period" | "bulk_above_n" | "shadow_workbook" | "autonomy_level" | "file_operation" | "file_changed_since_base" | "file_locked" | "file_open_in_editor" | "rebased" | "apply_failed" | "proof_failed_after_apply" | "employee_stopped" | "rate_limited" | "max_resubmissions" | "superseded" | "cancelled_by_person" | "lookalike_characters" | "digits_as_text" | "model_drift" | "after_the_fact_error" | "unreplayed_change" | "insufficient_evidence";
+        ReasonCode: "unknown_file" | "file_not_in_desk" | "base_version_mismatch" | "workbook_not_onboarded" | "workbook_read_only_for_ai" | "model_not_confirmed" | "table_held_for_drift" | "unknown_table" | "unknown_column" | "unknown_key" | "duplicate_key" | "key_columns_missing" | "calculated_column" | "not_input_cell" | "formula_cell" | "merged_non_anchor" | "missing_sheet" | "type_mismatch" | "unparseable_value" | "calendar_mismatch" | "ambiguous_calendar" | "unit_mismatch" | "currency_mismatch" | "digit_set_mismatch" | "required_missing" | "op_not_allowed" | "folder_outside_desk" | "name_conflict" | "file_too_large" | "unsupported_media_type" | "patch_failed" | "proof_extra_cell" | "proof_missing_cell" | "proof_formula_changed" | "proof_style_changed" | "proof_part_changed" | "proof_count_changed" | "proof_value_mismatch" | "confirmed_rule_violated" | "unconfirmed_rule_warning" | "new_error_value" | "formula_replaced" | "uniformity_broken" | "aggregation_not_covering" | "reference_to_empty" | "unresolved_reached" | "engine_disagreement" | "uncomputed_cell" | "recalc_failed" | "linked_file_missing" | "protection_changed" | "new_external_link" | "new_macro" | "new_volatile_function" | "data_leaking_function" | "defined_names_changed" | "missing_evidence" | "citation_not_found" | "citation_value_mismatch" | "evidence_outside_desk" | "checker_disagrees" | "checker_cannot_tell" | "checker_failed" | "above_m1" | "above_m2" | "closed_period" | "bulk_above_n" | "shadow_workbook" | "autonomy_level" | "file_operation" | "file_changed_since_base" | "file_locked" | "file_open_in_editor" | "rebased" | "apply_failed" | "proof_failed_after_apply" | "employee_stopped" | "rate_limited" | "invalid_library_path" | "path_outside_folder" | "folder_access_denied" | "instruction_not_found" | "max_resubmissions" | "superseded" | "cancelled_by_person" | "lookalike_characters" | "digits_as_text" | "model_drift" | "after_the_fact_error" | "unreplayed_change" | "insufficient_evidence";
         /**
          * ReferentialRule
          * @description Every value of the columns exists in the target table's key.
@@ -5410,7 +5446,7 @@ export interface components {
             /** @description File. */
             file_id: components["schemas"]["FileId"];
             /** @description New file name. */
-            new_name: string;
+            new_name: components["schemas"]["FileName"];
             /**
              * @description Why, in a sentence.
              * @default null
@@ -5482,6 +5518,31 @@ export interface components {
             column_id: components["schemas"]["Slug"];
             /** @description Value to write. */
             value: components["schemas"]["CellValue"];
+        };
+        /**
+         * ResolvedInstruction
+         * @description Server-filled record of a person's instruction cited by a change set. Never accepted from a bot.
+         */
+        ResolvedInstruction: {
+            /**
+             * @description Decision it came from.
+             * @default null
+             */
+            decision_id?: components["schemas"]["DecisionId"] | null;
+            /**
+             * @description Work item it came from.
+             * @default null
+             */
+            work_item_id?: components["schemas"]["WorkItemId"] | null;
+            /** @description The person, from the stored record. */
+            by: components["schemas"]["Actor"];
+            /** @description The instruction as stored, verbatim. */
+            quote: string;
+            /**
+             * Format: date-time
+             * @description When it was given.
+             */
+            at: string;
         };
         /**
          * ResolvedOp
@@ -6033,7 +6094,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * SheetCounts
@@ -6370,6 +6431,11 @@ export interface components {
             review?: components["schemas"]["Review"] | null;
         };
         /**
+         * Tag
+         * @description Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.
+         */
+        Tag: string;
+        /**
          * TagOp
          * @description Add or remove collaborative tags on a file.
          */
@@ -6382,9 +6448,9 @@ export interface components {
             /** @description File. */
             file_id: components["schemas"]["FileId"];
             /** @description Tags to add. */
-            add?: string[];
+            add?: components["schemas"]["Tag"][];
             /** @description Tags to remove. */
-            remove?: string[];
+            remove?: components["schemas"]["Tag"][];
             /**
              * @description Why, in a sentence.
              * @default null
@@ -6548,7 +6614,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * Tolerance
@@ -6872,11 +6938,8 @@ export interface components {
             id: components["schemas"]["WorkItemId"];
             /** @description Desk. */
             desk_id: components["schemas"]["DeskId"];
-            /**
-             * @description Kind.
-             * @enum {string}
-             */
-            kind: "document_received" | "extraction_ready" | "entry_needed" | "change_set_rejected" | "decision_returned" | "finding_to_investigate" | "reconciliation_leftover" | "question_answered" | "report_due" | "other";
+            /** @description Kind. */
+            kind: components["schemas"]["WorkItemKind"];
             /**
              * @description Status.
              * @enum {string}
@@ -6919,6 +6982,12 @@ export interface components {
          * @description Work item identifier (prefix itm_).
          */
         WorkItemId: string;
+        /**
+         * WorkItemKind
+         * @description Kind of work item.
+         * @enum {string}
+         */
+        WorkItemKind: "document_received" | "extraction_ready" | "entry_needed" | "change_set_rejected" | "decision_returned" | "finding_to_investigate" | "reconciliation_leftover" | "question_answered" | "report_due" | "other";
         /**
          * WorkItemList
          * @description Claimed items.
@@ -6965,7 +7034,7 @@ export interface components {
         };
         /**
          * WorkbookEvidence
-         * @description The value is copied from another workbook cell.
+         * @description The value is copied from another workbook cell. The server resolves the version's hash, name and path.
          */
         WorkbookEvidence: {
             /**
@@ -6973,10 +7042,14 @@ export interface components {
              * @enum {string}
              */
             kind: "workbook";
-            /** @description Source workbook version. */
-            file: components["schemas"]["FileVersionRef"];
+            /** @description Source workbook. */
+            file_id: components["schemas"]["FileId"];
+            /** @description Source workbook version (from checkout or file_info). */
+            version_id: components["schemas"]["FileVersionId"];
+            /** @description Source sheet. */
+            sheet: components["schemas"]["SheetName"];
             /** @description Source cell. */
-            address: components["schemas"]["CellAddress"];
+            cell: components["schemas"]["CellRef"];
         };
         /**
          * WorkbookModel
@@ -7070,7 +7143,7 @@ export interface components {
             /** @description Workbook. */
             file_id: components["schemas"]["FileId"];
             /** @description File name. */
-            name: string;
+            name: components["schemas"]["FileName"];
             /**
              * @description Onboarding state.
              * @enum {string}
@@ -7119,7 +7192,7 @@ export interface components {
              * @description Cursor for the next page; None at the end.
              * @default null
              */
-            next_cursor?: string | null;
+            next_cursor?: components["schemas"]["Cursor"] | null;
         };
         /**
          * WriteCellOp
@@ -7255,6 +7328,7 @@ export type ComponentVersions = components['schemas']['ComponentVersions'];
 export type Condition = components['schemas']['Condition'];
 export type CrossEqualityRule = components['schemas']['CrossEqualityRule'];
 export type Currency = components['schemas']['Currency'];
+export type Cursor = components['schemas']['Cursor'];
 export type DataKind = components['schemas']['DataKind'];
 export type DateCellValue = components['schemas']['DateCellValue'];
 export type DateFieldValue = components['schemas']['DateFieldValue'];
@@ -7322,6 +7396,7 @@ export type FieldValue = components['schemas']['FieldValue'];
 export type FileContent = components['schemas']['FileContent'];
 export type FileId = components['schemas']['FileId'];
 export type FileInfo = components['schemas']['FileInfo'];
+export type FileName = components['schemas']['FileName'];
 export type FileRequest = components['schemas']['FileRequest'];
 export type FileVersion = components['schemas']['FileVersion'];
 export type FileVersionId = components['schemas']['FileVersionId'];
@@ -7365,6 +7440,7 @@ export type LibraryAccounts = components['schemas']['LibraryAccounts'];
 export type LibraryEntry = components['schemas']['LibraryEntry'];
 export type LibraryListRequest = components['schemas']['LibraryListRequest'];
 export type LibraryPage = components['schemas']['LibraryPage'];
+export type LibraryPath = components['schemas']['LibraryPath'];
 export type LibrarySearchRequest = components['schemas']['LibrarySearchRequest'];
 export type Link = components['schemas']['Link'];
 export type LinkEnd = components['schemas']['LinkEnd'];
@@ -7373,6 +7449,7 @@ export type LocalizedText = components['schemas']['LocalizedText'];
 export type LockState = components['schemas']['LockState'];
 export type LookalikeNote = components['schemas']['LookalikeNote'];
 export type Me = components['schemas']['Me'];
+export type MediaType = components['schemas']['MediaType'];
 export type MessageTemplate = components['schemas']['MessageTemplate'];
 export type MetricValue = components['schemas']['MetricValue'];
 export type ModelAlias = components['schemas']['ModelAlias'];
@@ -7394,6 +7471,7 @@ export type PatchReport = components['schemas']['PatchReport'];
 export type PreviewResult = components['schemas']['PreviewResult'];
 export type Principal = components['schemas']['Principal'];
 export type PrincipalKind = components['schemas']['PrincipalKind'];
+export type PrincipalRef = components['schemas']['PrincipalRef'];
 export type ProducedValue = components['schemas']['ProducedValue'];
 export type Proof = components['schemas']['Proof'];
 export type ProofViolation = components['schemas']['ProofViolation'];
@@ -7412,6 +7490,7 @@ export type ReferentialRule = components['schemas']['ReferentialRule'];
 export type RenameOp = components['schemas']['RenameOp'];
 export type RequiredRule = components['schemas']['RequiredRule'];
 export type ResolvedCell = components['schemas']['ResolvedCell'];
+export type ResolvedInstruction = components['schemas']['ResolvedInstruction'];
 export type ResolvedOp = components['schemas']['ResolvedOp'];
 export type RestoreFileOp = components['schemas']['RestoreFileOp'];
 export type RevertRequest = components['schemas']['RevertRequest'];
@@ -7449,6 +7528,7 @@ export type Support = components['schemas']['Support'];
 export type SupportChange = components['schemas']['SupportChange'];
 export type TableHold = components['schemas']['TableHold'];
 export type TableModel = components['schemas']['TableModel'];
+export type Tag = components['schemas']['Tag'];
 export type TagOp = components['schemas']['TagOp'];
 export type TaskType = components['schemas']['TaskType'];
 export type TextFieldValue = components['schemas']['TextFieldValue'];
@@ -7470,6 +7550,7 @@ export type ValueSource = components['schemas']['ValueSource'];
 export type ValueVerdict = components['schemas']['ValueVerdict'];
 export type WorkItem = components['schemas']['WorkItem'];
 export type WorkItemId = components['schemas']['WorkItemId'];
+export type WorkItemKind = components['schemas']['WorkItemKind'];
 export type WorkItemList = components['schemas']['WorkItemList'];
 export type WorkRefs = components['schemas']['WorkRefs'];
 export type WorkbookEvidence = components['schemas']['WorkbookEvidence'];
@@ -7606,7 +7687,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -8385,11 +8466,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Attached folder. */
-                folder_id?: string;
-                /** @description Path inside it. */
-                path?: string;
+                folder_id?: components["schemas"]["FolderId"];
+                /** @description Path inside it (LibraryPath); omit for its root. */
+                path?: components["schemas"]["LibraryPath"];
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -8532,7 +8613,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -8677,7 +8758,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -8969,9 +9050,9 @@ export interface operations {
         parameters: {
             query: {
                 /** @description Older model version. */
-                from: string;
+                from: components["schemas"]["ModelVersionId"];
                 /** @description Newer model version. */
-                to: string;
+                to: components["schemas"]["ModelVersionId"];
             };
             header?: never;
             path: {
@@ -9044,9 +9125,9 @@ export interface operations {
         parameters: {
             query: {
                 /** @description Sheet. */
-                sheet: string;
+                sheet: components["schemas"]["SheetName"];
                 /** @description A1 cell. */
-                cell: string;
+                cell: components["schemas"]["CellRef"];
             };
             header?: never;
             path: {
@@ -9193,9 +9274,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Workbook. */
-                file_id?: string;
+                file_id?: components["schemas"]["FileId"];
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -9268,11 +9349,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Filter by state. */
-                state?: string;
+                state?: components["schemas"]["ChangeSetState"];
                 /** @description Filter by file. */
-                file_id?: string;
+                file_id?: components["schemas"]["FileId"];
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -9628,14 +9709,14 @@ export interface operations {
     listDecisions: {
         parameters: {
             query?: {
-                /** @description open, decided or cancelled. */
-                status?: string;
+                /** @description Decision status. */
+                status?: "open" | "decided" | "cancelled";
                 /** @description Decision kind. */
-                kind?: string;
+                kind?: components["schemas"]["DecisionKind"];
                 /** @description Only decisions waiting for the caller. */
                 mine?: boolean;
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };
@@ -9852,9 +9933,9 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Status filter. */
-                status?: string;
+                status?: "open" | "resolved" | "not_a_problem" | "closed_not_reproduced" | "waived";
                 /** @description Cursor from the previous page. */
-                cursor?: string;
+                cursor?: components["schemas"]["Cursor"];
                 /** @description Page size. */
                 limit?: number;
             };

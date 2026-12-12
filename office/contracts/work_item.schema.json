@@ -248,7 +248,7 @@
         "kinds": {
           "description": "Only these kinds; empty for any.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/WorkItemKind"
           },
           "type": "array"
         }
@@ -281,20 +281,8 @@
           "description": "Desk."
         },
         "kind": {
-          "description": "Kind.",
-          "enum": [
-            "document_received",
-            "extraction_ready",
-            "entry_needed",
-            "change_set_rejected",
-            "decision_returned",
-            "finding_to_investigate",
-            "reconciliation_leftover",
-            "question_answered",
-            "report_due",
-            "other"
-          ],
-          "type": "string"
+          "$ref": "#/$defs/WorkItemKind",
+          "description": "Kind."
         },
         "status": {
           "description": "Status.",
@@ -394,6 +382,23 @@
       "type": "string",
       "description": "Work item identifier (prefix itm_).",
       "title": "WorkItemId"
+    },
+    "WorkItemKind": {
+      "enum": [
+        "document_received",
+        "extraction_ready",
+        "entry_needed",
+        "change_set_rejected",
+        "decision_returned",
+        "finding_to_investigate",
+        "reconciliation_leftover",
+        "question_answered",
+        "report_due",
+        "other"
+      ],
+      "type": "string",
+      "description": "Kind of work item.",
+      "title": "WorkItemKind"
     },
     "WorkItemList": {
       "additionalProperties": false,

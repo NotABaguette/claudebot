@@ -14,50 +14,6 @@
   ],
   "$ref": "#/$defs/Op",
   "$defs": {
-    "Actor": {
-      "additionalProperties": false,
-      "description": "Who performed an action.",
-      "properties": {
-        "kind": {
-          "$ref": "#/$defs/ActorKind",
-          "description": "Person, AI employee or the service."
-        },
-        "id": {
-          "description": "Keycloak subject id (person), employee id emp_... (AI employee) or component name (service).",
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "display_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Name to show, in any script."
-        }
-      },
-      "required": [
-        "kind",
-        "id"
-      ],
-      "title": "Actor",
-      "type": "object"
-    },
-    "ActorKind": {
-      "description": "Who did something: a person, an AI employee, or the Desk service itself.",
-      "enum": [
-        "person",
-        "ai_employee",
-        "service"
-      ],
-      "title": "ActorKind",
-      "type": "string"
-    },
     "AddFileOp": {
       "additionalProperties": false,
       "description": "Add a new file (reports are new files; existing files are never overwritten by this op).",
@@ -72,11 +28,8 @@
           "description": "Destination folder."
         },
         "name": {
-          "description": "File name.",
-          "maxLength": 255,
-          "minLength": 1,
-          "pattern": "^[^/\\\\]+$",
-          "type": "string"
+          "$ref": "#/$defs/FileName",
+          "description": "File name."
         },
         "content": {
           "$ref": "#/$defs/FileContent",
@@ -509,8 +462,8 @@
           "description": "Evidence-store hash."
         },
         "media_type": {
-          "description": "Media type.",
-          "type": "string"
+          "$ref": "#/$defs/MediaType",
+          "description": "Media type."
         }
       },
       "required": [
@@ -591,60 +544,20 @@
       "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
       "title": "FileId"
     },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
+    },
     "FileVersionId": {
       "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
       "type": "string",
       "description": "Identifier of one stored version of a library file (prefix fv_).",
       "title": "FileVersionId"
-    },
-    "FileVersionRef": {
-      "additionalProperties": false,
-      "description": "One exact version of a library file.",
-      "properties": {
-        "file_id": {
-          "$ref": "#/$defs/FileId",
-          "description": "Library file."
-        },
-        "version_id": {
-          "$ref": "#/$defs/FileVersionId",
-          "description": "Version of that file."
-        },
-        "sha256": {
-          "$ref": "#/$defs/Sha256",
-          "description": "Hash of the version's bytes."
-        },
-        "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "File name at that version, for display."
-        },
-        "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Library path at that version, for display."
-        }
-      },
-      "required": [
-        "file_id",
-        "version_id",
-        "sha256"
-      ],
-      "title": "FileVersionRef",
-      "type": "object"
     },
     "FolderId": {
       "pattern": "^fld_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
@@ -661,15 +574,20 @@
           "description": "Attached folder."
         },
         "path": {
-          "description": "Relative path inside it: '' for its root, '/'-separated segments, no leading or trailing '/', no '.' or '..' segment.",
-          "maxLength": 1024,
-          "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))(?:[^/]+(?:/[^/]+)*)?$",
-          "type": "string"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Path inside it; None for its root."
         }
       },
       "required": [
-        "folder_id",
-        "path"
+        "folder_id"
       ],
       "title": "FolderPath",
       "type": "object"
@@ -684,8 +602,8 @@
           "type": "string"
         },
         "media_type": {
-          "description": "Media type, e.g. text/csv.",
-          "type": "string"
+          "$ref": "#/$defs/MediaType",
+          "description": "Media type, e.g. text/csv."
         },
         "data": {
           "description": "Base64 bytes, at most 10 MiB decoded.",
@@ -703,7 +621,31 @@
     },
     "InstructionEvidence": {
       "additionalProperties": false,
-      "description": "The value was given by a person.",
+      "description": "The value was given by a person. A bot only points at the stored record that holds the instruction;\nit never states who the person was or what they said. The server resolves the reference (it must belong\nto this desk and, for a decision, be answered), and stores who, what and when in ChangeSet.instructions.",
+      "oneOf": [
+        {
+          "properties": {
+            "decision_id": {
+              "description": "Given.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "decision_id"
+          ]
+        },
+        {
+          "properties": {
+            "work_item_id": {
+              "description": "Given.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "work_item_id"
+          ]
+        }
+      ],
       "properties": {
         "kind": {
           "const": "instruction",
@@ -720,28 +662,23 @@
             }
           ],
           "default": null,
-          "description": "Decision (ask_human answer) that gave it."
+          "description": "Answered decision (ask_human answer) that gave it."
         },
-        "by": {
-          "$ref": "#/$defs/Actor",
-          "description": "The person."
-        },
-        "quote": {
-          "description": "The instruction as given, verbatim.",
-          "maxLength": 4000,
-          "type": "string"
-        },
-        "at": {
-          "description": "When it was given.",
-          "format": "date-time",
-          "type": "string"
+        "work_item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkItemId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Work item whose person-written instructions gave it (decision_id preferred)."
         }
       },
       "required": [
-        "kind",
-        "by",
-        "quote",
-        "at"
+        "kind"
       ],
       "title": "InstructionEvidence",
       "type": "object"
@@ -763,6 +700,22 @@
       ],
       "description": "A JSON string, integer, boolean or null (exact decimals travel as strings).",
       "title": "JsonScalar"
+    },
+    "LibraryPath": {
+      "maxLength": 1024,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})(?:/(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253}))*$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "Relative library path: '/'-separated segments (each a FileName), no leading or trailing '/', no empty, '.' or '..' segment, no backslash, no control character (U+0000-U+001F, U+007F-U+009F), no bidi embedding/override/isolate (U+202A-U+202E, U+2066-U+2069), Unicode NFC (non-NFC is rejected, never normalised), at most 1024 characters. Not a security boundary on its own: the server canonicalises it again and checks containment under the desk's folder root before any library access.",
+      "title": "LibraryPath"
+    },
+    "MediaType": {
+      "maxLength": 127,
+      "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$",
+      "type": "string",
+      "description": "Media type type/subtype in lower case without parameters, e.g. text/csv. Informational: the server sniffs content itself and never trusts this for handling.",
+      "title": "MediaType"
     },
     "MoveOp": {
       "additionalProperties": false,
@@ -1091,6 +1044,10 @@
         "proof_failed_after_apply",
         "employee_stopped",
         "rate_limited",
+        "invalid_library_path",
+        "path_outside_folder",
+        "folder_access_denied",
+        "instruction_not_found",
         "max_resubmissions",
         "superseded",
         "cancelled_by_person",
@@ -1118,11 +1075,8 @@
           "description": "File."
         },
         "new_name": {
-          "description": "New file name.",
-          "maxLength": 255,
-          "minLength": 1,
-          "pattern": "^[^/\\\\]+$",
-          "type": "string"
+          "$ref": "#/$defs/FileName",
+          "description": "New file name."
         },
         "note": {
           "anyOf": [
@@ -1308,6 +1262,12 @@
       "description": "Model-local identifier: ASCII lower-case slug, stable across model versions while the item is unchanged.",
       "title": "Slug"
     },
+    "Tag": {
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,64}$",
+      "type": "string",
+      "description": "Collaborative tag: 1-64 characters, no control or bidi-control character, Unicode NFC.",
+      "title": "Tag"
+    },
     "TagOp": {
       "additionalProperties": false,
       "description": "Add or remove collaborative tags on a file.",
@@ -1324,15 +1284,17 @@
         "add": {
           "description": "Tags to add.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Tag"
           },
+          "maxItems": 20,
           "type": "array"
         },
         "remove": {
           "description": "Tags to remove.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Tag"
           },
+          "maxItems": 20,
           "type": "array"
         },
         "note": {
@@ -1434,28 +1396,44 @@
       "title": "UpdateRowOp",
       "type": "object"
     },
+    "WorkItemId": {
+      "pattern": "^itm_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
+      "type": "string",
+      "description": "Work item identifier (prefix itm_).",
+      "title": "WorkItemId"
+    },
     "WorkbookEvidence": {
       "additionalProperties": false,
-      "description": "The value is copied from another workbook cell.",
+      "description": "The value is copied from another workbook cell. The server resolves the version's hash, name and path.",
       "properties": {
         "kind": {
           "const": "workbook",
           "description": "Evidence kind.",
           "type": "string"
         },
-        "file": {
-          "$ref": "#/$defs/FileVersionRef",
-          "description": "Source workbook version."
+        "file_id": {
+          "$ref": "#/$defs/FileId",
+          "description": "Source workbook."
         },
-        "address": {
-          "$ref": "#/$defs/CellAddress",
+        "version_id": {
+          "$ref": "#/$defs/FileVersionId",
+          "description": "Source workbook version (from checkout or file_info)."
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetName",
+          "description": "Source sheet."
+        },
+        "cell": {
+          "$ref": "#/$defs/CellRef",
           "description": "Source cell."
         }
       },
       "required": [
         "kind",
-        "file",
-        "address"
+        "file_id",
+        "version_id",
+        "sheet",
+        "cell"
       ],
       "title": "WorkbookEvidence",
       "type": "object"

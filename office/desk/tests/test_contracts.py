@@ -88,10 +88,22 @@ def test_valid_example_validates(case: tuple[str, str, Path]) -> None:
     assert not errors, "\n".join(f"{list(e.absolute_path)}: {e.message}" for e in errors[:5])
 
 
+# Rules JSON Schema cannot state the same way everywhere. pydantic (the server's validator) enforces them,
+# and the contracts README says every other consumer must too.
+#  * Unicode NFC: there is no JSON Schema keyword (the schema says x-unicode-normalization: NFC instead).
+#  * A trailing newline: Python's re '$' also matches before a final newline, so Python jsonschema accepts
+#    what ECMAScript and pydantic's Rust regex reject.
+PYDANTIC_ONLY = {"Op.add_file_name_not_nfc.json", "LibraryListRequest.newline_in_path.json"}
+
+
 @pytest.mark.parametrize("case", INVALID, ids=_id)
 def test_invalid_example_is_rejected_by_schema_and_pydantic(case: tuple[str, str, Path]) -> None:
     file_name, type_name, path = case
     data = json.loads(path.read_text(encoding="utf-8"))
+    if path.name in PYDANTIC_ONLY:
+        with pytest.raises(ValidationError):
+            TypeAdapter(named_type(type_name)).validate_python(data)
+        return
     assert list(validator_for(file_name, type_name).iter_errors(data)), (
         "JSON Schema accepted an invalid example"
     )

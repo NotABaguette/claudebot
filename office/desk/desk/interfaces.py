@@ -21,9 +21,11 @@ from typing import Any, BinaryIO, Literal, Protocol, runtime_checkable
 from desk.types import (
     Actor,
     Amount,
+    AppliedFile,
     Box,
     CellDiff,
     CellValue,
+    ChangeSet,
     Checkpoint,
     DateValue,
     DefinedName,
@@ -85,6 +87,16 @@ class LibraryLocked(DeskError):
 
 class LibraryPermissionDenied(DeskError):
     """NC1: the account may not do this (e.g. the read account tried to write)."""
+
+
+class PathOutsideFolder(DeskError):
+    """NC1, C4: a library path is malformed, or after canonicalisation does not lie inside the desk's
+    attached folder root (reason code invalid_library_path or path_outside_folder)."""
+
+
+class FolderAccessDenied(DeskError):
+    """DK1: the calling user cannot read the folder they asked to attach, checked as that user
+    (reason code folder_access_denied; also raised for a folder that does not exist)."""
 
 
 class EvidenceIntegrityError(DeskError):
@@ -844,7 +856,23 @@ class LibraryVersion:
 @runtime_checkable
 class LibraryClient(Protocol):
     """NC1. Used only inside the Desk service, never exposed to bots. Writes go through the applier
-    account and only for approved change sets."""
+    account and only for approved change sets.
+
+    SECURITY (mandatory for every implementation): schema validation of a LibraryPath or FileName is
+    not the security boundary. Every method that takes a path must first call ``resolve_in_folder`` (or
+    do exactly what it documents) on the joined path, at the moment of use, and work only on the result.
+    Never pass a caller-supplied string to WebDAV/OCS unresolved, and never build a path by string
+    concatenation without re-resolving it."""
+
+    def resolve_in_folder(self, folder_root: str, relative: str | None) -> str:
+        """Canonicalise ``folder_root`` + ``relative`` and return the absolute Nextcloud path.
+
+        Must: reject (PathOutsideFolder) anything that is not a valid LibraryPath (re-validate: NFC,
+        no '.', '..' or empty segment, no backslash, control or bidi-control character, length limits);
+        percent-decode nothing twice; resolve the result against the server's own view of the folder
+        (following no symlinks or mounts out of it); and check the canonical result equals the
+        canonical root or starts with root + '/'. Raises PathOutsideFolder otherwise."""
+        ...
 
     def stat(self, path: str) -> LibraryStat: ...
 
@@ -876,8 +904,37 @@ class LibraryClient(Protocol):
 
 
 @runtime_checkable
+class ChangeSetApplier(Protocol):
+    """C4: applies an approved change set to the library through the applier account. Lives in
+    desk/apply/applier.py.
+
+    SECURITY (mandatory): for every file op (add_file, move, rename, tag) and every touched file, the
+    applier resolves the destination with ``LibraryClient.resolve_in_folder`` against the attached
+    folder's root at apply time (not at proposal time), and refuses the whole change set with
+    PathOutsideFolder if any destination escapes it. The on-behalf-of person and instruction quotes
+    come only from stored records (ChangeSet.on_behalf_of, ChangeSet.instructions), never from the
+    bot's draft."""
+
+    def apply(self, change_set: ChangeSet) -> list[AppliedFile]:
+        """Lock, re-check base versions, patch, prove and upload; returns per-file results.
+        Raises PathOutsideFolder, LibraryConflict, LibraryLocked or PatchRefused."""
+        ...
+
+
+@runtime_checkable
 class LibraryProvisioner(Protocol):
-    """NC1 provisioning calls (admin credential), used by DK2."""
+    """NC1 provisioning calls (admin credential), used by DK2.
+
+    SECURITY: before attaching an existing folder (AttachFolderRequest.path, DeskCreate.attach_path)
+    the caller must call ``user_can_read`` with the requesting user's own delegated token, never with
+    the admin, read or applier account, and refuse with FolderAccessDenied unless it returns True. Only
+    after that check may ``set_acl`` grant the desk's service accounts access."""
+
+    def user_can_read(self, user_token: str, path: str) -> bool:
+        """Whether the user owning ``user_token`` (their own OIDC/Nextcloud credential, acting as that
+        user) can at least read the folder at ``path`` (relative to that user's root, a LibraryPath).
+        False for a folder that does not exist, so existence is not disclosed."""
+        ...
 
     def create_team_folder(self, name: str, quota_bytes: int | None = None) -> int: ...
 

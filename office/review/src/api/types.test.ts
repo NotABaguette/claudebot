@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CellValue, ChangeSetDraft, Decision, Op, paths } from "./types";
+import type { CellValue, ChangeSetDraft, Decision, InstructionEvidence, Op, paths } from "./types";
 
 // Type-level checks: tsc (npm run typecheck) enforces the @ts-expect-error lines.
 describe("generated API types", () => {
@@ -32,6 +32,21 @@ describe("generated API types", () => {
     // @ts-expect-error restore_file is service-only (ChangeOp), not a bot Op
     const restore: Op = { op: "restore_file", file_id: "fil_x", pre_image_sha256: "0", reverts: "cs_x" };
     expect([bad, restore]).toHaveLength(2);
+  });
+
+  it("let a bot reference an instruction but never state who gave it", () => {
+    const ev: InstructionEvidence = { kind: "instruction", decision_id: "dec_fx_rate_q" };
+    // @ts-expect-error the person is filled by the server from the stored decision
+    const spoof: InstructionEvidence = { kind: "instruction", decision_id: "dec_x", by: { kind: "person", id: "u" } };
+    const draft: ChangeSetDraft = {
+      files: [{ file_id: "fil_x", base_version_id: "fv_x" }],
+      ops: [],
+      title: "t",
+      task_type: "filing",
+      // @ts-expect-error on_behalf_of is derived by the server, never sent by a bot
+      on_behalf_of: "someone-else",
+    };
+    expect([ev, spoof, draft]).toHaveLength(3);
   });
 
   it("expose every API route under /api/v1 and never a canary flag", () => {

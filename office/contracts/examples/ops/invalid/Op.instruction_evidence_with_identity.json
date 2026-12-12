@@ -1,0 +1,20 @@
+{
+  "op": "set_cell",
+  "file_id": "fil_purchases",
+  "sheet": "FX",
+  "cell": "B2",
+  "value": {
+    "value": "3.6725",
+    "evidence": [
+      {
+        "kind": "instruction",
+        "decision_id": "dec_fx_rate_q",
+        "by": {
+          "kind": "person",
+          "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f"
+        },
+        "quote": "Use 3.6725 for USD this month."
+      }
+    ]
+  }
+}

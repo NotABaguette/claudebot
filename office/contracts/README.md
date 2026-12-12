@@ -135,6 +135,46 @@ internal dataclasses they exchange) are in `office/desk/desk/interfaces.py`.
     for validation; whether M1 sends `outputSchema` in `tools/list` depends on whether the harness puts
     it in the model's context (see open points in `office/README.md`).
 
+## Security rules (from the P00 security review; binding on every implementation)
+
+1. **One path type, one name type.** Every library path in every shape and route parameter is a
+   `LibraryPath`; every file or folder name is a `FileName` (one segment of a `LibraryPath`). A segment
+   is 1-255 characters, is not `.` or `..`, and has no `/`, no `\`, no C0/C1 control character
+   (U+0000-U+001F, U+007F-U+009F) and no bidi embedding, override or isolate (U+202A-U+202E,
+   U+2066-U+2069). A path joins one or more segments with single `/`: no empty segment, no leading or
+   trailing `/`, at most 1024 characters. A folder's root is `path: null`/absent, never `""`.
+   Attach paths (`AttachFolderRequest.path`, `DeskCreate.attach_path`, `DeskFolder.path`) are relative
+   to the user's Nextcloud root, without a leading `/`.
+2. **NFC: rejected, not normalised.** Paths, names and tags must already be Unicode NFC; non-NFC input
+   is refused (`invalid_library_path`), so the string checked is the string stored and audited. JSON
+   Schema has no keyword for this; the schemas carry `x-unicode-normalization: NFC` and every consumer
+   must check it (pydantic does).
+3. **One regular expression, every engine.** The patterns use no lookaround and only `\xHH`/`\uHHHH`
+   escapes, so pydantic (Rust regex), Python `re` and ECMAScript agree. One known quirk: Python's `$`
+   also matches before a final newline, so Python `jsonschema` accepts `"Books\n"`; pydantic, ECMAScript
+   and the server reject it. Python code validates with pydantic or `re.fullmatch`, never `re.search`.
+4. **Schema validation is not the security boundary.** At the moment of every library access the
+   server canonicalises the folder root plus the relative path again and checks the result lies inside
+   the desk's attached folder (`LibraryClient.resolve_in_folder`; the C4 applier `ChangeSetApplier`
+   does this at apply time for every destination of `add_file`, `move`, `rename` and `tag`). On failure
+   the whole change set is refused with `path_outside_folder`.
+5. **Bots never assert who a human is.** No MCP input contains an actor, principal, on-behalf-of,
+   approver or quote field (a test walks every input schema). `ChangeSetDraft` has no `on_behalf_of`:
+   the server derives `ChangeSet.on_behalf_of` from the work item or decision the bot is acting on.
+   `InstructionEvidence` from a bot is only a reference (exactly one of `decision_id` or `work_item_id`);
+   the server resolves it within the desk (`instruction_not_found` otherwise) and stores who, what and
+   when in `ChangeSet.instructions` (`ResolvedInstruction`). `WorkbookEvidence` names a file version and
+   cell only; hash, name and path for display are filled by the server. Actor ids everywhere are filled
+   from the authenticated caller or the stored record.
+6. **Folder attach authorisation.** Before attaching (`attachFolder`, `createDesk` with
+   `attach_existing`) the server verifies, as the calling user with that user's own credential and never
+   a service account, that the user can at least read the folder (`LibraryProvisioner.user_can_read`).
+   Otherwise it answers 422 with `folder_access_denied`, also for a folder that does not exist. Only then
+   are the desk's service accounts granted access.
+7. **No free-form string parameters.** Every OpenAPI query, path and header parameter reuses a contract
+   type or has a pattern or enum (a test enforces it). `ExternalWorkbook.target` is the one verbatim
+   path-like string; it is untrusted display text and never used to reach the library.
+
 ## Fixture manifests (T0, T1)
 
 `test_fixture_manifest_shapes_follow_contracts` validates, when `office/fixtures/{purchases,structure}/manifest.json`

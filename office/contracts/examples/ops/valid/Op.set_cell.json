@@ -8,14 +8,7 @@
     "evidence": [
       {
         "kind": "instruction",
-        "decision_id": "dec_fx_rate_q",
-        "by": {
-          "kind": "person",
-          "id": "6f1c2a9e-1b7d-4c55-9a0e-2f3b4c5d6e7f",
-          "display_name": "سارا احمدی"
-        },
-        "quote": "Use 3.6725 for USD this month.",
-        "at": "2026-03-15T09:12:00+04:00"
+        "decision_id": "dec_fx_rate_q"
       }
     ]
   }

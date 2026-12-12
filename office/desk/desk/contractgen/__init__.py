@@ -53,7 +53,10 @@ SCHEMA_FILES: dict[str, tuple[str, list[str]]] = {
     ),
     "citation.schema.json": ("Citation", []),
     "extraction.schema.json": ("Extraction", ["ExtractedField"]),
-    "desk.schema.json": ("Desk", ["AiEmployee", "DeskCreate", "Threshold", "AutonomyEntry"]),
+    "desk.schema.json": (
+        "Desk",
+        ["AiEmployee", "DeskCreate", "AttachFolderRequest", "Threshold", "AutonomyEntry"],
+    ),
     "finding.schema.json": ("Finding", ["OpenFindingRequest"]),
     "decision.schema.json": ("Decision", ["DecisionAction"]),
     "event.schema.json": ("Event", ["AuditEntry", "Checkpoint", "ForgeTriggerPayload"]),
@@ -70,6 +73,8 @@ SCHEMA_FILES: dict[str, tuple[str, list[str]]] = {
             "InspectResult",
             "HumanChange",
             "WorkbookStatus",
+            "LibraryListRequest",
+            "LibrarySearchRequest",
         ],
     ),
     "work_item.schema.json": (

@@ -178,7 +178,7 @@
         "name": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/FileName"
             },
             {
               "type": "null"
@@ -212,6 +212,15 @@
       "type": "string",
       "description": "Library file identifier (prefix fil_); stable across moves, renames and versions.",
       "title": "FileId"
+    },
+    "FileName": {
+      "maxLength": 255,
+      "minLength": 1,
+      "pattern": "^(?:[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,254}|\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩.][^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{0,253}|\\.\\.[^/\\\\\\x00-\\x1f\\x7f-\\x9f‪-‮⁦-⁩]{1,253})$",
+      "type": "string",
+      "x-unicode-normalization": "NFC",
+      "description": "One file or folder name: a single LibraryPath segment of 1-255 characters, not '.' or '..', no '/', backslash, control or bidi-control character, Unicode NFC (non-NFC is rejected).",
+      "title": "FileName"
     },
     "FileVersionId": {
       "pattern": "^fv_[0-9A-Za-z][0-9A-Za-z_-]{0,63}$",
