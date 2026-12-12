@@ -293,6 +293,7 @@ xlsx = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "alembic" },
     { name = "boto3" },
     { name = "cryptography" },
     { name = "defusedxml" },
@@ -306,6 +307,7 @@ dev = [
     { name = "pytest" },
     { name = "python-calamine" },
     { name = "ruff" },
+    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
@@ -337,6 +339,7 @@ provides-extras = ["xlsx", "pdf", "db", "api", "mcp", "llm", "normalize", "evide
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "alembic", specifier = ">=1.13" },
     { name = "boto3", specifier = ">=1.35" },
     { name = "cryptography", specifier = ">=43" },
     { name = "defusedxml", specifier = ">=0.7" },
@@ -350,6 +353,7 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "python-calamine", specifier = ">=0.3" },
     { name = "ruff", specifier = ">=0.6" },
+    { name = "sqlalchemy", specifier = ">=2.0" },
 ]
 
 [[package]]

@@ -30,6 +30,63 @@ uv run python -m desk.contractgen [--check]   # regenerate office/contracts from
 | `desk/api/` | A1, M1 | FastAPI implementation of `openapi.yaml`; checkout download. |
 | `desk/mcp/` | M1 | MCP server exposing exactly `mcp_tools.json`. |
 
+## S1 database schema and work queue (`desk/store/models.py`, `desk/store/queue.py`, `migrations/`)
+
+SQLAlchemy 2 models for the 27 tables of PLAN S1 and Alembic migrations (`migrations/alembic.ini`;
+`uv run alembic -c migrations/alembic.ini upgrade head` with `DESK_DATABASE_URL`, or
+`desk.store.models.alembic_config(url)`), run as the schema owner:
+
+- `0001_roles_and_audit_chain`: cluster roles `desk_app` (API acting for a person) and `desk_worker`
+  (pipeline workers), both NOLOGIN without BYPASSRLS; S3's `migrations/s3_audit_chain.sql` applied byte for
+  byte (sha256 pinned; S3 keeps owning it); both roles granted `desk_audit_writer`.
+- `0002_core_schema`: the tables, generated from the models and frozen. Desk id on every table (exceptions,
+  in `TENANT_EXCEPTIONS`: `desks` is the tenant, `forge_instances` is the cross-desk registry, `jobs.desk_id`
+  may be NULL as `interfaces.Job` allows); references inside a desk are composite `(desk_id, id)` foreign
+  keys, so a row can never point into another desk. CHECKs: contract id prefixes on every id column, status
+  and kind domains taken from `desk.types`, mutants never reach approval, eval examples production only.
+  Money and exact numbers `NUMERIC`, times `timestamptz`, no float column anywhere.
+- `0003_rls`: row-level security on all 27 tables. `desk_app` sees and writes only desks the acting user
+  belongs to, directly or through a directory group; `desk_worker` sees only the desk it serves
+  (`as_service`) and every queue job. Only owners change members, folders, autonomy and the desk row;
+  desks are created with `desk_create()` (creator becomes owner). Canaries and mutation runs have no app
+  privilege at all; the T3 key figure is not readable by the app (column privilege) and is compared by
+  `decision_figure_matches()`. Separation of duties: trigger `approvals_enforce` copies the change set's
+  maker, on-behalf-of person and instruction givers (`instruction_by`, a generated column over
+  `instructions[].by`) onto each approval and refuses any of them as approver; CHECK
+  `separation_of_duties` refuses it again; the app may approve only as the acting user; approvals are
+  insert-only; a change set's maker, on-behalf-of, instructions and desk are frozen after proposal.
+
+Identity: `acting_as(engine, sub, groups)` / `set_actor(conn, ...)` set the acting user for one
+transaction only (`set_config(..., true)`), from the authenticated session, never from bot input; no actor
+means no rows. `as_service(engine, desk_id)` scopes a worker transaction.
+
+Queue (`PgQueue`, implements `interfaces.Queue`): `enqueue(kind, payload, desk, priority, dedupe_key)`
+(dedupe by a unique partial index over active jobs per desk), `claim(kinds, worker, lease_s)` with
+`FOR UPDATE SKIP LOCKED` (priority 0 first, then oldest), `heartbeat`, `complete`, `fail(retry_in_s)`
+(explicit delay or exponential backoff, `dead` after `max_attempts`, `permanent=True` for `failed`),
+`park(until|event)` (no attempt used) and `signal(event, desk)`. A running job whose lease expired is
+reclaimed by the next claim; `worker=` on complete/fail/park fences the old worker out. Decisions waiting
+for people are `decisions` rows with `status` and `escalate_at` (partial index);
+`due_escalations()` lists due ones across desks by id only.
+
+Acceptance (synthetic data against a throwaway PostgreSQL 16, S3's `pg_server` fixture reused through
+`tests/conftest.py`; skipped where shared memory is refused): migrations apply, roll back step by step to
+an empty database and re-apply; migrated schema equals the models (Alembic comparison plus every CHECK by
+name and canonical text); a member of desk A reads and writes nothing of desk B through the app role with
+hand-written SQL in every table, with or without `WHERE`; no actor sees nothing; the app role cannot
+disable, drop or add policies, switch role, disable triggers or redefine the lookup function, and
+`row_security = off` errors instead of leaking; maker, on-behalf-of and instruction givers are refused as
+approvers even as superuser; two workers never claim one job (16 threads, 600 jobs, each claimed once);
+dedupe holds under 12 concurrent enqueues; parked jobs resume on time and on event; a worker process
+killed with SIGKILL holding a job loses it to the next worker once the lease expires.
+
+Not built: `work_items` table (CHANGES.md S1 change 3); row-level visibility of `audit_chain` rows (one
+global chain owned by S3; A1 filters events by desk); per-role write rules beyond owner-only settings
+(e.g. who may resolve which decision kind is C3's server logic); partitioning or retention of finished
+jobs. Login roles, passwords and TLS are deployment (D1): grant `desk_app` / `desk_worker` to the service's
+login roles; never let them own tables. Tests: `tests/test_db_schema.py`, `tests/test_db_rls.py`,
+`tests/test_queue.py`.
+
 ## X2 surgical patcher (`desk/xlsx/patcher.py`)
 
 `apply_cell_ops(src, ops, dst, *, file_id=None) -> PatchReport` and `inject_cached_values(path, values)`;
