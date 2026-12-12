@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""desk: fetch read-only copies of desk files and look at their structure.
+
+  desk fetch <checkout-id>   download the copy a `checkout` prepared into /workspace/in/<checkout-id>/
+  desk inspect <file>        print a structural summary of a workbook or CSV (read-only)
+
+Environment (set on the team machine by whoever provisions the desk; never put values in files):
+  DESK_URL          base URL of the Desk service, e.g. https://desk.internal (required for fetch)
+  DESK_TOKEN        bearer token of this AI employee (optional: without it the request goes out with no
+                    Authorization header, for setups where Forge's egress proxy adds the credential)
+  FORGE_WORKSPACE   the team workspace (default /workspace); copies land in $FORGE_WORKSPACE/in
+
+The copy is written once, never overwritten, and made read-only. Workbooks are never written back:
+changes go through preview_change_set and propose_change_set.
+"""
+
+import hashlib
+import http.client
+import json
+import os
+import re
+import stat
+import sys
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CHECKOUT_ID = re.compile(r"cko_[0-9A-Za-z][0-9A-Za-z_-]{0,63}")
+MAX_BYTES = 1 << 30  # 1 GiB: no desk file is larger
+EXT = {
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.ms-excel.sheet.macroenabled.12": ".xlsm",
+    "application/vnd.ms-excel": ".xls",
+    "application/pdf": ".pdf",
+    "text/csv": ".csv",
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/tiff": ".tif",
+}
+
+
+class Refused(Exception):
+    """A request desk will not carry out; the message says why."""
+
+
+def inbox() -> str:
+    return os.path.join(os.environ.get("FORGE_WORKSPACE") or "/workspace", "in")
+
+
+def safe_name(name: str) -> str:
+    """A server-supplied file name as one plain path segment, or Refused. Never repaired, only accepted or refused."""
+    if not name or len(name) > 255 or name in (".", ".."):
+        raise Refused(f"unsafe file name from the server: {name!r}")
+    if unicodedata.normalize("NFC", name) != name:
+        raise Refused(f"file name from the server is not NFC: {name!r}")
+    for ch in name:
+        o = ord(ch)
+        if ch in "/\\" or o < 0x20 or 0x7F <= o <= 0x9F or 0x202A <= o <= 0x202E or 0x2066 <= o <= 0x2069:
+            raise Refused(f"unsafe file name from the server: {name!r}")
+    if name.startswith("."):
+        raise Refused(f"hidden file name from the server: {name!r}")
+    return name
+
+
+def disposition_name(header: str | None) -> str | None:
+    """The file name in a Content-Disposition header (filename* preferred), as sent; None when there is none."""
+    if not header:
+        return None
+    m = re.search(r"filename\*\s*=\s*([^;]+)", header, re.I)
+    if m:
+        value = m.group(1).strip().strip('"')
+        enc, _, rest = value.partition("'")
+        _, _, quoted = rest.partition("'")
+        if enc.lower() != "utf-8" or not quoted:
+            raise Refused(f"unsupported file name encoding from the server: {value!r}")
+        return urllib.parse.unquote(quoted, encoding="utf-8", errors="strict")
+    m = re.search(r'filename\s*=\s*"((?:[^"\\]|\\.)*)"', header, re.I) or re.search(r"filename\s*=\s*([^;\s]+)", header, re.I)
+    return re.sub(r"\\(.)", r"\1", m.group(1)) if m else None
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: N802 (urllib's name)
+        raise Refused(f"the Desk service answered with a redirect ({code}); desk does not follow redirects")
+
+
+def read(resp) -> bytes:
+    try:
+        return resp.read(1 << 20)
+    except (http.client.HTTPException, OSError) as e:
+        raise Refused(f"the download was cut short ({type(e).__name__})") from None
+
+
+def inside(root: str, path: str) -> bool:
+    root, path = os.path.realpath(root), os.path.realpath(path)
+    return os.path.commonpath([root, path]) == root
+
+
+def fetch(checkout_id: str) -> dict:
+    if not CHECKOUT_ID.fullmatch(checkout_id):
+        raise Refused(f"not a checkout id: {checkout_id!r} (expected cko_ followed by letters, digits, _ or -)")
+    base = (os.environ.get("DESK_URL") or "").rstrip("/")
+    if not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", base):
+        raise Refused("DESK_URL is not set to the Desk service's http(s) address; ask the desk's admin")
+
+    root = inbox()
+    os.makedirs(root, exist_ok=True)
+    if os.path.islink(root):
+        raise Refused(f"{root} is a symbolic link; desk only writes into a real /workspace/in")
+    folder = os.path.join(root, checkout_id)
+    if os.path.lexists(folder):
+        raise Refused(f"{folder} already exists: a checkout id is fetched once. Make a new checkout")
+    if not inside(root, folder):
+        raise Refused(f"{folder} is outside {root}")
+
+    req = urllib.request.Request(f"{base}/api/v1/checkouts/{checkout_id}/content", headers={"Accept": "*/*"})
+    bearer = os.environ.get("DESK_TOKEN")
+    if bearer:
+        req.add_header("Authorization", f"Bearer {bearer}")
+    opener = urllib.request.build_opener(NoRedirect)
+    try:
+        resp = opener.open(req, timeout=120)
+    except urllib.error.HTTPError as e:
+        detail = e.read(2000).decode("utf-8", "replace").strip()
+        hint = {401: "the token was refused", 403: "this employee may not fetch it", 404: "unknown, expired or already used", 410: "expired or already used"}.get(e.code, "")
+        raise Refused(f"the Desk service answered {e.code}{f' ({hint})' if hint else ''}: {detail[:300]}") from None
+    except urllib.error.URLError as e:
+        raise Refused(f"could not reach the Desk service at {base}: {e.reason}") from None
+    except (http.client.HTTPException, OSError) as e:
+        raise Refused(f"the Desk service at {base} broke off the answer ({type(e).__name__})") from None
+
+    with resp:
+        media = (resp.headers.get("Content-Type") or "application/octet-stream").split(";")[0].strip().lower()
+        name = disposition_name(resp.headers.get("Content-Disposition"))
+        name = safe_name(name) if name is not None else checkout_id + EXT.get(media, ".bin")
+        length = resp.headers.get("Content-Length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BYTES):
+            raise Refused(f"the file is too large or its length is unreadable ({length!r})")
+
+        os.mkdir(folder, 0o755)
+        target = os.path.join(folder, name)
+        digest, size = hashlib.sha256(), 0
+        try:
+            if not inside(root, target) or os.path.dirname(os.path.realpath(target)) != os.path.realpath(folder):
+                raise Refused(f"{target} is outside {root}")
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            with os.fdopen(fd, "wb") as out:
+                while chunk := read(resp):
+                    size += len(chunk)
+                    if size > MAX_BYTES:
+                        raise Refused("the file is larger than desk accepts")
+                    digest.update(chunk)
+                    out.write(chunk)
+            if length is not None and size != int(length):
+                raise Refused(f"the download was cut short ({size} of {length} bytes)")
+            os.chmod(target, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
+        except BaseException:
+            if os.path.lexists(target) and not os.path.islink(target):
+                os.unlink(target)
+            os.rmdir(folder)
+            raise
+    return {"path": target, "bytes": size, "sha256": digest.hexdigest(), "media_type": media, "checkout_id": checkout_id}
+
+
+# ---------- inspect ----------
+
+def cell_text(v, width=24) -> str:
+    if v is None:
+        return ""
+    s = str(v).replace("\n", " ")
+    return s if len(s) <= width else s[: width - 1] + "…"
+
+
+def inspect_workbook(path: str, rows: int, scan: int) -> list[str]:
+    from openpyxl import load_workbook  # read-only mode: never writes, uses defusedxml when installed
+
+    out: list[str] = []
+    wb = load_workbook(path, read_only=True, data_only=False, keep_links=False)
+    try:
+        names = list(wb.defined_names.keys()) if hasattr(wb.defined_names, "keys") else [d.name for d in wb.defined_names.definedName]
+        out.append(f"workbook: {os.path.basename(path)}  sheets: {len(wb.sheetnames)}  defined names: {len(names)}")
+        if names:
+            out.append("  names: " + ", ".join(names[:30]) + (" …" if len(names) > 30 else ""))
+        for ws in wb.worksheets:
+            state = getattr(ws, "sheet_state", "visible")
+            out.append("")
+            try:
+                dims = ws.calculate_dimension()
+            except Exception:  # a sheet saved without its size
+                dims = "not recorded"
+            out.append(f"sheet {ws.title!r} ({state})  dimensions: {dims}")
+            formulas = filled = seen = 0
+            preview: list[str] = []
+            for r in ws.iter_rows(max_row=scan, values_only=True):
+                seen += 1
+                for v in r:
+                    if v is None:
+                        continue
+                    filled += 1
+                    if isinstance(v, str) and v.startswith("="):
+                        formulas += 1
+                if len(preview) < rows:
+                    preview.append(" | ".join(cell_text(v) for v in r).rstrip(" |"))
+            out.append(f"  first {seen} rows: {filled} filled cells, {formulas} formulas")
+            for i, line in enumerate(preview, 1):
+                out.append(f"  {i:>3}: {line}")
+    finally:
+        wb.close()
+    out.append("")
+    out.append("Values here are as stored. For tables, keys and input columns use workbook_model; for exact cells use xlsx_inspect.")
+    return out
+
+
+def inspect_csv(path: str, rows: int) -> list[str]:
+    import pandas as pd
+
+    df = pd.read_csv(path, dtype=str, keep_default_na=False, nrows=10_000)
+    out = [f"csv: {os.path.basename(path)}  columns: {len(df.columns)}  rows read: {len(df)}"]
+    for c in df.columns:
+        out.append(f"  {cell_text(c, 40)}: {df[c].ne('').sum()} filled")
+    out.append(df.head(rows).to_string(max_colwidth=24))
+    return out
+
+
+def inspect(path: str, rows: int = 8, scan: int = 2000) -> list[str]:
+    if not os.path.isfile(path):
+        raise Refused(f"no such file: {path}")
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".xlsx", ".xlsm", ".xltx", ".xltm"):
+        return inspect_workbook(path, rows, scan)
+    if ext in (".csv", ".txt"):
+        return inspect_csv(path, rows)
+    if ext in (".xls", ".xlsb", ".ods"):
+        raise Refused(f"{ext} workbooks are not read here; use the xlsx_inspect and workbook_model tools")
+    if ext in (".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+        raise Refused("documents are read by the Desk service; use get_extraction and cite its citation ids")
+    raise Refused(f"desk inspect reads .xlsx, .xlsm and .csv files, not {ext or 'this file'}")
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "fetch":
+        try:
+            print(json.dumps(fetch(argv[1]), ensure_ascii=False))
+            return 0
+        except Refused as e:
+            print(f"desk fetch: refused: {e}", file=sys.stderr)
+            return 2
+    if len(argv) >= 2 and argv[0] == "inspect":
+        rows = 8
+        if len(argv) == 4 and argv[2] == "--rows" and argv[3].isdigit():
+            rows = int(argv[3])
+        elif len(argv) != 2:
+            print("usage: desk inspect <file> [--rows N]", file=sys.stderr)
+            return 64
+        try:
+            print("\n".join(inspect(argv[1], rows=rows)))
+            return 0
+        except Refused as e:
+            print(f"desk inspect: {e}", file=sys.stderr)
+            return 2
+    print(__doc__.strip(), file=sys.stderr)
+    return 64
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

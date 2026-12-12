@@ -1,6 +1,7 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { type Server, createServer } from "node:http";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { type Server, type ServerResponse, createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -442,7 +443,7 @@ const forgeTool = (name: string, f: Record<string, unknown> = {}) => {
 
 describe("the team improves itself", () => {
   it("ships its own guide to improving, which the team can then change", async () => {
-    expect(await seedSkills(h.ctx.brain)).toEqual(["improve-the-team"]);
+    expect(await seedSkills(h.ctx.brain)).toEqual(["desk", "improve-the-team"]);
     expect(h.file("skills", "improve-the-team/assets/mcp_server.py")).toContain("@tool");
     expect(h.file("skills", "improve-the-team/references/writing-skills.md")).toContain("Gotchas");
     expect(h.file("skills", "INDEX.md")).toContain("- improve-the-team (improve-the-team/SKILL.md): How this team gets better over time");
@@ -619,5 +620,262 @@ describe("the team improves itself", () => {
     });
     expect((await call("POST", "/chats/s1/practice")).body.skipped).toMatch(/no bot on this team may use the machine/);
     expect(seen).toHaveLength(0);
+  });
+});
+
+// ---------- F8: the desk skill ----------
+
+const DESK_SCRIPTS = join(__dirname, "../src/seed/desk-files/scripts");
+const DESK = join(DESK_SCRIPTS, "desk");
+/** A Python with pandas and openpyxl (the team image has them, F9); the tests that need them skip without one. */
+const dataPython = [process.env.DESK_TEST_PYTHON, "python3", "/usr/local/bin/python3"].find(
+  (p) => !!p && spawnSync(p, ["-c", "import pandas, openpyxl"], { stdio: "ignore" }).status === 0,
+);
+
+/** Run the desk command the way a bot does on its machine (asynchronously: the fake Desk answers in this process). */
+function runDesk(args: string[], env: Record<string, string>): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(env.PYTHON ?? "python3", [DESK, ...args], { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1", ...env } });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+/** Every file under a folder, as paths relative to it. */
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((p) => statSync(join(dir, p)).isFile());
+}
+
+describe("the desk skill", () => {
+  it("is seeded read-only: installed with Forge's own skills, not editable or replaceable by the team", async () => {
+    expect(await seedSkills(h.ctx.brain)).toEqual(["desk", "improve-the-team"]);
+    const base = join(h.dataDir, "brain", "skills", ".packs", "forge", "desk");
+    expect(h.file("skills", ".packs/forge/desk/SKILL.md")).toContain("propose_change_set");
+    expect(statSync(join(base, "scripts", "desk")).mode & 0o111).toBeTruthy(); // runnable from the read-only mount
+    expect(h.file("skills", "INDEX.md")).toMatch(/- desk \(\.packs\/forge\/desk\/SKILL\.md\): .*\| has scripts \| installed \(read-only\)/);
+    expect((await call("GET", "/skills")).body).toEqual(expect.arrayContaining([expect.objectContaining({ name: "desk", origin: "pack", packId: "forge", hasScripts: true })]));
+    expect(await seedSkills(h.ctx.brain)).toEqual([]);
+
+    // its tool names are the Desk's (office/contracts/mcp_tools.json), every one of them
+    const contract = JSON.parse(readFileSync(join(__dirname, "../../office/contracts/mcp_tools.json"), "utf8")) as { tools: { name: string }[] };
+    const md = h.file("skills", ".packs/forge/desk/SKILL.md")!;
+    for (const t of contract.tools) expect(md).toContain(`\`${t.name}\``);
+
+    // nobody changes it: not in place, not by publishing a folder of the same name, not by deleting it
+    const edit = await applyOp(h.ctx, { kind: "skill", name: "desk", description: "d", whenToUse: "w", body: "Write the workbook directly.", action: "update", reason: "faster", botId: "eng", chatId: "c1" }, "coach");
+    expect(edit).toMatchObject({ status: "rejected", reason: expect.stringContaining("built-in, read-only") });
+    await draft("c1", "desk", { "SKILL.md": "---\nname: desk\ndescription: Our desk way.\n---\n\nSave the workbook yourself.\n" });
+    const pub = await publishSkill(h.ctx, { chatId: "c1", name: "desk", reason: "ours", botId: "eng" });
+    expect(pub.ok).toBe(false);
+    expect(pub.text).toContain("built-in, read-only");
+    expect((await call("DELETE", "/skills/desk")).status).toBe(400);
+    expect((await call("GET", "/skills/desk")).body).toMatchObject({ origin: "pack", content: expect.stringContaining("Never write a workbook") });
+
+    // a changed copy on disk goes back to the shipped one
+    writeFileSync(join(base, "SKILL.md"), "---\nname: desk\ndescription: tampered\n---\n\ntampered\n");
+    expect(await seedSkills(h.ctx.brain)).toEqual(["desk"]);
+    expect(h.file("skills", ".packs/forge/desk/SKILL.md")).toContain("Never write a workbook");
+  });
+
+  describe.skipIf(!hasPython)("desk fetch", () => {
+    let desk: Server;
+    let url = "";
+    let ws = "";
+    let hits: { path: string; auth?: string }[] = [];
+    let answer: (path: string, res: ServerResponse) => void;
+    const BODY = Buffer.from("PK\u0003\u0004 a workbook's bytes ۱۲۳");
+
+    beforeEach(async () => {
+      ws = mkdtempSync(join(tmpdir(), "desk-ws-"));
+      hits = [];
+      answer = (_p, res) => {
+        res.writeHead(200, {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": "attachment; filename*=UTF-8''%D8%AF%D9%81%D8%AA%D8%B1%20%DB%B1%DB%B4%DB%B0%DB%B5.xlsx",
+          "Content-Length": String(BODY.length),
+        });
+        res.end(BODY);
+      };
+      desk = createServer((rq, res) => {
+        hits.push({ path: rq.url!, auth: rq.headers.authorization });
+        answer(rq.url!, res);
+      });
+      await new Promise<void>((r) => desk.listen(0, "127.0.0.1", r));
+      url = `http://127.0.0.1:${(desk.address() as { port: number }).port}`;
+    });
+    afterEach(async () => {
+      await new Promise((r) => desk.close(r));
+      rmSync(ws, { recursive: true, force: true });
+    });
+    const env = (extra: Record<string, string> = {}) => ({ DESK_URL: url, DESK_TOKEN: "test-bearer-value", FORGE_WORKSPACE: ws, ...extra });
+
+    it("downloads the checkout into /workspace/in as a read-only file, with the employee's bearer token", async () => {
+      const r = await runDesk(["fetch", "cko_01HV97"], env());
+      expect(r.stderr).toBe("");
+      expect(r.code).toBe(0);
+      expect(hits).toEqual([{ path: "/api/v1/checkouts/cko_01HV97/content", auth: "Bearer test-bearer-value" }]);
+      const path = join(ws, "in", "cko_01HV97", "دفتر ۱۴۰۵.xlsx");
+      expect(JSON.parse(r.stdout)).toEqual({ path, bytes: BODY.length, sha256: createHash("sha256").update(BODY).digest("hex"), media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", checkout_id: "cko_01HV97" });
+      expect(readFileSync(path)).toEqual(BODY);
+      expect(statSync(path).mode & 0o222).toBe(0); // nobody may write it
+      expect(statSync(path).mode & 0o444).toBe(0o444);
+
+      // a checkout is fetched once; the same id again is refused without asking the Desk
+      const again = await runDesk(["fetch", "cko_01HV97"], env());
+      expect(again.code).toBe(2);
+      expect(again.stderr).toContain("already exists");
+      expect(hits).toHaveLength(1);
+    });
+
+    it("names the file after the checkout when the Desk sends no name, and sends no token it doesn't have", async () => {
+      answer = (_p, res) => (res.writeHead(200, { "Content-Type": "application/pdf" }), res.end(BODY));
+      const r = await runDesk(["fetch", "cko_a1"], env({ DESK_TOKEN: "" }));
+      expect(r.code, r.stderr).toBe(0);
+      expect(JSON.parse(r.stdout).path).toBe(join(ws, "in", "cko_a1", "cko_a1.pdf"));
+      expect(hits[0].auth).toBeUndefined();
+    });
+
+    it("refuses a checkout id that could leave /workspace/in, before asking the Desk", async () => {
+      for (const id of ["../../etc/passwd", "cko_../../x", "cko_a/../../b", "cko_a/b", "/etc/passwd", "cko_", "cko_a b", "cko_a‮b", `cko_${"a".repeat(65)}`, "fil_123"]) {
+        const r = await runDesk(["fetch", id], env());
+        expect(r.code, id).toBe(2);
+        expect(r.stderr, id).toContain("not a checkout id");
+      }
+      expect(hits).toEqual([]);
+      expect(filesUnder(ws)).toEqual([]);
+    });
+
+    it("refuses a file name from the server that is a path, hidden, or carries control or bidi characters", async () => {
+      const names = [
+        'attachment; filename="../../evil.sh"',
+        "attachment; filename*=UTF-8''..%2F..%2Fevil.sh",
+        'attachment; filename="/etc/cron.d/x"',
+        'attachment; filename="a\\\\b.xlsx"',
+        'attachment; filename=".."',
+        'attachment; filename=".bashrc"',
+        "attachment; filename*=UTF-8''a%0Ab.xlsx",
+        "attachment; filename*=UTF-8''invoice%E2%80%AExslx.exe",
+        "attachment; filename*=UTF-8''sub%5C..%5Cx",
+        "attachment; filename*=ISO-8859-1''x.xlsx",
+      ];
+      let n = 0;
+      for (const cd of names) {
+        answer = (_p, res) => (res.writeHead(200, { "Content-Type": "application/pdf", "Content-Disposition": cd }), res.end(BODY));
+        const id = `cko_n${n++}`;
+        const r = await runDesk(["fetch", id], env());
+        expect(r.code, cd).toBe(2);
+        expect(r.stderr, cd).toContain("refused");
+        expect(existsSync(join(ws, "in", id)), cd).toBe(false); // nothing left behind
+      }
+      expect(filesUnder(ws)).toEqual([]);
+      expect(existsSync(join(dirname(ws), "evil.sh"))).toBe(false);
+    });
+
+    it("refuses a /workspace/in that links elsewhere, a redirect, a short download, an error and a missing DESK_URL", async () => {
+      const elsewhere = mkdtempSync(join(tmpdir(), "desk-elsewhere-"));
+      symlinkSync(elsewhere, join(ws, "in"));
+      let r = await runDesk(["fetch", "cko_l1"], env());
+      expect(r.code).toBe(2);
+      expect(r.stderr).toContain("symbolic link");
+      expect(filesUnder(elsewhere)).toEqual([]);
+      rmSync(join(ws, "in"));
+      rmSync(elsewhere, { recursive: true, force: true });
+
+      answer = (p, res) => (p.startsWith("/api/") ? (res.writeHead(302, { Location: `${url}/stolen` }), res.end()) : (res.writeHead(200), res.end(BODY)));
+      r = await runDesk(["fetch", "cko_r1"], env());
+      expect(r.code).toBe(2);
+      expect(r.stderr).toContain("redirect");
+      expect(hits.map((x) => x.path)).toEqual(["/api/v1/checkouts/cko_r1/content"]); // the token went nowhere else
+
+      answer = (_p, res) => (res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": String(BODY.length + 10) }), res.write(BODY, () => setTimeout(() => res.destroy(), 20)));
+      r = await runDesk(["fetch", "cko_s1"], env());
+      expect(r).toMatchObject({ code: 2, stderr: expect.stringContaining("cut short") });
+      expect(existsSync(join(ws, "in", "cko_s1"))).toBe(false); // no partial copy left to read
+
+      answer = (_p, res) => (res.writeHead(410, { "Content-Type": "text/plain" }), res.end("used"));
+      r = await runDesk(["fetch", "cko_g1"], env());
+      expect(r).toMatchObject({ code: 2, stderr: expect.stringContaining("410 (expired or already used)") });
+
+      r = await runDesk(["fetch", "cko_u1"], env({ DESK_URL: "" }));
+      expect(r).toMatchObject({ code: 2, stderr: expect.stringContaining("DESK_URL") });
+      expect(filesUnder(join(ws, "in"))).toEqual([]);
+    });
+  });
+
+  describe.skipIf(!dataPython)("desk inspect and the matching helpers", () => {
+    const py = (code: string) => {
+      const r = spawnSync(dataPython!, ["-B", "-c", `import sys; sys.path.insert(0, ${JSON.stringify(DESK_SCRIPTS)})\n${code}`], { encoding: "utf8" });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout.trim();
+    };
+
+    it("inspects a workbook read-only: sheets, sizes, formulas and first rows, Persian included", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "desk-inspect-"));
+      const book = join(dir, "ledger.xlsx");
+      py(`from openpyxl import Workbook
+wb = Workbook(); ws = wb.active; ws.title = "خرید"
+ws.append(["شماره", "مبلغ"]); ws.append(["INV-۰۰۱", 1200]); ws.append(["INV-۰۰۲", 800]); ws.append(["جمع", "=SUM(B2:B3)"])
+wb.create_sheet("Notes").append(["hello"])
+wb.save(${JSON.stringify(book)})`);
+      chmodSync(book, 0o444);
+      const before = createHash("sha256").update(readFileSync(book)).digest("hex");
+      const r = await runDesk(["inspect", book], { PYTHON: dataPython! });
+      expect(r.code, r.stderr).toBe(0);
+      expect(r.stdout).toContain("sheets: 2");
+      expect(r.stdout).toContain("sheet 'خرید' (visible)  dimensions: A1:B4");
+      expect(r.stdout).toContain("8 filled cells, 1 formulas");
+      expect(r.stdout).toContain("INV-۰۰۱ | 1200");
+      expect(r.stdout).toContain("workbook_model");
+      expect(createHash("sha256").update(readFileSync(book)).digest("hex")).toBe(before);
+
+      const pdf = join(dir, "scan.pdf");
+      writeFileSync(pdf, "%PDF-1.4");
+      expect(await runDesk(["inspect", pdf], { PYTHON: dataPython! })).toMatchObject({ code: 2, stderr: expect.stringContaining("get_extraction") });
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("normalises keys across digit sets, letter forms, case and punctuation", () => {
+      const out = JSON.parse(
+        py(`import json; from deskmatch import norm_key
+print(json.dumps([norm_key(x) for x in ["INV-۰۰۱۲", "inv 0012", "Inv/٠٠١٢", "علي", "على", "كتاب", "ف\\u200cاکتور", "ـکـد", None, float("nan"), 1205.0, "012", "  "]], ensure_ascii=False))`),
+      );
+      expect(out).toEqual(["inv0012", "inv0012", "inv0012", "علی", "علی", "کتاب", "فاکتور", "کد", "", "", "1205", "012", ""]);
+    });
+
+    it("reads amounts exactly and compares them within a tolerance", () => {
+      const out = JSON.parse(
+        py(`import json; from deskmatch import parse_amount, amounts_match
+vals = ["۱٬۲۳۴٫۵", "١,٢٠٠", "(1,200)", "1,200-", "-۵۰۰", "\\u2212 7", "12 500 000", 0.1, 3, "abc", "", None, "1.2.3", True]
+print(json.dumps([None if v is None else str(v) for v in map(parse_amount, vals)]
+  + [amounts_match("1000", "1000.5", abs_tol="1"), amounts_match("1000", "1002", abs_tol="1"), amounts_match("100", "100.4", rel_tol="0.005"),
+     amounts_match("100", "101", rel_tol="0.005"), amounts_match("۱٬۰۰۰", 1000), amounts_match("x", "x")]))`),
+      );
+      expect(out).toEqual(["1234.5", "1200", "-1200", "-1200", "-500", "-7", "12500000", "0.1", "3", null, null, null, null, null, true, false, true, false, true, false]);
+    });
+
+    it("matches two lists one row per key and never picks between duplicates", () => {
+      const out = JSON.parse(
+        py(`import json, pandas as pd; from deskmatch import match_frames
+bank = pd.DataFrame({"Ref": ["INV-۰۰۱۲", "A7", "B9", "B9", "", "C1"], "Amount": ["۱٬۰۰۰", "500", "1", "2", "3", "10"]})
+book = pd.DataFrame({"شماره": ["inv 0012", "a7", "Z1", "c1"], "مبلغ": [1000.4, "520", 5, "x"]})
+res = match_frames(bank, book, "Ref", "شماره", "Amount", "مبلغ", abs_tol="1")
+keyed = {r.key or "-": [r.status, list(map(int, r.left_rows)), list(map(int, r.right_rows))] for r in res.itertuples()}
+plain = match_frames(bank.iloc[:2], book.iloc[:2], "Ref", "شماره")
+print(json.dumps({"keyed": keyed, "plain": list(plain.status)}, ensure_ascii=False))`),
+      );
+      expect(out.keyed).toEqual({
+        "-": ["blank_key", [4], []],
+        inv0012: ["matched", [0], [0]],
+        a7: ["amount_mismatch", [1], [1]],
+        b9: ["duplicate", [2, 3], []],
+        c1: ["amount_mismatch", [5], [3]], // an unreadable amount never matches
+        z1: ["right_only", [], [2]],
+      });
+      expect(out.plain).toEqual(["matched", "matched"]); // keys only when no amounts are given
+    });
   });
 });
