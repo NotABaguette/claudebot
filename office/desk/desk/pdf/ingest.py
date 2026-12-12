@@ -159,10 +159,19 @@ class PdfLimits:
     max_chars_per_page: int = 200_000
     max_page_side_pt: float = 14_400.0  # 200 inches, PDF 1.7's own user-unit-free maximum
     max_render_pixels: int = 64_000_000  # width x height of one rendering (A2 at 300 DPI is 35 Mpx)
+    # window renderings per page for the text-layer gate's visibility test (two per text object
+    # tested, about 40 us each for one glyph object: a 3000-object page takes 6020 in 0.26 s); past
+    # it the remaining words are unverified and the page is refused (fail closed)
+    max_visibility_renders: int = 20_000
     timeout_s: float = 60.0  # wall clock per isolated operation
     memory_mb: int = 2_048  # address-space limit of the worker (enforced on Linux)
     isolate: bool = True  # run PDFium in a child process with resource limits
     refuse_active_content: bool = False  # refuse JavaScript, launch actions, embedded files, XFA
+
+    def __post_init__(self) -> None:
+        n = self.max_visibility_renders
+        if not isinstance(n, int) or isinstance(n, bool) or n < 2:
+            raise ValueError(f"max_visibility_renders must be an integer of at least 2, not {n!r}")
 
 
 DEFAULT_LIMITS = PdfLimits()

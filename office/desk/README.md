@@ -453,7 +453,7 @@ from and to PDF user space. Word boxes are PDFium's loose glyph boxes (advance w
 CPU, address-space (Linux), file-size 0, core 0 and descriptor limits, a minimal environment, a wall-clock
 timeout and a cap on the size of its answer; answers are JSON plus PNG bytes, never pickle; crashes, signals and
 floods become typed errors. Pre-scan and limits: file bytes, trailer `/Size` and `obj` headers, pages, page side,
-objects and characters per page, render pixels (checked before allocating). Forms are never initialised (no
+objects and characters per page, render pixels (checked before allocating), visibility renderings per page. Forms are never initialised (no
 JavaScript, no XFA), nothing is fetched, actions are never followed, attachments never extracted; JavaScript,
 OpenAction, Launch, URI, GoToR, SubmitForm, embedded files, XFA, AcroForm and RichMedia are recorded in
 `PdfDoc.active_content` and refused with `refuse_active_content=True`. Encrypted files are refused unless a
@@ -492,16 +492,15 @@ white letters that only erase part of a neighbour are hidden. White, near-white,
 text (under a later shape or image) is caught wherever it sits, also over busy backgrounds. A fake-bold
 character's dropped copy masks its glyph, so the copy's object is switched off with it for that character's box
 only; every other character the copy's object contributes is tested with that object alone (a copy cannot carry
-hidden letters). Units are switched off in batches, one window rendering per batch. A unit joins a batch only
-if everything its objects draw (PDFium's full object bounds, mapped through any form XObject matrices, plus
-every character box they carry, punctuation and symbol runs included, padded) stays clear of the members'
-padded character boxes, and theirs of its own. So a change inside a unit's boxes can only come from that unit.
-An object whose bounds PDFium cannot give leaves its words `visibility_unverified`. Declared bounds are not
-trusted either: each batch is compared with the same window rendered with everything on (a window rendering
-can place a glyph a pixel away from the full page's), and if any pixel changed outside the members' regions
-the batch's units are retested one at a time. Type3 text (glyphs are content streams of any size; PDFium
-reports them with no font program) and stroked text (render modes 1, 2, 5, 6) are always tested alone.
-Packing is greedy in content order and capped at 400 renders per page (the T0 pages need 2 to 7); words left
+hidden letters). Every unit (the objects switched off together) is tested alone: one window rendering with
+everything on and one with only that unit off, over a window covering its own characters. Nothing else is
+switched off, so a change inside a unit's boxes can only come from that unit, and no object's declared bounds
+matter (earlier rounds batched units by their bounds; a font that under-declares its bounds could then vouch for
+a hidden word, so batching was removed). The baseline is the same window, not the full page: a window rendering
+can place a glyph a pixel away from the full page's. Cost: about 40 us per rendering of one glyph object; the T0
+and P1 pages need 4 to 756 renderings and gate in 7 to 50 ms as before, a 500-object page 1020 (112 ms), a
+3000-object page 6020 (0.26 s). Budgets: `PdfLimits.max_visibility_renders` (20,000 per page) and all windows
+together at most 50 pages of pixels; words left
 over are `visibility_unverified` (fail closed). An invisible word (render mode 3/7) counts as an OCR layer only
 over a visible scan of text: image objects alone (paths, shadings and text switched off, rendered on a
 transparent bitmap) must cover its whole box, ink in glyph-sized 8-connected shapes must be at least 15% of the
@@ -553,5 +552,5 @@ there, not that it says what the words say, so a texture of glyph-sized dark sha
 counts (the synthetic scan fixture passes the 15% threshold with margin up to 20%, so it cannot be raised much
 without real scans to tune on). Tests: `tests/test_p1_ingest.py`, `tests/test_p1_textlayer.py`,
 `tests/test_p1_render.py`, `tests/test_p1_hidden.py`, `tests/test_p1_hidden_review2.py`,
-`tests/test_p1_hidden_review3.py` and `tests/test_p1_hidden_review4.py` (the four security reviews' cases, on
-hand-written synthetic PDFs).
+`tests/test_p1_hidden_review3.py`, `tests/test_p1_hidden_review4.py` and `tests/test_p1_hidden_review5.py` (the
+five security reviews' cases, on hand-written synthetic PDFs).

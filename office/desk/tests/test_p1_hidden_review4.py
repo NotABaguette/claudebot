@@ -93,22 +93,6 @@ def test_type3_glyph_drawing_outside_its_bounds_does_not_vouch() -> None:
     assert "ignore" not in [w.text for w in tl.page_words(ingest(data, limits=FAST), 1).words]
 
 
-def test_changed_pixels_outside_declared_bounds_force_a_retest(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With Type3 not set apart, the pixel check alone catches the batch and retests one by one."""
-    monkeypatch.setattr(tl, "_solo", lambda key: False, raising=False)
-    data = _liar_page()
-    assert _report(data).trust is False
-    assert "ignore" not in [w.text for w in tl.page_words(ingest(data, limits=FAST), 1).words]
-
-
-def test_retest_out_of_budget_is_unverified(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tl, "_solo", lambda key: False, raising=False)
-    monkeypatch.setattr(tl, "MAX_VISIBILITY_RENDERS", 3)
-    rep = _report(_liar_page())
-    assert rep.trust is False
-    assert {"hidden_text", "visibility_unverified"} & set(rep.result().reasons)
-
-
 def test_stroked_text_painting_over_a_hidden_word_does_not_vouch() -> None:
     extra = b"q BT /F1 11 Tf 2 Tr 24 w 0 g 0 G 72 300 Td (Stamp) Tj ET Q\n" + INJECTION_UNDER
     data = make_pdf(extra)
