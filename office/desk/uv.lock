@@ -212,9 +212,13 @@ xlsx = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "defusedxml" },
     { name = "jsonschema" },
+    { name = "lxml" },
     { name = "openapi-spec-validator" },
+    { name = "openpyxl" },
     { name = "pytest" },
+    { name = "python-calamine" },
     { name = "ruff" },
 ]
 
@@ -241,9 +245,13 @@ provides-extras = ["xlsx", "pdf", "db", "api", "mcp", "llm"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "defusedxml", specifier = ">=0.7" },
     { name = "jsonschema", specifier = ">=4.23" },
+    { name = "lxml", specifier = ">=5" },
     { name = "openapi-spec-validator", specifier = ">=0.7" },
+    { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pytest", specifier = ">=8" },
+    { name = "python-calamine", specifier = ">=0.3" },
     { name = "ruff", specifier = ">=0.6" },
 ]
 
