@@ -18,6 +18,16 @@ Roles (created by migration ``0001``; cluster-wide, ``NOLOGIN``; production logi
                      processing (``as_service``). Never sees anything when no desk is set.
     Neither role owns a table, has ``BYPASSRLS`` or can switch row security off.
 
+    Migration ``0006_one_package`` (S4, the one-package edition) adds three more, also ``NOLOGIN``:
+    ``desk_identity``  the identity backend (users, password hashes, sessions, groups, external links).
+                       The only role that can read ``users.password_hash`` or ``user_sessions``.
+    ``desk_library``   the built-in library backend (``library_*``: nodes, versions, locks, ACL).
+    ``desk_ops``       the instance admin's lists and health: feedback triage, client errors, usage,
+                       ``system_state``, and job states without payloads.
+    ``desk_app`` and ``desk_worker`` get nothing on identity and library tables. S4's desk-scoped tables
+    (``work_items``, ``checkouts``, ``employee_tokens``, ``desk_secrets``) have row-level security by desk
+    like S1. People are ``usr_`` subject ids that never change; approvals and the audit chain store them.
+
 Identity
     The acting user comes from the authenticated session (A1 sets it from the verified OpenID Connect token;
     group paths from the token's group claim). It is never taken from bot input. ``acting_as`` and
@@ -55,6 +65,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     SmallInteger,
@@ -1056,6 +1067,541 @@ class JobRow(Base):
     finished_at: Mapped[dt.datetime | None] = TS(nullable=True)
 
 
+# ===========================================================================
+# S4: the one-package edition (migration 0006_one_package)
+# ===========================================================================
+#
+# Domains below are string literals (PLAN revision 4, S4); P01 reconciles them with ``desk.types``.
+
+LOCALES = ("en", "fa", "ar")
+LIBRARY_NODE_KINDS = ("file", "folder")
+WORK_ITEM_STATUSES = ("queued", "claimed", "done", "skipped", "needs_person")
+WORK_ITEM_DONE_STATUSES = ("done", "skipped", "needs_person")
+WORK_ITEM_KINDS = (
+    "document_received",
+    "extraction_ready",
+    "entry_needed",
+    "change_set_rejected",
+    "decision_returned",
+    "finding_to_investigate",
+    "reconciliation_leftover",
+    "question_answered",
+    "report_due",
+    "other",
+)
+FEEDBACK_KINDS = ("bug", "idea", "question")
+FEEDBACK_STATUSES = ("new", "planned", "fixed", "declined")
+CLIENT_ERROR_KINDS = ("render_error", "unhandled_rejection", "server_error")
+HTTP_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
+SLUG_RE_SQL = "^[a-z][a-z0-9_.-]{0,63}$"
+# A file or folder name in the built-in library: one path segment, NFC, no separator, no control or bidi
+# control character, not "." or "..". (LB1 re-validates; this is the database's own floor.)
+NODE_NAME_CHECK = (
+    "char_length(name) BETWEEN 1 AND 255 AND name IS NFC NORMALIZED AND name NOT IN ('.', '..') "
+    "AND name !~ '[/\\\\\\x01-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]'"
+)
+
+
+def desk_ref(column: str) -> CheckConstraint:
+    """CHECK for an optional desk id in a table that is not desk-scoped (no foreign key: removing a desk,
+    e.g. SD1's demo desk, must not be blocked by an operations log)."""
+    return CheckConstraint(f"{column} ~ '^dsk_{ID_BODY}$'", name=f"{column}_prefix")
+
+
+# ---------------------------------------------------------------------------
+# Identity (role desk_identity only; desk_app and desk_worker have no privilege)
+# ---------------------------------------------------------------------------
+
+
+class UserRow(Base):
+    """A person (``usr_``). The id is the internal subject id, given at creation and never changed:
+    approvals, desk roles and the audit chain store it, and external identities (``identity_links``) are
+    linked to it later. ``password_hash`` is argon2id (``NULL`` for a person who signs in only through a
+    linked external identity) and is readable only by ``desk_identity``. People are disabled, never
+    deleted."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        prefixed("id", "usr"),
+        one_of("locale", LOCALES),
+        CheckConstraint(
+            "char_length(username) BETWEEN 1 AND 128 AND username = lower(username) "
+            "AND username ~ '^[a-z0-9][a-z0-9._@-]*$'",
+            name="username_canonical",
+        ),
+        CheckConstraint("char_length(display_name) BETWEEN 1 AND 200", name="display_name_length"),
+        CheckConstraint(
+            "password_hash IS NULL OR password_hash ~ '^\\$argon2id\\$'", name="password_hash_argon2id"
+        ),
+        CheckConstraint("failed_logins >= 0", name="failed_logins_nonnegative"),
+        UniqueConstraint("username"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    username: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str] = mapped_column(Text, nullable=False)
+    locale: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'fa'"))
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    password_hash: Mapped[str | None] = deferred(mapped_column(Text))
+    password_changed_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    disabled_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    last_login_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+class UserSessionRow(Base):
+    """A sign-in session. Only the SHA-256 of the 32-byte cookie value is stored, never the cookie.
+    12 hours idle (``last_seen_at``, checked by ID1) and 7 days at most (CHECK)."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (
+        sha256_col("token_sha256"),
+        CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '7 days'", name="lifetime"
+        ),
+        UniqueConstraint("token_sha256"),
+        Index("ix_user_sessions_user", "user_id"),
+        Index("ix_user_sessions_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    token_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    last_seen_at: Mapped[dt.datetime] = TS(default_now=True)
+    expires_at: Mapped[dt.datetime] = TS()
+    revoked_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    address: Mapped[str | None] = mapped_column(Text)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+
+
+class LoginAttemptRow(Base):
+    """A sign-in attempt, for ID1's limit (ten wrong attempts per address in 15 minutes) without state in
+    a process. Not in S4's list; added so ID1 stays stateless (see the migration docstring)."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        CheckConstraint("char_length(address) BETWEEN 1 AND 64", name="address_length"),
+        Index("ix_login_attempts_address", "address", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    address: Mapped[str] = mapped_column(Text, nullable=False)
+    username: Mapped[str | None] = mapped_column(Text)
+    ok: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+class GroupRow(Base):
+    """A local group (``grp_``); a desk role given to a group names its id (``desk_members``)."""
+
+    __tablename__ = "groups"
+    __table_args__ = (
+        prefixed("id", "grp"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 200", name="name_length"),
+        UniqueConstraint("name"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+class GroupMemberRow(Base):
+    """A person in a local group."""
+
+    __tablename__ = "group_members"
+    __table_args__ = (Index("ix_group_members_user", "user_id"),)
+
+    group_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("groups.id", ondelete="RESTRICT"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
+    added_at: Mapped[dt.datetime] = TS(default_now=True)
+    added_by_id: Mapped[str | None] = mapped_column(Text)
+
+
+class IdentityLinkRow(Base):
+    """An external identity (e.g. an OpenID Connect subject in phase 3) linked to a person's stable id."""
+
+    __tablename__ = "identity_links"
+    __table_args__ = (
+        CheckConstraint(f"provider ~ '{SLUG_RE_SQL}'", name="provider_slug"),
+        principal_ref("external_subject"),
+        Index("ix_identity_links_user", "user_id"),
+    )
+
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    external_subject: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    linked_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+# ---------------------------------------------------------------------------
+# Built-in library (role desk_library only)
+# ---------------------------------------------------------------------------
+
+
+class LibraryNodeRow(Base):
+    """A file or folder of the built-in library. ``id`` is the integer stored in ``nc_file_id``
+    (``desk_folders``, ``files``); it never changes across renames and moves. The ETag of a file is its
+    content's SHA-256 (``sha256``). No row holds a file-system path: the path is the chain of names."""
+
+    __tablename__ = "library_nodes"
+    __table_args__ = (
+        one_of("kind", LIBRARY_NODE_KINDS),
+        sha256_col("sha256"),
+        CheckConstraint(NODE_NAME_CHECK, name="name_segment"),
+        CheckConstraint(
+            "(kind = 'folder' AND sha256 IS NULL AND size IS NULL) "
+            "OR (kind = 'file' AND sha256 IS NOT NULL AND size >= 0)",
+            name="content_by_kind",
+        ),
+        CheckConstraint("parent_id IS DISTINCT FROM id", name="not_own_parent"),
+        Index(
+            "uq_library_nodes_live_name",
+            "parent_id",
+            "name",
+            unique=True,
+            postgresql_where=text("parent_id IS NOT NULL AND deleted_at IS NULL"),
+        ),
+        Index(
+            "uq_library_nodes_live_root_name",
+            "name",
+            unique=True,
+            postgresql_where=text("parent_id IS NULL AND deleted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("library_nodes.id", ondelete="RESTRICT")
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    size: Mapped[int | None] = mapped_column(BigInteger)
+    media_type: Mapped[str | None] = mapped_column(Text)
+    mtime: Mapped[dt.datetime] = TS(default_now=True)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    deleted_at: Mapped[dt.datetime | None] = TS(nullable=True)
+
+
+class LibraryVersionRow(Base):
+    """One stored version of a library file. The bytes are kept write-once by content hash
+    (``<root>/.desk/versions/``), so a version row is never rewritten (only its label may be set)."""
+
+    __tablename__ = "library_versions"
+    __table_args__ = (
+        sha256_col("sha256"),
+        prefixed("change_set_id", "cs"),
+        one_of("author_kind", ACTOR_KINDS, nullable=True),
+        CheckConstraint("size >= 0", name="size_nonnegative"),
+        CheckConstraint("version_no >= 1", name="version_no_positive"),
+        UniqueConstraint("node_id", "version_no"),
+        Index("ix_library_versions_sha256", "sha256"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    node_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("library_nodes.id", ondelete="RESTRICT"), nullable=False
+    )
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    author_kind: Mapped[str | None] = mapped_column(Text)
+    author_id: Mapped[str | None] = mapped_column(Text)
+    change_set_id: Mapped[str | None] = mapped_column(Text)
+    label: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+class LibraryLockRow(Base):
+    """A lock on a library file (one holder at a time)."""
+
+    __tablename__ = "library_locks"
+    __table_args__ = (
+        one_of("holder_kind", ACTOR_KINDS),
+        CheckConstraint("char_length(holder_id) BETWEEN 1 AND 256", name="holder_id_length"),
+        CheckConstraint("expires_at IS NULL OR expires_at > acquired_at", name="expiry_after_acquire"),
+    )
+
+    node_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("library_nodes.id", ondelete="RESTRICT"), primary_key=True
+    )
+    holder_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    holder_id: Mapped[str] = mapped_column(Text, nullable=False)
+    acquired_at: Mapped[dt.datetime] = TS(default_now=True)
+    expires_at: Mapped[dt.datetime | None] = TS(nullable=True)
+
+
+class LibraryAclRow(Base):
+    """Access of a person or local group to a library folder (answers ``user_folder_access``)."""
+
+    __tablename__ = "library_acl"
+    __table_args__ = (
+        one_of("principal_kind", PRINCIPAL_KINDS),
+        principal_ref("principal_id"),
+        CheckConstraint("(NOT can_write OR can_read) AND (NOT can_share OR can_read)", name="read_implied"),
+        Index("ix_library_acl_principal", "principal_kind", "principal_id"),
+    )
+
+    node_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("library_nodes.id", ondelete="RESTRICT"), primary_key=True
+    )
+    principal_kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    principal_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    can_read: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    can_write: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    can_share: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    granted_at: Mapped[dt.datetime] = TS(default_now=True)
+    granted_by_id: Mapped[str | None] = mapped_column(Text)
+
+
+# ---------------------------------------------------------------------------
+# Desk-scoped S4 tables (row-level security like S1)
+# ---------------------------------------------------------------------------
+
+
+class WorkItemRow(Base):
+    """A unit of work for an AI employee (contract ``WorkItem``, ``itm_``; CHANGES.md S1 change 3). The
+    claim is held here, so C1 can check that an instruction cites an item the proposing employee claimed.
+    A person's request ("Ask the desk") is a queued item with ``requested_by_id`` = that person."""
+
+    __tablename__ = "work_items"
+    __table_args__ = (
+        prefixed("id", "itm"),
+        prefixed("claimed_by", "emp"),
+        one_of("kind", WORK_ITEM_KINDS),
+        one_of("status", WORK_ITEM_STATUSES),
+        one_of("role", AI_ROLES, nullable=True),
+        CheckConstraint("priority BETWEEN 0 AND 9", name="priority_range"),
+        CheckConstraint("char_length(instructions) <= 8000", name="instructions_length"),
+        CheckConstraint("char_length(outcome_note) <= 8000", name="outcome_note_length"),
+        CheckConstraint(
+            "status <> 'claimed' OR (claimed_by IS NOT NULL AND claim_expires_at IS NOT NULL)",
+            name="claim_held",
+        ),
+        CheckConstraint(
+            "(status IN ('done', 'skipped', 'needs_person')) = (completed_at IS NOT NULL)",
+            name="completed_at_iff_finished",
+        ),
+        CheckConstraint("jsonb_typeof(refs) = 'object'", name="refs_object"),
+        CheckConstraint(
+            "jsonb_typeof(change_set_ids) = 'array' AND jsonb_typeof(finding_ids) = 'array'",
+            name="outcome_arrays",
+        ),
+        principal_ref("requested_by_id"),
+        UniqueConstraint("desk_id", "id"),
+        in_desk(["claimed_by"], "employees"),
+        Index("ix_work_items_next", "desk_id", "status", "priority", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    desk_id: Mapped[str] = DeskFK()
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'queued'"))
+    priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("5"))
+    role: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    instructions: Mapped[str | None] = mapped_column(Text)
+    refs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    requested_by_id: Mapped[str | None] = mapped_column(Text)
+    claimed_by: Mapped[str | None] = mapped_column(Text)
+    claim_expires_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    outcome_note: Mapped[str | None] = mapped_column(Text)
+    change_set_ids: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    finding_ids: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'"))
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+    completed_at: Mapped[dt.datetime | None] = TS(nullable=True)
+
+
+class CheckoutRow(Base):
+    """A read-only copy prepared for an AI employee (contract ``Checkout``, ``cko_``). The download id
+    works once: a checkout can be marked used only while unused (row policy), never reset."""
+
+    __tablename__ = "checkouts"
+    __table_args__ = (
+        prefixed("id", "cko"),
+        prefixed("employee_id", "emp"),
+        prefixed("file_id", "fil"),
+        prefixed("file_version_id", "fv"),
+        sha256_col("sha256"),
+        CheckConstraint("size >= 0", name="size_nonnegative"),
+        CheckConstraint("expires_at > created_at", name="expiry_after_creation"),
+        CheckConstraint("used_at IS NULL OR used_at >= created_at", name="used_after_creation"),
+        UniqueConstraint("desk_id", "id"),
+        in_desk(["employee_id"], "employees"),
+        in_desk(["file_id"], "files"),
+        in_desk(["file_version_id"], "file_versions"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    desk_id: Mapped[str] = DeskFK()
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    file_id: Mapped[str] = mapped_column(Text, nullable=False)
+    file_version_id: Mapped[str] = mapped_column(Text, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    etag: Mapped[str | None] = mapped_column(Text)
+    media_type: Mapped[str] = mapped_column(Text, nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    expires_at: Mapped[dt.datetime] = TS()
+    used_at: Mapped[dt.datetime | None] = TS(nullable=True)
+
+
+class EmployeeTokenRow(Base):
+    """The bearer token of an AI employee for the MCP server: only its SHA-256 is stored. Resolved by
+    ``employee_token_resolve()`` (worker); the app may list a desk's tokens but never reads the hash."""
+
+    __tablename__ = "employee_tokens"
+    __table_args__ = (
+        prefixed("employee_id", "emp"),
+        sha256_col("token_sha256"),
+        CheckConstraint("expires_at IS NULL OR expires_at > created_at", name="expiry_after_creation"),
+        UniqueConstraint("token_sha256"),
+        UniqueConstraint("desk_id", "id"),
+        in_desk(["employee_id"], "employees"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    desk_id: Mapped[str] = DeskFK()
+    employee_id: Mapped[str] = mapped_column(Text, nullable=False)
+    token_sha256: Mapped[str] = deferred(mapped_column(Text, nullable=False))
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    created_by_id: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    last_used_at: Mapped[dt.datetime | None] = TS(nullable=True)
+    revoked_at: Mapped[dt.datetime | None] = TS(nullable=True)
+
+
+class DeskSecretRow(Base):
+    """A desk secret (e.g. Forge's trigger secret), encrypted by the service with ``DESK_SECRET_KEY``
+    (``key_id`` names the key, for rotation). The database never sees the plain value; the app sees which
+    secrets exist, never the ciphertext."""
+
+    __tablename__ = "desk_secrets"
+    __table_args__ = (
+        CheckConstraint(f"name ~ '{SLUG_RE_SQL}'", name="name_slug"),
+        CheckConstraint("octet_length(ciphertext) BETWEEN 1 AND 65536", name="ciphertext_length"),
+        CheckConstraint("char_length(key_id) BETWEEN 1 AND 64", name="key_id_length"),
+    )
+
+    desk_id: Mapped[str] = mapped_column(Text, ForeignKey("desks.id", ondelete="RESTRICT"), primary_key=True)
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    ciphertext: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    key_id: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+# ---------------------------------------------------------------------------
+# Operations: feedback, client errors, usage, system state (role desk_ops reads; the app appends)
+# ---------------------------------------------------------------------------
+
+
+class FeedbackRow(Base):
+    """In-app feedback (``fbk_``, FB1). ``context`` holds the screen, desk, change set, decision or file
+    id in view, app version, language and browser; ``screenshot_sha256`` points into the evidence store."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        prefixed("id", "fbk"),
+        desk_ref("desk_id"),
+        one_of("kind", FEEDBACK_KINDS),
+        one_of("status", FEEDBACK_STATUSES),
+        principal_ref("submitted_by_id"),
+        sha256_col("screenshot_sha256"),
+        CheckConstraint("char_length(body) BETWEEN 1 AND 20000", name="body_length"),
+        CheckConstraint("jsonb_typeof(context) = 'object'", name="context_object"),
+        CheckConstraint("status <> 'fixed' OR fixed_in_version IS NOT NULL", name="fixed_names_version"),
+        Index("ix_feedback_status", "status", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'new'"))
+    fixed_in_version: Mapped[str | None] = mapped_column(Text)
+    status_note: Mapped[str | None] = mapped_column(Text)
+    submitted_by_id: Mapped[str] = mapped_column(Text, nullable=False)
+    desk_id: Mapped[str | None] = mapped_column(Text)
+    context: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    screenshot_sha256: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+
+
+class ClientErrorRow(Base):
+    """An error seen in the browser (error boundary, unhandled rejection, 5xx answer). Never a payload."""
+
+    __tablename__ = "client_errors"
+    __table_args__ = (
+        one_of("kind", CLIENT_ERROR_KINDS),
+        desk_ref("desk_id"),
+        principal_ref("user_id"),
+        CheckConstraint("status IS NULL OR status BETWEEN 100 AND 599", name="status_range"),
+        CheckConstraint("char_length(message) <= 2000", name="message_length"),
+        CheckConstraint("char_length(stack) <= 20000", name="stack_length"),
+        Index("ix_client_errors_at", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    at: Mapped[dt.datetime] = TS(default_now=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(Text)
+    desk_id: Mapped[str | None] = mapped_column(Text)
+    screen: Mapped[str | None] = mapped_column(Text)
+    route: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[int | None] = mapped_column(SmallInteger)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    stack: Mapped[str | None] = mapped_column(Text)
+    app_version: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(Text)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+
+
+class UsageEventRow(Base):
+    """One API request: route template, person, desk, duration, status. Never a payload."""
+
+    __tablename__ = "usage_events"
+    __table_args__ = (
+        one_of("method", HTTP_METHODS),
+        desk_ref("desk_id"),
+        principal_ref("user_id"),
+        CheckConstraint("status BETWEEN 100 AND 599", name="status_range"),
+        CheckConstraint("duration_ms >= 0", name="duration_nonnegative"),
+        Index("ix_usage_events_at", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    at: Mapped[dt.datetime] = TS(default_now=True)
+    method: Mapped[str] = mapped_column(Text, nullable=False)
+    route: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[str | None] = mapped_column(Text)
+    desk_id: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class SystemStateRow(Base):
+    """Instance-wide state: version, maintenance flag, last backup, last migration. Written by
+    ``desk_ops``; readable by the app and workers (a worker stops claiming jobs in maintenance)."""
+
+    __tablename__ = "system_state"
+    __table_args__ = (CheckConstraint(f"key ~ '{SLUG_RE_SQL}'", name="key_slug"),)
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[dt.datetime] = TS(default_now=True)
+    updated_by: Mapped[str | None] = mapped_column(Text)
+
+
 # ---------------------------------------------------------------------------
 # Inventory used by migrations and tests
 # ---------------------------------------------------------------------------
@@ -1091,11 +1637,49 @@ TABLES: tuple[str, ...] = (
     "jobs",
 )
 
+#: S4 identity tables: role ``desk_identity`` only (``desk_app`` and ``desk_worker`` have no privilege).
+IDENTITY_TABLES: tuple[str, ...] = (
+    "users",
+    "user_sessions",
+    "login_attempts",
+    "groups",
+    "group_members",
+    "identity_links",
+)
+
+#: S4 built-in library tables: role ``desk_library`` only.
+LIBRARY_TABLES: tuple[str, ...] = ("library_nodes", "library_versions", "library_locks", "library_acl")
+
+#: S4 desk-scoped tables, with row-level security by desk like S1.
+S4_DESK_TABLES: tuple[str, ...] = ("work_items", "checkouts", "employee_tokens", "desk_secrets")
+
+#: S4 operations tables: role ``desk_ops`` reads (and triages feedback, writes system state); the app
+#: appends feedback, client errors and usage as the acting user.
+OPS_TABLES: tuple[str, ...] = ("feedback", "client_errors", "usage_events", "system_state")
+
+#: Every S4 table (migration ``0006_one_package``).
+S4_TABLES: tuple[str, ...] = IDENTITY_TABLES + LIBRARY_TABLES + S4_DESK_TABLES + OPS_TABLES
+
+#: Every table the models declare.
+ALL_TABLES: tuple[str, ...] = TABLES + S4_TABLES
+
+#: The NOLOGIN roles of migration 0006, besides S1's ``desk_app`` and ``desk_worker``.
+S4_ROLES: tuple[str, ...] = ("desk_identity", "desk_library", "desk_ops")
+
+_NOT_DESK_SCOPED = "instance-wide, not desk data: no desk_id"
+
 #: Tables without a NOT NULL desk_id column, with the reason (see the module docstring).
 TENANT_EXCEPTIONS: dict[str, str] = {
     "desks": "the tenant itself: id is the desk id",
     "forge_instances": "cross-desk registry; app sees only instances hosting its desks; only workers write",
     "jobs": "desk_id NULL allowed for desk-less maintenance jobs (interfaces.Job); app never sees those",
+    **{t: f"identity ({_NOT_DESK_SCOPED}); desk_identity only" for t in IDENTITY_TABLES},
+    **{t: f"library ({_NOT_DESK_SCOPED}; access in library_acl); desk_library only" for t in LIBRARY_TABLES},
+    **{
+        t: "operations log: optional desk id without a foreign key (removing a desk is never blocked)"
+        for t in ("feedback", "client_errors", "usage_events")
+    },
+    "system_state": f"instance state ({_NOT_DESK_SCOPED})",
 }
 
 #: Tables the app role may not touch at all.

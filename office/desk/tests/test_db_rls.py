@@ -478,4 +478,4 @@ def test_change_set_identity_is_frozen(engines) -> None:
 
 def test_s1_db_fixture_is_at_head(s1_db: S1Db, engines) -> None:
     with engines["owner"].connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005_approval_gate"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006_one_package"
