@@ -27,6 +27,34 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### X5 post-apply proof, 12 December 2026 (not blocking)
+
+X5 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was edited.
+
+- **Change 1.** `Prover.prove(before, after, resolved_ops, *, file_id: FileId | None = None,
+  cached_values: Mapping[tuple[str, str], CellValue | None] | None = None, report: PatchReport | None = None)`.
+  **Kind.** additive (keywords with defaults). **Why.** `ProofViolation.file_id` is required but an empty op
+  list (the no-op self test) names no workbook, as for X2 change 2. C4 proves after
+  `inject_cached_values`, which changes the cached values of formula cells (appended formulas and existing
+  dependents): undeclared, that is a violation (a formula cell changed beyond the plan); declared, X5 proves
+  the formula and style unchanged and the value as declared. `report` lets the proof cross-check the
+  patcher's output hash, `parts_changed` and `cells_styled`. `desk.xlsx.proof.prove` and `PostApplyProver`
+  already take them. **Who.** X5, C4, W9.
+- **Change 2 (honours X2 changes 2 and 3).** `self_test` calls `apply_cell_ops(src, [], dst, file_id=...)`.
+  When `PatchReport.cells_styled` exists, `prove(..., report=...)` compares it with X5's own set (the style
+  row's cells inside the table's columns that are neither inputs nor formulas): a cell reported but not
+  derived is `extra_cell`, one derived but not reported `missing_cell`. Without it X5 derives the set from
+  the op, so nothing waits for the acceptance. **Who.** X2, X5.
+- **Change 3 (documentation).** `EngineSelfTest.reversible_patch` says "A patch and its reverse restore
+  identical bytes". Not achievable byte for byte with a surgical patcher: `calcPr fullCalcOnLoad="1"` stays,
+  a shared string appended by a text round trip stays, and a rewritten cell can lose a redundant `t="n"`.
+  Proposed text: "A patch and its reverse both pass the proof and restore the original content (X1 content
+  fingerprint, the cell's value and style)", which is what X5 checks. **Who.** X5, W9, R4 (display).
+- **Convention (no shape change).** Problems outside cells are `part_changed` with `part` set (workbook
+  part beyond `calcPr`, shared strings edited or renumbered, table ref, archive order, local headers); an
+  unreadable result is `part_changed` with `part` absent; `count_changed` puts `"<sheet> <field>=<n>"` in
+  `expected`. A changed shared-formula master is reported on every cell whose expanded formula changed.
+
 ### X3 calculation engines, 12 December 2026 (not blocking)
 
 - **Change 1 (settles the open T1 gap "no Aspose values"; convention, no shape change).** Aspose values

@@ -132,3 +132,58 @@ for the container (would allow `queryPrecedents` and in-place link updates); eva
 `OFFSET` targets in tracing. Tests: `tests/test_x3_recalc.py` (no engine needed) and
 `tests/test_x3_libreoffice.py` (marker `container`; skipped when `soffice` cannot run, e.g. inside the
 macOS sandbox); `-m aspose` needs the real library and licence.
+
+## X5 post-apply proof (`desk/xlsx/proof.py`)
+
+`prove(before, after, resolved_ops, *, file_id=None, cached_values=None, report=None) -> Proof` and
+`self_test(path) -> PatchSelfTest`; `PostApplyProver` implements `desk.interfaces.Prover`.
+
+Built:
+
+- Independent of X2's own checks: the archives are read with X5's own central-directory walker, parts with
+  lxml (no DTD, entities or network), cells with the X1 reader, counts with the X1 fingerprint; the expected
+  state of every planned cell is rebuilt from the resolved ops alone (writes, appends with their style row,
+  filled-down formulas compared in R1C1 with the style row or the table's calculated column, styled empty
+  cells of the style row).
+- Archive: same members in the same archive and directory order; every member the ops cannot touch is the
+  identical raw record (local header, compressed bytes, data descriptor) with an identical directory record
+  but the offset; prefix and end-of-directory identical; the members that may change keep their metadata.
+  Members that may change: worksheets named by the ops (or by declared cached values), shared strings, the
+  workbook part, the table parts an append extends. `calcChain.xml` must be identical, and every chain entry
+  on a touched sheet must still name a formula cell.
+- Parts: workbook part equal outside `calcPr`, `fullCalcOnLoad="1"` set whenever ops were applied; shared
+  strings append-only (existing `<si>` canonically identical, new entries only plain planned texts, each used
+  by a planned cell, `uniqueCount` right); table parts equal outside `ref`/`autoFilter ref`, grown exactly by
+  the contiguous appended rows; worksheets equal outside `sheetData` and the dimension ref, the dimension
+  grown only to the planned cells, row attributes of untouched rows unchanged, appended rows' attributes from
+  the style row.
+- Cells: every cell outside the plan canonically identical (and, for identical XML, the same expanded
+  formula, so a changed shared-formula master names its whole group); planned cells hold exactly the planned
+  value (numbers exact, dates by serial in the 1900 or 1904 system), the planned style index and no formula.
+  Violations: `extra_cell`, `missing_cell`, `formula_changed`, `style_changed`, `value_mismatch` with the
+  cell; `part_changed` with the part (also for workbook, shared-strings, table and archive problems; no part
+  for an unreadable result); `count_changed` for the fingerprint counts (merges, validations, conditional
+  formats, tables, charts, pivots, images, comments, hyperlinks equal; cells, formulas and errors differing
+  by exactly what the plan adds or removes; workbook-level counts and the sheet list equal). Cells of changed
+  worksheets outside the plan are named too. At most 500 violations are listed.
+- `cached_values` declares formula cells whose cached values C4 injected after the patch: formula and style
+  unchanged, value as declared; an undeclared injection is a violation. `report` cross-checks the patcher's
+  report (output hash, changed parts, and `cells_styled` once X2's proposal is accepted).
+- `prove` never raises for a bad result file: a proof that cannot finish fails closed with a violation.
+- `self_test`: a no-op patch (byte copy, proof with no ops) and a reversible patch (one input cell, a number
+  if there is one, changed and written back; both proofs pass; X1 content fingerprint and the cell's value
+  and style restored; an empty cell right of the used range is the fallback), all in a temporary directory.
+
+Acceptance (synthetic fixtures; these are code tests, not accuracy on company files): the proof passes on
+every X2 result tested (the X2 write sets over all 28 T0/T1 workbooks, 14 append, value and escaping
+scenarios, 24 random write sets, no-op patches over all 28); it names an extra cell, a changed formula (own
+or shared master), a style index, an untouched part (content, or only a local-header time stamp), a count,
+a value mismatch, a missing cell, an edited or unplanned shared string, a wrong table ref, a workbook change,
+a calcChain change, report mismatches and undeclared cached values; 200 random single-byte mutations of the
+records and directory entries of untouched members (180 over 19 small results, 20 over a `Purchases.xlsx`
+append) are all caught; `self_test` passes on all 28 fixtures and fails with a patcher that writes an extra
+cell or corrupts the archive.
+
+Not built: the shared-strings `count` attribute is not checked (a hint Excel recomputes); empty cells that
+an append drops from a pre-formatted empty row outside the style row's cells are accepted; zip64 results are
+refused as unreadable (X2 refuses zip64 too). Tests: `tests/test_x5_proof.py`.
