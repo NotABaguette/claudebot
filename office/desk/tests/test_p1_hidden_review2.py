@@ -7,6 +7,8 @@ block letters drawn from a 5x7 bitmap font, so a genuine OCR layer can be told f
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from p1_util import FAST, doc
 from test_p1_hidden import INJECTION, _report, _text, make_pdf
@@ -161,11 +163,10 @@ def test_overlapping_hidden_word_is_found_with_the_full_budget() -> None:
     assert "hidden_text" in rep.result().reasons, rep.findings
 
 
-def test_budget_exhausted_fails_closed(monkeypatch) -> None:
-    """With one rendering allowed, the hidden word would share it with the visible line its box
-    overlaps; the gate refuses to vouch for what it could not test."""
-    monkeypatch.setattr(tl, "MAX_VISIBILITY_RENDERS", 1)
-    rep = _report(make_pdf(_OVERLAP))
+def test_budget_exhausted_fails_closed() -> None:
+    """With renderings for one text object only, the gate refuses to vouch for what it could not
+    test."""
+    rep = _report(make_pdf(_OVERLAP), limits=replace(FAST, max_visibility_renders=2))
     assert rep.trust is False, rep.findings
     reasons = rep.result().reasons
     assert "hidden_text" in reasons or "visibility_unverified" in reasons
@@ -193,7 +194,7 @@ def test_hidden_word_among_more_than_400_objects_is_found() -> None:
 def test_many_objects_clean_page_is_trusted() -> None:
     rep = _report(_many_objects_page(b""))
     assert rep.trust is True, rep.findings
-    assert rep.metrics["visibility_renders"] <= tl.MAX_VISIBILITY_RENDERS
+    assert rep.metrics["visibility_renders"] <= FAST.max_visibility_renders
 
 
 # ---------------------------------------------------------------------------

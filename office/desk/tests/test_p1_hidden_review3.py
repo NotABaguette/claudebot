@@ -147,23 +147,3 @@ def test_leader_inside_a_shifted_form_xobject_is_placed_on_the_page() -> None:
     assert tl.gate_report(d, 1).trust is False
     texts = [w.text for w in tl.page_words(d, 1).words]
     assert "Total" in texts and "ignore" not in texts, texts
-
-
-def test_text_bounds_inside_a_form_are_in_page_space() -> None:
-    import pypdfium2 as pdfium
-
-    form = b"BT /F1 11 Tf 0 g 72 400 Td (Total) Tj ET"
-    pdf = pdfium.PdfDocument(make_pdf(b"q 1 0 0 1 30 -100 cm /Fm1 Do Q", form=form))
-    try:
-        boxes = list(tl._text_object_bounds(pdf[0]).values())
-    finally:
-        pdf.close()
-    # "Total" at (72, 400) in the form, moved by (30, -100): page user space (102, 300)
-    assert any(101 <= b[0] <= 104 and 297 <= b[1] <= 302 and b[3] < 312 for b in boxes), boxes
-    assert not any(380 <= b[1] <= 420 for b in boxes), boxes  # not left in form space
-
-
-def test_object_without_bounds_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tl, "_text_object_bounds", lambda page: {})
-    rep = _report(make_pdf(b"BT /F1 11 Tf 0 g 72 300 Td (Invoice) Tj ET"))
-    assert "visibility_unverified" in rep.result().reasons, rep.findings

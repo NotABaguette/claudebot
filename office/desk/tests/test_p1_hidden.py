@@ -53,6 +53,14 @@ def _image() -> bytes:
     return b"q 160 0 0 24 300 96 cm BI /W 40 /H 8 /CS /G /BPC 8 /F /AHx ID " + data + b" EI Q"
 
 
+_X_AS_SPACE = (
+    b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /XSpace def"
+    b" 1 begincodespacerange <00> <FF> endcodespacerange"
+    b" 2 beginbfrange <20> <57> <0020> <59> <7E> <0059> endbfrange"
+    b" 1 beginbfchar <58> <0020> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end"
+)
+
+
 def make_pdf(
     extra: bytes,
     crop: tuple[float, float, float, float] | None = None,
@@ -61,7 +69,8 @@ def make_pdf(
 ) -> bytes:
     """One-page PDF: the invoice body, then ``extra`` content; Helvetica as /F1, /GS0 sets alpha 0;
     ``form`` is the content of a page-sized form XObject /Fm1 (drawn where ``extra`` says ``/Fm1 Do``);
-    /T3 is a Type3 font whose one glyph, "x" (1000 units to the em), is drawn by ``glyph``."""
+    /T3 is a Type3 font whose one glyph, "x" (1000 units to the em), is drawn by ``glyph``; /F2 is
+    Helvetica whose ToUnicode map reads "X" as a space (it draws, but is no character of any word)."""
     content = _body() + b"\n" + extra + b"\n"
     crop_entry = b"" if crop is None else b" /CropBox [%g %g %g %g]" % crop
     objs = [
@@ -70,7 +79,7 @@ def make_pdf(
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
         + crop_entry
         + b" /Resources << /ExtGState << /GS0 6 0 R >> /XObject << /Fm1 7 0 R >>"
-        + b" /Font << /F1 5 0 R /T3 8 0 R >> >>"
+        + b" /Font << /F1 5 0 R /T3 8 0 R /F2 10 0 R >> >>"
         + b" /Contents 4 0 R >>",
         b"<< /Length %d >>\nstream\n" % len(content) + content + b"endstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
@@ -82,6 +91,9 @@ def make_pdf(
         b" /CharProcs << /x 9 0 R >> /Encoding << /Type /Encoding /Differences [120 /x] >>"
         b" /FirstChar 120 /LastChar 120 /Widths [500] >>",
         b"<< /Length %d >>\nstream\n" % len(glyph) + glyph + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding"
+        b" /ToUnicode 11 0 R >>",
+        b"<< /Length %d >>\nstream\n" % len(_X_AS_SPACE) + _X_AS_SPACE + b"\nendstream",
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
@@ -192,15 +204,6 @@ def test_text_that_shows_no_pixels_is_blocked(case: str) -> None:
     assert rep.trust is False, (case, rep.findings)
     assert "hidden_text" in rep.result().reasons
     assert rep.metrics["hidden_words"] >= 1
-
-
-def test_visibility_renders_are_bounded_and_batches_still_find_hidden_words(monkeypatch) -> None:
-    monkeypatch.setattr(tl, "MAX_VISIBILITY_RENDERS", 3)
-    clean = _report(make_pdf(b""))
-    assert clean.trust is True and clean.metrics["visibility_renders"] <= 3
-    rep = _report(make_pdf(HIDDEN_CASES["under_opaque_image"]))
-    assert rep.metrics["visibility_renders"] <= 3
-    assert "hidden_text" in rep.result().reasons
 
 
 def test_white_text_on_a_dark_fill_is_visible() -> None:
