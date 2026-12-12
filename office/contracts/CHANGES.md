@@ -120,6 +120,21 @@ P1 is built on the frozen shapes; nothing in `types.py` or `interfaces.py` was e
   are codes from `desk.pdf.textlayer.GATE_REASONS`: the blocking codes when `trust` is false, informational
   notes (`presentation_forms_folded`, `zwnj_missing_suspected`, `rotated_text`) when it is true.
   `detect_script(page)` takes a `PageText` or `(doc, n)`. `render` returns PNG bytes. **Who.** P2, P3, R0.
+- **Change 5 (clarification, no shape change).** Migration `0004_authz` puts decision, change-set, approval
+  and job authority in the database. A person's actions go through: `decision_approve(id, verdict,
+  typed_figure, cell_verdicts, comment)` (computes `Approval.typed_figure_ok`; approver role `approver` or
+  `second_approver`, or `owner` in single-approver mode), `decision_close_approval(id)` (closes a change
+  approval from its valid approvals and moves the set to `approved`), `decision_resolve(id, option_id,
+  value, note)` (other kinds; roles per kind: model confirmation and drift owner; finding ruling, disputed
+  reading, filing ambiguity owner/approver/second approver; question and shadow disagreement any role),
+  `decision_cancel(id, note)` (owner). Change set state moves only through `change_set_transition(id, to)`
+  (worker) along the `ChangeSetState` graph plus `waiting_approval -> validating` (partial approval re-
+  validates) and `validating -> approved` for T0. The app may start only the jobs of
+  `desk_person_job_kinds()` (`workbook.onboard`, `change_set.revert`, `decision.acted`, `folder.index`),
+  with dedupe keys `<kind>:<acting user>:...` and `run_after` at most one day ahead. Roles are added only
+  by `desk_grant_role(...)` (owner, never to themself or their own groups). People open no findings by SQL:
+  `Finding.source` has no person value, so findings stay pipeline and AI-employee output; workers re-check authority from the database, never from the payload.
+  **Kind.** documentation. **Who.** A1, C1, C3, C4, V2, W9, NC2.
 
 ### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
 

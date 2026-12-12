@@ -101,6 +101,39 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
             assert {"desk_actor_desks", "approvals_enforce", "audit_chain_check_link"} <= _functions(c)
             assert c.execute(text("SELECT count(*) FROM pg_policies")).scalar_one() > 50
 
+        downgrade(fresh_db, "0003_rls")  # 0004's functions, triggers and column gone; 0003 privileges back
+        with engine.connect() as c:
+            fns = _functions(c)
+            assert "desk_actor_desks" in fns and "approvals_enforce" in fns
+            assert not {"decision_close_approval", "change_set_transition", "desk_caller_kind"} & fns
+            cols = {
+                r[0]
+                for r in c.execute(
+                    text("SELECT column_name FROM information_schema.columns WHERE table_name = 'approvals'")
+                )
+            }
+            assert not {"approver_role", "approver_group"} & cols
+            assert "desk_grant_role" not in fns
+            assert c.execute(
+                text("SELECT has_table_privilege('desk_app', 'desk_members', 'INSERT')")
+            ).scalar_one()
+            assert c.execute(
+                text("SELECT has_table_privilege('desk_app', 'findings', 'INSERT')")
+            ).scalar_one()
+            pol = {
+                r[0]
+                for r in c.execute(
+                    text("SELECT policyname FROM pg_policies WHERE tablename = 'desk_members'")
+                )
+            }
+            assert {"desk_members_app_insert", "desk_members_app_update"} <= pol
+            trig = {r[0] for r in c.execute(text("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal"))}
+            assert "decisions_guard" not in trig and "change_sets_guard" not in trig
+            assert c.execute(
+                text("SELECT has_table_privilege('desk_app', 'change_sets', 'UPDATE')")
+            ).scalar_one()
+            assert c.execute(text("SELECT has_table_privilege('desk_app', 'jobs', 'INSERT')")).scalar_one()
+
         downgrade(fresh_db, "0002_core_schema")  # row security off, functions gone, tables kept
         with engine.connect() as c:
             assert c.execute(text("SELECT count(*) FROM pg_policies")).scalar_one() == 0
@@ -121,7 +154,14 @@ def test_migrations_apply_roll_back_and_reapply(fresh_db: S1Db) -> None:
 
         migrate(fresh_db, "head")  # roles already exist on the cluster: still applies
         with engine.connect() as c:
-            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_rls"
+            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_authz"
+            assert {"decision_close_approval", "change_set_transition", "desk_grant_role"} <= _functions(c)
+            assert not c.execute(
+                text("SELECT has_table_privilege('desk_app', 'desk_members', 'INSERT')")
+            ).scalar_one()
+            assert not c.execute(
+                text("SELECT has_table_privilege('desk_app', 'change_sets', 'UPDATE')")
+            ).scalar_one()
     finally:
         engine.dispose()
 

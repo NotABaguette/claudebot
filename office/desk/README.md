@@ -55,6 +55,47 @@ SQLAlchemy 2 models for the 27 tables of PLAN S1 and Alembic migrations (`migrat
   `instructions[].by`) onto each approval and refuses any of them as approver; CHECK
   `separation_of_duties` refuses it again; the app may approve only as the acting user; approvals are
   insert-only; a change set's maker, on-behalf-of, instructions and desk are frozen after proposal.
+- `0004_authz`: authorization inside a desk, so `desk_app` cannot get round it with hand-written SQL.
+  - Decisions: the app may only set `delegated_to_id` on an open decision (column grant; delegation gives no
+    database authority). Decisions close only through SECURITY DEFINER functions: `decision_close_approval(id)`
+    counts valid approvals (approver role recorded at approval, separation of duties re-checked, typed figure
+    for T3) against the tier (`approvals_required`, at least 1; T3 at least 2 unless single-approver mode; one
+    from a second approver when required); any valid reject wins, then partial; on `approved` it moves the
+    change set to `approved`. `decision_resolve(id, option_id, value, note)` for the other kinds with the
+    roles of `desk_decision_resolver_roles(kind)` (model confirmation and drift: owner; finding ruling,
+    disputed reading, filing ambiguity: owner, approver, second approver; question, shadow disagreement: any
+    role). `decision_cancel(id, note)`: owner. Trigger `decisions_guard` refuses protected-column changes
+    from the app even if a grant were widened, a decision created closed, a worker closing a change approval
+    directly, any change to approval requirements after creation, and any change to a closed decision.
+  - Change sets: the app has no INSERT/UPDATE. State moves only through `change_set_transition(id, to)`
+    (worker, its desk) along the contract graph plus `waiting_approval -> validating` (partial approval) and
+    `validating -> approved` for T0 only; `-> approved` after review needs the change-approval decision
+    closed as approved. Trigger `change_sets_guard`: no direct state change, a new set starts as draft or
+    validating, `purpose` and `shadow` fixed, tier fixed once validation finished.
+  - Other tables formerly writable by any member: pipeline output is read-only for the app (`files`,
+    `file_versions`, `workbook_models`, `model_versions`, `extractions`, `extraction_fields`, `change_sets`,
+    `change_ops`, `impact_reports`, `check_results`, `human_changes`, `aliases`, `shadow_comparisons`,
+    `eval_examples`). Role policies with column grants: `employees.stopped` by owner or AI supervisor;
+    `model_rules` review by the owner as themself; `findings`: no INSERT by people (pipeline and AI
+    employees only; `Finding.source` has no person value), owner/approver/second approver rule on them. Desk owners edit only `name`, `description`,
+    `thresholds`, `settings` (not `single_approver`, quotas, state, Forge or library accounts). Roles are
+    added only by `desk_grant_role(desk, kind, principal, role, display_name)`: an owner, never to themself
+    or to a group of their own session (`added_by_id` is the owner); owners may still remove members.
+  - Approvals: insert policy and `approvals_enforce` require `approver` or `second_approver` (or `owner` on a
+    single-approver decision), directly or through a group; a holder of `owner` never approves outside single-approver
+    mode. The trigger records `approvals.approver_role` and `approver_group` (the granting group, NULL for
+    the user's own row) and copies `single_approver_mode`; at close an approval counts only if that
+    membership row still exists and the approver has not become an owner. `typed_figure_ok` is not insertable by the app: `decision_approve(id,
+    verdict, typed_figure, cell_verdicts, comment)` checks the figure against the hidden one.
+  - Jobs: the app inserts only `desk_id, kind, payload, priority, dedupe_key, run_after`, only kinds in
+    `desk_person_job_kinds()` (the one list: `workbook.onboard`, `change_set.revert`, `decision.acted`,
+    `folder.index`), priority >= 5, `run_after` from now to one day ahead, dedupe keys
+    `<kind>:<acting user>:...` (never a server key). **Workers re-check authority instead of trusting the payload**: a person's job carries
+    ids only; the worker reloads the rows and re-checks the person's role and the object's state (e.g. a
+    revert job checks the change set is `applied` and the requester may revert) before acting.
+  - `desk_caller_kind()` lets the invoker triggers tell `app`, `worker` and `owner` (superuser or schema
+    owner, including the SECURITY DEFINER functions): the schema owner must never be granted `desk_app` or
+    `desk_worker`.
 
 Identity: `acting_as(engine, sub, groups)` / `set_actor(conn, ...)` set the acting user for one
 transaction only (`set_config(..., true)`), from the authenticated session, never from bot input; no actor
@@ -78,14 +119,33 @@ disable, drop or add policies, switch role, disable triggers or redefine the loo
 `row_security = off` errors instead of leaking; maker, on-behalf-of and instruction givers are refused as
 approvers even as superuser; two workers never claim one job (16 threads, 600 jobs, each claimed once);
 dedupe holds under 12 concurrent enqueues; parked jobs resume on time and on event; a worker process
-killed with SIGKILL holding a job loses it to the next worker once the lease expires.
+killed with SIGKILL holding a job loses it to the next worker once the lease expires. Inside a desk
+(`tests/test_db_authz.py`, each attack also run against 0003, where it succeeds): no member closes,
+cancels or rewrites a decision or its requirements by SQL, and the guard trigger still refuses if a grant
+is widened; change approvals close only with enough valid approvals for the tier (T2 one; T3 two, one a
+second approver, typed figure right; single-approver T3 the owner with the figure; a reject wins); no
+member moves, re-tiers or inserts a change set; the transition graph and its gates hold for the worker;
+pipeline output is read-only for people; staff, rule-review and finding-ruling writes need their roles;
+a member without an approver role cannot approve, nor forge `typed_figure_ok` or `single_approver_mode`;
+the app enqueues only person-startable kinds and sets no worker column, no urgent priority, no back-dated
+or far-future `run_after`, no dedupe key outside `<kind>:<actor>:`; desk owners cannot change
+server-controlled desk columns, grant roles by SQL, grant a role to themselves or their groups, or approve
+with an approver role outside single-approver mode; removing approvers does not make a decision
+single-approver; a removed, demoted or since-promoted-to-owner approver no longer counts at close; people
+cannot insert findings.
 
 Not built: `work_items` table (CHANGES.md S1 change 3); row-level visibility of `audit_chain` rows (one
-global chain owned by S3; A1 filters events by desk); per-role write rules beyond owner-only settings
-(e.g. who may resolve which decision kind is C3's server logic); partitioning or retention of finished
-jobs. Login roles, passwords and TLS are deployment (D1): grant `desk_app` / `desk_worker` to the service's
-login roles; never let them own tables. Tests: `tests/test_db_schema.py`, `tests/test_db_rls.py`,
-`tests/test_queue.py`.
+global chain owned by S3; A1 filters events by desk); partitioning or retention of finished jobs. Not
+enforceable in the database, left to the services: that an attached folder is one the user may access
+(security rule 6, A1/DK1 against Nextcloud; an owner can still insert a `desk_folders` row by SQL);
+the evidence behind an autonomy promotion (owner-only, V2); `autonomy_levels.set_by_id` is not tied to
+the acting user; the worker role is trusted to assign tiers
+and may still edit a change set's ops and document while it waits for approval. An approver who approved
+through a directory group and has since left that group in the directory still counts (the database sees
+the desk's membership rows, not the directory).
+Login roles, passwords and TLS are deployment (D1): grant `desk_app` / `desk_worker` to the service's
+login roles; never let them own tables, and never grant either to the schema owner. Tests:
+`tests/test_db_schema.py`, `tests/test_db_rls.py`, `tests/test_db_authz.py`, `tests/test_queue.py`.
 
 ## X2 surgical patcher (`desk/xlsx/patcher.py`)
 

@@ -145,28 +145,35 @@ def test_member_of_a_cannot_update_b(engines, two_desks, table: str) -> None:
     a, b = two_desks
     col = desk_col(table)
     with M.acting_as(engines["app"], a.owner) as c:
-        res = c.execute(text(f"UPDATE {table} SET {col} = {col} WHERE {col} = :d"), {"d": b.desk})
-        assert res.rowcount == 0
+        try:
+            res = c.execute(text(f"UPDATE {table} SET {col} = {col} WHERE {col} = :d"), {"d": b.desk})
+        except ProgrammingError as e:  # no UPDATE privilege on the desk column at all (0004_authz)
+            assert "permission denied" in str(e)
+        else:
+            assert res.rowcount == 0
 
 
 def test_member_of_a_cannot_insert_into_b(engines, two_desks) -> None:
     a, b = two_desks
+    # desk_folders: one of the few tables the app still inserts into (owners; 0004_authz).
     sql = (
-        "INSERT INTO findings (id, desk_id, key, source, severity, title, subject, opened_by_kind, opened_by_id) "
-        "VALUES (:id, :d, :k, 'ai_employee', 'low', '{}', '{}', 'person', :u)"
+        "INSERT INTO desk_folders (id, desk_id, path, nc_file_id, access, kind, attached_by_kind, attached_by_id) "
+        "VALUES (:id, :d, :p, :n, 'read', 'attached', 'person', :u)"
     )
-    with M.acting_as(engines["app"], a.owner) as c:
-        c.execute(text(sql), {"id": f"fnd_ok{a.suffix}", "d": a.desk, "k": f"k{a.suffix}", "u": a.owner})
     with (
         M.acting_as(engines["app"], a.owner) as c,
         pytest.raises(ProgrammingError, match="row-level security"),
     ):
-        c.execute(text(sql), {"id": f"fnd_x{a.suffix}", "d": b.desk, "k": f"k{a.suffix}", "u": a.owner})
-    # Moving a row of desk A into desk B is refused too.
-    with M.acting_as(engines["app"], a.owner) as c, pytest.raises(DBAPIError):
-        c.execute(
-            text("UPDATE findings SET desk_id = :b WHERE id = :id"), {"b": b.desk, "id": f"fnd_ok{a.suffix}"}
-        )
+        c.execute(text(sql), {"id": f"fld_x{a.suffix}", "d": b.desk, "p": "X", "n": 7002, "u": a.owner})
+    # Its own desk is fine, and moving that row into desk B is refused (rolled back: the fixture is shared).
+    with M.acting_as(engines["app"], a.owner) as c:
+        c.execute(text(sql), {"id": f"fld_ok{a.suffix}", "d": a.desk, "p": "Ok", "n": 7001, "u": a.owner})
+        with pytest.raises(DBAPIError), c.begin_nested():
+            c.execute(
+                text("UPDATE desk_folders SET desk_id = :b WHERE id = :id"),
+                {"b": b.desk, "id": f"fld_ok{a.suffix}"},
+            )
+        c.rollback()
 
 
 def test_member_of_a_cannot_delete_in_b(engines, two_desks) -> None:
@@ -189,19 +196,13 @@ def test_app_cannot_delete_pipeline_records(engines, two_desks) -> None:
 
 def test_only_owners_change_roles(engines, two_desks) -> None:
     a, b = two_desks
-    add = "INSERT INTO desk_members (desk_id, principal_kind, principal_id, role) VALUES (:d, 'user', :u, 'approver')"
-    with (
-        M.acting_as(engines["app"], a.approver) as c,
-        pytest.raises(ProgrammingError, match="row-level security"),
-    ):
-        c.execute(text(add), {"d": a.desk, "u": "u-new"})
-    with (
-        M.acting_as(engines["app"], a.owner) as c,
-        pytest.raises(ProgrammingError, match="row-level security"),
-    ):
-        c.execute(text(add), {"d": b.desk, "u": "u-new"})
+    grant = "SELECT desk_grant_role(:d, 'user', :u, 'approver')"  # the only way to add a role (0004_authz)
+    with M.acting_as(engines["app"], a.approver) as c, pytest.raises(ProgrammingError, match="owner"):
+        c.execute(text(grant), {"d": a.desk, "u": "u-new"})
+    with M.acting_as(engines["app"], a.owner) as c, pytest.raises(ProgrammingError, match="owner"):
+        c.execute(text(grant), {"d": b.desk, "u": "u-new"})
     with M.acting_as(engines["app"], a.owner) as c:
-        c.execute(text(add), {"d": a.desk, "u": f"u-new-{a.suffix}"})
+        assert c.execute(text(grant), {"d": a.desk, "u": f"u-new-{a.suffix}"}).scalar_one() is True
         assert (
             c.execute(text("UPDATE desks SET name = 'میز تازه' WHERE id = :d"), {"d": a.desk}).rowcount == 1
         )
@@ -417,7 +418,7 @@ def test_eligible_approver_approves_as_themself_only(engines) -> None:
     # An approval in someone else's name is refused (identity comes from the session).
     with (
         M.acting_as(engines["app"], d.owner) as c,
-        pytest.raises(ProgrammingError, match="row-level security"),
+        pytest.raises(ProgrammingError, match=r"row-level security|acting user"),
     ):
         _approve(c, d, f"u-third-{d.suffix}")
     # The same person cannot approve twice.
@@ -477,4 +478,4 @@ def test_change_set_identity_is_frozen(engines) -> None:
 
 def test_s1_db_fixture_is_at_head(s1_db: S1Db, engines) -> None:
     with engines["owner"].connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003_rls"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004_authz"
