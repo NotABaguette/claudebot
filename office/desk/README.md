@@ -299,3 +299,64 @@ recognising a formula that changed only because columns were inserted between it
 `direct` with both texts); chart and pivot-cache contents (reported as part changes); which change set
 wrote a cell (`overwrote_change_set_id`, H1). Tests: `tests/test_x4_diff.py`, `tests/test_x4_t1.py`
 (LibreOffice parts marked `container`), `tests/test_x4_memory.py`.
+
+## W8 impact analysis (`desk/model/impact.py`)
+
+`ChangeImpactAnalyzer(engines).analyze(ops, base_files, models, desk_id, change_set_id) -> ImpactReport`
+(the `ImpactAnalyzer` protocol); `analyze_detailed(...)` returns `ImpactAnalysis` with the report plus the
+resolved ops, hygiene results, engines that ran or could not, values moved outside the graph and step
+timings. Composes X6 (resolve, hygiene), X2 (patch), X3 (recalculate, compare), X4 (diff), W3 (graph) and
+W2 (rules); nothing of theirs is reimplemented.
+
+Built:
+
+- Resolve every changed workbook (refusals raise `ImpactRefused` with the resolver's issues; a base file
+  whose hash is not its model's version is `base_version_mismatch`), patch copies under the workbooks' own
+  names in a private temporary directory (always removed), run hygiene on each patched copy.
+- Recalculate the base set and the patched set (changed plus linked workbooks from `base_files`) with every
+  configured engine, before and after in parallel; the base result is cached per engine and file hashes.
+  An engine that cannot run is recorded (`recalc_failed`, `params.cause = "unavailable"`, and
+  `ImpactAnalysis.engines_unavailable`), never replaced by cached values; `engines` lists only engines
+  that ran. No engine at all raises `ImpactError`.
+- Dependents from the W3 graph of the patched set, across workbooks, plus the formulas filled into appended
+  rows; each with before and after per engine, `moved`, `engines_agree`, table, column and row key, grouped
+  by workbook and sheet (moved first). X4 ripples the graph does not reach are listed too.
+- Every rule of every workbook checked before and after (`models=`, `previous=`) and split with W2
+  `compare`; confirmed rules newly violated block, inferred rules at 99% support or more warn.
+- Formula integrity: no formula replaced; uniformity (an appended row carries every formula of its style
+  row, a write keeps its column's formula); aggregation coverage (any formula in any workbook of the set
+  whose range starts at or above the table's first data row and stops before the first appended row);
+  references to emptied cells and new `#REF!`; new error values in every formula cell of every workbook,
+  every engine.
+- Unresolved items of the models and the graph the change can reach (reach meets a changed or dependent
+  cell, the item's cell is a dependent, or a dependent reached only through a dynamic edge); engine
+  disagreements (X3 `compare`); cells no engine computed.
+- Bounded by `ImpactLimits` (ops, files, cells written and read, dependent cells, listed cells, issues,
+  coverage checks) and a time budget (`ImpactLimitExceeded`, `file_too_large` with `params.limit` until
+  CHANGES.md "W8 change 1"). Deterministic: the id hashes the inputs, every list is sorted, the clock is
+  injectable.
+
+Acceptance (synthetic data; regression results, not accuracy on company files):
+
+- All nine T1 scenarios with reports (S01-S08, S10) equal the manifest in summary, direct cells and row
+  keys, dependents per workbook and sheet with counts, moved cells and formulas, rule split and violation
+  counts, all five integrity checks with their issue addresses and ranges, unresolved items with
+  `reached_from`, reasons and `blocking`, both with a scripted engine (`tests/test_w8_impact.py`) and with
+  real LibreOffice (`tests/test_w8_libreoffice.py`, marker `container`, values equal the generator's within
+  X3's tolerance). Differences that come from W2 and the T1 fixture, applied explicitly in
+  `tests/w8_util.py`: S03 `rul_r25` not reported (W2 change 4), S07 `rul_r57` reported (W2 change 3), S02
+  `rul_r10`/`rul_r23` effect `none` below the 99% threshold (W2 change 6), `rul_u09` checked with X1's
+  R1C1 (T1 defect), date cells written into date columns read back as dates with their serial (T1 writes
+  the serial as a number).
+- S09, S11, S12 raise `ImpactRefused` with `calculated_column`, `unknown_key`, `duplicate_key`.
+- 50-row append to `PO_Lines` of the 1,200-row workbook with Logistics: 8.7 s on this Mac, one LibreOffice
+  engine (limit 30 s).
+- Second engine unavailable recorded; two engines disagreeing (a stale engine) send exactly the moved cells
+  to `engine_disagreements`; a failing engine run is a warning; new error values and failed hygiene block;
+  a faulty fill-down breaks uniformity; emptied inputs and `#REF!` are references to empty areas; listing
+  limits truncate with full counts; limits and the time budget raise and leave no temporary files.
+
+Not built: Aspose values here (no library or licence; the two-engine path is tested with a second
+scripted engine); `support_before` of status-transition rules (W8 has no version before the base, so W2
+gives 0/0); exactly which written cell reaches an unresolved item found through the graph (all written
+cells are listed).
