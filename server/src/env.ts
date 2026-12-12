@@ -80,6 +80,10 @@ export interface Env {
   SEARXNG_URL?: string;
   CRAWL4AI_URL?: string;
   CRAWL4AI_API_TOKEN?: string;
+  /** Forge Office: the Desk API's base URL (FORGE_DESK_URL, e.g. http://desk-api:8790). /office/api/* is forwarded to its /api/* (office.ts). Unset: Office is off. */
+  DESK_URL?: string;
+  /** Largest request body forwarded to the Desk API, in MB (default 100); refused with 413 while streaming. */
+  OFFICE_MAX_UPLOAD_MB?: string;
 }
 
 /** Load KEY=VALUE lines from a file into process.env (without overriding what's already set). */
@@ -142,6 +146,8 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     SEARXNG_URL: e.FORGE_SEARXNG_URL || undefined,
     CRAWL4AI_URL: e.FORGE_CRAWL4AI_URL || undefined,
     CRAWL4AI_API_TOKEN: e.CRAWL4AI_API_TOKEN || undefined,
+    DESK_URL: e.FORGE_DESK_URL || undefined,
+    OFFICE_MAX_UPLOAD_MB: e.OFFICE_MAX_UPLOAD_MB || undefined,
     ENV_FILE: e.FORGE_ENV_FILE ?? "/etc/forge/forge.env",
   };
 }
