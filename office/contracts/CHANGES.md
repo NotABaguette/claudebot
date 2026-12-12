@@ -27,6 +27,27 @@ Adding a Python dependency is not a contract change.
 
 ## Proposed
 
+### X6 operation resolver and hygiene rules, 12 December 2026 (not blocking)
+
+- **Change 1.** `Reason` gains `table_id: Slug | None = None` and `row_key: RowKey | None = None`.
+  **Kind.** additive (new optional fields). **Why.** The resolver must name op index, table, key and
+  column in every issue; `Reason` has `op_index` and `column_id` but no table or key. Until accepted
+  X6 writes them as `params.table_id` (as the T1 refused scenarios already do) and `params.row_key`
+  (the key as written, `col=value; col=value`). **Who.** X6 (writes), C1, W8, R2, M1 (read).
+- **Change 2.** `HygieneResult.rule` gains `"no_new_hidden_sheets"`, and `ReasonCode` gains
+  `new_hidden_sheet`. **Kind.** additive (new enum values). **Why.** The hygiene rules must refuse a
+  sheet that is new and hidden or whose visibility changed; there is no rule value for it. Until
+  accepted X6 reports it as a failing `protection_unchanged` result whose `detail` names the sheet
+  (`desk.xlsx.hygiene.HIDDEN_SHEET_RULE`, one constant to switch). **Who.** X6, C1, R2.
+- **Change 3 (documentation, no shape change).** `resolve(ops, model, source)` returns `OpResolution`
+  (PLAN's `list[ResolvedOp] | list[OpIssue]`), takes the `Op` list of a whole change set and resolves
+  only the cell operations of `model.file.file_id`; file operations and other workbooks are skipped
+  and op indexes stay the change-set index, so C1 calls it once per workbook. A `WriteCellOp` from
+  `set_cell` carries no `table_id`; set_cell inside a table is refused (`op_not_allowed`, or
+  `calculated_column` / `not_input_cell`), so bots always address table rows by key. Limits that are
+  exceeded are reported as `op_not_allowed` with `params.limit` naming the limit; a dedicated
+  `limit_exceeded` reason code would read better. **Who.** C1, W8, C4.
+
 ### X3 calculation engines, 12 December 2026 (not blocking)
 
 - **Change 1 (settles the open T1 gap "no Aspose values"; convention, no shape change).** Aspose values
