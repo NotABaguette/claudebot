@@ -118,6 +118,19 @@ _ACTIVITIES = frozenset({"run_started", "run_finished", "proposed", "asked", "id
 _DESK_CHANGES = frozenset({"created", "roles", "folders", "thresholds", "settings", "team"})
 
 EVENT_DATA_KEYS: dict[EventType, dict[str, Any]] = {
+    EventType.feedback_created: {"feedback_id": _STR, "kind": _STR, "screen": _STR},
+    EventType.system_updated: {
+        "from_version": _STR,
+        "to_version": _STR,
+        "alembic_head": _STR,
+        "rolled_back": _BOOL,
+    },
+    EventType.system_migrated: {
+        "from_edition": _STR,
+        "to_edition": _STR,
+        "files": _COUNT,
+        "versions": _COUNT,
+    },
     EventType.change_set_created: {"task_type": _STR, "files": _STRS, "ops": _COUNT},
     EventType.change_set_state_changed: {
         "from_state": _STR,

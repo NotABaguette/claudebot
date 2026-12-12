@@ -279,6 +279,19 @@ def test_every_event_type_has_agreed_keys() -> None:
 
 
 VALID_PAYLOADS: dict[EventType, dict[str, Any]] = {
+    EventType.feedback_created: {"feedback_id": "fbk_01", "kind": "bug", "screen": "decisions"},
+    EventType.system_updated: {
+        "from_version": "1.0.0",
+        "to_version": "1.1.0",
+        "alembic_head": "0006_one_package",
+        "rolled_back": False,
+    },
+    EventType.system_migrated: {
+        "from_edition": "one_package",
+        "to_edition": "enterprise",
+        "files": 10,
+        "versions": 12,
+    },
     EventType.change_set_created: {"task_type": "invoice_entry", "files": ["fil_a", "fil_b"], "ops": 3},
     EventType.change_set_state_changed: {
         "from_state": "validating",
