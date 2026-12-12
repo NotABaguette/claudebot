@@ -22,7 +22,7 @@ office/
 
 ```
 cd office/desk   && uv sync && uv run pytest -q && uv run ruff check . && uv run ruff format --check .
-cd office/review && npm install && npm test && npm run typecheck
+cd server        && npm run -s typecheck && npm test && npx vitest run -c vitest.web.config.ts
 ```
 
 Optional dependency groups for each area are declared in `office/desk/pyproject.toml`
@@ -49,10 +49,10 @@ TypeScript types from `review/src/api/types.ts`. Never hand-edit generated files
   both digit sets, Jalali dates, the T1 purchases story); at least one of each per schema.
 - Empty subpackages `desk/{normalize,xlsx,model,pdf,store,nc,llm,desks,pipeline,ledger,quality,api,mcp}`,
   plus `migrations/` and `docker/` folders, for the packages that fill them.
-- `office/review/`: Vite + React 19 + TypeScript skeleton with Vitest; `src/api/types.ts` generated
-  from `openapi.yaml` by `npm run gen:types` (openapi-typescript, named root types).
+- `office/review/` (retired by FW0): the Office screens now live in Forge's web app under
+  `server/web/src/office/`; `contract.gen.ts` is generated from `openapi.yaml` by `cd server && npm run gen:types`.
 - Tests: `office/desk/tests/test_contracts.py`, `test_interfaces.py`;
-  `office/review/src/api/types.test.ts`, `scripts/gen-types.test.mjs`.
+  `server/web/scripts/gen-types.test.mjs`.
 
 ### Not built in P00
 

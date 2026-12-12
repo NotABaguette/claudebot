@@ -18,9 +18,9 @@ Add an entry at the top of "Proposed" with:
 
 1. Edit `office/desk/desk/types.py` (or `desk/contractgen/openapi.py`, `desk/contractgen/mcp.py`) and
    bump `CONTRACT_VERSION`.
-2. `cd office/desk && uv run python -m desk.contractgen` and `cd office/review && npm run gen:types`.
+2. `cd office/desk && uv run python -m desk.contractgen` and `cd server && npm run gen:types`.
 3. Add or update a valid and an invalid example under `examples/` for the changed type.
-4. `uv run pytest -q` in `office/desk` and `npm test && npm run typecheck` in `office/review`.
+4. `uv run pytest -q` in `office/desk` and `npm run -s typecheck && npm test && npx vitest run -c vitest.web.config.ts` in `server`.
 5. Move the entry to "Accepted" with the new version number.
 
 Adding a Python dependency is not a contract change.

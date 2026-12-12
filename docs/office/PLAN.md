@@ -299,7 +299,7 @@ Revision 3, 12 December 2026. Companion to `DESIGN.md` (same folder). Each work 
 
 - **Scope.** Touch only the paths listed in the package. Anything else needs a note to the coordinator first.
 - **Contracts are frozen after P00.** Schemas and interfaces live in `office/contracts/`. A package that needs a contract change proposes it in `office/contracts/CHANGES.md` and stops until it is accepted.
-- **Tests first.** Python: `cd office/desk && uv run pytest -q`. Desk app: `cd office/review && npm test`. Forge: `cd server && npx vitest run test/<file>` and `npm run typecheck`.
+- **Tests first.** Python: `cd office/desk && uv run pytest -q`. Office web app: `cd server && npx vitest run -c vitest.web.config.ts`. Forge: `cd server && npx vitest run test/<file>` and `npm run typecheck`.
 - **No network at test time, no cloud ever.** Tests use local containers and the fake model gateway (L1).
 - **Data integrity.** There is no owner-supplied test set. Synthetic fixtures test code. No figure computed on synthetic data may be reported as accuracy on the company's files; accuracy comes only from production measurements (packages V1-V3, Q1). Reports must say which kind of figure they show.
 - **No company data in git.** Captured production examples live in the Desk database and evidence store only.

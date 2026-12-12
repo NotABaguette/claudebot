@@ -40,7 +40,7 @@ All of the above is generated from `office/desk/desk/types.py` (pydantic v2) and
 
 ```
 cd office/desk && uv run python -m desk.contractgen          # write office/contracts/*
-cd office/review && npm run gen:types                        # write src/api/types.ts
+cd server && npm run gen:types                               # write web/src/office/contract.gen.ts
 ```
 
 Tests fail when a committed file differs from what the generators produce
