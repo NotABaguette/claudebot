@@ -53,8 +53,9 @@ def _image() -> bytes:
     return b"q 160 0 0 24 300 96 cm BI /W 40 /H 8 /CS /G /BPC 8 /F /AHx ID " + data + b" EI Q"
 
 
-def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None) -> bytes:
-    """One-page PDF: the invoice body, then ``extra`` content; Helvetica as /F1, /GS0 sets alpha 0."""
+def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None, form: bytes = b"") -> bytes:
+    """One-page PDF: the invoice body, then ``extra`` content; Helvetica as /F1, /GS0 sets alpha 0;
+    ``form`` is the content of a page-sized form XObject /Fm1 (drawn where ``extra`` says ``/Fm1 Do``)."""
     content = _body() + b"\n" + extra + b"\n"
     crop_entry = b"" if crop is None else b" /CropBox [%g %g %g %g]" % crop
     objs = [
@@ -62,10 +63,14 @@ def make_pdf(extra: bytes, crop: tuple[float, float, float, float] | None = None
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
         + crop_entry
-        + b" /Resources << /Font << /F1 5 0 R >> /ExtGState << /GS0 6 0 R >> >> /Contents 4 0 R >>",
+        + b" /Resources << /Font << /F1 5 0 R >> /ExtGState << /GS0 6 0 R >> /XObject << /Fm1 7 0 R >> >>"
+        + b" /Contents 4 0 R >>",
         b"<< /Length %d >>\nstream\n" % len(content) + content + b"endstream",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         b"<< /Type /ExtGState /ca 0 /CA 0 >>",
+        b"<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length %d >>\nstream\n" % len(form)
+        + form
+        + b"\nendstream",
     ]
     out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
