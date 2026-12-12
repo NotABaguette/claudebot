@@ -48,7 +48,10 @@ from desk.interfaces import (
 from desk.model import formula as fm
 from desk.model.discover_columns import ColumnFacts, DateContext, profile_column, type_column
 from desk.model.discover_layout import (
+    DEFAULT_LIMITS,
+    DiscoveryLimits,
     Layout,
+    LimitExceeded,
     SheetGrid,
     blocks_of,
     clean_text,
@@ -76,8 +79,11 @@ from desk.types import (
 
 __all__ = [
     "COMPONENT_VERSION",
+    "DEFAULT_LIMITS",
+    "DiscoveryLimits",
     "Finding",
     "ForeignKey",
+    "LimitExceeded",
     "Reference",
     "StructureDiscovery",
     "discover",
@@ -219,19 +225,34 @@ class _Table:
 
 
 def discover_structure(
-    source: CellSource, structure: WorkbookStructure, *, today: dt.date | None = None
+    source: CellSource,
+    structure: WorkbookStructure,
+    *,
+    today: dt.date | None = None,
+    limits: DiscoveryLimits = DEFAULT_LIMITS,
 ) -> list[TableModel]:
     """W4 interface: the tables of a workbook version."""
-    return list(discover(source, structure, today=today).tables)
+    return list(discover(source, structure, today=today, limits=limits).tables)
+
+
+_WHOLE_SHEET = "1:1048576"
 
 
 def discover(
-    source: CellSource, structure: WorkbookStructure, *, today: dt.date | None = None
+    source: CellSource,
+    structure: WorkbookStructure,
+    *,
+    today: dt.date | None = None,
+    limits: DiscoveryLimits = DEFAULT_LIMITS,
 ) -> StructureDiscovery:
     """Discover the structure of one workbook version.
 
     ``today`` bounds the dates N2 accepts as past (text dates in the future are not readings); it
     defaults to the current date. Pass it for reproducible results across days.
+
+    All work is bounded by ``limits``. What passes a bound fails closed: the sheet, block or table is
+    left out, an ``UnresolvedItem`` (kind ``other``) covers its range and a ``not_discovered`` finding
+    names the limit. A sheet left out is not given to the dependency graph either.
     """
     today = today or dt.date.today()
     file_id = source.file.file_id if source.file is not None else _DEFAULT_FILE_ID
@@ -240,15 +261,56 @@ def discover(
     sheet_index = {name: i for i, name in enumerate(sheet_order)}
     ctx0 = fm.context_from_structure(structure, sheet_order[0] if sheet_order else "Sheet1", "A1")
 
+    limit_items: list[UnresolvedItem] = []
+
+    def not_discovered(sheet: str, rng: str, what: str, err: LimitExceeded) -> None:
+        detail = f"{what} not discovered: {err}"
+        location = RangeAddress(sheet=sheet, range=rng)
+        limit_items.append(
+            UnresolvedItem(
+                id=f"w4_limit_{len(limit_items) + 1}",
+                kind="other",
+                location=location,
+                reach=[location],
+                detail=detail,
+            )
+        )
+        findings.append(Finding("not_discovered", f"{_quote(sheet)}!{rng}", err.limit, 1.0, (detail,)))
+
     # -- load cells ---------------------------------------------------------
     grids: dict[str, SheetGrid] = {}
     all_cells: list[CellRecord] = []
+    total = 0
     for name in source.sheet_names():
         grid = SheetGrid(name, sheet_index.get(name, len(sheet_index)))
-        for cell in source.cells(name):
-            grid.add(cell)
-            all_cells.append(cell)
+        sheet_cells: list[CellRecord] = []
+        try:
+            for cell in source.cells(name):
+                if len(sheet_cells) >= limits.max_sheet_cells:
+                    raise LimitExceeded("max_sheet_cells", len(sheet_cells) + 1, limits.max_sheet_cells)
+                if total + len(sheet_cells) >= limits.max_workbook_cells:
+                    raise LimitExceeded(
+                        "max_workbook_cells", total + len(sheet_cells) + 1, limits.max_workbook_cells
+                    )
+                grid.add(cell)
+                sheet_cells.append(cell)
+            grid.finish(limits)
+        except LimitExceeded as err:
+            not_discovered(name, _WHOLE_SHEET, f"sheet {name}", err)
+            continue  # stop reading it; nothing of it is kept
+        total += len(sheet_cells)
+        all_cells.extend(sheet_cells)
         grids[name] = grid
+        for declared in grid.clamped:
+            findings.append(
+                Finding(
+                    "merge_clamped",
+                    f"{_quote(name)}!{declared}",
+                    range_text(*grid.merges[parse_range(declared)[:2]]),
+                    1.0,
+                    ("merged area larger than max_merge_area: clamped to the sheet's filled extent",),
+                )
+            )
 
     # -- layout -------------------------------------------------------------
     tables: list[_Table] = []
@@ -258,11 +320,27 @@ def discover(
     for name, grid in grids.items():
         objs = sorted(objects_by_sheet.get(name, []), key=lambda t: parse_range(t.ref))
         for t in objs:
-            tables.append(_Table(layout_from_table_object(grid, t), grid, grid.index, confidence=1.0))
+            try:
+                layout = layout_from_table_object(grid, t, limits)
+            except LimitExceeded as err:
+                not_discovered(name, t.ref.replace("$", ""), f"table object {t.name}", err)
+                continue
+            tables.append(_Table(layout, grid, grid.index, confidence=1.0))
         rects = [parse_range(t.ref) for t in objs]
-        for block in blocks_of(grid, rects):
-            layout, reasons = find_layout(grid, block, dataclasses.replace(ctx0, sheet=name, cell="A1"))
+        try:
+            blocks = blocks_of(grid, rects, limits)
+        except LimitExceeded as err:
+            not_discovered(name, _WHOLE_SHEET, f"the blocks of sheet {name}", err)
+            continue
+        for block in blocks:
             subject = f"{_quote(name)}!{block.range}"
+            try:
+                layout, reasons = find_layout(
+                    grid, block, dataclasses.replace(ctx0, sheet=name, cell="A1"), limits
+                )
+            except LimitExceeded as err:
+                not_discovered(name, block.range, f"block {block.range}", err)
+                continue
             if layout is None or layout.row_count < 1:
                 if block.cell_count >= 2:
                     findings.append(
@@ -277,6 +355,16 @@ def discover(
                 continue
             tables.append(_Table(layout, grid, grid.index, confidence=layout.header_confidence))
     tables.sort(key=lambda t: (t.sheet_index, t.layout.header_rows[0], t.layout.c1))
+    if len(tables) > limits.max_tables:
+        first_dropped = tables[limits.max_tables]
+        err = LimitExceeded("max_tables", len(tables), limits.max_tables)
+        not_discovered(
+            first_dropped.grid.name,
+            _WHOLE_SHEET,
+            f"{len(tables) - limits.max_tables} table(s) from {first_dropped.layout.range} on",
+            err,
+        )
+        tables = tables[: limits.max_tables]
 
     # -- columns ------------------------------------------------------------
     date_ctx = _date_context(grids, tables, today)
@@ -386,7 +474,7 @@ def discover(
         foreign_keys=tuple(fks),
         formula_regions=tuple(regions),
         references=tuple(references),
-        unresolved=tuple(unresolved),
+        unresolved=tuple(unresolved) + tuple(limit_items),
         external_workbooks=tuple(externals),
         findings=tuple(findings),
     )
@@ -871,16 +959,15 @@ def _formulas(
     externals = {x.index: x.target for x in structure.external_links}
     regions: list[FormulaRegion] = []
     references: list[Reference] = []
+    by_sheet: dict[str, list[_Table]] = defaultdict(list)
+    for t in tables:
+        by_sheet[t.grid.name].append(t)
     for rg in summary.regions:
         r1, c1, _r2, c2 = parse_range(rg.range)
         tid = cid = None
-        for t in tables:
+        for t in by_sheet.get(rg.sheet, ()):
             lay = t.layout
-            if (
-                t.grid.name == rg.sheet
-                and lay.c1 <= c1 <= lay.c2
-                and lay.first_data_row <= r1 <= lay.last_data_row
-            ):
+            if lay.c1 <= c1 <= lay.c2 and lay.first_data_row <= r1 <= lay.last_data_row:
                 tid = t.id
                 if c1 == c2:
                     cid = t.column_ids.get(col_letter(c1))

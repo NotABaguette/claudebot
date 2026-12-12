@@ -14,10 +14,16 @@ Arabic, or the reverse). Excel table objects (ListObjects) are taken as declared
 removed before blocks are formed.
 
 Nothing here reads files: it works on ``CellRecord`` values from any ``CellSource``.
+
+All work is bounded by :class:`DiscoveryLimits`. A merged area larger than ``max_merge_area`` is clamped
+to the sheet's filled extent before it is used (cells beyond the last value hold nothing to find);
+past the remaining budgets :class:`LimitExceeded` is raised and the caller reports the sheet, block or
+table as not discovered.
 """
 
 from __future__ import annotations
 
+import bisect
 import dataclasses
 import re
 from collections import deque
@@ -30,8 +36,11 @@ from desk.normalize.chars import BIDI_CONTROLS
 from desk.normalize.keys import detect_script, match_key
 
 __all__ = [
+    "DEFAULT_LIMITS",
     "Block",
+    "DiscoveryLimits",
     "Layout",
+    "LimitExceeded",
     "SheetGrid",
     "blocks_of",
     "col_letter",
@@ -70,6 +79,7 @@ _TOTAL_WORDS = frozenset(
     )
 )
 _HEADER_SCAN_ROWS = 15
+_BELOW_SCAN_ROWS = 30
 _MAX_HEADER_ROWS = 3
 _MAX_TOTALS_ROWS = 2
 
@@ -116,15 +126,46 @@ def clean_text(value: object) -> str:
     return "".join(ch for ch in str(value) if ch not in BIDI_CONTROLS).strip()
 
 
+@dataclass(frozen=True, slots=True)
+class DiscoveryLimits:
+    """Bounds on all work of W4. Defaults admit any sheet a person keeps by hand, and far more."""
+
+    max_sheet_cells: int = 2_000_000  # non-empty cells read from one sheet
+    max_workbook_cells: int = 10_000_000  # all sheets together
+    max_merge_area: int = 100_000  # a larger merged area is clamped to the sheet's filled extent
+    max_merged_cells: int = 2_000_000  # cells covered by merged areas of one sheet, after clamping
+    max_blocks: int = 100_000  # groups of touching cells on one sheet
+    max_table_cells: int = 5_000_000  # rows x columns of one table (a table object after clamping)
+    max_tables: int = 10_000  # tables in one workbook
+
+
+DEFAULT_LIMITS = DiscoveryLimits()
+
+
+class LimitExceeded(Exception):
+    """A :class:`DiscoveryLimits` bound was passed; what it covers is not discovered."""
+
+    def __init__(self, limit: str, value: int, maximum: int) -> None:
+        super().__init__(f"discovery limit {limit} exceeded ({value} > {maximum})")
+        self.limit, self.value, self.maximum = limit, value, maximum
+
+
 @dataclass(slots=True)
 class SheetGrid:
-    """The non-empty cells of one sheet, by position, with merged areas."""
+    """The non-empty cells of one sheet, by position, with merged areas.
+
+    Fill it with :meth:`add`, then call :meth:`finish` once before use: it clamps oversized merged
+    areas, checks the merge budget and builds the per-row index.
+    """
 
     name: str
     index: int
     cells: dict[tuple[int, int], CellRecord] = field(default_factory=dict)
     merges: dict[tuple[int, int], Rect] = field(default_factory=dict)  # anchor -> merged rect
     merged_of: dict[tuple[int, int], tuple[int, int]] = field(default_factory=dict)  # cell -> anchor
+    row_cols: dict[int, list[int]] = field(default_factory=dict)  # row -> sorted columns with a cell
+    extent: Rect | None = None  # bounding box of the cells
+    clamped: list[str] = field(default_factory=list)  # merged areas clamped to the extent, as declared
 
     def add(self, cell: CellRecord) -> None:
         self.cells[(cell.row, cell.col)] = cell
@@ -133,9 +174,37 @@ class SheetGrid:
             anchor = (rect[0], rect[1])
             if anchor not in self.merges:
                 self.merges[anchor] = rect
-                for r in range(rect[0], rect[2] + 1):
-                    for c in range(rect[1], rect[3] + 1):
-                        self.merged_of[(r, c)] = anchor
+
+    def finish(self, limits: DiscoveryLimits = DEFAULT_LIMITS) -> None:
+        if self.cells:
+            rows = [r for r, _ in self.cells]
+            cols = [c for _, c in self.cells]
+            self.extent = (min(rows), min(cols), max(rows), max(cols))
+        covered = 0
+        for anchor, rect in sorted(self.merges.items()):
+            area = (rect[2] - rect[0] + 1) * (rect[3] - rect[1] + 1)
+            if area > limits.max_merge_area and self.extent is not None:
+                e = self.extent
+                clamped = (
+                    rect[0],
+                    rect[1],
+                    min(rect[2], max(e[2], rect[0])),
+                    min(rect[3], max(e[3], rect[1])),
+                )
+                self.clamped.append(range_text(*rect))
+                self.merges[anchor] = rect = clamped
+                area = (rect[2] - rect[0] + 1) * (rect[3] - rect[1] + 1)
+            covered += area
+            if covered > limits.max_merged_cells:
+                raise LimitExceeded("max_merged_cells", covered, limits.max_merged_cells)
+        for anchor, rect in self.merges.items():
+            for r in range(rect[0], rect[2] + 1):
+                for c in range(rect[1], rect[3] + 1):
+                    self.merged_of[(r, c)] = anchor
+        by_row: dict[int, list[int]] = {}
+        for r, c in self.cells:
+            by_row.setdefault(r, []).append(c)
+        self.row_cols = {r: sorted(cs) for r, cs in by_row.items()}
 
     def get(self, row: int, col: int) -> CellRecord | None:
         return self.cells.get((row, col))
@@ -149,7 +218,12 @@ class SheetGrid:
         return self.cells.get(anchor) if anchor else None
 
     def row_cells(self, row: int, c1: int, c2: int) -> list[CellRecord]:
-        return [c for col in range(c1, c2 + 1) if (c := self.cells.get((row, col))) is not None]
+        """Cells of ``row`` in columns c1..c2, left to right (work in proportion to the row's cells)."""
+        cols = self.row_cols.get(row)
+        if not cols:
+            return []
+        lo, hi = bisect.bisect_left(cols, c1), bisect.bisect_right(cols, c2)
+        return [self.cells[(row, c)] for c in cols[lo:hi]]
 
 
 def is_filled(cell: CellRecord | None) -> bool:
@@ -182,14 +256,20 @@ class Block:
     r2: int
     c2: int
     cell_count: int
+    members: tuple[tuple[int, int], ...] = field(default=(), compare=False, repr=False)
 
     @property
     def range(self) -> str:
         return range_text(self.r1, self.c1, self.r2, self.c2)
 
 
-def blocks_of(grid: SheetGrid, exclude: Sequence[Rect] = ()) -> list[Block]:
-    """8-connected groups of filled cells (merged areas filled over their extent), outside ``exclude``."""
+def blocks_of(
+    grid: SheetGrid, exclude: Sequence[Rect] = (), limits: DiscoveryLimits = DEFAULT_LIMITS
+) -> list[Block]:
+    """8-connected groups of filled cells (merged areas filled over their extent), outside ``exclude``.
+
+    Each block keeps its member positions, so later steps look only at their own cells.
+    """
 
     def excluded(r: int, c: int) -> bool:
         return any(e[0] <= r <= e[2] and e[1] <= c <= e[3] for e in exclude)
@@ -213,9 +293,11 @@ def blocks_of(grid: SheetGrid, exclude: Sequence[Rect] = ()) -> list[Block]:
         r1 = r2 = start[0]
         c1 = c2 = start[1]
         count = 0
+        members: list[tuple[int, int]] = []
         while queue:
             r, c = queue.popleft()
             count += 1
+            members.append((r, c))
             r1, r2, c1, c2 = min(r1, r), max(r2, r), min(c1, c), max(c2, c)
             for dr in (-1, 0, 1):
                 for dc in (-1, 0, 1):
@@ -223,7 +305,9 @@ def blocks_of(grid: SheetGrid, exclude: Sequence[Rect] = ()) -> list[Block]:
                     if nb in occupied and nb not in seen:
                         seen.add(nb)
                         queue.append(nb)
-        out.append(Block(grid.name, r1, c1, r2, c2, count))
+        out.append(Block(grid.name, r1, c1, r2, c2, count, tuple(sorted(members))))
+        if len(out) > limits.max_blocks:
+            raise LimitExceeded("max_blocks", len(out), limits.max_blocks)
     out.sort(key=lambda b: (b.r1, b.c1))
     return out
 
@@ -258,17 +342,37 @@ class Layout:
         return max(0, self.last_data_row - self.first_data_row + 1)
 
 
-def layout_from_table_object(grid: SheetGrid, t: TableObject) -> Layout:
+def layout_from_table_object(
+    grid: SheetGrid, t: TableObject, limits: DiscoveryLimits = DEFAULT_LIMITS
+) -> Layout:
+    """The layout a table object declares, clamped to the cells the sheet holds.
+
+    A declared range that runs past the sheet's last filled row (beyond its own totals rows) or last
+    filled column is cut back to them, with evidence; its declared totals rows then lie in empty rows
+    and are dropped. Past ``max_table_cells`` (after clamping) :class:`LimitExceeded` is raised.
+    """
     r1, c1, r2, c2 = parse_range(t.ref)
     hcount = max(1, t.header_row_count)  # a table without a header row still names its columns
-    header_rows = list(range(r1, r1 + hcount))
-    totals = list(range(r2 - t.totals_row_count + 1, r2 + 1)) if t.totals_row_count else []
-    first = r1 + hcount
-    last = (totals[0] - 1) if totals else r2
     ev = [
         f"Excel table object {t.name} at {t.ref} "
         f"({t.header_row_count} header, {t.totals_row_count} totals row)"
     ]
+    totals_count = t.totals_row_count
+    e = grid.extent or (r1, c1, r1, c1)
+    if r2 > e[2] + totals_count:
+        r2 = max(e[2], r1 + hcount - 1)
+        totals_count = 0
+        ev.append(f"the declared range runs past the sheet's last filled row: rows cut back to {r2}")
+    if c2 > e[3]:
+        c2 = max(e[3], c1)
+        ev.append(f"the declared range runs past the sheet's last filled column: columns cut back to {c2}")
+    area = (r2 - r1 + 1) * (c2 - c1 + 1)
+    if area > limits.max_table_cells:
+        raise LimitExceeded("max_table_cells", area, limits.max_table_cells)
+    header_rows = list(range(r1, r1 + hcount))
+    totals = list(range(r2 - totals_count + 1, r2 + 1)) if totals_count else []
+    first = r1 + hcount
+    last = (totals[0] - 1) if totals else r2
     if t.header_row_count == 0:
         ev.append("the table object declares no header row: its first row is taken as the header")
     return Layout(
@@ -321,8 +425,8 @@ def _header_candidate(grid: SheetGrid, block: Block, row: int) -> tuple[bool, st
     if len(set(texts)) != len(texts):
         return False, "repeated texts"
     below = set()
-    for r in range(row + 1, min(block.r2, row + 30) + 1):
-        below.update(col for col in range(block.c1, block.c2 + 1) if is_filled(grid.get(r, col)))
+    for r in range(row + 1, min(block.r2, row + _BELOW_SCAN_ROWS) + 1):
+        below.update(c.col for c in grid.row_cells(r, block.c1, block.c2) if is_filled(c))
     if not below:
         return False, "nothing below"
     span = set(_row_span(grid, row, block.c1, block.c2))
@@ -333,9 +437,15 @@ def _header_candidate(grid: SheetGrid, block: Block, row: int) -> tuple[bool, st
 
 
 def find_layout(
-    grid: SheetGrid, block: Block, ctx: FormulaContext | None = None
+    grid: SheetGrid,
+    block: Block,
+    ctx: FormulaContext | None = None,
+    limits: DiscoveryLimits = DEFAULT_LIMITS,
 ) -> tuple[Layout | None, list[str]]:
-    """Header, data and totals rows of a block, or None with the reasons when it holds no table."""
+    """Header, data and totals rows of a block, or None with the reasons when it holds no table.
+
+    Raises :class:`LimitExceeded` when the table found would pass ``max_table_cells``.
+    """
     reasons: list[str] = []
     header = None
     for row in range(block.r1, min(block.r2 - 1, block.r1 + _HEADER_SCAN_ROWS) + 1):
@@ -398,10 +508,13 @@ def find_layout(
     first = header_rows[-1] + 1
     last = header_rows[-1]
     for r in range(first, block.r2 + 1):
-        if any(is_filled(grid.get(r, c)) for c in range(c1, c2 + 1)):
+        if any(is_filled(c) for c in grid.row_cells(r, c1, c2)):
             last = r
         else:
             break
+    area = (last - header_rows[0] + 1) * (c2 - c1 + 1)
+    if area > limits.max_table_cells:
+        raise LimitExceeded("max_table_cells", area, limits.max_table_cells)
     title_rows = [r for r in range(block.r1, header_rows[0]) if grid.row_cells(r, block.c1, block.c2)]
     if title_rows:
         reasons.append(f"rows {title_rows[0]}-{title_rows[-1]}: title block above the header")
@@ -418,10 +531,13 @@ def find_layout(
     )
     _find_totals(grid, layout, ctx)
     side = []
-    for (r, c), cell in sorted(grid.cells.items()):
-        if block.r1 <= r <= block.r2 and block.c1 <= c <= block.c2 and is_filled(cell):
-            inside = header_rows[0] <= r <= max(last, *(layout.totals_rows or [last])) and c1 <= c <= c2
-            if not inside and r not in title_rows:
+    bottom = max(last, *(layout.totals_rows or [last]))
+    titles = set(title_rows)
+    for r, c in block.members:  # the block's own cells only: linear in the sheet over all blocks
+        cell = grid.cells.get((r, c))
+        if cell is not None and is_filled(cell):
+            inside = header_rows[0] <= r <= bottom and c1 <= c <= c2
+            if not inside and r not in titles:
                 side.append(cell.ref)
     layout.side_cells = side
     return layout, reasons
