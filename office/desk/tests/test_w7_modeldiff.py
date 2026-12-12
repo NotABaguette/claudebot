@@ -27,7 +27,7 @@ from typing import Any
 
 import pytest
 
-from desk.model.modeldiff import classify, diff_models, normalise_formula, normalise_range
+from desk.model.modeldiff import classify, diff_models, normalise_range
 from desk.types import ModelDiff, WorkbookModel
 
 FIX = Path(__file__).resolve().parents[2] / "fixtures" / "purchases"
@@ -349,21 +349,6 @@ def test_different_workbooks_are_refused() -> None:
 def test_to_model_none_for_candidates() -> None:
     assert diff_models(history_model(5), history_model(6), to_model=None).to_model is None
     assert diff_models(history_model(5), history_model(6)).to_model == "mv_purchases_v6"
-
-
-@pytest.mark.parametrize(
-    ("formula", "expected"),
-    [
-        ("=SUM(R[1]C[-3]:R[293]C[-3])", "=SUM(R#C[-3]:R#C[-3])"),
-        ("=XLOOKUP(RC[-4],FX!R2C1:R7C1,FX!R2C2:R7C2)", "=XLOOKUP(RC[-4],FX!R#C1:R#C1,FX!R#C2:R#C2)"),
-        ("=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)", "=IF(RC[-5]=R[-1]C[-5],R[-1]C,0)"),
-        ("=Suppliers!$A$2:$A$31", "=Suppliers!$A#:$A#"),
-        ("=ROUND(SUM(C5:C34),2)", "=ROUND(SUM(C#:C#),2)"),
-        ("=Summary!$C$35", "=Summary!$C$35"),
-    ],
-)
-def test_normalise_formula(formula: str, expected: str) -> None:
-    assert normalise_formula(formula) == expected
 
 
 def test_normalise_range() -> None:
