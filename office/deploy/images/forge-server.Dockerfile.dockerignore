@@ -1,0 +1,7 @@
+# Build context is server/. Only what the build stage copies is needed.
+node_modules
+dist
+test
+deploy
+scripts
+**/.DS_Store

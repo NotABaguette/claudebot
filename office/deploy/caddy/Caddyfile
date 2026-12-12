@@ -1,0 +1,58 @@
+# Forge Office front door. One host name ({$FORGE_OFFICE_HOST}: the LAN IP or DNS name), Caddy's internal CA.
+# Clients trust /srv/forge-office/caddy/caddy/pki/authorities/local/root.crt once (README.md).
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	ocsp_stapling off
+}
+
+# Nextcloud at /, ONLYOFFICE Docs at /ds/.
+{$FORGE_OFFICE_HOST} {
+	tls internal
+	request_body {
+		max_size 16GB
+	}
+	header Strict-Transport-Security "max-age=31536000"
+
+	# ONLYOFFICE under a sub-path: strip /ds and tell it its public base in X-Forwarded-Host (its documented
+	# reverse-proxy convention), so the URLs it hands the browser carry /ds/.
+	handle_path /ds/* {
+		reverse_proxy 127.0.0.1:8088 {
+			header_up X-Forwarded-Host {hostport}/ds
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# The Forge AI panel inside ONLYOFFICE talks to Forge's live-sheet bridge on this same origin (its
+	# Origin==Host check, and the Nextcloud cookies ride along). Only this path goes to Forge here; Forge's own
+	# web app stays on :8443 (it uses absolute paths: /app, /runs, /auth, ...). Host is passed through unchanged.
+	handle /livesheet/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle {
+		redir /.well-known/carddav /remote.php/dav/ 301
+		redir /.well-known/caldav /remote.php/dav/ 301
+		reverse_proxy 127.0.0.1:8080 {
+			flush_interval -1
+		}
+	}
+}
+
+# Forge on its own port: it has no base-path setting.
+{$FORGE_OFFICE_HOST}:8443 {
+	tls internal
+	request_body {
+		max_size 110MB
+	}
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+
+# Local health endpoint for the container healthcheck.
+http://127.0.0.1:2080 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}

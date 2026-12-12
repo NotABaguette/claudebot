@@ -263,7 +263,7 @@
   function connect() {
     var info = (window.Asc.plugin && window.Asc.plugin.info) || {};
     var doc = info.documentId || info.documentTitle || "default";
-    var url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + (window.FORGE_BASE || "/forge") + "/livesheet/ws?doc=" + encodeURIComponent(doc) + "&title=" + encodeURIComponent(info.documentTitle || "");
+    var url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + (typeof window.FORGE_BASE === "string" ? window.FORGE_BASE : "/forge") + "/livesheet/ws?doc=" + encodeURIComponent(doc) + "&title=" + encodeURIComponent(info.documentTitle || "");
     status(t("connecting"));
     var opened = false;
     ws = new WebSocket(url);

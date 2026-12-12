@@ -10,3 +10,5 @@ xcuserdata/
 .claude/worktrees/
 ios/Forge/Resources/Info.plist
 ios/Forge/Resources/Forge.entitlements
+__pycache__/
+*.pyc

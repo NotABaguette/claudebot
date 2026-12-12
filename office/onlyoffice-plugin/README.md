@@ -68,10 +68,10 @@ services, and the owner's learned memory is not shown to it.
 |---|---|---|
 | Forge env | `FORGE_OFFICE_SHARED_DIR` | `/srv/forge-office/shared` (the same folder Nextcloud mounts as "AI Workspace") |
 | Forge env | `NEXTCLOUD_INTERNAL_URL` | Nextcloud as Forge reaches it inside the bundle, e.g. `http://nextcloud` (no trailing slash) |
-| Forge env | `FORGE_PUBLIC_URL` | `https://<domain>/forge` (Forge's public base) |
-| Caddy | `/forge/*` | strip the `/forge` prefix and proxy to Forge, WebSocket upgrades included, Host preserved |
-| ONLYOFFICE | plugin | mount `office/onlyoffice-plugin/forge-ai` into `/var/www/onlyoffice/documentserver/sdkjs-plugins/forge-ai` |
-| plugin | `forge-ai/settings.js` | `window.FORGE_BASE = "/forge"` if Forge is served under another path |
+| Forge env | `FORGE_PUBLIC_URL` | `https://<domain>:8443` (the bundle serves Forge's web app on its own port: it uses absolute paths) |
+| Caddy | `/livesheet/*` on the main host | proxy to Forge unchanged, WebSocket upgrades included, Host preserved |
+| ONLYOFFICE | plugin | copied into the `sdkjs-plugins` mount under its GUID and autostarted (office/deploy/server/forge-office.sh) |
+| plugin | `forge-ai/settings.js` | the bundle writes `window.FORGE_BASE = ""` (bridge at `<origin>/livesheet`) |
 | Team machines | image | Python 3 + openpyxl, poppler-utils (`pdftotext`, `pdftoppm`); LibreOffice optional |
 
 Nextcloud's session cookies must reach `/forge/` (they do by default: path `/`, same host).

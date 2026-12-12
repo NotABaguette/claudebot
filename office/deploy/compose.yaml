@@ -1,0 +1,228 @@
+# Forge Office: Forge, Nextcloud, ONLYOFFICE Docs and Caddy on one Ubuntu 24.04 server, without internet.
+#
+# Every image is a local tag loaded from the bundle (`docker load`) and never pulled: `pull_policy: never`
+# everywhere, no image name carries a registry. Build-Bundle.ps1 writes this file into the bundle with
+# __VERSION__ replaced by the release version, so a release folder names its own images and rolling back is
+# starting the previous release's compose.yaml. forge-office.sh runs it as:
+#   docker compose --project-name forge-office --env-file /etc/forge-office/office.env -f compose.yaml up -d
+#
+# One host name (FORGE_OFFICE_HOST, the LAN address or DNS name), served by Caddy with its internal CA:
+#   https://HOST/        Nextcloud (the file library)
+#   https://HOST/ds/     ONLYOFFICE Docs (live co-editing of .xlsx/.docx inside Nextcloud)
+#   https://HOST/livesheet/  Forge's live-sheet bridge only (the Forge AI panel in ONLYOFFICE, same origin)
+#   https://HOST:8443/   Forge. Forge has no base-path setting (its web app is built for /app/ and its API sits
+#                        at the root), so it gets its own port. Cookies are not port-scoped, so the Nextcloud
+#                        session cookie reaches Forge too.
+#
+# forge-server and caddy use the host network: Forge binds its internal listener to the gateway address of the
+# `forge` Docker network it creates for team machines, and reaches a team machine's preview port at its container
+# address (README.md). Everything else sits on compose networks; the databases have no route out.
+#
+# Host paths (forge-office.sh install creates them):
+#   /srv/forge                       root      Forge data, mounted at the same path (team-machine bind mounts)
+#   /srv/forge/config/forge.env      root 600  Forge settings: app token, model provider URL and key
+#   /etc/forge-office/office.env     root 600  host name and the generated Nextcloud/ONLYOFFICE secrets
+#   /srv/forge-office/nextcloud      33        Nextcloud code, config and user files
+#   /srv/forge-office/nextcloud-db   999       Nextcloud's PostgreSQL
+#   /srv/forge-office/onlyoffice     root      ONLYOFFICE data, cache, internal database, logs
+#   /srv/forge-office/onlyoffice-plugins       ONLYOFFICE's sdkjs-plugins folder (built-in plugins + Forge AI)
+#   /srv/forge-office/shared         33 + ACL  "AI Workspace": Nextcloud external storage and Forge's shared folder
+#   /srv/forge-office/caddy          10020     Caddy's internal CA and certificates (keep it: clients trust it)
+
+name: forge-office
+
+x-common: &common
+  pull_policy: never
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  caddy:
+    <<: *common
+    image: forge-office-caddy:__VERSION__
+    network_mode: host
+    # Non-root. The upstream binary carries the cap_net_bind_service file capability for 80/443, which
+    # no-new-privileges would discard, so this service does not set it.
+    security_opt: []
+    user: "10020:10020"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+      FORGE_OFFICE_HOST: ${FORGE_OFFICE_HOST:?FORGE_OFFICE_HOST is not set}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/forge-office/caddy:/data
+    tmpfs:
+      - /config:rw,nosuid,nodev,size=16m,uid=10020,gid=10020
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  forge-server:
+    <<: *common
+    image: forge-office-server:__VERSION__
+    network_mode: host
+    # uid 0 inside its container by design: the Docker socket is root on the host whatever the uid, and team
+    # machines write as root into /srv/forge, which Forge's own file tools must then edit.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment:
+      FORGE_RUNTIME: docker
+      FORGE_DATA_DIR: /srv/forge
+      FORGE_HOST: 127.0.0.1
+      FORGE_PORT: "8787"
+      # App token, model provider and everything set from Forge's Settings screen live here (mode 600).
+      FORGE_ENV_FILE: /srv/forge/config/forge.env
+      FORGE_WORKSPACE_IMAGE: forge-office-workspace:__VERSION__
+      FORGE_OFFLINE: "1"
+      # The model provider is the on-prem LLM gateway, a private address.
+      FORGE_ALLOW_PRIVATE_PROVIDER: "1"
+      # Delegated office work: one subfolder per team in the folder Nextcloud shows as "AI Workspace".
+      FORGE_OFFICE_SHARED_DIR: /srv/forge-office/shared
+      # The live-sheet bridge checks the caller's Nextcloud cookies here (Forge is on the host network).
+      NEXTCLOUD_INTERNAL_URL: http://127.0.0.1:8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The same path inside and out: Forge passes host paths (teams/<chat>, brain/..., agent-bin) to the
+      # Docker daemon as bind-mount sources for team machines, and the daemon resolves them on the host.
+      - /srv/forge:/srv/forge
+      # "AI Workspace", the folder Nextcloud shows as external storage.
+      - /srv/forge-office/shared:/srv/forge-office/shared
+    healthcheck:
+      test: ["CMD", "node", "/opt/forge-office/forge-healthcheck.mjs"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  nextcloud-db:
+    <<: *common
+    image: forge-office-postgres:__VERSION__
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:?NEXTCLOUD_DB_PASSWORD is not set}
+    volumes:
+      - /srv/forge-office/nextcloud-db:/var/lib/postgresql/data
+    networks: [nc-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    <<: *common
+    image: forge-office-redis:__VERSION__
+    # Sessions and file locks only; nothing to persist.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD is not set}", "--save", "", "--appendonly", "no"]
+    networks: [nc-db]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  nextcloud:
+    <<: *common
+    image: forge-office-nextcloud:__VERSION__
+    # The image's entrypoint installs on first start (admin from NEXTCLOUD_ADMIN_*) and upgrades when a newer
+    # image starts on older data; it needs to start as root and drops to www-data (uid 33).
+    security_opt: []
+    environment:
+      POSTGRES_HOST: nextcloud-db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_HOST_PASSWORD: ${REDIS_PASSWORD}
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER:-admin}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?NEXTCLOUD_ADMIN_PASSWORD is not set}
+      # "nextcloud" is the name ONLYOFFICE uses to fetch and save files (StorageUrl).
+      NEXTCLOUD_TRUSTED_DOMAINS: ${FORGE_OFFICE_HOST} nextcloud
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://${FORGE_OFFICE_HOST}
+      # Caddy reaches the published port through Docker's proxy, so requests arrive from a bridge address.
+      TRUSTED_PROXIES: 127.0.0.1 172.16.0.0/12 192.168.0.0/16 10.0.0.0/8
+      PHP_UPLOAD_LIMIT: 16G
+      PHP_MEMORY_LIMIT: 1G
+      APACHE_BODY_LIMIT: "0"
+    volumes:
+      - /srv/forge-office/nextcloud:/var/www/html
+      - /srv/forge-office/shared:/srv/forge-office/shared
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      nc-db: {}
+      ds:
+        # ONLYOFFICE's request filter allows exactly this address (forge-office.sh DS_NEXTCLOUD_IP)
+        ipv4_address: 172.31.252.2
+    depends_on:
+      nextcloud-db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/status.php | grep -q '\"installed\":true'"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      # first start copies the code and installs: allow for it
+      start_period: 600s
+
+  onlyoffice:
+    <<: *common
+    image: forge-office-onlyoffice:__VERSION__
+    # Runs its own supervisor, PostgreSQL, RabbitMQ and Redis inside, starting as root.
+    security_opt: []
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:?ONLYOFFICE_JWT_SECRET is not set}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      # Private addresses stay refused. The one exception, Nextcloud's fixed address on the ds network, is
+      # allow-listed in local-production-linux.json (forge-office.sh writes it), with the incoming ipfilter.
+      ALLOW_PRIVATE_IP_ADDRESS: "false"
+      ALLOW_META_IP_ADDRESS: "false"
+    volumes:
+      - /srv/forge-office/onlyoffice/data:/var/www/onlyoffice/Data
+      - /srv/forge-office/onlyoffice/lib:/var/lib/onlyoffice
+      - /srv/forge-office/onlyoffice/db:/var/lib/postgresql
+      - /srv/forge-office/onlyoffice/logs:/var/log/onlyoffice
+      # Seeded from the image at install/update (built-in plugins) plus Forge AI when the bundle carries it.
+      - /srv/forge-office/onlyoffice-plugins:/var/www/onlyoffice/documentserver/sdkjs-plugins
+      - /srv/forge-office/onlyoffice/local-production-linux.json:/etc/onlyoffice/documentserver/local-production-linux.json:ro
+    ports:
+      - "127.0.0.1:8088:80"
+    networks:
+      ds:
+        ipv4_address: 172.31.252.3
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -q true"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 180s
+
+networks:
+  # PostgreSQL and Redis: no route out.
+  nc-db:
+    internal: true
+  # Only Nextcloud and ONLYOFFICE (Caddy, on the host network, reaches both through their loopback ports).
+  # Fixed small subnet: ONLYOFFICE's request filter and ipfilter name addresses, not service names.
+  ds:
+    ipam:
+      config:
+        - subnet: 172.31.252.0/28
+          gateway: 172.31.252.1
