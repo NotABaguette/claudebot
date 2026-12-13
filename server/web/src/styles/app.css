@@ -517,6 +517,10 @@ table.grid td, table.grid th { text-align: left; padding: 8px 6px; border-bottom
 .open-work .row-item .num { font: 600 12.5px var(--display); color: var(--muted); flex: none; min-width: 22px; }
 .open-work .row-item .main-col { flex: 1; display: grid; gap: 1px; }
 .open-work .row-item .t { font-weight: 550; font-size: 14.5px; }
+.open-work .task-q { display: grid; gap: 6px; margin-top: 4px; }
+.open-work .task-q .q { font-size: 13.5px; }
+.open-work .task-q .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.open-work .task-body { white-space: pre-wrap; font-size: 12.5px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0 0; max-height: 320px; overflow: auto; }
 .open-work .row-item .s { color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 @media (max-width: 600px) {
   .open-work .head { padding: 8px 14px; }

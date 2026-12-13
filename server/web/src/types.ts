@@ -110,7 +110,14 @@ export interface Todo {
   createdBy: "bot" | "user" | "auto";
   /** Where the run working on it stands, while it is still going. */
   runStatus?: string;
+  /** The task board: the stage, the markdown body (line 1 the status), what wakes a queued task, its question. */
+  stage?: TaskStage;
+  body?: string | null;
+  statusLine?: string | null;
+  wake?: string | null;
+  question?: { question: string; options: string[]; recommended: number } | null;
 }
+export type TaskStage = "queued" | "in_progress" | "for_review" | "done" | "canceled";
 /** A rule of yours: a command or tool that is always blocked, or always asks you first. */
 export interface Rule {
   id: string;
