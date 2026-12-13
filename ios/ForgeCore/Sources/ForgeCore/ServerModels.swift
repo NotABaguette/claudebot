@@ -397,14 +397,34 @@ public struct Todo: Codable, Hashable, Identifiable, Sendable {
     public var createdBy: String
     /// Where the run working on it stands, while it is going.
     public var runStatus: String?
+    /// The task board: queued | in_progress | for_review | done | canceled (older servers send none).
+    public var stage: String?
+    /// The task's markdown body; line 1 is its status (`statusLine`). nil for a plain to-do item.
+    public var body: String?
+    public var statusLine: String?
+    /// A queued task: the outside event that will wake it.
+    public var wake: String?
+    /// A task in review: the decision it waits on.
+    public var question: TaskQuestion?
     public var id: Int { n }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         n = c.soft(.n, 0); title = c.soft(.title, ""); status = c.soft(.status, "open"); owner = c.soft(.owner)
         runId = c.soft(.runId); note = c.soft(.note); createdBy = c.soft(.createdBy, "bot"); runStatus = c.soft(.runStatus)
+        stage = c.soft(.stage); body = c.soft(.body); statusLine = c.soft(.statusLine); wake = c.soft(.wake); question = c.soft(.question)
     }
+
+    /// A task on the board (it has a body and a stage), rather than a plain to-do item.
+    public var isTask: Bool { body != nil && stage != nil }
 
     /// Waiting on you: the item itself, or its run needs your approval.
     public var waitingOnYou: Bool { status == "waiting" || runStatus == "waiting" }
+}
+
+/// The multiple-choice question a task in review waits on; `recommended` is the index of the suggested option.
+public struct TaskQuestion: Codable, Hashable, Sendable {
+    public var question: String
+    public var options: [String]
+    public var recommended: Int
 }

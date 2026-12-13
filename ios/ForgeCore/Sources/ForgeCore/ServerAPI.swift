@@ -104,6 +104,11 @@ extension BackendClient {
         try await send("GET", "chats/\(chatId)/todos", query: ["all": all ? "1" : nil])
     }
     public func addTodo(chatId: String, title: String) async throws { try await call("POST", "chats/\(chatId)/todos", json: ["title": title]) }
+    /// The task board: put a worker on a queued task, or move a task to another stage (the human's own rules apply).
+    public func startTask(chatId: String, n: Int) async throws { try await call("POST", "chats/\(chatId)/tasks/\(n)/start") }
+    public func setTaskStage(chatId: String, n: Int, stage: String) async throws {
+        try await call("PATCH", "chats/\(chatId)/tasks/\(n)", json: ["stage": stage])
+    }
     public func setTodo(chatId: String, n: Int, status: String, note: String) async throws {
         try await call("PATCH", "chats/\(chatId)/todos/\(n)", json: ["status": status, "note": note])
     }

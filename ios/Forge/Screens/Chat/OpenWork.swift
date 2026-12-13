@@ -149,9 +149,31 @@ struct OpenWorkSheet: View {
                 } else {
                     Text("Added by you")
                 }
-                if let note = t.note, !note.isEmpty { Text("· \(note)").lineLimit(1) }
+                if t.isTask, let line = t.statusLine, !line.isEmpty {
+                    Text("· \(line)").lineLimit(2)
+                } else if let note = t.note, !note.isEmpty {
+                    Text("· \(note)").lineLimit(1)
+                }
             }
             .font(.caption).foregroundStyle(.secondary)
+            if t.isTask, t.stage == "queued", let wake = t.wake, !wake.isEmpty {
+                Text("Wakes when: \(wake)").font(.caption).foregroundStyle(.secondary)
+            }
+            if t.isTask, t.stage == "for_review", let q = t.question {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(q.question).font(.footnote.weight(.semibold))
+                    ForEach(Array(q.options.enumerated()), id: \.offset) { i, o in
+                        Text(i == q.recommended ? "• \(o) (recommended)" : "• \(o)").font(.caption)
+                    }
+                    Text("Answer with the buttons in the chat.").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            if t.isTask, let body = t.body, !body.isEmpty {
+                DisclosureGroup("Details") {
+                    Text(body).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption)
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
@@ -164,6 +186,9 @@ struct OpenWorkSheet: View {
                 .tint(Color.bad)
         }
         .contextMenu {
+            if t.isTask, t.stage == "queued", t.runStatus == nil {
+                Button { startWorker(t) } label: { Label("Start a worker", systemImage: "play") }
+            }
             Button { set(t, "done", note: "closed by you") } label: { Label("Done: it reached me", systemImage: "checkmark") }
             if let runId = t.runId {
                 Button {
@@ -177,8 +202,22 @@ struct OpenWorkSheet: View {
         }
     }
 
+    private func startWorker(_ t: Todo) {
+        Task {
+            if await app.perform({ try await app.api.startTask(chatId: chatId, n: t.n) }) { await reload() }
+        }
+    }
+
     @ViewBuilder private func state(_ t: Todo) -> some View {
-        if t.status == "waiting" {
+        if t.isTask, t.runStatus != "waiting", let stage = t.stage {
+            switch stage {
+            case "in_progress": Pill("In progress", icon: "circle.fill", tone: .ember)
+            case "for_review": Pill("For review", tone: .warn)
+            case "done": Pill("Done")
+            case "canceled": Pill("Canceled")
+            default: Pill("Queued")
+            }
+        } else if t.status == "waiting" {
             Pill("Waiting on you", tone: .warn)
         } else if t.runStatus == "running" {
             Pill("Running", icon: "circle.fill", tone: .ember)
