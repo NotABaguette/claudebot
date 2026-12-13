@@ -30,6 +30,77 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/health -H "Authorization: Bearer ci-token-ci-token-ci-token-123" && exit 0; sleep 1; done
           exit 1
 
+  desk:
+    name: "Desk (office/desk): ruff and pytest"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: office/desk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --all-extras
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      # LibreOffice, Aspose and ABBYY tests skip themselves when the engine is absent; the live Nextcloud test
+      # runs in the next job
+      - run: uv run --frozen pytest -q
+
+  office-nextcloud:
+    name: "Office slice against a real Nextcloud (Desk live test + Forge end to end)"
+    runs-on: ubuntu-latest
+    services:
+      nextcloud:
+        image: nextcloud:31-apache
+        env:
+          SQLITE_DATABASE: nextcloud
+          NEXTCLOUD_ADMIN_USER: admin
+          NEXTCLOUD_ADMIN_PASSWORD: ci-admin-password-not-secret
+          NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1"
+        ports:
+          - 8081:80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Wait for Nextcloud and create the Desk's service user and app password
+        env:
+          NC: ${{ job.services.nextcloud.id }}
+        run: |
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8081/status.php | grep -q '"installed":true' && break; sleep 2; done
+          pw=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+          docker exec -u www-data -e OC_PASS="$pw" "$NC" php occ user:add --password-from-env forgedesk
+          app=$(docker exec -u www-data -e NC_PASS="$pw" "$NC" php occ user:auth-tokens:add --password-from-env forgedesk | grep -oE '[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){4}|[A-Za-z0-9]{40,}' | head -1)
+          echo "::add-mask::$app"
+          (umask 077 && printf '%s' "$app" > "$RUNNER_TEMP/nc-app-password")
+      - name: Desk live test (WebDAV, OCS, MCP endpoint)
+        working-directory: office/desk
+        env:
+          NEXTCLOUD_TEST_URL: http://127.0.0.1:8081
+          NEXTCLOUD_TEST_USER: forgedesk
+          NEXTCLOUD_TEST_PASSWORD_FILE: ${{ runner.temp }}/nc-app-password
+        run: |
+          uv sync --frozen --all-extras
+          uv run --frozen pytest -q tests/test_office_nextcloud_live.py
+      - name: Forge end to end (a team bot edits a Nextcloud workbook through the Office tools)
+        working-directory: server
+        env:
+          FORGE_OFFICE_E2E: "1"
+          NEXTCLOUD_TEST_URL: http://127.0.0.1:8081
+          NEXTCLOUD_TEST_USER: forgedesk
+          NEXTCLOUD_TEST_PASSWORD_FILE: ${{ runner.temp }}/nc-app-password
+        run: |
+          npm ci
+          npx vitest run test/officedesk.test.ts
+
   docker:
     runs-on: ubuntu-latest
     steps:
