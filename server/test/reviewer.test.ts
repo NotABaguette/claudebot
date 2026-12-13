@@ -109,9 +109,10 @@ describe("auto review", () => {
 
   it("asks you as before when it fails or answers nonsense", async () => {
     await call("PUT", "/settings/review", { mode: "on" });
-    for (const answer of [{ verdict: "sure", reason: "why not" }, { verdict: "allow", reason: "" }, () => { throw new Error("model is down"); }]) {
+    for (const [i, answer] of [{ verdict: "sure", reason: "why not" }, { verdict: "allow", reason: "" }, () => { throw new Error("model is down"); }].entries()) {
       reviewerSays(answer as never);
-      const run = exec(PUSH);
+      // a different command each time: the same one, once denied, is refused without asking (approvals.ts)
+      const run = exec(`${PUSH} ${i}`);
       await until(async () => (await pendingNow()).length === 1);
       expect(asked).toHaveLength(1);
       const [a] = await pendingNow();

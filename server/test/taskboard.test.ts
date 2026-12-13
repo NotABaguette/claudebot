@@ -170,7 +170,9 @@ describe("the board", () => {
     await expect(updateTask(h.ctx, "c1", task.n, { stage: "for_review", question: { question: "Sign?", options: ["Yes"], recommended: 0 } }, "bot", "bot:Lead")).rejects.toThrow(/2 to 4/);
     const review = await updateTask(h.ctx, "c1", task.n, { stage: "for_review", question: ask("Accept clause 7 as is?") }, "bot", "bot:Lead");
     expect(review).toMatchObject({ stage: "for_review", status: "waiting", wake: null, question: { recommended: 0 } });
-    const done = await updateTask(h.ctx, "c1", task.n, { stage: "done", statusLine: "Done: reviewed, two changes sent" }, "bot", "bot:Lead");
+    // verify before saying done: a bot's done needs a "Verified:" line saying how it checked
+    await expect(updateTask(h.ctx, "c1", task.n, { stage: "done", statusLine: "Done: reviewed, two changes sent" }, "bot", "bot:Lead")).rejects.toThrow(/Verified:/);
+    const done = await updateTask(h.ctx, "c1", task.n, { stage: "done", statusLine: "Done: reviewed, two changes sent", note: "Verified: re-read the marked-up copy; both changes are in clause 7" }, "bot", "bot:Lead");
     expect(done).toMatchObject({ stage: "done", status: "done", question: null });
     await expect(updateTask(h.ctx, "c1", task.n, { note: "one more thing" }, "bot", "bot:Lead")).rejects.toThrow(/stays done/);
     await expect(updateTask(h.ctx, "c1", task.n, { stage: "in_progress" }, "bot", "bot:Lead")).rejects.toThrow(/stays done/);

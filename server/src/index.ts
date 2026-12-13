@@ -25,7 +25,7 @@ import { practice } from "./outcomes.ts";
 import { type ViewScope, deleteMemoryFile, memoryView, readMemoryFile, writeMemoryFile } from "./memoryview.ts";
 import { recentModelErrors } from "./modelerrors.ts";
 import { type TaskQuestion, type TaskStage, type TodoStatus, addTodo, listTodos, updateTodo } from "./todos.ts";
-import { allOpenTasks, createTask, listTasks as listBoardTasks, startWorker, updateTask } from "./taskboard.ts";
+import { allOpenTasks, createTask, listTasks as listBoardTasks, startWorker, updateTask, verifyBrief } from "./taskboard.ts";
 import { getReview, setReview } from "./reviewer.ts";
 import { addRule, deleteRule, listRules } from "./rules.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, removeSkill, runRetro, skillsView, undo } from "./learning.ts";
@@ -45,6 +45,7 @@ import { teamBox } from "./team.ts";
 import { audit, auditCsv, auditRows } from "./audit.ts";
 import { clearNextcloud, connectOffice, officeStatus, setNextcloud } from "./officeconnect.ts";
 import { integrityCall, reviewTasks } from "./integrity.ts";
+import { listRolePrompts, resetRolePrompt, saveRolePrompt } from "./roleprompts.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
@@ -124,6 +125,19 @@ route("GET", "/settings/office", async ({ ctx }) => json(await officeStatus(ctx)
 route("PUT", "/settings/office/nextcloud", async ({ req, ctx }) => json(await setNextcloud(ctx, await readJson<{ url?: string; user?: string; appPassword?: string; root?: string }>(req))));
 route("DELETE", "/settings/office/nextcloud", async ({ ctx }) => json(await clearNextcloud(ctx)));
 route("POST", "/settings/office/connect", async ({ req, ctx }) => json(await connectOffice(ctx, await readJson<{ chatId?: string | null; botIds?: string[] | null }>(req))));
+
+// ---- Role prompts: Lead, worker, verifier, integrity reviewer (versioned; the safety core is always appended) ----
+route("GET", "/settings/prompts", async ({ ctx }) => json(listRolePrompts(ctx.env)));
+route("PUT", "/settings/prompts/:role", async ({ req, ctx, params }) => {
+  const p = saveRolePrompt(ctx.env, params.role, (await readJson<{ text?: string }>(req)).text ?? "");
+  await audit(ctx.db, { actor: "app", action: "prompt.edit", target: p.role, detail: { version: p.version } });
+  return json(p);
+});
+route("DELETE", "/settings/prompts/:role", async ({ ctx, params }) => {
+  const p = resetRolePrompt(ctx.env, params.role);
+  await audit(ctx.db, { actor: "app", action: "prompt.reset", target: p.role });
+  return json(p);
+});
 
 // ---- Document integrity: the Desk's /api/v1/integrity through Forge, which adds its key and names the person (integrity.ts) ----
 {
@@ -607,6 +621,18 @@ route("PATCH", "/chats/:id/tasks/:n", async ({ req, ctx, params }) => {
   const t = await updateTask(ctx, params.id, Number(params.n), { stage: b.stage, body: b.body, statusLine: b.statusLine, note: b.note, wake: b.wake, question: b.question, title: b.title }, "human", "app");
   await audit(ctx.db, { actor: "app", action: "task.update", target: `${params.id}#${params.n}`, detail: { stage: t.stage } });
   return json(t);
+});
+/** A verifier run checks a task's result against its success criteria before it is done (taskboard.ts verifyBrief). */
+route("POST", "/chats/:id/tasks/:n/verify", async ({ ctx, params }) => {
+  needAgentAuth(ctx);
+  await notHalted(ctx);
+  const row = await getChat(ctx.db, params.id);
+  if (!row) notFound("no such chat");
+  const t = (await listBoardTasks(ctx, params.id, { closed: 0 })).find((x) => x.n === Number(params.n));
+  if (!t) notFound("no such open task");
+  const r = await startRun(ctx, { chatId: params.id, prompt: verifyBrief(t), startedBy: row.chat.leadId ?? row.chat.botIds[0] });
+  await audit(ctx.db, { actor: "app", action: "task.verify", target: `${params.id}#${params.n}`, detail: { runId: r.runId } });
+  return json({ runId: r.runId }, 202);
 });
 route("POST", "/chats/:id/tasks/:n/start", async ({ ctx, params }) => {
   needAgentAuth(ctx);

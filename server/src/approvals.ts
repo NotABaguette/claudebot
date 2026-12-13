@@ -11,6 +11,8 @@ import { bad, notFound, nowIso } from "./http.ts";
  */
 
 export const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
+/** How long a chat (outside a run) remembers a denial of the same action. */
+export const DENIAL_MEMORY_MS = 24 * 60 * 60 * 1000;
 
 export interface ApprovalRequest {
   chatId: string;
@@ -72,6 +74,12 @@ export class Approvals {
 
   /** The same, saying who answered: the reviewer may let a flagged action through before the user is asked at all. */
   async requestReviewed(req: ApprovalRequest, onCreated?: (id: string) => void, signal?: AbortSignal): Promise<{ allowed: boolean; by: "user" | "reviewer" }> {
+    // A denial is final: the same action, asked again in the same run (or the same chat within a day), is refused
+    // without asking again, and neither the reviewer nor a retry can turn it into a yes.
+    if (await this.deniedBefore(req)) {
+      await addFeed(this.db, req.chatId, "notice", { title: `Refused again: ${req.botName ?? "a bot"} asked for something you already denied`, body: req.command.replace(/\s+/g, " ").slice(0, 200), runId: req.runId, quiet: true });
+      return { allowed: false, by: "user" };
+    }
     const opinion = this.reviewer && !req.always ? await this.reviewer(req).catch(() => null) : null;
     if (opinion?.verdict === "allow") {
       // on the record like any approval, so the history shows what ran without a tap, and why
@@ -87,6 +95,16 @@ export class Approvals {
     }
     if (opinion) req = { ...req, reason: `${req.reason}. ${opinion.warned ? "The reviewer advises against it" : "Reviewer"}: ${opinion.reason}`.slice(0, 600) };
     return { allowed: await this.ask(req, onCreated, signal), by: "user" };
+  }
+
+  /** Whether the user already denied this exact action (same tool and command) in this run, or this chat today. */
+  async deniedBefore(req: Pick<ApprovalRequest, "chatId" | "runId" | "tool" | "command">): Promise<boolean> {
+    const since = new Date(Date.now() - DENIAL_MEMORY_MS).toISOString();
+    const row = await this.db
+      .prepare("SELECT id FROM approvals WHERE status = 'denied' AND chat_id = ? AND tool = ? AND command = ? AND (run_id = ? OR (run_id IS NULL AND ? IS NULL AND decided_at >= ?)) LIMIT 1")
+      .bind(req.chatId, req.tool, req.command.slice(0, 4000), req.runId ?? null, req.runId ?? null, since)
+      .first<{ id: string }>();
+    return !!row;
   }
 
   private async ask(req: ApprovalRequest, onCreated?: (id: string) => void, signal?: AbortSignal): Promise<boolean> {

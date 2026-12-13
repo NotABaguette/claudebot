@@ -108,20 +108,40 @@ export async function requeueInterrupted(ctx: Ctx): Promise<{ requeued: number; 
 }
 
 /** The kill switch: stop everything running or queued, and pause schedules and triggers until resumed. */
-export async function stopAll(ctx: Ctx, actor = "app", reason = "Stopped with the kill switch."): Promise<{ stopped: number }> {
+export interface StopReport {
+  stopped: number;
+  /** every run that was queued or running, with its title: what the owner is told was halted */
+  runs: { id: string; title: string | null; was: "queued" | "running" }[];
+  /** board tasks that had a worker: back to queued, saying they were stopped (resumable from their body) */
+  tasks: { chatId: string; n: number; title: string }[];
+  /** runs still winding down a moment after the abort (normally none) */
+  stillRunning: string[];
+}
+
+/** "Stop means stop": halt every run, park the board's in-progress tasks, and report what was running. */
+export async function stopAll(ctx: Ctx, actor = "app", reason = "Stopped with the kill switch."): Promise<StopReport> {
   await kvSet(ctx.db, "halted", "1");
-  let stopped = 0;
-  const queued = (await ctx.db.prepare("SELECT id FROM runs WHERE status = 'queued'").all<{ id: string }>()).results;
+  const runs: StopReport["runs"] = [];
+  const titleOf = async (id: string) => (await ctx.db.prepare("SELECT title FROM runs WHERE id = ?").bind(id).first<{ title: string | null }>())?.title ?? null;
+  const queued = (await ctx.db.prepare("SELECT id, title FROM runs WHERE status = 'queued'").all<{ id: string; title: string | null }>()).results;
   for (const r of queued) {
     await settleInterrupted(ctx, r.id, "stopped", reason);
-    stopped++;
+    runs.push({ id: r.id, title: r.title, was: "queued" });
   }
   for (const id of activeIds()) {
+    runs.push({ id, title: await titleOf(id), was: "running" });
     abortRun(id, "stopped");
-    stopped++;
   }
-  await audit(ctx.db, { actor, action: "kill_switch.on", detail: { stopped } });
-  return { stopped };
+  const tasks: StopReport["tasks"] = [];
+  const working = (await ctx.db.prepare("SELECT chat_id, n, title FROM todos WHERE stage = 'in_progress'").all<{ chat_id: string; n: number; title: string }>()).results;
+  for (const t of working) {
+    await ctx.db.prepare("UPDATE todos SET stage = 'queued', wake = ? WHERE chat_id = ? AND n = ? AND stage = 'in_progress'").bind("the owner stopped all work; start it again when they ask", t.chat_id, t.n).run();
+    tasks.push({ chatId: t.chat_id, n: t.n, title: t.title });
+  }
+  await new Promise((r) => setTimeout(r, 50));
+  const stillRunning = activeIds();
+  await audit(ctx.db, { actor, action: "kill_switch.on", detail: { stopped: runs.length, tasks: tasks.length, stillRunning: stillRunning.length } });
+  return { stopped: runs.length, runs, tasks, stillRunning };
 }
 
 export async function resumeAll(ctx: Ctx, actor = "app"): Promise<void> {

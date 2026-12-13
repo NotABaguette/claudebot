@@ -20,6 +20,7 @@ import { isPlanLimitText, markPlanLimited, planToken, resetMs } from "./plan.ts"
 import { decideCommand, decideWrite, effectivePolicy } from "./policy.ts";
 import { withRules } from "./rules.ts";
 import { readSteer } from "./vision.ts";
+import { rolePromptText } from "./roleprompts.ts";
 import { BUILDER_CORE, CLOUD_LEARNING, GROUP_RULES, LEAD_RULES, MACHINE_RULES, REFUSED, RUN_OUTPUTS_NOTE, SUBAGENT_RULES, YOLO_NOTE, runReportNote } from "./prompts.ts";
 import { type RunWake, runNews } from "./lanehub.ts";
 import type { LaneEntry } from "./chatlane.ts";
@@ -129,6 +130,7 @@ export function leadPrompt(s: RunSetup): string {
     `Your name is ${b.name}. Your role: ${b.role}.`,
     b.instructions?.trim() ? `Instructions from the user for this bot:\n${b.instructions.trim()}` : "",
     MACHINE_RULES,
+    rolePromptText(null, "lead"),
     s.isGroup ? LEAD_RULES : "",
     s.isGroup ? `Your team (delegate with the Agent tool, using the name as subagent_type):\n${s.members.map((m) => `- ${agentKey(m)}: ${m.name}, ${m.role}`).join("\n")}` : "",
     s.chat.goal ? `The team's locked goal: ${s.chat.goal}\nEvery step must advance it; flag and park anything off-goal.` : "",
@@ -157,7 +159,7 @@ export function memberAgents(s: RunSetup, settings: ModelSettings = currentModel
       model: t.model,
       // a teammate runs at its tier's effort once the owner (or the chat) changed it; before, the harness chose
       ...(customized(settings, tier, "effort") || t.overridden.includes("effort") ? { effort: t.effort } : {}),
-      prompt: [BUILDER_CORE, `Your name is ${m.name}. Your role: ${m.role}.`, m.instructions?.trim() ? `Instructions from the user for this bot:\n${m.instructions.trim()}` : "", GROUP_RULES, SUBAGENT_RULES, MACHINE_RULES, memoryNote(m, s.chat)]
+      prompt: [BUILDER_CORE, `Your name is ${m.name}. Your role: ${m.role}.`, m.instructions?.trim() ? `Instructions from the user for this bot:\n${m.instructions.trim()}` : "", GROUP_RULES, SUBAGENT_RULES, rolePromptText(null, "worker"), MACHINE_RULES, memoryNote(m, s.chat)]
         .filter(Boolean)
         .join("\n\n"),
       // the web goes through Forge's own tools (websearch.ts); Claude Code's built-in ones are always off

@@ -1,5 +1,6 @@
 import type { Ctx } from "./context.ts";
 import { HttpError, bad, nowIso } from "./http.ts";
+import { rolePromptText } from "./roleprompts.ts";
 import { type TaskQuestion, type TaskStage, TASK_STAGES, type Todo, addTodo, getTodo, listTodos, updateTodo } from "./todos.ts";
 
 /**
@@ -26,7 +27,12 @@ export const RECENT_DAYS = 7;
 export interface TransitionInput {
   wake?: string | null;
   question?: TaskQuestion | null;
+  /** the body the task will have: a bot's done needs a "Verified:" line in it */
+  body?: string | null;
 }
+
+/** A bot's done needs a body line saying how the result was checked ("Verify before saying done"). */
+export const VERIFIED_LINE = /^\s*(?:[-*]\s*)?(?:\d{4}-\d\d-\d\dT[\d:]+Z\s+)?(?:\*\*)?Verified(?:\*\*)?:\s*\S.{6,}/im;
 
 /** null when the move is allowed, otherwise why not (said to the bot or the app as is). */
 export function checkTransition(from: TaskStage, to: TaskStage, by: Actor, p: TransitionInput = {}): string | null {
@@ -39,6 +45,8 @@ export function checkTransition(from: TaskStage, to: TaskStage, by: Actor, p: Tr
   }
   if (to === "queued" && by === "bot" && (from === "in_progress" || from === "for_review" || from === "queued") && (p.wake ?? "").trim().length < 8)
     return "Back to queued needs wake: what outside event will wake this task (a reply from someone, a date, a file arriving), in one line.";
+  if (to === "done" && by === "bot" && p.body !== undefined && !VERIFIED_LINE.test(p.body ?? ""))
+    return "Before done, verify the result (open the file, re-check the totals, read the rendered page) and add a body line starting \"Verified:\" saying how you checked.";
   if (to === "for_review" && by !== "human") {
     const q = p.question;
     if (!q || !q.question?.trim()) return "for_review needs a question for the human, in one sentence.";
@@ -151,14 +159,14 @@ export interface TaskPatch {
 export async function updateTask(ctx: Ctx, chatId: string, n: number, p: TaskPatch, by: Actor, who: string): Promise<Todo> {
   const t = await getTodo(ctx, chatId, n);
   const to = p.stage ?? t.stage;
-  const why = p.stage ? checkTransition(t.stage, to, by, { wake: p.wake, question: p.question }) : t.stage === "done" || t.stage === "canceled" ? (by === "human" ? null : checkTransition(t.stage, t.stage === "done" ? "in_progress" : "queued", by)) : null;
-  if (why) throw new HttpError(409, why);
   let body = p.body !== undefined ? checkBody(p.body) : (t.body ?? starterBody(t.title, t.title));
   if (p.statusLine !== undefined) {
     const line = p.statusLine.replace(/\s+/g, " ").trim();
     body = checkBody([line, ...body.split("\n").slice(1)].join("\n"));
   }
   if (p.note?.trim()) body = checkBody(`${body}\n- ${nowIso().slice(0, 16)}Z ${p.note.replace(/\s+/g, " ").trim()}`);
+  const why = p.stage ? checkTransition(t.stage, to, by, { wake: p.wake, question: p.question, body }) : t.stage === "done" || t.stage === "canceled" ? (by === "human" ? null : checkTransition(t.stage, t.stage === "done" ? "in_progress" : "queued", by)) : null;
+  if (why) throw new HttpError(409, why);
   return updateTodo(ctx, chatId, n, {
     stage: p.stage,
     body,
@@ -188,8 +196,12 @@ export async function allOpenTasks(ctx: Ctx): Promise<Todo[]> {
 
 /** What a worker run is told: the task's body is all it has, so the same brief resumes it after a restart. */
 export function resumeBrief(t: Pick<Todo, "n" | "title" | "body">): string {
+  // an integrity case's task gets the integrity reviewer's rules; any other task the worker's
+  const role = /integrity:[A-Za-z0-9._-]+:/.test(t.body ?? "") ? "integrity-reviewer" : "worker";
   return [
     `Task #${t.n}: ${t.title}`,
+    "",
+    rolePromptText(null, role),
     "",
     "You are this task's worker. Its body below is its whole state, written so that anyone can pick it up from it alone: read it, carry on from its next steps, and do not redo what its findings say is done.",
     "",
@@ -202,7 +214,24 @@ export function resumeBrief(t: Pick<Todo, "n" | "title" | "body">): string {
     "- Post milestones and the result to the team chat with task_post: what was reached or found, never a narration of each step.",
     "- A decision only the human can make: task_update with stage for_review and a question with 2 to 4 options, one marked recommended, then finish.",
     "- Waiting on something outside (a reply, a date, a file): task_update with stage queued and wake saying what will wake it, then finish.",
-    "- When the result has been posted to the chat: task_update with stage done, then finish with a short report.",
+    "- Before done, check the result itself (open the file, re-run the totals) and add a line to the body starting \"Verified:\" that says how. Then, once the result is posted to the chat: task_update with stage done, and finish with a short report.",
+  ].join("\n");
+}
+
+/** What a verifier run is told: check the finished work against the task's success criteria, then pass or send back. */
+export function verifyBrief(t: Pick<Todo, "n" | "title" | "body">): string {
+  return [
+    `Verify task #${t.n}: ${t.title}`,
+    "",
+    rolePromptText(null, "verifier"),
+    "",
+    "--- task body (its success criteria, findings and deliverables) ---",
+    t.body ?? "",
+    "--- end of body ---",
+    "",
+    "When you have checked every criterion:",
+    "- All pass: task_update with a note starting \"Verified:\" (what you checked, with sources) and stage done.",
+    "- Anything fails: task_update with stage queued, wake \"the worker fixes the verifier's notes\", and a note listing each failure (what, where, what right looks like). Do not fix it yourself.",
   ].join("\n");
 }
 
