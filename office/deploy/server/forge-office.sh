@@ -42,6 +42,13 @@ SIGNERS=$ETC/allowed_signers
 DS_NET_GATEWAY=172.31.252.1
 DS_NEXTCLOUD_IP=172.31.252.2
 HEALTH_TIMEOUT=${FO_HEALTH_TIMEOUT:-900}
+HEALTH_INTERVAL=${FO_HEALTH_INTERVAL:-10}
+# The public HTTPS check (through Caddy, with its certificate) only informs: FO_TLS_CHECK=0 skips it.
+TLS_TRIES=${FO_TLS_TRIES:-5}
+TLS_DELAY=${FO_TLS_DELAY:-5}
+# Loopback addresses the services publish (compose.yaml): the health check never depends on a certificate.
+NEXTCLOUD_LOCAL=${FO_NEXTCLOUD_LOCAL:-http://127.0.0.1:8080}
+ONLYOFFICE_LOCAL=${FO_ONLYOFFICE_LOCAL:-http://127.0.0.1:8088}
 # Folders a backup copies (cold, with the stack stopped) and a rollback restores.
 DATA_PATHS=(srv/forge srv/forge-office/nextcloud srv/forge-office/nextcloud-db srv/forge-office/onlyoffice
   srv/forge-office/onlyoffice-plugins srv/forge-office/shared srv/forge-office/caddy etc/forge-office)
@@ -405,12 +412,37 @@ container_health() { # container_health <service>
   docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id"
 }
 
-https_ok() { # https_ok <port> <path> <pattern>
+local_ok() { # local_ok <url> <pattern>: plain HTTP on loopback, no TLS, no name resolution
+  curl -fsS --max-time 10 "$1" 2>/dev/null | grep -q "$2"
+}
+
+https_ok() { # https_ok <port> <path> <pattern>: through Caddy with its certificate (informative only)
   local host
   host=$(env_value "$OFFICE_ENV" FORGE_OFFICE_HOST)
   curl -sS --max-time 15 --cacert "$DATA/caddy/caddy/pki/authorities/local/root.crt" --resolve "$host:$1:127.0.0.1" "https://$host:$1$2" 2>/dev/null | grep -q "$3"
 }
 
+# The public side: Caddy's certificate and routing. It never fails an install or an update (and so never starts
+# a rollback): a certificate that isn't issued yet is not a broken release. Retries with backoff, then a note.
+check_tls() {
+  local i delay=$TLS_DELAY
+  if [ "$TLS_TRIES" -le 0 ] || [ "${FO_TLS_CHECK:-1}" = 0 ]; then log "Public HTTPS check skipped"; return 0; fi
+  for ((i = 1; i <= TLS_TRIES; i++)); do
+    if https_ok 443 /status.php '"installed":true' && https_ok 8443 /app/ '<'; then
+      log "Public HTTPS: Nextcloud and Forge answer through Caddy"
+      return 0
+    fi
+    if [ "$i" -lt "$TLS_TRIES" ]; then
+      log "Public HTTPS not answering yet (try $i/$TLS_TRIES; the certificate may still be on its way); next try in ${delay}s"
+      sleep "$delay"
+      delay=$((delay * 2 > 120 ? 120 : delay * 2))
+    fi
+  done
+  warn "public HTTPS did not answer after $TLS_TRIES tries. The services are healthy on this machine; check Caddy (docker logs $PROJECT-caddy-1) and the address. This does not fail the install."
+  return 0
+}
+
+# Healthy means: every container reports healthy, and Nextcloud and ONLYOFFICE answer on their loopback ports.
 wait_healthy() {
   local services=(caddy forge-server nextcloud-db redis nextcloud onlyoffice) deadline s h bad
   deadline=$(( $(date +%s) + HEALTH_TIMEOUT ))
@@ -422,18 +454,19 @@ wait_healthy() {
       [ "$h" = healthy ] || bad="$bad $s=$h"
     done
     if [ -z "$bad" ]; then
-      if https_ok 443 /status.php '"installed":true' && https_ok 443 /ds/healthcheck true && https_ok 8443 /app/ '<'; then
-        log "Healthy: Nextcloud, ONLYOFFICE and Forge answer through Caddy"
+      local_ok "$NEXTCLOUD_LOCAL/status.php" '"installed":true' || bad="$bad nextcloud-http"
+      local_ok "$ONLYOFFICE_LOCAL/healthcheck" true || bad="$bad onlyoffice-http"
+      if [ -z "$bad" ]; then
+        log "Healthy: every service, and Nextcloud and ONLYOFFICE answer on loopback"
         return 0
       fi
-      bad=" https"
     fi
     if [ "$(date +%s)" -ge "$deadline" ]; then
       warn "not healthy:$bad"
       compose "$CURRENT" ps >&2 || true
       return 1
     fi
-    sleep 10
+    sleep "$HEALTH_INTERVAL"
   done
 }
 
@@ -565,6 +598,7 @@ cmd_install() {
   wait_healthy || die "the stack did not become healthy; see: forge-office.sh status, docker logs forge-office-<service>-1"
   configure_nextcloud
   wait_healthy || die "not healthy after configuration"
+  check_tls
   print_access
 }
 
@@ -611,6 +645,7 @@ cmd_update() {
     die "update to $to failed; rolled back to $from"
   fi
   prune_images
+  check_tls
   log "Updated to $to (backup kept: $backup)"
   print_status
 }
@@ -640,9 +675,20 @@ print_status() {
   df -h /srv /var/lib/docker 2>/dev/null | sed 's/^/  /'
 }
 
+# One install, update, backup or rollback at a time: a second one waits for nothing and stops.
+single() {
+  install -d -m 700 "$ETC"
+  exec 9>"$ETC/.lock"
+  command -v flock >/dev/null 2>&1 || return 0
+  flock -n 9 || die "another forge-office command is running"
+}
+
 main() {
   local cmd=${1:-}
   shift || true
+  case $cmd in
+    install | update | backup | rollback) need_root; single ;;
+  esac
   case $cmd in
     install) need_root; cmd_install "$@" ;;
     update) need_root; cmd_update "$@" ;;

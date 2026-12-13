@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: ShellCheck
-        run: shellcheck -x office/deploy/server/forge-office.sh
+        run: shellcheck -x office/deploy/server/forge-office.sh server/deploy/install.sh server/deploy/lib/health.sh server/deploy/cloud-init.sh
       - name: Static checks (pytest)
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"

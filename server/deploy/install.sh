@@ -24,6 +24,13 @@ if [ -z "${FORGE_DOMAIN:-}" ] && [ -f "$INSTALL_CONF" ]; then
 fi
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+# shellcheck source-path=SCRIPTDIR source=lib/health.sh
+. "$SRC/deploy/lib/health.sh"
+# Exit code for "Forge is installed and healthy, but an optional part (the team machine image) failed": the
+# updater keeps the release instead of rolling back, and the next update retries that part.
+EX_PARTIAL=75
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
 # Earlier versions of this script added Caddy's own apt repo, whose signing key no longer verifies and
 # breaks apt-get update. Ubuntu's caddy package is used instead.
 rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg
@@ -32,13 +39,16 @@ rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable
 
 say "Docker"
 if ! command -v docker >/dev/null 2>&1; then
-  curl -fsSL https://get.docker.com | sh
+  # Pin with FORGE_DOCKER_SH_SHA256 (the hash is logged on every install); then run the downloaded file.
+  fetch_verified https://get.docker.com "$TMPD/get-docker.sh" "${FORGE_DOCKER_SH_SHA256:-}"
+  sh "$TMPD/get-docker.sh"
 fi
 systemctl enable --now docker
 
 say "Node.js 22"
 if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  fetch_verified https://deb.nodesource.com/setup_22.x "$TMPD/nodesource.sh" "${FORGE_NODESOURCE_SH_SHA256:-}"
+  bash "$TMPD/nodesource.sh"
   apt-get install -y nodejs
 fi
 apt-get install -y --no-install-recommends build-essential python3 tmux >/dev/null
@@ -114,6 +124,14 @@ systemctl enable --now forge-firewall >/dev/null
 systemctl restart forge-firewall
 
 say "Updater (update this server from anywhere, no SSH)"
+# The branch updates follow: FORGE_BRANCH if given, else the checkout's branch, else the remote's default
+# branch (never a hard-coded name: the repo's default may not be "main").
+forge_branch() { # forge_branch <repo-dir>
+  local b="${FORGE_BRANCH:-}"
+  [ -n "$b" ] || b=$(git -C "$1" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+  [ -n "$b" ] || b=$(git -C "$1" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\([^[:space:]]*\)[[:space:]]*HEAD$|\1|p' | head -1)
+  printf '%s\n' "${b:-main}"
+}
 REPO_DIR="$(cd "$SRC/.." && pwd)"
 if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   if [ ! -f "$UPDATER_ENV" ]; then
@@ -123,7 +141,7 @@ if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
 UPDATE_TOKEN=${UPDATE_TOKEN:-$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')}
 FORGE_SRC=$REPO_DIR
 FORGE_REPO=$(git -C "$REPO_DIR" remote get-url origin)
-FORGE_BRANCH=$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)
+FORGE_BRANCH=$(forge_branch "$REPO_DIR")
 CONF
     NEW_UPDATER=1
   fi
@@ -142,8 +160,12 @@ cp "$APP/deploy/forge.service" /etc/systemd/system/forge.service
 systemctl daemon-reload
 systemctl enable forge >/dev/null
 systemctl restart forge
-sleep 2
-systemctl --no-pager --lines=5 status forge || true
+# The check that counts: Forge on loopback, plain HTTP. No certificate, DNS or proxy involved.
+if ! wait_local_health; then
+  systemctl --no-pager --lines=30 status forge || true
+  echo "Forge did not start. See: journalctl -u forge -n 100"
+  exit 1
+fi
 
 URL=""
 if [ "${FORGE_DOMAIN:-}" = "auto" ]; then
@@ -190,6 +212,7 @@ CADDY
   systemctl enable caddy >/dev/null 2>&1 || true
   systemctl reload caddy || systemctl restart caddy
   URL="https://$FORGE_DOMAIN"
+  check_public_https "$URL" # informative: never fails the install or starts a rollback
 elif command -v tailscale >/dev/null 2>&1; then
   say "HTTPS with Tailscale"
   tailscale serve --bg 8787 >/dev/null 2>&1 || true
@@ -201,10 +224,12 @@ fi
 if [ -n "$URL" ] && [ -n "$UPDATING" ]; then
   node "$APP/scripts/pair.mjs" "$URL" >/dev/null   # the pairing link is unchanged; keep it out of update logs
   systemctl restart forge
+  wait_local_health || exit 1
   echo "Updated. Server: $URL"
 elif [ -n "$URL" ]; then
   node "$APP/scripts/pair.mjs" "$URL"
   systemctl restart forge   # picks up FORGE_PUBLIC_URL
+  wait_local_health || exit 1
   if [ -n "${NEW_UPDATER:-}" ] && [ -z "${UPDATE_TOKEN:-}" ]; then
     echo "Updater token (keep it private; updates this server: node server/scripts/update.mjs $URL):"
     sed -n 's/^UPDATE_TOKEN=//p' "$UPDATER_ENV"
@@ -237,6 +262,8 @@ for i in 1 2 3; do
   echo "Image build failed (try $i); retrying in 60s"
   sleep 60
 done
-[ -n "$IMAGE_OK" ] || { echo "The team machine image failed to build. Run the install (or an update) again."; exit 1; }
+# Forge itself is installed and healthy by now: a failed image is reported with its own exit code, so the
+# updater keeps this release (no rollback) and the next install or update builds the image again.
+[ -n "$IMAGE_OK" ] || { echo "The team machine image failed to build. Forge is running; run the install (or an update) again to retry the image."; exit "$EX_PARTIAL"; }
 
 grep -qE '^(ANTHROPIC|MODEL)_API_KEY=.+' "$ENV_FILE" || echo "No model API key yet: add it in the app (Settings → Model provider), or in $ENV_FILE and run: systemctl restart forge"

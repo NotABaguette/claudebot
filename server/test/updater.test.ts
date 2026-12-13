@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module (runs without a build on the server)
-import { createUpdater } from "../deploy/updater.mjs";
+import { createUpdater, defaultBranch } from "../deploy/updater.mjs";
 
 const TOKEN = "u".repeat(40);
 let dir: string;
@@ -17,11 +17,11 @@ let healthPort = 0;
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", ...args], { cwd, encoding: "utf8" }).trim();
 
 /** A commit in the origin repo whose install.sh records the commit it installed, and fails when told to. */
-function commit(message: string, fail = false): string {
+function commit(message: string, fail: boolean | number = false): string {
   mkdirSync(join(origin, "server/deploy"), { recursive: true });
   writeFileSync(
     join(origin, "server/deploy/install.sh"),
-    `#!/bin/bash\necho "installing ${message} (FORGE_UPDATE=$FORGE_UPDATE)"\ngit -C "$(dirname "$0")/../.." rev-parse HEAD >> "${dir}/installed"\nexit ${fail ? 1 : 0}\n`,
+    `#!/bin/bash\necho "installing ${message} (FORGE_UPDATE=$FORGE_UPDATE)"\ngit -C "$(dirname "$0")/../.." rev-parse HEAD >> "${dir}/installed"\nexit ${typeof fail === "number" ? fail : fail ? 1 : 0}\n`,
   );
   git(origin, "add", "-A");
   git(origin, "commit", "-qm", message);
@@ -159,5 +159,28 @@ describe("forge-updater", () => {
   it("works without the /_update prefix (tailscale serve strips it)", async () => {
     await start();
     expect((await call("GET", "/status")).status).toBe(200);
+  });
+
+  it("keeps a partial install (server up, optional part failed) instead of rolling back", async () => {
+    await start();
+    const v2 = commit("v2-partial", 75);
+    await call("POST", "/_update/update", {});
+    await u.idle();
+    const status = await json(await call("GET", "/_update/status"));
+    expect(status.commit).toBe(v2);
+    expect(status.jobs[0]).toMatchObject({ status: "done", error: null });
+    expect(status.jobs[0].warning).toMatch(/optional part failed/);
+    expect(installed()).toEqual([v2]); // installed once: no rollback, no second run
+  });
+
+  it("follows the checkout's branch, or the remote's default, never an assumed main", () => {
+    expect(defaultBranch(src)).toBe("main"); // this checkout is on main
+    git(origin, "checkout", "-q", "-b", "trunk");
+    const other = join(dir, "other");
+    execFileSync("git", ["clone", "-q", `file://${origin}`, other]);
+    expect(defaultBranch(other)).toBe("trunk");
+    git(other, "checkout", "-q", "--detach");
+    expect(defaultBranch(other)).toBe("trunk"); // detached: origin/HEAD from the clone
+    expect(defaultBranch(join(dir, "nowhere"))).toBe("main");
   });
 });

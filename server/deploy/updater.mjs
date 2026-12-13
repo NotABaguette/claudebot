@@ -24,6 +24,29 @@ import { fileURLToPath } from "node:url";
 const BRANCH_RE = /^(?!.*\.\.)(?!.*\/\/)(?!.*(?:\/|\.lock)$)[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 
+/**
+ * The branch to follow when FORGE_BRANCH is not set: the checkout's branch, else the remote's default branch as
+ * the clone recorded it (refs/remotes/origin/HEAD), else "main" as a last resort. Never assumed up front: the
+ * repository's default may be another name.
+ */
+export function defaultBranch(src) {
+  const read = (p) => {
+    try {
+      return readFileSync(join(src, ".git", p), "utf8").trim();
+    } catch {
+      return "";
+    }
+  };
+  const head = /^ref: refs\/heads\/(.+)$/.exec(read("HEAD"));
+  if (head && BRANCH_RE.test(head[1])) return head[1];
+  const remote = /^ref: refs\/remotes\/origin\/(.+)$/.exec(read("refs/remotes/origin/HEAD"));
+  if (remote && BRANCH_RE.test(remote[1])) return remote[1];
+  return "main";
+}
+
+/** install.sh's exit code for "Forge is installed and healthy; an optional part (the team image) failed". */
+export const EX_PARTIAL = 75;
+
 export function configFromEnv(env = process.env) {
   return {
     token: env.UPDATE_TOKEN ?? "",
@@ -31,7 +54,7 @@ export function configFromEnv(env = process.env) {
     port: Number(env.UPDATER_PORT ?? 8796),
     src: env.FORGE_SRC ?? "/opt/forge/src",
     repo: env.FORGE_REPO ?? "",
-    branch: env.FORGE_BRANCH ?? "main",
+    branch: env.FORGE_BRANCH || defaultBranch(env.FORGE_SRC ?? "/opt/forge/src"),
     stateDir: env.UPDATER_STATE_DIR ?? "/var/lib/forge-updater",
     installArgv: env.UPDATER_INSTALL ? JSON.parse(env.UPDATER_INSTALL) : null, // default: bash <src>/server/deploy/install.sh
     installEnv: { FORGE_UPDATE: "1" },
@@ -147,7 +170,14 @@ export function createUpdater(cfg) {
       }
       if ((await git(job, ["checkout", "-f", target.commit])) !== 0) return "checkout failed";
     }
-    if ((await install(job)) !== 0) return "install failed";
+    const code = await install(job);
+    // A partial install (the server is up, an optional part failed) is kept, not rolled back: rolling back would
+    // run the same optional step again and fail the same way. The next update retries it.
+    if (code === EX_PARTIAL) {
+      job.warning = "installed; an optional part failed and is retried on the next update (see the log)";
+      appendFileSync(logPath(job.id), `\n${job.warning}\n`);
+    } else if (code !== 0) return "install failed";
+    // the local health check only (127.0.0.1, plain HTTP): never a public TLS check that may not be ready yet
     if (!(await healthy(job))) return "server did not come back";
     return null;
   }
@@ -155,7 +185,7 @@ export function createUpdater(cfg) {
   function startJob(action, fn) {
     if (running) return { error: 409, message: `a ${running.action} is already running (${running.id})` };
     const id = `${new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "")}-${action}`;
-    const job = { id, action, status: "running", startedAt: new Date().toISOString(), finishedAt: null, commitBefore: currentCommit(), commitAfter: null, error: null };
+    const job = { id, action, status: "running", startedAt: new Date().toISOString(), finishedAt: null, commitBefore: currentCommit(), commitAfter: null, error: null, warning: null };
     writeFileSync(logPath(id), `forge-updater ${action} started ${job.startedAt}\n`, { mode: 0o600 });
     running = job;
     state.jobs = [job, ...state.jobs].slice(0, 20);

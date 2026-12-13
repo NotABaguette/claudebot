@@ -11,11 +11,21 @@ export DEBIAN_FRONTEND=noninteractive
 # A fresh image runs its own apt updates at first boot: wait for the lock instead of failing.
 echo 'DPkg::Lock::Timeout "900";' > /etc/apt/apt.conf.d/99forge-lock-wait
 
+# An empty branch clones the repository's own default branch (no hard-coded "main").
+BRANCH="__BRANCH__"
+clone_forge() {
+  if [ -n "$BRANCH" ]; then
+    git clone --depth 1 --branch "$BRANCH" "__REPO__" /opt/forge/src
+  else
+    git clone --depth 1 "__REPO__" /opt/forge/src
+  fi
+}
+
 install_forge() {
   apt-get update -q &&
     apt-get install -y -q git curl ca-certificates &&
     rm -rf /opt/forge/src &&
-    git clone --depth 1 --branch "__BRANCH__" "__REPO__" /opt/forge/src &&
+    clone_forge &&
     ANTHROPIC_API_KEY="__ANTHROPIC_API_KEY__" APP_TOKEN="__APP_TOKEN__" UPDATE_TOKEN="__UPDATE_TOKEN__" FORGE_DOMAIN="__DOMAIN__" \
       bash /opt/forge/src/server/deploy/install.sh
 }

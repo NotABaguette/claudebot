@@ -3,8 +3,9 @@
 // opens HTTP/HTTPS. Prints the address and the pairing link. Nothing secret is written to disk here.
 //
 //   HCLOUD_TOKEN=... [ANTHROPIC_API_KEY=sk-ant-...] node scripts/hetzner.mjs [--name forge] [--type cx33]
-//       [--location nbg1] [--domain auto|forge.example.com] [--branch main] [--repo https://github.com/you/forge]
+//       [--location nbg1] [--domain auto|forge.example.com] [--branch <name>] [--repo https://github.com/you/forge]
 //
+// Without --branch the server follows the repository's default branch.
 // Without a domain the server uses https://<ip>.sslip.io. Install takes about 5-10 minutes after boot.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -24,7 +25,7 @@ const type = args.type ?? "cx33";
 const location = args.location ?? "nbg1";
 const domain = args.domain ?? "auto";
 const repo = args.repo ?? "https://github.com/NotABaguette/claudebot";
-const branch = args.branch ?? "main";
+const branch = args.branch ?? ""; // empty: cloud-init clones the repository's default branch
 const apiKey = process.env.ANTHROPIC_API_KEY ?? "";
 const appToken = randomBytes(32).toString("base64url");
 const updateToken = randomBytes(32).toString("base64url"); // for forge-updater (scripts/update.mjs)
