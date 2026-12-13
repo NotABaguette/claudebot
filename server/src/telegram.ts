@@ -773,6 +773,7 @@ export const COMMANDS: [string, string][] = [
   ["run", "Start a background run"],
   ["loop", "Loop mode: work until a goal is met"],
   ["runs", "Recent runs"],
+  ["tasks", "The team's task board"],
   ["stop", "Stop work in this chat"],
   ["retry", "Answer your last message again"],
   ["edit", "Replace your last message and ask again"],

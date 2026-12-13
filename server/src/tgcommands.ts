@@ -194,6 +194,7 @@ Write normally to talk to your bots. In a team, the Lead answers; <code>@Name</c
 /run <i>task</i>: a background run on the team machine
 /loop <i>goal</i> [loops 10] [$5]: Loop mode
 /runs · /stop · /status
+/tasks: the team's task board (start, done, cancel, reopen, add)
 Reply to a ☁️ message to steer that run.
 
 <b>Always on</b>
@@ -621,6 +622,32 @@ export async function runCommand(io: Incoming, name: string, args: string): Prom
       const open = (await call("GET", base)) as { n: number; title: string; status: string; note: string | null; runStatus?: string }[];
       if (!open.length) return void (await io.reply("Nothing is open. When a bot starts background work or promises a follow-up, it is listed here until the result has reached you.\nAdd one: /todo add <i>text</i>"));
       await io.reply(`📋 <b>Open work</b>\n${open.map((t) => `#${t.n} ${esc(t.title)} <i>(${t.status === "waiting" ? "waiting on you" : t.runStatus ? `run ${t.runStatus}` : "open"}${t.note ? `; ${esc(t.note)}` : ""})</i>`).join("\n")}\n\n/todo done <i>3</i> · /todo drop <i>3</i> · /todo add <i>text</i>`);
+      return;
+    }
+    case "tasks": {
+      const link = await need(io);
+      if (!link) return;
+      const base = `/chats/${encodeURIComponent(link.chat_id)}/tasks`;
+      const [verb, ...rest] = args.trim().split(/\s+/);
+      const num = (rest[0] ?? "").replace("#", "");
+      if (verb === "add" && rest.length) {
+        const r = (await call("POST", base, { title: rest.join(" ") })) as { created: boolean; task: { n: number; title: string } };
+        return void (await io.reply(r.created ? `🗂 Added task #${r.task.n}: ${esc(r.task.title)}` : `🗂 Already covered by #${r.task.n}: ${esc(r.task.title)}`));
+      }
+      if (verb === "start" && /^\d+$/.test(num)) {
+        const r = (await call("POST", `${base}/${num}/start`)) as { why?: string; task: { n: number; title: string; stage: string } };
+        return void (await io.reply(r.why ? `#${r.task.n}: ${esc(r.why)}` : `☁️ A worker is on #${r.task.n} ${esc(r.task.title)}`));
+      }
+      if ((verb === "done" || verb === "cancel" || verb === "reopen") && /^\d+$/.test(num)) {
+        const t = (await call("PATCH", `${base}/${num}`, { stage: verb === "done" ? "done" : verb === "cancel" ? "canceled" : "queued" })) as { n: number; title: string; stage: string };
+        return void (await io.reply(`🗂 #${t.n} ${esc(t.title)}: ${t.stage.replace("_", " ")}`));
+      }
+      const all = (await call("GET", `${base}?closed=5`)) as { n: number; title: string; stage: string; statusLine: string | null; wake: string | null; question: { question: string } | null }[];
+      if (!all.length) return void (await io.reply("The task board is empty. Ask the team for something and the Lead turns it into tasks, or /tasks add <i>outcome</i>."));
+      const icon: Record<string, string> = { queued: "⏳", in_progress: "☁️", for_review: "❓", done: "✔️", canceled: "✖️" };
+      await io.reply(
+        `🗂 <b>Task board</b>\n${all.map((t) => `${icon[t.stage] ?? "•"} #${t.n} <b>${esc(t.title)}</b>${t.statusLine ? `\n   <i>${esc(t.statusLine)}</i>` : ""}${t.stage === "queued" && t.wake ? `\n   wakes when: ${esc(t.wake)}` : ""}${t.stage === "for_review" && t.question ? `\n   asks: ${esc(t.question.question)}` : ""}`).join("\n")}\n\n/tasks start <i>3</i> · /tasks done <i>3</i> · /tasks cancel <i>3</i> · /tasks reopen <i>3</i> · /tasks add <i>outcome</i>`,
+      );
       return;
     }
     case "problems": {
