@@ -10,6 +10,9 @@ import { reportMetric } from "./goals.ts";
 import { WebError, crawlSite, formatCrawl, formatHits, formatPage, readPage, search } from "./websearch.ts";
 import { publishSkill, reportProblem } from "./improve.ts";
 import type { Source } from "./learning.ts";
+import { runNews } from "./lanehub.ts";
+import { questionOptions, statusLineOf, updateTask } from "./taskboard.ts";
+import { TASK_STAGES, todoForRun } from "./todos.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -130,6 +133,7 @@ export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
           return text(sent ? "Sent." : "Shown in the app (push isn't set up on this server).");
         },
       ),
+      ...taskTools(ctx, f),
       tool(
         "publish_skill",
         "Publish a skill you built in /workspace/.forge/skills/<name>/ (SKILL.md, plus any scripts, reference files and an mcp.json tool server) to the team's skills library. " +
@@ -201,4 +205,85 @@ function webTools(ctx: Ctx) {
 /** The line in a run's instructions that tells the bot about these tools. */
 export function automationNote(): string {
   return `Forge tools (mcp__forge__*): schedule a follow-up for yourself (one-off or recurring), list or cancel your schedules, report a goal's metric, notify the user's phone, publish a skill you built (publish_skill), report a problem with your task or environment (report_problem), and, where web search is on, search the web (web_search), read a page (read_page) or several pages of a site (crawl_site). When you promise to check on something later, schedule it rather than waiting. The time now is ${nowIso()} (UTC).`;
+}
+
+/**
+ * The task board, for a run that works a task (taskboard.ts): read its body, keep it current, post milestones.
+ * The task is the one this run was started for; a run without one is told so.
+ */
+export function taskTools(ctx: Ctx, f: ForgeToolContext) {
+  const mine = async () => {
+    const t = await todoForRun(ctx, f.runId);
+    if (!t || t.body === null) throw new HttpError(404, "This run is not working a task on the board. Report in your final message instead.");
+    return t;
+  };
+  const post = (entry: Parameters<typeof runNews>[2]) => runNews(ctx, f.chatId, entry);
+  return [
+    tool("task_get", "Your task's number, title, stage and whole body: the state to resume from.", {}, async () => {
+      try {
+        const t = await mine();
+        return text(`#${t.n} ${t.title} [${t.stage}]\n\n${t.body}`);
+      } catch (e) {
+        return fail(e);
+      }
+    }),
+    tool(
+      "task_update",
+      "Keep your task's body current, so anyone can resume it from the body alone: line 1 a one-line status the human sees, then goal, plan, decisions, findings and next steps. " +
+        "stage: done once the result is posted to the chat; for_review with a question, 2 to 4 options and the recommended one when only the human can decide (then finish); queued with wake when it waits on an outside event (then finish).",
+      {
+        body: z.string().optional().describe("the whole new body; line 1 is the status"),
+        status_line: z.string().optional().describe("a new line 1 only"),
+        note: z.string().optional().describe("one line to add at the end of the body"),
+        stage: z.enum(TASK_STAGES as [string, ...string[]]).optional(),
+        wake: z.string().optional().describe("stage queued: what outside event will wake it"),
+        question: z.string().optional().describe("stage for_review: the question, one sentence"),
+        options: z.array(z.string()).optional().describe("stage for_review: 2 to 4 answers"),
+        recommended: z.number().optional().describe("stage for_review: the number of the recommended option, from 1"),
+      },
+      async (a) => {
+        try {
+          const t = await mine();
+          const stage = a.stage as (typeof TASK_STAGES)[number] | undefined;
+          const question = stage === "for_review" ? { question: (a.question ?? "").trim(), options: (a.options ?? []).map((o) => o.trim()).filter(Boolean), recommended: (a.recommended ?? 0) - 1 } : undefined;
+          const after = await updateTask(ctx, f.chatId, t.n, { body: a.body, statusLine: a.status_line, note: a.note, stage, wake: stage === "queued" ? (a.wake ?? "") : undefined, question }, "bot", `bot:${f.botName}`);
+          await audit(ctx.db, { actor: `bot:${f.botName}`, action: "task.update", target: `${f.chatId}#${t.n}`, detail: { stage: after.stage }, runId: f.runId });
+          if (after.stage === "for_review" && after.question) {
+            const botId = f.soloBotId ?? f.botId;
+            const q = `#${after.n} ${after.title}: ${after.question.question}`.slice(0, 300);
+            await post(
+              botId
+                ? { id: newId("ask"), kind: "bot", botId, runId: f.runId, text: q, ask: { question: q, options: questionOptions(after.question), other: true }, at: nowIso() }
+                : { id: newId("ask"), kind: "note", runId: f.runId, text: `❓ ${q}\n${questionOptions(after.question).map((o, i) => `${i + 1}. ${o}`).join("\n")}`, at: nowIso() },
+            );
+            await pushAll(ctx.env, ctx.db, { title: `${f.botName}: a decision is needed`, body: q.slice(0, 240), chatId: f.chatId, runId: f.runId }).catch(() => 0);
+            return text("Asked in the team chat with the options as buttons; the task waits in for_review. Finish now with a short report: the answer restarts it.");
+          }
+          return text(`#${after.n} is ${after.stage}: ${statusLineOf(after.body ?? "-")}` + (after.stage === "queued" || after.stage === "done" ? ". Finish now with a short report." : ""));
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    ),
+    tool(
+      "task_post",
+      "Post a milestone or the result of your task to the team chat: what was reached, found or made, in a few lines. Not a narration of each step: at most a handful per task.",
+      { text: z.string().describe("the milestone or result, a few lines") },
+      async (a) => {
+        try {
+          const t = await mine();
+          const body = a.text.trim().slice(0, 3000);
+          if (!body) return text("Nothing to post.", true);
+          const since = new Date(Date.now() - 3_600_000).toISOString();
+          const n = await ctx.db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action = 'task.post' AND target = ? AND at > ?").bind(`${f.chatId}#${t.n}`, since).first<{ n: number }>();
+          if ((n?.n ?? 0) >= 8) return text("Not posted: 8 updates this hour already. Keep the rest for your report.", true);
+          await audit(ctx.db, { actor: `bot:${f.botName}`, action: "task.post", target: `${f.chatId}#${t.n}`, runId: f.runId });
+          await post({ id: newId("tpost"), kind: "note", botId: f.soloBotId ?? f.botId, runId: f.runId, text: `📌 #${t.n} ${t.title}: ${body}`, report: body, at: nowIso() });
+          return text("Posted to the team chat.");
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    ),
+  ];
 }

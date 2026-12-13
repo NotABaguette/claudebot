@@ -6,7 +6,8 @@ import { audit } from "./audit.ts";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Ctx } from "./context.ts";
 import { type BotRecord, type ChatRecord, type TeamLayout, chatYolo, getBot, getChat, newId } from "./db.ts";
-import { MAX_OPEN_TODOS, addTodo, getTodo, listTodos, openWorkNote, updateTodo } from "./todos.ts";
+import { MAX_OPEN_TODOS, TASK_STAGES, type TaskStage, addTodo, getTodo, listTodos, openWorkNote, updateTodo } from "./todos.ts";
+import { createTask, listTasks, questionOptions, startWorker, taskLine, updateTask } from "./taskboard.ts";
 import { type MemoryScope, buildDigest, currentSkillVersion, ensureStore, listFiles, normPath, readFile, skillsInText } from "./brain.ts";
 import { applyOp } from "./learning.ts";
 import { nowIso } from "./http.ts";
@@ -377,6 +378,33 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
         item: { type: "string", description: "the item's number, like 3; empty for add and list" },
         text: { type: "string", description: "add: what is to be done, in one line. update: where it stands now. close: the outcome, in one line. drop: why. list: empty." },
         waiting_on_user: { type: "boolean", description: "add or update: true when it cannot move until the user answers, approves or signs in somewhere" },
+      },
+    ),
+  );
+  out.push(
+    clientTool(
+      "tasks",
+      "The team's task board. Turn each request in this chat into tasks: one per independent piece of work, each titled by its outcome in a few words ('Q3 sheet updated with October sales'). " +
+        "create first checks whether an open or recent task already covers the request and, if one does, returns that task instead: continue it (update its body, start its worker) rather than opening another. " +
+        "Each task has a markdown body: line 1 a one-line status the user sees, then goal, plan, decisions, findings and next steps, written so that any bot can resume it from the body alone. " +
+        "start puts a background worker on a task (one per task; they work in parallel within the spending caps and the per-chat limit). " +
+        "Stages: queued, in_progress, for_review (waiting on the user's approval or choice), done, canceled. done stays done once the user has the result. Waiting on an outside event: back to queued with wake saying what will wake it. " +
+        "A decision only the user can make: update with stage for_review, a question, 2 to 4 options and the recommended one; it is asked with buttons and ends your reply. When they answer, write the decision into the body and start the worker again.",
+      {
+        action: { type: "string", enum: ["create", "update", "start", "list"] },
+        item: { type: "string", description: "update and start: the task's number, like 4" },
+        title: { type: "string", description: "create: the outcome in a few words. update: a better title, or empty" },
+        goal: { type: "string", description: "create: what is wanted and anything a worker must know (it sees none of this chat)" },
+        follow_up: { type: "boolean", description: "create: true to open a new task that follows up a recently done one that create returned" },
+        stage: { type: "string", enum: TASK_STAGES, description: "update: the new stage, or empty to keep it" },
+        status_line: { type: "string", description: "update: a new line 1 (the one-line status), or empty" },
+        body: { type: "string", description: "update: the whole new body (line 1 the status), or empty to keep it" },
+        note: { type: "string", description: "update: one line to add at the end of the body (a finding, a decision), or empty" },
+        wake: { type: "string", description: "update to queued: what outside event will wake it" },
+        question: { type: "string", description: "update to for_review: the question, one sentence" },
+        options: { type: "array", items: { type: "string" }, description: "update to for_review: 2 to 4 answers" },
+        recommended: { type: "number", description: "update to for_review: the number of the recommended option, starting at 1" },
+        who: { type: "string", enum: ["team", "me"], description: "start: team (default) or only you" },
       },
     ),
   );
@@ -804,6 +832,61 @@ async function runTool(
       return backgroundTasks(ctx, api, bot, chat, input);
     case "todo":
       return todoTool(ctx, bot, chat, input);
+    case "tasks": {
+      const action = String(input.action ?? "");
+      const who = `bot:${bot.name}`;
+      try {
+        if (action === "list") {
+          const all = await listTasks(ctx, chat.id, { closed: 10 });
+          return { text: all.length ? all.map(taskLine).join("\n") : "The board is empty: no tasks in this chat yet." };
+        }
+        if (action === "create") {
+          const r = await createTask(ctx, chat.id, { title: String(input.title ?? ""), goal: String(input.goal ?? ""), owner: bot.id, by: "bot", followUp: !!input.follow_up });
+          if (r.coveredByDone) return { text: `Not created: #${r.task.n} ("${r.task.title}") was done recently and covers this. If the user wants more than its result, call create again with follow_up true; otherwise point them to it.` };
+          return { text: r.created ? `Created ${taskLine(r.task)}. start puts a worker on it.` : `Already covered by ${taskLine(r.task)}: continue that task (update its body, start its worker) instead of opening another.` };
+        }
+        const n = Number(String(input.item ?? "").replace(/^#/, "").trim());
+        if (!Number.isInteger(n) || n < 1) throw new ToolError("Name the task by its number, like 4. list shows them.");
+        if (action === "start") {
+          const body: Record<string, unknown> = { chatId: chat.id, startedBy: bot.id };
+          if (input.who === "me" || !chat.isGroup) body.botId = bot.id;
+          const r = await startWorker(ctx, chat.id, n, (prompt) => apiJson(api, "POST", "/runs", { ...body, prompt }), who);
+          if (r.runId && !r.why) s.emit({ type: "added", entry: { id: `run-${r.runId}-start`, kind: "note", botId: bot.id, text: `☁️ Working on #${n}: ${r.task.title.slice(0, 100)}`, runId: r.runId, at: nowIso() } });
+          return { text: r.why ? `#${n}: ${r.why}. ${taskLine(r.task)}` : `Started a worker on ${taskLine(r.task)}. Its milestones and result come to this chat; you get a turn when it ends.` };
+        }
+        if (action === "update") {
+          const stage = String(input.stage ?? "").trim() as TaskStage | "";
+          const opts = (Array.isArray(input.options) ? input.options : []).map((o: unknown) => String(o ?? "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean);
+          const question = stage === "for_review" ? { question: String(input.question ?? "").replace(/\s+/g, " ").trim().slice(0, 300), options: opts, recommended: Number(input.recommended ?? 0) - 1 } : undefined;
+          if (question && s.turn.ask) throw new ToolError("You have already asked a question in this reply. One at a time.");
+          const t = await updateTask(
+            ctx,
+            chat.id,
+            n,
+            {
+              stage: stage || undefined,
+              title: String(input.title ?? "").trim() || undefined,
+              body: String(input.body ?? "").trim() || undefined,
+              statusLine: String(input.status_line ?? "").trim() || undefined,
+              note: String(input.note ?? "").trim() || undefined,
+              wake: stage === "queued" ? String(input.wake ?? "").trim() : undefined,
+              question,
+            },
+            "bot",
+            who,
+          );
+          if (t.stage === "for_review" && t.question) {
+            s.turn.ask = { question: `#${t.n} ${t.title}: ${t.question.question}`.slice(0, 300), options: questionOptions(t.question), other: true };
+            return { text: `Updated ${taskLine(t)}. The question is asked with buttons and your reply ends here: the answer arrives as the user's next message.` };
+          }
+          return { text: `Updated ${taskLine(t)}` };
+        }
+      } catch (e) {
+        if (e instanceof ToolError) throw e;
+        throw new ToolError((e as Error).message);
+      }
+      throw new ToolError("action is one of create, update, start, list.");
+    }
     case "ask_user": {
       const question = String(input.question ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
       const options = [...new Set((Array.isArray(input.options) ? input.options : []).map((o: unknown) => String(o ?? "").replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean))].slice(0, 4);
@@ -1489,7 +1572,7 @@ export async function cutThread(ctx: Ctx, chatId: string, fromSeq: number): Prom
 }
 
 /** Tools whose effects outlive a discarded reply (files, memory, pages, runs). */
-const LASTING_TOOLS = new Set(["bash", "write_file", "edit_file", "remember", "memory", "save_page", "start_background_task", "background_tasks", "propose_skill"]);
+const LASTING_TOOLS = new Set(["bash", "write_file", "edit_file", "remember", "memory", "save_page", "start_background_task", "tasks", "background_tasks", "propose_skill"]);
 export function hadLastingEffects(entries: LaneEntry[]): boolean {
   return entries.some((e) =>
     e.turn?.messages.some((m) => m.role === "assistant" && Array.isArray(m.content) && (m.content as { type: string; name?: string }[]).some((b) => b.type === "tool_use" && LASTING_TOOLS.has(b.name ?? ""))),

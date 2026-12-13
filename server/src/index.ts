@@ -24,7 +24,8 @@ import { type PackInput, installPack, listPacks, previewPack, removePack, update
 import { practice } from "./outcomes.ts";
 import { type ViewScope, deleteMemoryFile, memoryView, readMemoryFile, writeMemoryFile } from "./memoryview.ts";
 import { recentModelErrors } from "./modelerrors.ts";
-import { type TodoStatus, addTodo, listTodos, updateTodo } from "./todos.ts";
+import { type TaskQuestion, type TaskStage, type TodoStatus, addTodo, listTodos, updateTodo } from "./todos.ts";
+import { allOpenTasks, createTask, listTasks as listBoardTasks, startWorker, updateTask } from "./taskboard.ts";
 import { getReview, setReview } from "./reviewer.ts";
 import { addRule, deleteRule, listRules } from "./rules.ts";
 import { type EditInput, type FeedbackInput, approve, applyOp, forget, learnFromEdit, listLearning, recordFeedback, recordSkillUses, reject_, removeSkill, runRetro, skillsView, undo } from "./learning.ts";
@@ -563,6 +564,36 @@ route("POST", "/chats/:id/todos", async ({ req, ctx, params }) => {
 route("PATCH", "/chats/:id/todos/:n", async ({ req, ctx, params }) => {
   const b = await readJson<{ status?: TodoStatus; note?: string; title?: string }>(req);
   return json(await updateTodo(ctx, params.id, Number(params.n), { status: b.status, note: b.note, title: b.title, by: "app" }));
+});
+
+// ---- the team's task board (taskboard.ts): the open work with stages, bodies and workers ----
+route("GET", "/tasks", async ({ ctx }) => json(await allOpenTasks(ctx)));
+route("GET", "/chats/:id/tasks", async ({ ctx, params, url }) => {
+  if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+  return json(await listBoardTasks(ctx, params.id, { closed: Math.min(100, Number(url.searchParams.get("closed") ?? 20) || 0) }));
+});
+route("POST", "/chats/:id/tasks", async ({ req, ctx, params }) => {
+  if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+  const b = await readJson<{ title: string; goal?: string; body?: string; followUp?: boolean; force?: boolean }>(req);
+  const r = await createTask(ctx, params.id, { title: String(b.title ?? ""), goal: b.goal, body: b.body, by: "user", followUp: b.followUp, force: b.force });
+  await audit(ctx.db, { actor: "app", action: r.created ? "task.create" : "task.covered", target: `${params.id}#${r.task.n}` });
+  return json(r, r.created ? 201 : 200);
+});
+route("PATCH", "/chats/:id/tasks/:n", async ({ req, ctx, params }) => {
+  const b = await readJson<{ stage?: TaskStage; body?: string; statusLine?: string; note?: string; wake?: string | null; question?: TaskQuestion | null; title?: string }>(req);
+  const t = await updateTask(ctx, params.id, Number(params.n), { stage: b.stage, body: b.body, statusLine: b.statusLine, note: b.note, wake: b.wake, question: b.question, title: b.title }, "human", "app");
+  await audit(ctx.db, { actor: "app", action: "task.update", target: `${params.id}#${params.n}`, detail: { stage: t.stage } });
+  return json(t);
+});
+route("POST", "/chats/:id/tasks/:n/start", async ({ ctx, params }) => {
+  needAgentAuth(ctx);
+  await notHalted(ctx);
+  const row = await getChat(ctx.db, params.id);
+  if (!row) notFound("no such chat");
+  const lead = row.chat.leadId ?? row.chat.botIds[0];
+  const r = await startWorker(ctx, params.id, Number(params.n), (prompt) => startRun(ctx, { chatId: params.id, prompt, startedBy: lead }), "app");
+  await audit(ctx.db, { actor: "app", action: "task.start", target: `${params.id}#${params.n}`, detail: { runId: r.runId ?? null, why: r.why ?? null } });
+  return json(r);
 });
 
 // ---- a team's memory: what it shares, what each bot keeps, what the user prefers (memoryview.ts) ----

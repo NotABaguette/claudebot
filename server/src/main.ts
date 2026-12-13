@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { recoverTasks } from "./taskboard.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { resumeInTelegram, startTelegram } from "./telegram.ts";
 import { drain, resumeInterrupted } from "./lanehub.ts";
@@ -293,6 +294,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const a = server.address();
   const url = `http://${host}:${typeof a === "object" && a ? a.port : port}`;
   const stopScheduler = startScheduler(ctx);
+  // tasks whose worker the restart lost go back to the queue with a note, to be resumed from their body
+  await recoverTasks(ctx).then((n) => n && console.log(`task board: ${n} task(s) back in the queue after the restart`)).catch((e) => console.warn("task board recovery failed", e));
   void dispatch(ctx); // resume what the restart interrupted, start what was queued
   console.log(`Forge server on ${url} (runtime: ${runtime.kind}, data: ${dataDir})`);
   const stopTelegram = await startTelegram(ctx); // a no-op without TELEGRAM_BOT_TOKEN
