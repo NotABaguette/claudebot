@@ -1,6 +1,6 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, constants as fsConstants, copyFileSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import { newId } from "./db.ts";
@@ -413,6 +413,24 @@ export function hostPath(box: TeamBox, path: string, mounts: StoreMount[]): { fu
     }
   }
   if (relative(base, full).startsWith("..")) bad("path escapes the workspace");
+  // A symlink that points nowhere passes the probe above (its ENOENT walks up past it), and a write through
+  // it would create the target wherever it points. Check every link on the path that exists.
+  const realBase = realpathSync(base);
+  let cur = base;
+  for (const seg of relative(base, full).split(sep).filter(Boolean)) {
+    cur = join(cur, seg);
+    const st = lstatSync(cur, { throwIfNoEntry: false });
+    if (!st) break;
+    if (!st.isSymbolicLink()) continue;
+    let target = "";
+    try {
+      target = realpathSync(cur);
+    } catch {
+      bad("path goes through a broken symlink");
+    }
+    const rel = relative(realBase, target);
+    if (rel.startsWith("..") || rel.startsWith(sep)) bad("path escapes the workspace");
+  }
   return { full, base, memoryStore };
 }
 
@@ -433,9 +451,25 @@ export function readText(full: string, offset = 1, limit = 2000): { content: str
 
 export function writeText(full: string, content: string): { bytes: number; created: boolean } {
   if (Buffer.byteLength(content) > 5_000_000) bad("content too large");
-  const created = !existsSync(full);
+  const st = lstatSync(full, { throwIfNoEntry: false });
+  const created = !st;
   mkdirSync(dirname(full), { recursive: true });
-  writeFileSync(full, content, "utf8");
+  // hostPath checked every link on the path; write to a link's checked target and never follow a link that
+  // appears in between (O_NOFOLLOW), so a dangling or swapped link cannot place the file elsewhere
+  let target = full;
+  if (st?.isSymbolicLink()) {
+    try {
+      target = realpathSync(full);
+    } catch {
+      bad("path goes through a broken symlink");
+    }
+  }
+  const fd = openSync(target, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW, 0o644);
+  try {
+    writeSync(fd, content, null, "utf8");
+  } finally {
+    closeSync(fd);
+  }
   return { bytes: Buffer.byteLength(content), created };
 }
 
