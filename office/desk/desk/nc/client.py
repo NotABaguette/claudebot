@@ -12,6 +12,7 @@ ETag, or 405 when creating over an existing node), LibraryLocked (423), LibraryP
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import email.utils
 import unicodedata
@@ -266,9 +267,18 @@ class NextcloudClient:
             h["If-Match"] = f'"{if_match_etag}"'
         if create_only:
             h["If-None-Match"] = "*"
+        if if_match_etag:
+            # Nextcloud derives a file's ETag from its mtime in seconds: two writes in the same second
+            # would keep the same ETag, and If-Match could not tell them apart. Each overwrite moves the
+            # mtime forward.
+            prev = self.stat(path).modified_at.timestamp()
+            h["X-OC-Mtime"] = str(max(int(dt.datetime.now(dt.UTC).timestamp()), int(prev) + 1))
         r = self._http.put(self._url(path), content=data, headers=h)
         self._raise(r, path)
-        return self.stat(path)
+        st = self.stat(path)
+        # the ETag the PUT answered with is the new version's; a PROPFIND straight after can lag behind
+        put_etag = (r.headers.get("oc-etag") or r.headers.get("etag") or "").strip('"')
+        return dataclasses.replace(st, etag=put_etag) if put_etag and put_etag != st.etag else st
 
     def mkdir(self, path: str) -> LibraryStat:
         r = self._http.request("MKCOL", self._url(path))
