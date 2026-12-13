@@ -139,7 +139,36 @@ function flags(args: string[]): Set<string> {
   return f;
 }
 
-function classifySegment(seg: Segment): string | null {
+/** git's own options that take the next word as their value (git -C <path>, git -c <name>=<value> ...). */
+const GIT_OPTS_WITH_VALUE = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--exec-path", "--list-cmds", "--attr-source"]);
+
+/** The git subcommand after git's own options ("git -C . -c x=y push" -> push), and any alias set with -c. */
+function gitCommand(args: string[]): { sub: string | undefined; rest: string[]; alias: boolean } {
+  let alias = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (GIT_OPTS_WITH_VALUE.has(a)) {
+      if (a === "-c" && /^alias./i.test(args[i + 1] ?? "")) alias = true;
+      if (a === "--config-env" && /^alias./i.test(args[i + 1] ?? "")) alias = true;
+      i++;
+      continue;
+    }
+    if (/^-c.+/.test(a) && /^-calias./i.test(a)) alias = true;
+    if (a.startsWith("-")) continue;
+    return { sub: a, rest: args.slice(i + 1), alias };
+  }
+  return { sub: undefined, rest: [], alias };
+}
+
+/** The script of "sh -c 'script'" (also -lc, -ec ...), or null. */
+function shellScript(name: string, args: string[]): string | null {
+  if (!["sh", "bash", "zsh", "dash", "ksh"].includes(name)) return null;
+  const i = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
+  if (i < 0) return null;
+  return args.slice(i + 1).find((a) => !a.startsWith("-")) ?? null;
+}
+
+function classifySegment(seg: Segment, depth = 0): string | null {
   const words = seg.words;
   // redirections that write outside the workspace
   for (let i = 0; i < words.length - 1; i++) {
@@ -154,6 +183,13 @@ function classifySegment(seg: Segment): string | null {
   if (name === "sudo" || name === "su" || name === "doas") return "runs as superuser";
   if (seg.pipedInto && SHELLS.has(name)) return "pipes downloaded or generated code into a shell";
   if ((name === "sh" || name === "bash" || name === "zsh") && f.has("-c") && /(curl|wget)\b/.test(args.join(" "))) return "runs downloaded code";
+  // "sh -c 'git push'" is the command inside: classify it the same way (bounded nesting)
+  const script = shellScript(name, args);
+  if (script !== null) {
+    if (depth >= 3) return "runs deeply nested shell commands";
+    const inner = classifyCommand(script, depth + 1);
+    if (inner) return inner;
+  }
 
   if (name === "rm") {
     const recursive = f.has("-r") || f.has("-R") || f.has("--recursive");
@@ -169,6 +205,9 @@ function classifySegment(seg: Segment): string | null {
     return null;
   }
   if (name === "git") {
+    const g = gitCommand(args);
+    const sub = g.sub;
+    if (g.alias) return "defines a git alias on the command line";
     if (sub === "push") return f.has("--force") || f.has("-f") || args.some((a) => a.startsWith("--force")) ? "force-pushes to a remote" : "pushes to a remote";
     if (sub === "reset" && f.has("--hard")) return "discards uncommitted work (reset --hard)";
     if (sub === "clean" && (f.has("-f") || f.has("--force"))) return "deletes untracked files (git clean)";
@@ -219,16 +258,21 @@ function classifySegment(seg: Segment): string | null {
   return null;
 }
 
-export function classify(command: string): Risk {
+function classifyCommand(command: string, depth: number): string | null {
   const cmd = command.trim();
-  if (!cmd) return { risky: false };
-  if (/:\(\)\s*\{.*:\|:/.test(cmd)) return { risky: true, reason: "fork bomb" };
-  if (/base64\s+(-d|--decode)\b[^|]*\|\s*(sh|bash|zsh)\b/.test(cmd)) return { risky: true, reason: "runs encoded code" };
+  if (!cmd) return null;
+  if (/:\(\)\s*\{.*:\|:/.test(cmd)) return "fork bomb";
+  if (/base64\s+(-d|--decode)\b[^|]*\|\s*(sh|bash|zsh)\b/.test(cmd)) return "runs encoded code";
   for (const seg of segments(cmd)) {
-    const reason = classifySegment(seg);
-    if (reason) return { risky: true, reason };
+    const reason = classifySegment(seg, depth);
+    if (reason) return reason;
   }
-  return { risky: false };
+  return null;
+}
+
+export function classify(command: string): Risk {
+  const reason = classifyCommand(command, 0);
+  return reason ? { risky: true, reason } : { risky: false };
 }
 
 /** `always`: the user chose to be asked (this bot asks every time, or a rule of theirs says ask), so nobody answers for them. */
