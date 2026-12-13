@@ -371,6 +371,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
       <ModelSettingsSection />
       <Connections />
       <Telegram />
+      <OfficeSettings />
       <Sessions onLogout={onLogout} />
       <div className="section-title">
         <h2>
@@ -537,6 +538,94 @@ function SubscriptionForm({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+interface OfficeStatus {
+  deskUrl: string | null;
+  nextcloud: { url: string; user: string; root: string; hasPassword: boolean; updatedAt: string } | null;
+  connection: { id: string; status: string; tools: { name: string; mode: string }[] } | null;
+}
+
+/** Forge Office: the Nextcloud account the Desk uses (the app password is sealed on the server) and the teams' "office" connection. */
+function OfficeSettings() {
+  const q = useQuery({ queryKey: ["office-settings"], queryFn: () => get<OfficeStatus>("/settings/office") });
+  const [f, setF] = useState({ url: "", user: "", root: "/", appPassword: "" });
+  const [editing, setEditing] = useState(false);
+  if (!q.data) return <Loading error={q.error} />;
+  const o = q.data;
+  const nc = o.nextcloud;
+  const form = editing || !nc;
+  return (
+    <>
+      <div className="section-title">
+        <h2>
+          <Folder /> Office (Nextcloud)
+        </h2>
+      </div>
+      <div className="card stack">
+        {!o.deskUrl && <div className="muted small">The Desk service is not set up on this server (FORGE_DESK_URL). Office tools appear after it is.</div>}
+        {nc && !form && (
+          <>
+            <div className="small">
+              {nc.user} @ <span className="mono">{nc.url}</span> · folder <span className="mono">{nc.root}</span> · app password saved
+            </div>
+            <div className="row">
+              <button className="btn sm" onClick={() => (setF({ url: nc.url, user: nc.user, root: nc.root, appPassword: "" }), setEditing(true))}>
+                Change
+              </button>
+              <Act className="btn sm danger" confirm="Remove the Nextcloud account? Office tools stop working until you add one." onClick={() => del("/settings/office/nextcloud").then(() => q.refetch())}>
+                Remove
+              </Act>
+            </div>
+          </>
+        )}
+        {form && (
+          <>
+            <div className="muted small">Use a Nextcloud app password (Nextcloud → Settings → Security → Devices &amp; sessions), never your login password. It is stored encrypted and never shown again.</div>
+            <input className="input mono" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://cloud.example.com" />
+            <input className="input" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} placeholder="Nextcloud user" autoComplete="off" />
+            <input className="input mono" value={f.root} onChange={(e) => setF({ ...f, root: e.target.value })} placeholder="/AI Workspace" />
+            <input className="input mono" type="password" autoComplete="off" value={f.appPassword} onChange={(e) => setF({ ...f, appPassword: e.target.value })} placeholder={nc ? "App password (leave empty to keep)" : "App password"} />
+            <div className="row">
+              <Act
+                className="btn primary"
+                disabled={!f.url.trim() || !f.user.trim() || (!nc && !f.appPassword.trim())}
+                onClick={async () => {
+                  await put("/settings/office/nextcloud", { url: f.url.trim(), user: f.user.trim(), root: f.root.trim() || "/", ...(f.appPassword.trim() ? { appPassword: f.appPassword.trim() } : {}) });
+                  setF({ ...f, appPassword: "" });
+                  setEditing(false);
+                  await q.refetch();
+                }}
+              >
+                Save
+              </Act>
+              {editing && (
+                <button className="btn sm" onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {o.deskUrl && (
+          <div className="row">
+            <span className="small grow">
+              {o.connection ? (
+                <>
+                  Teams have the <span className="mono">office</span> connection ({o.connection.tools.length} tools, {o.connection.status}). Set each tool to Allow, Ask or Off under Connections.
+                </>
+              ) : (
+                "Give your teams the Office tools: list, read, edit, create and convert Nextcloud files. Editing tools ask you first."
+              )}
+            </span>
+            <Act className="btn sm" onClick={() => post("/settings/office/connect", {}).then(() => (q.refetch(), qc.invalidateQueries({ queryKey: ["connections"] })))}>
+              {o.connection ? "Reconnect" : "Connect teams"}
+            </Act>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
