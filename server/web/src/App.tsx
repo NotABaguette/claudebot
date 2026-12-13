@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Activity as ActivityIcon, Bot as BotIcon, Brain, Briefcase, Building2, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, Bot as BotIcon, Brain, Briefcase, Building2, Hammer, LayoutGrid, MessagesSquare, Plus, Search, Settings as SettingsIcon, ShieldCheck, Sparkles } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { UNAUTHORIZED, get, post } from "./api.ts";
@@ -12,6 +12,7 @@ import { Builder } from "./screens/Builder.tsx";
 import { ChatScreen } from "./screens/Chat.tsx";
 import { Library, LearningScreen, Machine, More, Settings } from "./screens/More.tsx";
 import { Memory } from "./screens/Memory.tsx";
+import { Integrity, IntegrityCase } from "./screens/Integrity.tsx";
 import { SkillsScreen } from "./screens/Skills.tsx";
 import { BotEditor, BotList, ChatList, ChatRows, TeamEditor } from "./screens/Teams.tsx";
 import { HUES, Mark } from "./ui/Avatar.tsx";
@@ -199,6 +200,8 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/runs/:id">{(p) => <RunView key={p.id} id={p.id} />}</Route>
           <Route path="/tasks" component={Tasks} />
           <Route path="/tasks/:id">{(p) => <TaskView key={p.id} id={p.id} />}</Route>
+          <Route path="/integrity" component={Integrity} />
+          <Route path="/integrity/:id">{(p) => <IntegrityCase key={p.id} id={decodeURIComponent(p.id)} />}</Route>
           <Route path="/activity" component={Activity} />
           <Route path="/more" component={More} />
           <Route path="/bots" component={BotList} />
@@ -275,6 +278,9 @@ function Rail({ pending }: { pending: number }) {
         </Link>
         <Link href="/tasks" className={cls("/tasks")}>
           <Briefcase /> Tasks
+        </Link>
+        <Link href="/integrity" className={cls("/integrity")}>
+          <ShieldCheck /> Integrity
         </Link>
         <Link href="/bots" className={cls("/bots")}>
           <BotIcon /> Bots

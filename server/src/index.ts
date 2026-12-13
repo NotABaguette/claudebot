@@ -44,6 +44,7 @@ import { type TriggerInput, createTrigger, deleteTrigger, deliver, deliveryRespo
 import { teamBox } from "./team.ts";
 import { audit, auditCsv, auditRows } from "./audit.ts";
 import { clearNextcloud, connectOffice, officeStatus, setNextcloud } from "./officeconnect.ts";
+import { integrityCall, reviewTasks } from "./integrity.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
@@ -123,6 +124,28 @@ route("GET", "/settings/office", async ({ ctx }) => json(await officeStatus(ctx)
 route("PUT", "/settings/office/nextcloud", async ({ req, ctx }) => json(await setNextcloud(ctx, await readJson<{ url?: string; user?: string; appPassword?: string; root?: string }>(req))));
 route("DELETE", "/settings/office/nextcloud", async ({ ctx }) => json(await clearNextcloud(ctx)));
 route("POST", "/settings/office/connect", async ({ req, ctx }) => json(await connectOffice(ctx, await readJson<{ chatId?: string | null; botIds?: string[] | null }>(req))));
+
+// ---- Document integrity: the Desk's /api/v1/integrity through Forge, which adds its key and names the person (integrity.ts) ----
+{
+  const body = async (req: Request) => (req.method === "POST" ? await readJson<unknown>(req) : undefined);
+  const fwd = (method: string, path: string, to: (p: Record<string, string>) => string) =>
+    route(method, path, async ({ req, ctx, params, url }) => integrityCall(ctx, method, to(params), url.search, await body(req)));
+  fwd("GET", "/integrity/packs", () => "/packs");
+  fwd("POST", "/integrity/packs", () => "/packs");
+  fwd("POST", "/integrity/packs/draft", () => "/packs/draft");
+  fwd("GET", "/integrity/packs/:pid", (p) => `/packs/${p.pid}`);
+  fwd("POST", "/integrity/packs/:pid/approve", (p) => `/packs/${p.pid}/approve`);
+  fwd("GET", "/integrity/cases", () => "/cases");
+  fwd("POST", "/integrity/cases", () => "/cases");
+  fwd("GET", "/integrity/cases/:cid", (p) => `/cases/${p.cid}`);
+  for (const step of ["documents", "check", "exceptions", "resolve", "approve"]) fwd("POST", `/integrity/cases/:cid/${step}`, (p) => `/cases/${p.cid}/${step}`);
+  for (const view of ["fields", "review", "annotated"]) fwd("GET", `/integrity/cases/:cid/${view}`, (p) => `/cases/${p.cid}/${view}`);
+  fwd("GET", "/integrity/cases/:cid/report/:fmt", (p) => `/cases/${p.cid}/report.${p.fmt}`);
+  route("POST", "/chats/:id/integrity/:cid/review-tasks", async ({ ctx, params }) => {
+    if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+    return json(await reviewTasks(ctx, params.id, params.cid));
+  });
+}
 
 // ---- Telegram: one BotFather bot speaks for every Forge bot (telegram.ts) ----
 route("GET", "/settings/telegram", async ({ ctx }) => json(await telegramStatus(ctx)));

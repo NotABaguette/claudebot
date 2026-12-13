@@ -48,4 +48,9 @@ period), `contract-invoices` (rate, term, cap, bank IBAN).
 - MCP: `integrity_packs`, `integrity_pack`, `integrity_case`, `integrity_fields` (read only);
   `integrity_draft_pack`, `integrity_case_create`, `integrity_add`, `integrity_report` (Nextcloud paths;
   reports are saved as new files, never overwriting).
+- Forge: `/integrity/...` (server/src/integrity.ts) forwards only these endpoints, adds the office
+  connection's key from the vault and names the person (`x-forge-user: app:owner` until per-user sign-in);
+  `POST /chats/:id/integrity/:case/review-tasks` puts one for_review task with a decision card per blocker
+  on that team's board (once per blocker). Web: More → Integrity (packs with a YAML editor, draft approval,
+  cases, add documents, accept with a reason, approve, PDF/xlsx reports, annotated copies).
 - Storage: `DESK_INTEGRITY_DIR` (default: `integrity/` beside the ledger).
