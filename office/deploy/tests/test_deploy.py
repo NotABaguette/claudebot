@@ -33,6 +33,19 @@ def test_every_image_is_local_versioned_and_never_pulled():
         assert "healthcheck" in svc, name
 
 
+def test_desk_overlay_follows_the_same_rules():
+    """compose.desk.yaml (the Desk API, not yet in the bundle): local image, never pulled, loopback only,
+    no credentials of its own (Forge's token hash is mounted read-only)."""
+    desk = yaml.safe_load((DEPLOY / "compose.desk.yaml").read_text())["services"]
+    assert set(desk) == {"desk-api"}
+    d = desk["desk-api"]
+    assert re.fullmatch(r"forge-office-[a-z]+:__VERSION__", d["image"]) and d["pull_policy"] == "never"
+    assert "healthcheck" in d and d["network_mode"] == "host" and d["read_only"] is True
+    assert d["environment"]["DESK_HOST"] == "127.0.0.1"
+    assert "/srv/forge/office/desk-access:/run/forge-desk:ro" in d["volumes"]
+    assert not any("PASSWORD" in k or "TOKEN" in k and "FILE" not in k for k in d["environment"])
+
+
 def test_published_ports_are_loopback_only():
     for name, svc in COMPOSE["services"].items():
         for port in svc.get("ports", []):

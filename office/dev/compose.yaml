@@ -1,0 +1,47 @@
+# Development stack for the Office slice: a throwaway Nextcloud and the Desk API built from source.
+# Not for production (images are pulled/built here; production uses office/deploy).
+#
+#   cd office/dev && cp .env.example .env   # set NEXTCLOUD_ADMIN_PASSWORD and DESK_ACCESS_DIR
+#   docker compose up -d --build
+#   ./setup-nextcloud.sh                    # service user + app password in ./secrets/nextcloud-app-password
+#
+# Forge (running on the host): FORGE_DESK_URL=http://127.0.0.1:8790, with FORGE_DATA_DIR/office/desk-access
+# bind-mounted below (DESK_ACCESS_DIR). Then Settings -> Office: URL http://nextcloud (as the Desk sees it),
+# user forgedesk, folder /AI Workspace, the app password; then "Connect teams".
+
+services:
+  nextcloud:
+    image: nextcloud:31-apache
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:?set NEXTCLOUD_ADMIN_PASSWORD in .env}
+      NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1 nextcloud"
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - nextcloud:/var/www/html
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/status.php"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  desk-api:
+    build:
+      context: ../desk
+      dockerfile: docker/desk-api.Dockerfile
+    environment:
+      DESK_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - ${DESK_ACCESS_DIR:?set DESK_ACCESS_DIR to FORGE_DATA_DIR/office/desk-access}:/run/forge-desk:ro
+      - desk:/var/lib/desk
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+
+volumes:
+  nextcloud:
+  desk:

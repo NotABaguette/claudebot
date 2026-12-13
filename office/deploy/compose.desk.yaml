@@ -1,0 +1,44 @@
+# Forge Office: the Desk API next to the main stack (an overlay, not yet part of the offline bundle).
+#
+#   docker compose --project-name forge-office --env-file /etc/forge-office/office.env \
+#     -f compose.yaml -f compose.desk.yaml up -d
+#
+# Then in /srv/forge/config/forge.env set FORGE_DESK_URL=http://127.0.0.1:8790 and restart forge-server. In
+# Forge: Settings -> Office (Nextcloud): URL http://127.0.0.1:8080 (Nextcloud's loopback port), a service
+# user, the shared folder (e.g. /AI Workspace) and that user's app password; then "Connect teams".
+#
+# Like forge-server it uses the host network, so it reaches Nextcloud on 127.0.0.1:8080 and Forge reaches it on
+# 127.0.0.1:8790; it binds loopback only. It holds no credentials: the Nextcloud account comes from Forge with
+# each call, and Forge's token is checked against the hash Forge writes to /srv/forge/office/desk-access.
+# The image is built from office/desk/docker/desk-api.Dockerfile and loaded like the others (never pulled).
+
+services:
+  desk-api:
+    image: forge-office-desk:__VERSION__
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DESK_HOST: 127.0.0.1
+      DESK_PORT: "8790"
+      DESK_LEDGER_PATH: /var/lib/desk/ledger.sqlite
+      DESK_TOKEN_SHA256_FILE: /run/forge-desk/token.sha256
+    volumes:
+      - /srv/forge/office/desk-access:/run/forge-desk:ro
+      - /srv/forge-office/desk:/var/lib/desk
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8790/api/v1/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
