@@ -1,0 +1,86 @@
+# Example pack: an employee expense claim and its receipts, checked against policy and the finance sheet.
+id: expense-claim
+name: Expense claim with receipts
+version: 1
+status: approved
+approved_by: forge-examples
+description: Every claimed line has a receipt with the same amount and date, inside the claim period and the category limit.
+tolerances: {default: 0.01, money: 0.01}
+lookups:
+  limits: {Lodging: 600, Transport: 150, Meals: 120}
+document_types:
+  - id: CLAIM
+    name: Expense claim
+    detect: [EXPENSE CLAIM]
+    fields:
+      - {name: number, type: code, labels: [Claim No], required: true}
+      - {name: employee, labels: [Employee]}
+      - {name: department, labels: [Department]}
+      - {name: period_start, type: date, labels: [Period Start]}
+      - {name: period_end, type: date, labels: [Period End]}
+      - {name: currency, type: code, labels: [Currency]}
+      - {name: total, type: money, labels: [Claim Total], required: true}
+    tables:
+      - name: items
+        columns:
+          - {name: date, type: date, labels: [Date]}
+          - {name: merchant, labels: [Merchant]}
+          - {name: category, labels: [Category]}
+          - {name: receipt_no, type: code, labels: [Receipt No]}
+          - {name: amount, type: money, labels: [Amount]}
+  - id: RCPT
+    name: Receipt
+    detect: [RECEIPT]
+    fields:
+      - {name: merchant, labels: [Merchant]}
+      - {name: receipt_no, type: code, labels: [Receipt No], required: true}
+      - {name: date, type: date, labels: [Receipt Date]}
+      - {name: currency, type: code, labels: [Currency]}
+      - {name: total, type: money, labels: [Amount Paid], required: true}
+rules:
+  - id: claim.total
+    title: Claimed lines add up to the claim total
+    kind: sum
+    items: CLAIM.items.amount
+    total: CLAIM.total
+    explain: [sum(CLAIM.items.amount), CLAIM.total]
+  - id: claim.receipts-present
+    title: Every claimed line has its receipt
+    kind: expr
+    expr: every(CLAIM.items, present(match(docs.RCPT, "receipt_no", row.receipt_no)))
+    explain: ["failing(CLAIM.items, present(match(docs.RCPT, \"receipt_no\", row.receipt_no)))"]
+  - id: claim.receipt-amounts
+    title: Each claimed amount is what the receipt says was paid
+    kind: expr
+    expr: every(CLAIM.items, approx(row.amount, match(docs.RCPT, "receipt_no", row.receipt_no).total, tol.money))
+    explain: ["failing(CLAIM.items, approx(row.amount, match(docs.RCPT, \"receipt_no\", row.receipt_no).total, tol.money))"]
+  - id: claim.receipt-dates
+    title: Each claimed date is the receipt's date
+    kind: expr
+    expr: every(CLAIM.items, row.date == match(docs.RCPT, "receipt_no", row.receipt_no).date)
+  - id: claim.in-period
+    title: Every expense falls inside the claim period
+    kind: expr
+    expr: every(CLAIM.items, ordered(CLAIM.period_start, row.date, CLAIM.period_end))
+    explain: ["failing(CLAIM.items, ordered(CLAIM.period_start, row.date, CLAIM.period_end))"]
+  - id: claim.category-limits
+    title: No line is above its category limit
+    kind: expr
+    expr: every(CLAIM.items, row.amount <= lookup(lookups.limits, row.category))
+    explain: ["failing(CLAIM.items, row.amount <= lookup(lookups.limits, row.category))"]
+  - id: receipts.unique
+    title: No receipt is claimed twice
+    kind: expr
+    expr: distinct(docs.RCPT.receipt_no) == count(docs.RCPT) and distinct(CLAIM.items.receipt_no) == count(CLAIM.items)
+  - id: receipts.currency
+    title: Receipts are in the claim's currency
+    kind: expr
+    expr: every(docs.RCPT, row.currency == CLAIM.currency)
+reports:
+  - name: finance-sheet
+    match: "claims-*.xlsx"
+    sheet: Claims
+    cells:
+      - {cell: A2, expr: CLAIM.number, label: Claim No}
+      - {cell: B2, expr: CLAIM.employee, label: Employee}
+      - {cell: C2, expr: CLAIM.total, tolerance: 0.01, label: Total}

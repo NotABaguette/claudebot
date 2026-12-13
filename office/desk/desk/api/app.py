@@ -24,6 +24,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from desk.integrity.api import routes as integrity_routes
+from desk.integrity.service import IntegrityService
 from desk.interfaces import DeskError, LibraryClient
 from desk.ledger.ledger import Ledger
 from desk.mcp.tools import build_server
@@ -104,7 +106,13 @@ def create_app(
         client = client_factory(s) if client_factory else NextcloudClient(s.url, s.user, s.app_password)
         return Office(client, s.root, ledger, actor=actor[:300])
 
-    server = build_server(office_for)
+    integrity = IntegrityService(
+        e.get("DESK_INTEGRITY_DIR", str(Path(ledger.path).parent / "integrity"))
+        if ledger.path != ":memory:"
+        else ":memory:",
+        ledger,
+    )
+    server = build_server(office_for, integrity=lambda: integrity)
     app = server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
@@ -130,6 +138,8 @@ def create_app(
 
     app.router.routes.append(Route("/api/v1/health", health))
     app.router.routes.append(Route("/api/v1/ledger", ledger_view))
+    app.router.routes.extend(integrity_routes(integrity))
+    app.state.integrity = integrity
     app.state.ledger = ledger
     return BearerGate(app, e)
 

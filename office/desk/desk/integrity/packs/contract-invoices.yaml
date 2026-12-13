@@ -1,0 +1,63 @@
+# Example pack: supplier invoices checked against the terms of their services agreement.
+id: contract-invoices
+name: Invoices against contract terms
+version: 1
+status: approved
+approved_by: forge-examples
+tolerances: {default: 0.01, money: 0.01}
+document_types:
+  - id: CONTRACT
+    name: Services agreement
+    detect: [SERVICES AGREEMENT]
+    fields:
+      - {name: number, type: code, labels: [Contract No], required: true}
+      - {name: supplier, labels: [Supplier]}
+      - {name: client, labels: [Client]}
+      - {name: iban, type: code, labels: [IBAN]}
+      - {name: start, type: date, labels: [Start Date]}
+      - {name: end, type: date, labels: [End Date]}
+      - {name: rate, type: money, labels: [Hourly Rate]}
+      - {name: cap, type: money, labels: [Fee Cap]}
+      - {name: currency, type: code, labels: [Currency]}
+  - id: INV
+    name: Supplier invoice
+    detect: [INVOICE]
+    fields:
+      - {name: number, type: code, labels: [Invoice No], required: true}
+      - {name: supplier, labels: [Supplier]}
+      - {name: contract_ref, type: code, labels: [Contract Ref]}
+      - {name: iban, type: code, labels: [IBAN]}
+      - {name: date, type: date, labels: [Invoice Date]}
+      - {name: hours, type: number, labels: [Hours]}
+      - {name: rate, type: money, labels: [Rate]}
+      - {name: total, type: money, labels: [Invoice Total]}
+      - {name: currency, type: code, labels: [Currency]}
+rules:
+  - id: inv.math
+    title: Each invoice is hours times rate
+    kind: expr
+    expr: every(docs.INV, approx(row.hours * row.rate, row.total, tol.money))
+  - id: inv.rate
+    title: Invoices bill the contract's hourly rate
+    kind: expr
+    expr: every(docs.INV, approx(row.rate, CONTRACT.rate, tol.money))
+    explain: [docs.INV.rate, CONTRACT.rate]
+  - id: inv.term
+    title: Invoices fall inside the contract term
+    kind: expr
+    expr: every(docs.INV, ordered(CONTRACT.start, row.date, CONTRACT.end))
+    explain: [docs.INV.date, CONTRACT.start, CONTRACT.end]
+  - id: inv.cap
+    title: Invoiced total stays within the fee cap
+    kind: expr
+    expr: sum(docs.INV.total) <= CONTRACT.cap
+    explain: [sum(docs.INV.total), CONTRACT.cap]
+  - id: inv.bank
+    title: Invoices pay into the contract's bank account, with a valid IBAN
+    kind: expr
+    expr: check_digit(docs.INV.iban, "mod97") and every(docs.INV, row.iban == CONTRACT.iban)
+    explain: [docs.INV.iban, CONTRACT.iban]
+  - id: inv.reference
+    title: Invoices refer to this contract and supplier
+    kind: expr
+    expr: every(docs.INV, row.contract_ref == CONTRACT.number and fuzzy(row.supplier, CONTRACT.supplier) >= 0.9)

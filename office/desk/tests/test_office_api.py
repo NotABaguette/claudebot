@@ -85,13 +85,21 @@ def test_tools_list_annotations(client: TestClient) -> None:
         "office_read",
         "office_convert",
         "office_history",
+        "integrity_packs",
+        "integrity_pack",
+        "integrity_case",
+        "integrity_fields",
     }
     assert set(tools) - read_only == {
         "office_xlsx_edit",
         "office_write",
         "office_create",
         "office_create_folder",
-    }
+        "integrity_draft_pack",
+        "integrity_case_create",
+        "integrity_add",
+        "integrity_report",
+    }  # no tool accepts an exception or approves a case: only a named person can
 
 
 def test_edit_through_mcp_records_actor(client: TestClient, lib: FakeLibrary) -> None:
@@ -128,3 +136,29 @@ def test_without_settings_explains(client: TestClient) -> None:
     del h[credentials.HEADER]
     r = rpc(client, "tools/call", {"name": "office_list", "arguments": {}}, h)
     assert r.json()["result"]["isError"] is True and "Settings" in json.dumps(r.json()["result"]["content"])
+
+
+def test_integrity_case_from_nextcloud_files(client: TestClient, lib: FakeLibrary) -> None:
+    from desk.integrity import samples
+
+    lib.mkdir("/AI Workspace/contracts")
+    files = samples.contract_case(("rate",))
+    for n, d in files.items():
+        lib.upload(f"/AI Workspace/contracts/{n}", d, None)
+    out = call(
+        client,
+        "integrity_case_create",
+        {"pack": "contract-invoices", "title": "Q1 invoices", "paths": [f"/contracts/{n}" for n in files]},
+    )
+    assert out["isError"] is False, out
+    case = out["structuredContent"]
+    assert [b["id"] for b in case["blockers"]] == ["rule:inv.rate"]
+    assert {d["name"] for d in case["documents"]} == {f"contracts/{n}" for n in files}
+    saved = call(client, "integrity_report", {"case": case["id"], "folder": "/contracts"})[
+        "structuredContent"
+    ]["saved"]
+    assert len(saved) == 2 and lib.download("/AI Workspace" + saved[0]).startswith(b"%PDF")
+    for n, d in files.items():  # the originals are untouched
+        assert lib.download(f"/AI Workspace/contracts/{n}") == d
+    again = call(client, "integrity_report", {"case": case["id"], "folder": "/contracts"})
+    assert again["isError"] is True  # never overwrites

@@ -1,0 +1,244 @@
+# Example pack: an import shipment (PI, CI, PL, BL, COO) and the team's Excel shipment report.
+# One example of many: nothing in the engine is specific to trade documents.
+id: trade-import
+name: Import shipment (PI, CI, PL, BL, COO)
+version: 1
+status: approved
+approved_by: forge-examples
+description: Proforma invoice, commercial invoice, packing list, bill of lading and certificate of origin, cross-checked against each other and the shipment report.
+tolerances:
+  default: 0.01
+  money: 0.01
+  weight_pct: 0.5
+  cbm: 0.05
+lookups:
+  incoterms: [EXW, FCA, FAS, FOB, CFR, CIF, CPT, CIP, DAP, DPU, DDP]
+document_types:
+  - id: PI
+    name: Proforma invoice
+    detect: [PROFORMA INVOICE]
+    fields:
+      - {name: number, type: code, labels: [PI No, Proforma No], required: true}
+      - {name: date, type: date, labels: [PI Date, Date]}
+      - {name: seller, labels: [Seller]}
+      - {name: buyer, labels: [Buyer]}
+      - {name: incoterm, labels: [Incoterms]}
+      - {name: currency, type: code, labels: [Currency]}
+      - {name: total, type: money, labels: [Total Amount], required: true}
+    tables: &lines
+      - name: lines
+        columns:
+          - {name: description, labels: [Description]}
+          - {name: hs_code, type: code, labels: [HS Code]}
+          - {name: qty, type: number, labels: [Qty, Quantity]}
+          - {name: unit, type: code, labels: [Unit]}
+          - {name: unit_price, type: money, labels: [Unit Price]}
+          - {name: amount, type: money, labels: [Amount]}
+  - id: CI
+    name: Commercial invoice
+    detect: [COMMERCIAL INVOICE]
+    fields:
+      - {name: number, type: code, labels: [Invoice No], required: true}
+      - {name: pi_number, type: code, labels: [PI Ref]}
+      - {name: po_number, type: code, labels: [PO No]}
+      - {name: date, type: date, labels: [Invoice Date]}
+      - {name: shipper, labels: [Shipper]}
+      - {name: consignee, labels: [Consignee]}
+      - {name: notify, labels: [Notify Party]}
+      - {name: incoterm, labels: [Incoterms]}
+      - {name: currency, type: code, labels: [Currency]}
+      - {name: pol, labels: [Port of Loading]}
+      - {name: pod, labels: [Port of Discharge]}
+      - {name: origin, labels: [Country of Origin]}
+      - {name: total, type: money, labels: [Total Amount], required: true}
+    tables: *lines
+  - id: PL
+    name: Packing list
+    detect: [PACKING LIST]
+    fields:
+      - {name: number, type: code, labels: [Packing List No]}
+      - {name: invoice_number, type: code, labels: [Invoice No]}
+      - {name: date, type: date, labels: [PL Date]}
+      - {name: packages, type: number, labels: [Total Packages]}
+      - {name: cbm, type: number, unit: m3, labels: [Measurement]}
+      - {name: net_kg, type: number, unit: kg, labels: [Total Net Weight]}
+      - {name: gross_kg, type: number, unit: kg, labels: [Total Gross Weight]}
+    tables:
+      - name: lines
+        columns:
+          - {name: description, labels: [Description]}
+          - {name: qty, type: number, labels: [Qty]}
+          - {name: packages, type: number, labels: [Packages]}
+          - {name: net_kg, type: number, unit: kg, labels: [Net Weight]}
+          - {name: gross_kg, type: number, unit: kg, labels: [Gross Weight]}
+  - id: BL
+    name: Bill of lading
+    detect: [BILL OF LADING]
+    fields:
+      - {name: number, type: code, labels: [B/L No]}
+      - {name: date, type: date, labels: [Shipped on Board]}
+      - {name: shipper, labels: [Shipper]}
+      - {name: consignee, labels: [Consignee]}
+      - {name: notify, labels: [Notify Party]}
+      - {name: vessel, labels: [Vessel]}
+      - {name: voyage, type: code, labels: [Voyage]}
+      - {name: pol, labels: [Port of Loading]}
+      - {name: pod, labels: [Port of Discharge]}
+      - {name: freight, labels: [Freight]}
+      - {name: packages, type: number, labels: [Total Packages]}
+      - {name: gross_kg, type: number, unit: kg, labels: [Gross Weight]}
+      - {name: cbm, type: number, unit: m3, labels: [Measurement]}
+    tables:
+      - name: containers
+        columns:
+          - {name: container_no, type: code, labels: [Container No]}
+          - {name: seal_no, type: code, labels: [Seal No]}
+          - {name: packages, type: number, labels: [Packages]}
+          - {name: gross_kg, type: number, unit: kg, labels: [Gross Weight]}
+  - id: COO
+    name: Certificate of origin
+    detect: [CERTIFICATE OF ORIGIN]
+    fields:
+      - {name: number, type: code, labels: [Certificate No]}
+      - {name: date, type: date, labels: [Certificate Date]}
+      - {name: exporter, labels: [Exporter]}
+      - {name: consignee, labels: [Consignee]}
+      - {name: invoice_number, type: code, labels: [Invoice No]}
+      - {name: origin, labels: [Country of Origin]}
+    tables:
+      - name: lines
+        columns:
+          - {name: description, labels: [Description]}
+          - {name: hs_code, type: code, labels: [HS Code]}
+          - {name: qty, type: number, labels: [Qty]}
+rules:
+  - id: ci.line-math
+    title: Each invoice line is quantity times unit price
+    kind: expr
+    expr: every(CI.lines, approx(row.qty * row.unit_price, row.amount, tol.money))
+    explain: ["failing(CI.lines, approx(row.qty * row.unit_price, row.amount, tol.money))"]
+  - id: ci.total
+    title: Invoice lines add up to the invoice total
+    kind: sum
+    items: CI.lines.amount
+    total: CI.total
+    tolerance: 0.01
+    explain: [sum(CI.lines.amount), CI.total]
+  - id: pi.total
+    title: Proforma lines add up to the proforma total
+    kind: sum
+    items: PI.lines.amount
+    total: PI.total
+    explain: [sum(PI.lines.amount), PI.total]
+  - id: pi-ci.reference
+    title: The invoice refers to this proforma
+    kind: equal
+    left: CI.pi_number
+    right: PI.number
+  - id: pi-ci.terms
+    title: Incoterms and currency are the same on PI and CI
+    kind: expr
+    expr: CI.incoterm == PI.incoterm and CI.currency == PI.currency
+    explain: [PI.incoterm, CI.incoterm, PI.currency, CI.currency]
+  - id: pi-ci.prices
+    title: Invoiced unit prices match the proforma
+    kind: expr
+    expr: every(CI.lines, approx(row.unit_price, PI.lines[i].unit_price, tol.money))
+    explain: ["failing(CI.lines, approx(row.unit_price, PI.lines[i].unit_price, tol.money))"]
+  - id: ci-pl.quantity
+    title: Packed quantity equals invoiced quantity
+    kind: equal
+    left: sum(PL.lines.qty)
+    right: sum(CI.lines.qty)
+  - id: pl-bl.packages
+    title: Packages agree on packing list, B/L and containers
+    kind: expr
+    expr: PL.packages == BL.packages and sum(BL.containers.packages) == BL.packages and sum(PL.lines.packages) == PL.packages
+    explain: [PL.packages, BL.packages, sum(BL.containers.packages), sum(PL.lines.packages)]
+  - id: pl-bl.gross-weight
+    title: Gross weight on the packing list matches the B/L
+    kind: equal
+    left: PL.gross_kg
+    right: BL.gross_kg
+    tolerance_pct: 0.5
+    explain: [PL.gross_kg, BL.gross_kg]
+  - id: pl.weights
+    title: Packing list weights add up, and net is not above gross
+    kind: expr
+    expr: approx(sum(PL.lines.gross_kg), PL.gross_kg, 0.5) and approx(sum(PL.lines.net_kg), PL.net_kg, 0.5) and PL.net_kg <= PL.gross_kg
+    explain: [sum(PL.lines.gross_kg), PL.gross_kg, sum(PL.lines.net_kg), PL.net_kg]
+  - id: pl-bl.cbm
+    title: Measurement agrees on packing list and B/L
+    kind: equal
+    left: PL.cbm
+    right: BL.cbm
+    tolerance: 0.05
+  - id: bl.container-check-digit
+    title: Container numbers pass the ISO 6346 check digit
+    kind: check_digit
+    value: BL.containers.container_no
+    algorithm: iso6346
+    explain: [BL.containers.container_no]
+  - id: coo-ci.origin
+    title: Origin on the certificate matches the invoice
+    kind: equal
+    left: COO.origin
+    right: CI.origin
+  - id: coo-ci.invoice
+    title: The certificate refers to this invoice
+    kind: equal
+    left: COO.invoice_number
+    right: CI.number
+  - id: dates.sequence
+    title: Proforma, invoice and shipped-on-board dates are in order
+    kind: date_order
+    dates: [PI.date, CI.date, BL.date]
+    explain: [PI.date, CI.date, BL.date]
+  - id: ci.incoterm-known
+    title: The Incoterm is a known Incoterms 2020 rule
+    kind: expr
+    expr: some(lookups.incoterms, regex(upper(CI.incoterm), row + "( .*)?"))
+    explain: [CI.incoterm]
+  - id: ports.consistent
+    title: Ports of loading and discharge agree on invoice and B/L
+    kind: expr
+    expr: CI.pol == BL.pol and CI.pod == BL.pod
+    explain: [CI.pol, BL.pol, CI.pod, BL.pod]
+  - id: parties.shipper
+    title: Shipper on the B/L is the invoice's shipper
+    kind: fuzzy
+    left: BL.shipper
+    right: CI.shipper
+    min: 0.85
+  - id: parties.consignee
+    title: Consignee on the B/L is the invoice's consignee
+    kind: fuzzy
+    left: BL.consignee
+    right: CI.consignee
+    min: 0.8
+    explain: [BL.consignee, CI.consignee, "fuzzy(BL.consignee, CI.consignee)"]
+  - id: ci.hs-format
+    title: HS codes have the 6-digit format (0000.00)
+    kind: regex
+    value: CI.lines.hs_code
+    pattern: '\d{4}\.\d{2}(\.\d{2,4})?'
+    explain: [CI.lines.hs_code]
+reports:
+  - name: shipment-report
+    match: "shipment-report*.xlsx"
+    sheet: Summary
+    cells:
+      - {cell: B2, expr: CI.number, label: Invoice No}
+      - {cell: B3, expr: CI.date, label: Invoice Date}
+      - {cell: B4, expr: CI.consignee, label: Consignee}
+      - {cell: B5, expr: CI.incoterm, label: Incoterms}
+      - {cell: B6, expr: CI.total, tolerance: 0.01, label: Invoice Total}
+      - {cell: B7, expr: BL.packages, label: Packages}
+      - {cell: B8, expr: BL.gross_kg, tolerance: 0.5, label: Gross Weight}
+      - {cell: B9, expr: BL.vessel, label: Vessel}
+    tables:
+      - sheet: Lines
+        start_row: 2
+        source: CI.lines
+        columns: {A: row.description, B: row.qty, C: row.unit_price, D: row.amount}
+        tolerance: 0.01

@@ -57,8 +57,10 @@ def _run(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         raise ToolError(f"invalid_input: {e}") from None
 
 
-def build_server(office_for: OfficeFactory) -> MCPServer:
+def build_server(office_for: OfficeFactory, integrity: Callable[[], Any] | None = None) -> MCPServer:
     mcp = MCPServer(name="forge-office", title="Forge Office", instructions=INSTRUCTIONS, version="1")
+    if integrity is not None:
+        register_integrity(mcp, office_for, integrity)
 
     def office(ctx: Context) -> Office:
         return office_for(ctx.request_context.request)
@@ -149,3 +151,134 @@ def build_server(office_for: OfficeFactory) -> MCPServer:
         return _run(lambda: office(ctx).mkdir(path))
 
     return mcp
+
+
+INTEGRITY_NOTE = (
+    "Document integrity: a case groups documents and Excel reports and checks them against a pack's rules. "
+    "Every value is read twice with a citation; a check that fails becomes a decision for a named human. "
+    "You can create cases, add files, run checks and save reports; you cannot accept exceptions or approve "
+    "a case: only a person can, in Forge."
+)
+
+
+def register_integrity(mcp: MCPServer, office_for: OfficeFactory, integrity: Callable[[], Any]) -> None:
+    from desk.integrity.case import CaseError
+    from desk.integrity.expr import ExprError
+
+    def svc() -> Any:
+        return integrity()
+
+    def run(fn: Callable[[], Any]) -> Any:
+        try:
+            return fn()
+        except (CaseError, ExprError, ValueError) as e:
+            raise ToolError(f"integrity: {e}") from None
+        except DeskError as e:
+            raise ToolError(f"{getattr(getattr(e, 'reason', None), 'code', 'error')}: {e}") from None
+
+    def actor(ctx: Context) -> str:
+        req = ctx.request_context.request
+        return ((req.headers.get("x-forge-actor") if req is not None else None) or "forge")[:300]
+
+    @mcp.tool(annotations=_ro("List integrity packs"))
+    def integrity_packs(ctx: Context) -> dict[str, Any]:
+        """The document-integrity packs this team can use (document types, rules), built-in examples and its own."""
+        return {"packs": run(lambda: svc().packs()), "note": INTEGRITY_NOTE}
+
+    @mcp.tool(annotations=_ro("Read an integrity pack"))
+    def integrity_pack(ctx: Context, pack: str) -> dict[str, Any]:
+        """A pack's YAML: its document types, fields, rules and report mappings."""
+        return {"id": pack, "yaml": run(lambda: svc().pack_yaml(pack))}
+
+    @mcp.tool(annotations=_rw("Draft an integrity pack from samples"))
+    def integrity_draft_pack(
+        ctx: Context, pack_id: str, name: str, sample_paths: list[str]
+    ) -> dict[str, Any]:
+        """Draft a pack (document types and fields) from sample PDFs in Nextcloud. It stays a draft until a person approves it."""
+
+        def go() -> dict[str, Any]:
+            off = office_for(ctx.request_context.request)
+            samples = [off.download(p) for p in sample_paths[:20]]
+            p = svc().draft_pack(pack_id, name, samples, actor(ctx))
+            return {"id": p.id, "status": p.status, "yaml": svc().pack_yaml(p.id)}
+
+        return run(go)
+
+    @mcp.tool(annotations=_rw("Create an integrity case"))
+    def integrity_case_create(ctx: Context, pack: str, title: str, paths: list[str]) -> dict[str, Any]:
+        """Create a case with a pack and add the given Nextcloud files (PDF documents and .xlsx reports), then check it."""
+
+        def go() -> dict[str, Any]:
+            s = svc()
+            c = s.create_case(pack, title, actor(ctx))
+            off = office_for(ctx.request_context.request)
+            for p in paths[:100]:
+                rel, data = off.download(p)
+                s.add_document(c["id"], rel.lstrip("/"), data, actor(ctx))
+            return _brief(s.check(c["id"], actor(ctx)))
+
+        return run(go)
+
+    @mcp.tool(annotations=_rw("Add files to an integrity case"))
+    def integrity_add(ctx: Context, case: str, paths: list[str]) -> dict[str, Any]:
+        """Add files (or new versions) to a case and check it again. A changed file makes the checks that read it stale until then."""
+
+        def go() -> dict[str, Any]:
+            s = svc()
+            off = office_for(ctx.request_context.request)
+            for p in paths[:100]:
+                rel, data = off.download(p)
+                s.add_document(case, rel.lstrip("/"), data, actor(ctx))
+            return _brief(s.check(case, actor(ctx)))
+
+        return run(go)
+
+    @mcp.tool(annotations=_ro("Read an integrity case"))
+    def integrity_case(ctx: Context, case: str, all_checks: bool = False) -> dict[str, Any]:
+        """A case's documents (with sha256), check results with the values and citations behind them, and what blocks approval."""
+        return run(lambda: _brief(svc().case(case), all_checks))
+
+    @mcp.tool(annotations=_ro("Read a case's cited fields"))
+    def integrity_fields(ctx: Context, case: str, document: str | None = None) -> dict[str, Any]:
+        """Every value read from the case's documents with both readings and its citation (file, page, box, text)."""
+        rows = run(lambda: svc().extraction(case))
+        return {"fields": [r for r in rows if document is None or r["file"] == document][:400]}
+
+    @mcp.tool(annotations=_rw("Save an integrity report"))
+    def integrity_report(ctx: Context, case: str, folder: str) -> dict[str, Any]:
+        """Save the case's reconciliation report (PDF and xlsx) and an annotated copy of each Excel report into a Nextcloud folder. Never overwrites."""
+
+        def go() -> dict[str, Any]:
+            s = svc()
+            off = office_for(ctx.request_context.request)
+            base = folder.rstrip("/")
+            saved = [
+                off.save_new(f"{base}/{case}-integrity.pdf", s.report_pdf(case))["path"],
+                off.save_new(f"{base}/{case}-integrity.xlsx", s.report_xlsx(case))["path"],
+            ]
+            for rec in s.cases.reconciliations(case):
+                stem = rec["file"].rsplit("/", 1)[-1].rsplit(".", 1)[0]
+                saved.append(
+                    off.save_new(f"{base}/{stem}-checked.xlsx", s.annotated(case, rec["file"]))["path"]
+                )
+            return {"saved": saved}
+
+        return run(go)
+
+
+def _brief(c: dict[str, Any], all_checks: bool = False) -> dict[str, Any]:
+    checks = c.get("checks", [])
+    shown = checks if all_checks else [x for x in checks if x["status"] != "pass"]
+    return {
+        "id": c["id"],
+        "title": c.get("title"),
+        "pack": c.get("pack_id"),
+        "status": c.get("status"),
+        "counts": c.get("counts"),
+        "documents": [
+            {k: d.get(k) for k in ("name", "version", "doc_type", "sha256")} for d in c.get("documents", [])
+        ],
+        "checks": shown[:80],
+        "blockers": c.get("blockers"),
+        "reconciliations": [{"file": r["file"], "counts": r["counts"]} for r in c.get("reconciliations", [])],
+    }
