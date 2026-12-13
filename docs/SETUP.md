@@ -764,6 +764,23 @@ A bot that hands work to a background run ends its reply, and nothing in a conve
 - **Limits.** At most 12 items can be open in one chat.
 - **The work log.** Every closed item and every finished run leaves a dated line in `log/` in the team's memory (in a chat with one bot, in that bot's own). The server writes it, so it records what happened rather than what a bot says happened. It is not loaded into every turn; bots search it with the memory tool's `search`, for example before redoing something that may already have been done. Days older than 120 days are removed.
 
+## The task board
+
+Each team has a task board built on the list of open work: a task is an item of open work with a stage and a body. Workers are ordinary background runs, so the queue, spend caps, approvals and audit apply to them as to any run.
+
+- **From chat to tasks.** The Lead turns a request into tasks with its `tasks` tool: one per independent piece of work, each titled by its outcome. Before it opens one, the server checks the open tasks and those done in the last 7 days. If one already covers the request, that task is returned and the Lead continues it. A done task is only followed up by a new task when the Lead asks for one.
+- **Stages.** `queued`, `in_progress`, `for_review` (waiting on your approval or choice), `done` and `canceled`. The server enforces the rules:
+  - A done task stays done, and only you can reopen it (to `queued`).
+  - A task waiting on something outside goes back to `queued`, with a note of what will wake it.
+  - `for_review` needs a question with 2 to 4 options, one marked recommended.
+- **The body.** It is markdown. Line 1 is the status you see; below it come the goal, plan, decisions, findings and next steps. A worker is started with the body alone, and keeps it current with `task_update`, so any bot can resume the task after a restart.
+- **Workers.** `tasks start` (or **Start** in the app, or `/tasks start 3`) puts one background run on a task. Workers run in parallel, at most 3 started by bots per chat, within the spend caps; when there is no room, the task stays queued with a note saying so.
+  - Workers post milestones and results to the team chat with `task_post`, not a narration of each step.
+  - A clean finish leaves the task done, a stopped run leaves it canceled, and a failed run puts it back in `queued`, to be resumed from its body.
+- **Decisions.** A decision only you can make is asked in the chat as buttons, with the recommended option marked, and the task waits in `for_review`. Your answer goes back to the bot that asked; it writes the decision into the body and starts the worker again.
+- **After a restart.** A task left `in_progress` whose run is gone goes back to `queued` with a note, and its next worker resumes it from the body.
+- **Where you see it.** The open-work bar in the web app and the iPhone app shows stages, status lines, bodies and questions. The API: `GET /tasks` (open tasks in every team), `GET/POST /chats/:id/tasks`, `PATCH /chats/:id/tasks/:n`, `POST /chats/:id/tasks/:n/start`. In Telegram: `/tasks`, `/tasks add`, `/tasks start 3`, `/tasks done 3`, `/tasks cancel 3`, `/tasks reopen 3`.
+
 ## Automations: schedules, heartbeat, triggers
 
 Open **Automations** from the menu on the chat list.
