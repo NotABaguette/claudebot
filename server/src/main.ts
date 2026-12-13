@@ -29,7 +29,21 @@ import { teamBox } from "./team.ts";
 
 // ---------- Node http <-> fetch Request/Response ----------
 
+/** The request's URL, or null when the request line or Host header cannot make one ("Host: a b"). */
+export function requestUrl(rawUrl: string | undefined, base: string): URL | null {
+  try {
+    return new URL(rawUrl ?? "/", base);
+  } catch {
+    return null;
+  }
+}
+
+/** Thrown by toRequest for a request no URL can be built from; answered 400. */
+export class MalformedRequest extends Error {}
+
 export function toRequest(req: IncomingMessage, res: ServerResponse, base: string): Request {
+  const url = requestUrl(req.url, base);
+  if (!url) throw new MalformedRequest("malformed request URL or Host header");
   const ac = new AbortController();
   res.on("close", () => ac.abort());
   const headers = new Headers();
@@ -37,7 +51,27 @@ export function toRequest(req: IncomingMessage, res: ServerResponse, base: strin
   headers.set("x-forge-remote", req.socket.remoteAddress ?? ""); // never taken from the client
   const method = req.method ?? "GET";
   const body = method === "GET" || method === "HEAD" ? undefined : (Readable.toWeb(req) as ReadableStream<Uint8Array>);
-  return new Request(new URL(req.url ?? "/", base), { method, headers, body, signal: ac.signal, duplex: "half" } as RequestInit);
+  return new Request(url, { method, headers, body, signal: ac.signal, duplex: "half" } as RequestInit);
+}
+
+/**
+ * A Node request listener that never lets one request take the process down: a malformed request (a Host
+ * header no URL can be built from) is answered 400, and anything the handler throws 500, instead of an
+ * unhandled rejection that ends the server.
+ */
+export function safeListener(fn: (req: IncomingMessage, res: ServerResponse) => Promise<void>): (req: IncomingMessage, res: ServerResponse) => void {
+  return (req, res) => {
+    fn(req, res).catch((e: unknown) => {
+      const malformed = e instanceof MalformedRequest;
+      if (!malformed) console.error("request failed:", (e as Error)?.message ?? e);
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      res.writeHead(malformed ? 400 : 500, { "content-type": "application/json", connection: "close" });
+      res.end(JSON.stringify({ error: malformed ? "bad request" : "internal error" }));
+    });
+  };
 }
 
 export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
@@ -197,12 +231,12 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   installRuntime(ctx);
 
   // internal listener, per-run tokens only: the model proxy, and connected MCP servers (mcphub.ts)
-  const internal = createServer(async (req, res) => {
+  const internal = createServer(safeListener(async (req, res) => {
     const request = toRequest(req, res, "http://internal");
     const mcp = /^\/mcp\/(conn_[0-9a-f]+)$/.exec(new URL(request.url).pathname);
     const out = mcp ? proxyMcp(ctx, request, mcp[1]) : forwardModelCall(env, ctx.runTokens, request, meter);
     await sendResponse(res, await out.catch(() => Response.json({ error: "upstream failed" }, { status: 502 })));
-  });
+  }));
   await new Promise<void>((r) => internal.listen(internalPort, internalHost, r));
   const ia = internal.address();
   ctx.internalUrl = `http://${internalHost}:${typeof ia === "object" && ia ? ia.port : internalPort}`;
@@ -210,15 +244,19 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   // public listener: the app's API (put Caddy or Tailscale in front for HTTPS)
   const host = opts.host ?? process.env.FORGE_HOST ?? "127.0.0.1";
   const port = opts.port ?? Number(process.env.FORGE_PORT ?? 8787);
-  const server = createServer(async (req, res) => {
+  const server = createServer(safeListener(async (req, res) => {
     const request = toRequest(req, res, `http://${req.headers.host ?? "localhost"}`);
     await sendResponse(res, await handle(request, ctx));
-  });
+  }));
   server.requestTimeout = 0; // SSE and long commands
   server.headersTimeout = 60_000;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
   server.on("upgrade", async (req, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://x");
+    const url = requestUrl(req.url, "http://x");
+    if (!url) {
+      socket.destroy();
+      return;
+    }
     // the live sheet panel in ONLYOFFICE: a Nextcloud user, never the operator (livesheet.ts)
     if (url.pathname === "/livesheet/ws") {
       const user = sameOrigin(req.headers.origin, req.headers.host) ? await nextcloudUser(ctx, req.headers.cookie) : null;
