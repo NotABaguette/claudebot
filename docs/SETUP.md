@@ -277,6 +277,43 @@ Only public `https` URLs can be added; private and cloud-metadata addresses are 
 
 **Servers that run on a team's machine.** Many MCP servers are a command, not a URL (`npx -y @modelcontextprotocol/server-memory`). Choose **On a team's machine** when adding a connection, enter the command and pick the team. The server starts inside that team's container, the same sandbox its bots work in, and talks over stdin/stdout. It gets no keys or tokens: a service that needs a key should be connected by its URL, where the key stays on your server. A skill's own tool server is added here automatically when the skill goes live, and its tools run without asking because you approved the skill.
 
+## Office tools for teams (Nextcloud)
+
+Any team can work on the files in your Nextcloud: list, find, read, edit, create and convert spreadsheets,
+documents, PDFs and text files, from normal chat. Ask in the team chat ("set rent to 1450 in
+Finance/budget.xlsx and tell me the new total"); the bot reads freely, asks you before it changes anything,
+and reports back in the chat.
+
+How it fits together:
+
+- **The Desk service** (office/desk, `python -m desk.api` on :8790) does the file work with the Desk's own readers
+  and its surgical xlsx patcher, under ETag guards, and checks every write (re-download and hash, reopen, re-read
+  the edited cells). Every change goes into its ledger: which run and team, which tool, which file, hashes and
+  ETags before and after. `GET /api/v1/ledger` (with the connection's token) shows it.
+- **Forge** connects teams to it as an ordinary connection named `office`. Tool modes work like any
+  connection's (Settings → Connections): reading is Allow, every tool that changes a file is Ask (your approval card,
+  10-minute timeout, the same queue and spend caps), and you can set any tool to Allow or Off per team.
+- **Secrets**: the Nextcloud app password is sealed with Forge's vault (DATA_DIR/office/nextcloud.json, mode 600)
+  and never shown again; Forge sends it to the Desk with each call on the internal network. The Desk stores no
+  credential, and team machines never see it: a run's tool calls go through Forge's run proxy, which adds it.
+  The connection's token is sealed in the vault too; the Desk holds only its SHA-256.
+
+Set it up:
+
+1. Run the Desk next to Forge: `office/deploy/compose.desk.yaml` (with the Office stack) or `office/dev/compose.yaml`
+   (development, with a throwaway Nextcloud). Without Docker: `cd office/desk && uv sync --all-extras && DESK_TOKEN_SHA256_FILE=<FORGE_DATA_DIR>/office/desk-access/token.sha256 DESK_LEDGER_PATH=./ledger.sqlite uv run python -m desk.api`.
+2. In forge.env: `FORGE_DESK_URL=http://127.0.0.1:8790` (the Desk's address as Forge sees it). Restart Forge.
+3. In Nextcloud, make a service user (or use yours), share the folder the bots may use with it, and create an app
+   password (Settings → Security → Devices & sessions). Never use the login password.
+4. In Forge: Settings → Office (Nextcloud): the Nextcloud URL as the Desk sees it, the user, the folder (e.g.
+   `/AI Workspace`; tools cannot reach anything outside it) and the app password. Then **Connect teams**.
+   The same over the API: `PUT /settings/office/nextcloud {url, user, root, appPassword}`, `POST /settings/office/connect {chatId?, botIds?}`.
+
+Tools (`mcp__office__…`): office_list, office_search, office_info, office_read, office_convert, office_history (read),
+office_xlsx_edit (values into cells; formula cells are refused, formulas and styles stay), office_write (text
+files), office_create (.xlsx, .docx, text; never overwrites), office_create_folder. A bot that is unsure asks in
+the chat (chat bots) or reports back (background runs), the same as for any other work.
+
 ## Running on a Mac
 
 For a Mac at home that's always on:

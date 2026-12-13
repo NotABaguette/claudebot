@@ -30,6 +30,16 @@ uv run python -m desk.contractgen [--check]   # regenerate office/contracts from
 | `desk/api/` | A1, M1 | FastAPI implementation of `openapi.yaml`; checkout download. |
 | `desk/mcp/` | M1 | MCP server exposing exactly `mcp_tools.json`. |
 
+## Office slice: Nextcloud client, pipeline, ledger, MCP tools (`desk/nc`, `desk/pipeline`, `desk/ledger`, `desk/quality`, `desk/mcp`, `desk/api`)
+
+`uv run python -m desk.api` serves /api/v1/health, /api/v1/ledger and the office_* MCP tools at /mcp (port 8790).
+Settings: `DESK_TOKEN_SHA256_FILE` (or `DESK_TOKEN_SHA256`; without one every call is refused),
+`DESK_LEDGER_PATH`, and for development only `DESK_NEXTCLOUD_URL` / `_USER` / `_ROOT` / `_PASSWORD_FILE` (in
+production the account comes from Forge in the x-forge-nextcloud header).
+
+Tests: `tests/test_office_*.py`. The live one runs against a real Nextcloud when `NEXTCLOUD_TEST_URL`,
+`NEXTCLOUD_TEST_USER` and `NEXTCLOUD_TEST_PASSWORD_FILE` are set (office/dev/setup-nextcloud.sh prints them).
+
 ## S1 database schema and work queue (`desk/store/models.py`, `desk/store/queue.py`, `migrations/`)
 
 SQLAlchemy 2 models for the 27 tables of PLAN S1 and Alembic migrations (`migrations/alembic.ini`;

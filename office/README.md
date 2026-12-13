@@ -18,6 +18,22 @@ office/
   dev/         local end-to-end stack                                        (E1, NC1)
 ```
 
+## Office tools for Forge teams (Nextcloud): what works now
+
+The vertical slice: a team bot asked in chat reads and edits Nextcloud files through the Desk's MCP tools and
+reports back. Setup and the security model are in docs/SETUP.md ("Office tools for teams").
+
+- `desk/desk/nc/`: NC1 Nextcloud client (WebDAV + OCS) and where its account comes from (Forge, per call).
+- `desk/desk/pipeline/`: read, convert, create and edit (X1 reader, X2 patcher, P1 text) with ETag guards.
+- `desk/desk/quality/`, `desk/desk/ledger/`: checks after every write; the append-only, hash-chained ledger.
+- `desk/desk/mcp/tools.py`, `desk/desk/api/app.py`: the office_* MCP tools at /mcp, /api/v1/health, /api/v1/ledger.
+- `deploy/compose.desk.yaml` (production overlay, not yet in the bundle), `dev/compose.yaml` (dev Nextcloud + Desk).
+- Forge side: `server/src/officedesk.ts`, `server/src/officeconnect.ts`, Settings → Office in the web app.
+
+Not built yet: the change-set flow in contracts/mcp_tools.json (propose_change_set and the rest; the office_*
+tools neither replace nor reuse those names), Nextcloud locks, version labels, tags and notifications (NC1
+methods that raise NotImplementedError), and the Desk API image in the offline bundle.
+
 ## Working on a package
 
 ```
