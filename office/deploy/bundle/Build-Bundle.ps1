@@ -39,6 +39,8 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Windows PowerShell 5.1 may still default to TLS 1.0/1.1, which GitHub, Docker and the app store refuse.
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
 $Namespace = 'forge-office-bundle'
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
@@ -168,6 +170,17 @@ if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$') { throw "bad
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'dist/office-bundle' }
 if (-not $Commit) { $Commit = (Invoke-Tool 'git' @('-C', $RepoRoot, 'rev-parse', 'HEAD')).Trim() }
 
+# Files that run on Linux must have LF line endings. A Windows checkout made before .gitattributes existed, or
+# with an editor that rewrote them, has CRLF, and bash on the server then fails with "$'\r': command not found".
+$lfOnly = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'office/deploy'), (Join-Path $RepoRoot 'server/deploy') -Recurse -File |
+    Where-Object { $_.Name -match '\.(sh|ya?ml|mjs|json|conf)$|^Caddyfile$|Dockerfile' })
+$lfOnly += Get-Item -LiteralPath (Join-Path $RepoRoot 'office/VERSION')
+$crlf = @($lfOnly | Where-Object { ([System.IO.File]::ReadAllBytes($_.FullName)) -contains 13 } | ForEach-Object { $_.FullName.Substring($RepoRoot.Length + 1) })
+if ($crlf.Count -gt 0) {
+    throw ("These files have Windows (CRLF) line endings and would break on the Linux server:`n  " + ($crlf -join "`n  ") +
+        "`nFix: in the repository run   git config core.autocrlf false; git rm -r --cached -q .; git reset --hard   (or clone again).")
+}
+
 Initialize-Folder $OutDir
 $OutDir = (Resolve-Path $OutDir).Path
 $BundleName = 'forge-office-' + $Version
@@ -179,10 +192,10 @@ foreach ($d in @('images', 'caddy', 'apps', 'windows')) { Initialize-Folder (Joi
 $images = @()
 if (-not $SkipBuild) {
     Write-Step 'build forge-server'
-    Invoke-Native 'docker' @('build', '-f', "$DeployDir/images/forge-server.Dockerfile",
+    Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-f', "$DeployDir/images/forge-server.Dockerfile",
         '--build-context', "support=$DeployDir/images/support", '-t', "forge-office-server:$Version", "$RepoRoot/server")
     Write-Step 'build forge-workspace (team machines)'
-    Invoke-Native 'docker' @('build', '-f', "$RepoRoot/server/deploy/workspace.Dockerfile",
+    Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-f', "$RepoRoot/server/deploy/workspace.Dockerfile",
         '-t', "forge-office-workspace:$Version", "$RepoRoot/server/deploy")
 }
 $images += [ordered]@{ name = 'server'; source = 'built from server/' }
@@ -275,6 +288,8 @@ $sums = Join-Path $Bundle 'SHA256SUMS'
 Write-Utf8 $sums $sb.ToString()
 
 # ---- ephemeral test signature (release signatures come from the tag-only CI job)
+# Best effort: older Windows OpenSSH (before 8.1) has no "ssh-keygen -Y". A test bundle installs without this
+# signature anyway (only with --accept-test-bundle / -AcceptUnsignedTestBundle); SHA256SUMS still protects every file.
 $keyDir = Join-Path ([System.IO.Path]::GetTempPath()) ('fo-key-' + [guid]::NewGuid().ToString('N'))
 Initialize-Folder $keyDir
 try {
@@ -285,6 +300,11 @@ try {
     $pub = (Invoke-Tool 'ssh-keygen' @('-y', '-f', $key)).Trim()
     Write-Utf8 (Join-Path $Bundle 'SIGNING') ("unsigned-test $fp`n")
     Write-Utf8 (Join-Path $OutDir ($BundleName + '.test_allowed_signers')) ('forge-office-test namespaces="' + $Namespace + '" ' + $pub + "`n")
+} catch {
+    Write-Warning ("no test signature ({0}); the bundle is still checked file by file against SHA256SUMS" -f $_.Exception.Message)
+    $partial = Join-Path $Bundle 'SHA256SUMS.sig'
+    if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Force }
+    Write-Utf8 (Join-Path $Bundle 'SIGNING') "unsigned-test none`n"
 } finally {
     Remove-Item -LiteralPath $keyDir -Recurse -Force
 }

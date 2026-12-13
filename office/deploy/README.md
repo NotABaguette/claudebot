@@ -56,6 +56,21 @@ The script does the following:
 On the first connection, SSH saves the server's host key. Check the fingerprint it shows once against the
 server's `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
+### Building the bundle on your Windows PC
+
+Downloading the CI artifact can be slow. You can build the same bundle locally instead. You need Docker Desktop
+(running, Linux containers), Git for Windows, about 40 GB of free disk, and internet access.
+
+```powershell
+git clone https://github.com/NotABaguette/claudebot.git
+cd claudebot\office\deploy\windows
+git checkout claude/lucid-davinci-oc9mhf
+.\Build-ForgeOfficeBundle.ps1          # add -Pull later to rebuild from the newest code
+```
+
+It prints the bundle folder and the exact `Install-ForgeOffice.ps1 ... -Bundle <folder> -AcceptUnsignedTestBundle`
+command. Locally built bundles are test builds, so they always need `-AcceptUnsignedTestBundle`.
+
 ### Option B: USB stick
 
 1. Copy the bundle folder `forge-office-x.y.z` to the server. To get it, unzip the `forge-office-bundle`

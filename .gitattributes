@@ -1,0 +1,4 @@
+# Keep LF everywhere, also in Windows checkouts (Git for Windows defaults to core.autocrlf=true). The Office
+# bundle is built on Windows too, and forge-office.sh, the Caddyfile, compose.yaml and the image build scripts
+# run on Linux, where CRLF breaks them.
+* text=auto eol=lf
