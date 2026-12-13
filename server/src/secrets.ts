@@ -2,6 +2,7 @@ import type { Ctx } from "./context.ts";
 import { type Db, newId } from "./db.ts";
 import type { Env } from "./env.ts";
 import { bad, nowIso } from "./http.ts";
+import { nextcloudPassword } from "./officedesk.ts";
 import { vaultOf } from "./vault.ts";
 
 /**
@@ -180,6 +181,7 @@ export async function knownSecretValues(env: Env): Promise<string[]> {
   add(env.GITHUB_TOKEN);
   add(env.TELEGRAM_BOT_TOKEN);
   add(env.CLAUDE_CODE_OAUTH_TOKEN);
+  add(nextcloudPassword(env)); // Forge Office's Nextcloud app password (officedesk.ts)
   const list = [...values].sort((a, b) => b.length - a.length);
   cache.set(env, { at: Date.now(), values: list });
   return list;

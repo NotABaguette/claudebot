@@ -42,6 +42,7 @@ import { HEARTBEAT_FILE, HEARTBEAT_TEMPLATE, type HeartbeatSettings, type Routin
 import { type TriggerInput, createTrigger, deleteTrigger, deliver, deliveryResponse, getTrigger, listTriggers, rotateTrigger, triggerEvents, updateTrigger } from "./triggers.ts";
 import { teamBox } from "./team.ts";
 import { audit, auditCsv, auditRows } from "./audit.ts";
+import { clearNextcloud, connectOffice, officeStatus, setNextcloud } from "./officeconnect.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
@@ -115,6 +116,12 @@ route("PUT", "/settings/api-key", async ({ req, ctx }) => {
 });
 
 route("GET", "/settings/provider", async ({ ctx }) => json(providerView(ctx)));
+
+// ---- Forge Office: the Nextcloud account (sealed in the vault) and the teams' "office" connection (officeconnect.ts) ----
+route("GET", "/settings/office", async ({ ctx }) => json(await officeStatus(ctx)));
+route("PUT", "/settings/office/nextcloud", async ({ req, ctx }) => json(await setNextcloud(ctx, await readJson<{ url?: string; user?: string; appPassword?: string; root?: string }>(req))));
+route("DELETE", "/settings/office/nextcloud", async ({ ctx }) => json(await clearNextcloud(ctx)));
+route("POST", "/settings/office/connect", async ({ req, ctx }) => json(await connectOffice(ctx, await readJson<{ chatId?: string | null; botIds?: string[] | null }>(req))));
 
 // ---- Telegram: one BotFather bot speaks for every Forge bot (telegram.ts) ----
 route("GET", "/settings/telegram", async ({ ctx }) => json(await telegramStatus(ctx)));

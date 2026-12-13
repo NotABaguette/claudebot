@@ -16,6 +16,7 @@ import { newId } from "./db.ts";
 import { HttpError, bad, notFound, nowIso } from "./http.ts";
 import { findSecret } from "./brain.ts";
 import { forgetSecretValues } from "./secrets.ts";
+import { deskHeaders, isDeskUrl } from "./officedesk.ts";
 import { type SkillTool, type StdioCommand, toolHash } from "./skillserver.ts";
 import { teamBox } from "./team.ts";
 import type { TeamBox } from "./machine.ts";
@@ -192,6 +193,8 @@ export async function getConnection(ctx: Ctx, id: string): Promise<ConnectionVie
  * server on your own network). Link-local and cloud-metadata addresses are refused either way.
  */
 async function mcpUrl(ctx: Ctx, raw: string): Promise<URL> {
+  // Forge's own Desk service (FORGE_DESK_URL, set by the operator) lives on the internal network by design
+  if (isDeskUrl(ctx.env, raw)) return new URL(raw);
   if (allowPrivate) return checkPublicUrl(raw, { allowPrivate });
   if (ctx.env.ALLOW_PRIVATE_MCP === "1") return checkPublicUrl(raw, { allowLan: true, resolve: testResolve });
   try {
@@ -209,7 +212,8 @@ async function mcpUrl(ctx: Ctx, raw: string): Promise<URL> {
 function mcpFetch(ctx: Ctx): (url: string | URL, init?: RequestInit) => Promise<Response> {
   if (allowPrivate) return (url, init) => fetch(url, { ...init, redirect: "manual" });
   const lan = ctx.env.ALLOW_PRIVATE_MCP === "1";
-  return pinnedFetch(lan ? lanAllowed : (ip) => !privateAnyForm(ip), testResolve, { lan });
+  const pinned = pinnedFetch(lan ? lanAllowed : (ip) => !privateAnyForm(ip), testResolve, { lan });
+  return (url, init) => (isDeskUrl(ctx.env, url) ? fetch(url, { ...init, redirect: "manual" }) : pinned(url, init));
 }
 
 async function checkUrl(ctx: Ctx, raw: string): Promise<URL> {
@@ -453,7 +457,14 @@ function sweep(): void {
 }
 
 async function headersOf(ctx: Ctx, r: Row): Promise<Record<string, string>> {
-  return r.auth === "bearer" && r.secret_enc ? { authorization: `Bearer ${vaultOf(ctx.env).open(r.secret_enc)}` } : {};
+  // the Desk also gets the Nextcloud account and who is calling (officedesk.ts); no other server does
+  const desk = deskHeaders(ctx.env, r.url, `chat${r.chat_id ? `:${r.chat_id}` : ""} connection:${r.name}`);
+  return r.auth === "bearer" && r.secret_enc ? { ...desk, authorization: `Bearer ${vaultOf(ctx.env).open(r.secret_enc)}` } : desk;
+}
+
+/** Close a connection's open clients so the next call reconnects with fresh headers (Office settings changed). */
+export function reconnect(id: string): void {
+  drop(id);
 }
 
 class NeedsSignIn extends Error {
@@ -769,6 +780,7 @@ export async function proxyMcp(ctx: Ctx, req: Request, id: string): Promise<Resp
       const v = req.headers.get(k);
       if (v) h.set(k, v);
     }
+    for (const [k, v] of Object.entries(deskHeaders(ctx.env, url, `run:${grant.runId} chat:${grant.chatId}`))) h.set(k, v);
     if (r.auth === "bearer" && r.secret_enc) h.set("authorization", `Bearer ${vaultOf(ctx.env).open(r.secret_enc)}`);
     if (r.auth === "oauth") {
       const access = oauthOf(ctx, r).tokens()?.access_token;
