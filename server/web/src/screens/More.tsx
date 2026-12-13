@@ -11,6 +11,7 @@ import { Markdown } from "../ui/Markdown.tsx";
 import { ApprovalSettings } from "./Approvals.tsx";
 import { Connections } from "./Connections.tsx";
 import { ModelSettingsSection } from "./ModelSettings.tsx";
+import { CustomModelsSection, RolePromptsSection } from "./CustomModels.tsx";
 
 export function More() {
   const chats = useChats();
@@ -377,6 +378,8 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
       <ApprovalSettings />
       <Provider />
       <ModelSettingsSection />
+      <CustomModelsSection />
+      <RolePromptsSection />
       <Connections />
       <Telegram />
       <OfficeSettings />

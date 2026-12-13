@@ -1,5 +1,6 @@
 import type { EventEmitter } from "node:events";
 import { audit } from "./audit.ts";
+import { routeFor } from "./custommodels.ts";
 import { type Db, kvGet, kvSet } from "./db.ts";
 import type { Env } from "./env.ts";
 import { callProvider, mapModel, providerOf } from "./gateway.ts";
@@ -266,7 +267,7 @@ export async function meteredCall(env: Env, meter: Meter | undefined, tag: Spend
   }
   let res: Response;
   try {
-    res = await callProvider(env, path, init);
+    res = await callProvider(env, path, init, routeFor(env, tag.chatId, model) ?? undefined);
   } catch (e) {
     noteUnreachable(e, await failed());
     throw e;

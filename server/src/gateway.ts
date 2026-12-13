@@ -227,8 +227,8 @@ export const SESSION_HEADER = "x-forge-session";
  *   - count_tokens: answered by countTokens (the server's tokenizer, or an estimate).
  * Anything else, and a retry that fails too, returns the server's first answer.
  */
-async function compatibleFallback(env: Env, path: string, init: { method: string; signal?: AbortSignal }, headers: Headers, body: Record<string, unknown>, requested: string, res: Response): Promise<Response> {
-  const p = providerOf(env);
+async function compatibleFallback(env: Env, path: string, init: { method: string; signal?: AbortSignal }, headers: Headers, body: Record<string, unknown>, requested: string, res: Response, provider?: Provider): Promise<Response> {
+  const p = provider ?? providerOf(env);
   const route = path.split("?")[0];
   const config = body.output_config as { format?: { schema?: unknown } } | undefined;
   if (route === "/v1/messages" && init.method === "POST" && config?.format && [400, 404, 422].includes(res.status)) {
@@ -262,8 +262,9 @@ async function compatibleFallback(env: Env, path: string, init: { method: string
  * One Anthropic-format request (path like /v1/messages) -> the provider. Returns an Anthropic-format response.
  * `headers` are the caller's anthropic-version / anthropic-beta / accept headers.
  */
-export async function callProvider(env: Env, path: string, init: { method: string; headers?: Headers; body?: string; signal?: AbortSignal }): Promise<Response> {
-  const p = providerOf(env);
+export async function callProvider(env: Env, path: string, init: { method: string; headers?: Headers; body?: string; signal?: AbortSignal }, provider?: Provider): Promise<Response> {
+  // provider: a team's custom model for this tier (custommodels.ts), else the server's own
+  const p = provider ?? providerOf(env);
   // no-retry: Claude Code would otherwise retry an auth error for minutes before failing the run
   if (!p.apiKey) return noRetry(401, { type: "error", error: { type: "authentication_error", message: "No model API key on the server yet. Add it in the app: Settings → Model provider." } });
   const route = path.split("?")[0];
@@ -296,7 +297,7 @@ export async function callProvider(env: Env, path: string, init: { method: strin
     }
     const res = await fetch(p.baseUrl + path, { method: init.method, headers, body: out, signal: init.signal, redirect: "error" });
     if (official || !body || res.ok) return res;
-    return compatibleFallback(env, path, init, headers, body, requested, res);
+    return compatibleFallback(env, path, init, headers, body, requested, res, p);
   }
 
   // ---- OpenAI-compatible ----

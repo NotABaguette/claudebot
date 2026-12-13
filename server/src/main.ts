@@ -28,6 +28,7 @@ import { RunTokens, forwardModelCall } from "./runproxy.ts";
 import { proxyMcp } from "./mcphub.ts";
 import { teamBox } from "./team.ts";
 import { listRolePrompts } from "./roleprompts.ts";
+import { loadCustomModels } from "./custommodels.ts";
 
 // ---------- Node http <-> fetch Request/Response ----------
 
@@ -232,6 +233,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   if (interrupted.failed) console.log(`${interrupted.failed} run(s) were interrupted too many times and failed`);
   installRuntime(ctx);
   listRolePrompts(ctx.env); // role prompts: the edited copies in DATA_DIR win (roleprompts.ts)
+  await loadCustomModels(ctx); // custom models and each team's assignments (custommodels.ts)
 
   // internal listener, per-run tokens only: the model proxy, and connected MCP servers (mcphub.ts)
   const internal = createServer(safeListener(async (req, res) => {

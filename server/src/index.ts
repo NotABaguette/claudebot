@@ -46,6 +46,7 @@ import { audit, auditCsv, auditRows } from "./audit.ts";
 import { clearNextcloud, connectOffice, officeStatus, setNextcloud } from "./officeconnect.ts";
 import { integrityCall, reviewTasks } from "./integrity.ts";
 import { listRolePrompts, resetRolePrompt, saveRolePrompt } from "./roleprompts.ts";
+import { addCustomModel, deleteCustomModel, listCustomModels, setTeamModels, teamModels, testCustomModel } from "./custommodels.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
 
@@ -125,6 +126,27 @@ route("GET", "/settings/office", async ({ ctx }) => json(await officeStatus(ctx)
 route("PUT", "/settings/office/nextcloud", async ({ req, ctx }) => json(await setNextcloud(ctx, await readJson<{ url?: string; user?: string; appPassword?: string; root?: string }>(req))));
 route("DELETE", "/settings/office/nextcloud", async ({ ctx }) => json(await clearNextcloud(ctx)));
 route("POST", "/settings/office/connect", async ({ req, ctx }) => json(await connectOffice(ctx, await readJson<{ chatId?: string | null; botIds?: string[] | null }>(req))));
+
+// ---- Custom models: any OpenAI- or Anthropic-compatible endpoint, its key in the vault, assigned per team (custommodels.ts) ----
+route("GET", "/settings/models/custom", async ({ ctx }) => json(await listCustomModels(ctx)));
+route("POST", "/settings/models/custom", async ({ req, ctx }) => {
+  const m = await addCustomModel(ctx, await readJson(req));
+  await audit(ctx.db, { actor: "app", action: "model.custom.add", target: m.id, detail: { host: hostOf(m.baseUrl), kind: m.kind, model: m.model } });
+  return json(m, 201);
+});
+route("DELETE", "/settings/models/custom/:id", async ({ ctx, params }) => {
+  await deleteCustomModel(ctx, params.id);
+  await audit(ctx.db, { actor: "app", action: "model.custom.remove", target: params.id });
+  return json({ ok: true });
+});
+route("POST", "/settings/models/custom/:id/test", async ({ ctx, params }) => json(await testCustomModel(ctx, params.id)));
+route("GET", "/chats/:id/models", async ({ ctx, params }) => json(await teamModels(ctx, params.id)));
+route("PUT", "/chats/:id/models", async ({ req, ctx, params }) => {
+  if (!(await getChat(ctx.db, params.id))) notFound("no such chat");
+  const out = await setTeamModels(ctx, params.id, await readJson(req));
+  await audit(ctx.db, { actor: "app", action: "model.team", target: params.id, detail: out });
+  return json(out);
+});
 
 // ---- Role prompts: Lead, worker, verifier, integrity reviewer (versioned; the safety core is always appended) ----
 route("GET", "/settings/prompts", async ({ ctx }) => json(listRolePrompts(ctx.env)));
