@@ -9,7 +9,7 @@
   3. Copies the bundle to the server with scp (your SSH key) and runs `sudo forge-office.sh install` there.
      The sudo password and the answers go over the SSH connection's standard input only: never on a command
      line, never in a file.
-  4. Prints the addresses and the generated admin passwords.
+  4. Prints the addresses, where the generated admin password and app token are stored (never the secrets), and health.
 
   Windows PowerShell 5.1 or PowerShell 7, with the built-in OpenSSH client.
 
@@ -65,5 +65,5 @@ if ($code -ne 0) {
 }
 Write-Host ''
 $null = Invoke-Remote $Server $User $KeyFile "rm -rf '$remote'" ''
-Write-Host 'Done. The addresses and passwords are printed above; store them in your password manager.'
+Write-Host 'Done. The addresses are printed above; read the passwords on the server from the files named there.'
 Write-Host "Next: trust the certificate on each PC (README.md, 'Trust the certificate'), then open https://$siteHost/"

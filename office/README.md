@@ -27,7 +27,7 @@ reports back. Setup and the security model are in docs/SETUP.md ("Office tools f
 - `desk/desk/pipeline/`: read, convert, create and edit (X1 reader, X2 patcher, P1 text) with ETag guards.
 - `desk/desk/quality/`, `desk/desk/ledger/`: checks after every write; the append-only, hash-chained ledger.
 - `desk/desk/mcp/tools.py`, `desk/desk/api/app.py`: the office_* MCP tools at /mcp, /api/v1/health, /api/v1/ledger.
-- `deploy/compose.desk.yaml` (production overlay, not yet in the bundle), `dev/compose.yaml` (dev Nextcloud + Desk).
+- `deploy/compose.yaml` runs the Desk (`desk-api`) and the co-editing relay in production; `dev/compose.yaml` (dev Nextcloud + Desk).
 - Forge side: `server/src/officedesk.ts`, `server/src/officeconnect.ts`, Settings → Office in the web app.
 
 Not built yet: the change-set flow in contracts/mcp_tools.json (propose_change_set and the rest; the office_*

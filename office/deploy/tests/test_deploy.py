@@ -18,7 +18,7 @@ SCRIPT = DEPLOY / "server" / "forge-office.sh"
 WORKFLOW = REPO / ".github" / "workflows" / "office-bundle.yml"
 PS_FILES = sorted((DEPLOY / "windows").glob("*.ps1")) + [DEPLOY / "bundle" / "Build-Bundle.ps1"]
 
-SERVICES = {"caddy", "forge-server", "nextcloud", "nextcloud-db", "redis", "onlyoffice"}
+SERVICES = {"caddy", "forge-server", "nextcloud", "nextcloud-db", "redis", "onlyoffice", "desk-api", "coedit-relay"}
 
 
 def test_stack_has_exactly_the_planned_services():
@@ -33,17 +33,46 @@ def test_every_image_is_local_versioned_and_never_pulled():
         assert "healthcheck" in svc, name
 
 
-def test_desk_overlay_follows_the_same_rules():
-    """compose.desk.yaml (the Desk API, not yet in the bundle): local image, never pulled, loopback only,
-    no credentials of its own (Forge's token hash is mounted read-only)."""
-    desk = yaml.safe_load((DEPLOY / "compose.desk.yaml").read_text())["services"]
-    assert set(desk) == {"desk-api"}
-    d = desk["desk-api"]
-    assert re.fullmatch(r"forge-office-[a-z]+:__VERSION__", d["image"]) and d["pull_policy"] == "never"
-    assert "healthcheck" in d and d["network_mode"] == "host" and d["read_only"] is True
-    assert d["environment"]["DESK_HOST"] == "127.0.0.1"
+def test_desk_is_part_of_the_main_stack():
+    """The Desk (Office tools, file index) runs in the main compose.yaml, not an overlay: loopback only, no
+    credentials of its own (Forge's token hash is mounted read-only)."""
+    assert not (DEPLOY / "compose.desk.yaml").exists() and not (DEPLOY / "compose.coedit.yaml").exists()
+    d = COMPOSE["services"]["desk-api"]
+    assert d["image"] == "forge-office-desk:__VERSION__"
+    assert d["network_mode"] == "host" and d["read_only"] is True and d["user"] == "10002:10002"
+    assert d["environment"]["DESK_HOST"] == "127.0.0.1" and d["environment"]["DESK_PORT"] == "8790"
     assert "/srv/forge/office/desk-access:/run/forge-desk:ro" in d["volumes"]
     assert not any("PASSWORD" in k or "TOKEN" in k and "FILE" not in k for k in d["environment"])
+
+
+def test_forge_is_wired_to_the_desk_and_the_editor_by_compose():
+    env = COMPOSE["services"]["forge-server"]["environment"]
+    assert env["FORGE_DESK_URL"] == "http://127.0.0.1:8790"
+    assert env["FORGE_INDEX_INTERVAL_MIN"] == "15"
+    assert env["FORGE_ONLYOFFICE_URL"] == "https://${FORGE_OFFICE_HOST}/ds"
+    assert env["FORGE_ONLYOFFICE_INTERNAL_URL"] == "http://127.0.0.1:8088"  # host network: the published port
+    relay_ip = COMPOSE["services"]["coedit-relay"]["networks"]["ds"]["ipv4_address"]
+    assert env["FORGE_COEDIT_CALLBACK_URL"] == f"http://{relay_ip}:8789"
+    sock = env["FORGE_COEDIT_SOCKET"]
+    run_dir = sock.rsplit("/", 1)[0]
+    assert f"{run_dir}:{run_dir}" in COMPOSE["services"]["forge-server"]["volumes"]
+    assert f"{run_dir}:/run/forge-coedit:ro" in COMPOSE["services"]["coedit-relay"]["volumes"]
+    assert not any(k.endswith("JWT_SECRET") or "PASSWORD" in k for k in env)  # secrets reach the vault via the seed
+
+
+def test_relay_forwards_only_the_coedit_routes():
+    r = COMPOSE["services"]["coedit-relay"]
+    assert r["image"] == "forge-office-caddy:__VERSION__" and "ports" not in r and "network_mode" not in r
+    assert list(r["networks"]) == ["ds"] and r["read_only"] is True and r["cap_drop"] == ["ALL"]
+    assert "./caddy/Caddyfile.coedit:/etc/caddy/Caddyfile:ro" in r["volumes"]
+    caddy = (DEPLOY / "caddy" / "Caddyfile.coedit").read_text()
+    code = "\n".join(line for line in caddy.splitlines() if not line.lstrip().startswith("#"))
+    assert "path_regexp ^/coedit/file/ced_[0-9A-Za-z]+$" in code and "path_regexp ^/coedit/callback/ced_[0-9A-Za-z]+$" in code
+    assert code.count("reverse_proxy unix//run/forge-coedit/coedit.sock") == 2
+    assert "respond 404" in code and "8787" not in code and "172.31.252.1" not in code
+    script = SCRIPT.read_text()
+    assert f"DS_RELAY_IP={r['networks']['ds']['ipv4_address']}" in script
+    assert 'cp "$b/caddy/Caddyfile.coedit"' in script
 
 
 def test_published_ports_are_loopback_only():
@@ -318,12 +347,13 @@ def test_onlyoffice_reaches_only_nextcloud():
     assert o["environment"]["ALLOW_META_IP_ADDRESS"] == "false"
     assert list(o["networks"]) == ["ds"]
     members = sorted(n for n, s in COMPOSE["services"].items() if "ds" in (s.get("networks") or {}))
-    assert members == ["nextcloud", "onlyoffice"]
+    assert members == ["coedit-relay", "nextcloud", "onlyoffice"]
     nc_ip = COMPOSE["services"]["nextcloud"]["networks"]["ds"]["ipv4_address"]
     text = SCRIPT.read_text()
     assert f"DS_NEXTCLOUD_IP={nc_ip}" in text
     assert '"allowPrivateIPAddress": false' in text and '"allowMetaIPAddress": false' in text
-    assert '"allowIPAddressList": ["$DS_NEXTCLOUD_IP"]' in text
+    assert '"allowIPAddressList": ["$DS_NEXTCLOUD_IP", "$DS_RELAY_IP"]' in text
+    assert '"allowIPAddressList": ["$DS_NET_GATEWAY' not in text
     assert '{ "address": "*", "allowed": false }' in text
     assert ("/srv/forge-office/onlyoffice/local-production-linux.json:"
             "/etc/onlyoffice/documentserver/local-production-linux.json:ro") in o["volumes"]

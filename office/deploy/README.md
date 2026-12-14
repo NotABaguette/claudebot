@@ -16,10 +16,60 @@ One package for the air-gapped Ubuntu 24.04 (x86-64) server. It contains:
 - **Caddy** for HTTPS, using its own certificate authority (no internet needed)
 - the Docker Engine packages, so the server needs nothing from the internet
 
-The Desk image (`office/desk`) is **not** included. It has never been built or tested in CI, and its API does
-not exist yet.
+- **Office tools for the AI** (the Desk, `office/desk`): every team can read and edit the files in "AI Workspace"
+  through a Nextcloud service user (`forgedesk`) the installer creates, with an app password it keeps in
+  `/etc/forge-office/office.env`. **Memory** and the **file index** (every 15 minutes, keyword search, no embedding
+  model needed) are on.
+- **Live co-editing between people and the AI**: ONLYOFFICE reaches Forge only through the co-editing relay
+  (`coedit-relay`, a fixed address on ONLYOFFICE's private network that forwards the file and save-callback routes and
+  nothing else). The JWT secret is generated at install and set in ONLYOFFICE, the Nextcloud connector and Forge's
+  vault. Nothing to type in any Settings screen.
 
 You need:
+
+- a Mac (or a Windows PC) with internet access and Docker Desktop
+- the Ubuntu 24.04 server reachable over SSH as a user that can `sudo`
+
+## Install in three steps (Mac)
+
+1. **Build** the bundle on the Mac, in this repository (Docker Desktop running; on Apple Silicon the images are
+   built for the server's linux/amd64 automatically):
+
+   ```sh
+   bash office/deploy/bundle/build-bundle.sh
+   ```
+
+   It prints the folder it made: `dist/office-bundle/forge-office-<version>/` (images, Docker packages, Nextcloud
+   apps, scripts and checksums: everything the server needs; it needs no internet).
+2. **Copy** it to the server:
+
+   ```sh
+   scp -r dist/office-bundle/forge-office-<version> admin@192.168.1.20:
+   ```
+3. **Install** with one command on the server:
+
+   ```sh
+   ssh -t admin@192.168.1.20 sudo bash forge-office-<version>/forge-office.sh install --accept-test-bundle
+   ```
+
+   It asks for the server's address (Enter takes the detected LAN address) and, optionally, your LLM gateway URL
+   and key. It then installs Docker if needed, starts everything, wires co-editing, the Office tools, memory and
+   the file index, and ends with one summary: the addresses, the files that hold the admin password and Forge's
+   app token (never the secrets themselves), and a health line per service, including the ONLYOFFICE editor and
+   the ONLYOFFICE → Forge callback, checked on the server itself (no certificate needed). Running it again is
+   safe: secrets are kept, nothing is rotated.
+
+   `--accept-test-bundle` is needed until the release key exists (see "Release signatures"): a bundle you build
+   yourself carries a test signature only; every file is still checked against SHA256SUMS.
+
+To remove it: `sudo forge-office uninstall` (asks first; keeps data and secrets), or
+`sudo forge-office uninstall --purge` to delete all data, settings and backups too. Add `--yes` to skip the
+question. Docker itself stays installed.
+
+The Windows route below does the same from PowerShell (`Build-Bundle.ps1` makes the same bundle with the same
+pinned images).
+
+You also need, for the Windows route:
 
 - a Windows PC with internet access
 - SSH access to the server with a key, as a user that can `sudo`

@@ -300,7 +300,10 @@ How it fits together:
 
 Set it up:
 
-1. Run the Desk next to Forge: `office/deploy/compose.desk.yaml` (with the Office stack) or `office/dev/compose.yaml`
+With the Forge Office bundle, `forge-office.sh install` does all of this by itself (service user, app password,
+folder, connection for every team); the steps below are for other setups.
+
+1. Run the Desk next to Forge: `office/deploy/compose.yaml` (part of the Office stack) or `office/dev/compose.yaml`
    (development, with a throwaway Nextcloud). Without Docker: `cd office/desk && uv sync --all-extras && DESK_TOKEN_SHA256_FILE=<FORGE_DATA_DIR>/office/desk-access/token.sha256 DESK_LEDGER_PATH=./ledger.sqlite uv run python -m desk.api`.
 2. In forge.env: `FORGE_DESK_URL=http://127.0.0.1:8790` (the Desk's address as Forge sees it). Restart Forge.
 3. In Nextcloud, make a service user (or use yours), share the folder the bots may use with it, and create an app

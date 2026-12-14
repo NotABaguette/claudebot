@@ -1,14 +1,43 @@
-# The co-editing relay (compose.coedit.yaml): ONLYOFFICE on the ds network reaches Forge's /coedit/* only.
+# The co-editing relay (compose.yaml, coedit-relay): ONLYOFFICE's only way to Forge.
+#
+# It sits on ONLYOFFICE's private "ds" network at a fixed address (172.31.252.4, forge-office.sh DS_RELAY_IP),
+# the one address besides Nextcloud's that ONLYOFFICE's request filter allows (local-production-linux.json).
+# It forwards exactly two routes to Forge's co-editing socket (FORGE_COEDIT_SOCKET), which answers only them
+# too (server/src/coedit.ts coeditOnly):
+#   GET  /coedit/file/<session>       the document ONLYOFFICE opens (per-session HMAC in the query)
+#   POST /coedit/callback/<session>   ONLYOFFICE's save callback (HMAC + ONLYOFFICE's JWT)
+# Everything else: 404. The host's gateway address is never opened to ONLYOFFICE.
 {
 	admin off
 	auto_https off
 	persist_config off
 }
 
-http://172.31.252.1:8789 {
-	bind 172.31.252.1
-	handle /coedit/* {
-		reverse_proxy 127.0.0.1:8787
+http://:8789 {
+	@file {
+		method GET
+		path_regexp ^/coedit/file/ced_[0-9A-Za-z]+$
 	}
-	respond 404
+	@callback {
+		method POST
+		path_regexp ^/coedit/callback/ced_[0-9A-Za-z]+$
+	}
+	request_body {
+		max_size 1MB
+	}
+	handle @file {
+		reverse_proxy unix//run/forge-coedit/coedit.sock
+	}
+	handle @callback {
+		reverse_proxy unix//run/forge-coedit/coedit.sock
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Local health endpoint for the container healthcheck.
+http://127.0.0.1:2081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
 }

@@ -1,7 +1,7 @@
 # Forge Office Desk API (desk.api): /api/v1/health, /api/v1/ledger and the Office MCP tools at /mcp, on :8790.
 #
 # Build:  docker build -f office/desk/docker/desk-api.Dockerfile -t forge-office-desk:dev office/desk
-# Run it next to Forge (office/deploy/compose.desk.yaml, or office/dev/compose.yaml for development). It holds
+# Run it next to Forge (office/deploy/compose.yaml, desk-api; or office/dev/compose.yaml for development). It holds
 # no credentials of its own: Forge sends the Nextcloud account with each call (opened from its vault), and the
 # Desk checks Forge's bearer token against the SHA-256 Forge writes to DATA_DIR/office/desk-access/token.sha256,
 # mounted read-only at /run/forge-desk. Its only state is the office ledger in /var/lib/desk.

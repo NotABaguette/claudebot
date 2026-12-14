@@ -40,11 +40,15 @@ Why the queue rather than tracked changes for everything: tracked changes need a
 |---|---|---|
 | ONLYOFFICE as browsers reach it | `FORGE_ONLYOFFICE_URL` or Settings → Live editor | `https://office.example.com/ds` |
 | ONLYOFFICE as Forge reaches it | `FORGE_ONLYOFFICE_INTERNAL_URL` or Settings | `http://127.0.0.1:8088` |
-| Forge as ONLYOFFICE reaches it | `FORGE_COEDIT_CALLBACK_URL` or Settings | `http://172.31.252.1:8789` (relay) |
+| Forge as ONLYOFFICE reaches it | `FORGE_COEDIT_CALLBACK_URL` or Settings | `http://172.31.252.4:8789` (relay) |
 | JWT secret | **Settings → Live editor only**, sealed in the vault (`DATA_DIR/office/onlyoffice.json`) | same as ONLYOFFICE's `JWT_SECRET` |
 
 - **Development:** `office/dev/compose.yaml` (`--profile coedit`, image `onlyoffice/documentserver:8.2`). Put `ONLYOFFICE_JWT_SECRET` in `.env`.
-- **Production:** the overlay `office/deploy/compose.coedit.yaml` adds a loopback relay so ONLYOFFICE on the ds network can reach Forge's `/coedit/*`. See the note in that file: ONLYOFFICE's request filter must allow the relay's address. That one-line change is not made.
+- **Production (Forge Office bundle): nothing to set.** `forge-office.sh install` wires it:
+  - `compose.yaml` sets the three URLs on forge-server: `https://<host>/ds`, `http://127.0.0.1:8088` (Forge is on the host network, so it uses ONLYOFFICE's loopback port rather than the service name) and `http://172.31.252.4:8789`.
+  - `coedit-relay` (Caddy, `caddy/Caddyfile.coedit`) sits on ONLYOFFICE's private network at 172.31.252.4. It forwards only `GET /coedit/file/<sid>` and `POST /coedit/callback/<sid>` to Forge's unix socket (`FORGE_COEDIT_SOCKET`), which answers only those two routes too (`coeditOnly`).
+  - ONLYOFFICE's request filter allows Nextcloud (.2) and the relay (.4) only. The gateway (.1) is never allowed.
+  - The JWT secret is generated once into `/etc/forge-office/office.env`, set in ONLYOFFICE and the Nextcloud connector, and handed to Forge in a one-shot seed file (`/srv/forge/config/office-seed.env`, 600). Forge seals it in its vault at startup and deletes the file (`server/src/seed.ts`). Re-runs and updates use the same value.
 
 ## Routes
 

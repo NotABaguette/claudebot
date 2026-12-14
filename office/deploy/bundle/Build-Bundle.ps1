@@ -3,10 +3,10 @@
   Build the Forge Office offline bundle folder forge-office-<version>/.
 
 .DESCRIPTION
-  Builds forge-server and forge-workspace from this repository, pulls Caddy, PostgreSQL, Redis, Nextcloud and
+  Builds forge-server, forge-workspace and the Desk (Office tools) from this repository, pulls Caddy, PostgreSQL, Redis, Nextcloud and
   ONLYOFFICE Docs pinned by digest, retags every image as forge-office-<name>:<version>, saves each one with
   docker save (gzip), and adds:
-    compose.yaml (version written in), caddy/Caddyfile, forge-office.sh, README.md, windows/*.ps1,
+    compose.yaml (version written in), caddy/Caddyfile + Caddyfile.coedit, forge-office.sh, README.md, windows/*.ps1,
     debs/      Docker Engine + Compose plugin for Ubuntu 24.04 amd64 (install works without internet),
     apps/      the ONLYOFFICE connector and External sites apps matching the bundled Nextcloud (app store),
     onlyoffice-plugins/forge-ai   when office/onlyoffice-plugin/forge-ai exists,
@@ -18,6 +18,7 @@
   folder, never inside it.
 
   Runs on Windows PowerShell 5.1 and PowerShell 7 (CI uses pwsh on Ubuntu). Needs docker, ssh-keygen, git.
+  On a Mac (or any Linux/macOS shell) use build-bundle.sh next to this file: the same bundle, the same pins.
 
 .EXAMPLE
   pwsh office/deploy/bundle/Build-Bundle.ps1 -OutDir /mnt/bundle
@@ -173,7 +174,7 @@ if (-not $Commit) { $Commit = (Invoke-Tool 'git' @('-C', $RepoRoot, 'rev-parse',
 # Files that run on Linux must have LF line endings. A Windows checkout made before .gitattributes existed, or
 # with an editor that rewrote them, has CRLF, and bash on the server then fails with "$'\r': command not found".
 $lfOnly = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'office/deploy'), (Join-Path $RepoRoot 'server/deploy') -Recurse -File |
-    Where-Object { $_.Name -match '\.(sh|ya?ml|mjs|json|conf)$|^Caddyfile$|Dockerfile' })
+    Where-Object { $_.Name -match '\.(sh|ya?ml|mjs|json|conf)$|^Caddyfile|Dockerfile' })
 $lfOnly += Get-Item -LiteralPath (Join-Path $RepoRoot 'office/VERSION')
 $crlf = @($lfOnly | Where-Object { ([System.IO.File]::ReadAllBytes($_.FullName)) -contains 13 } | ForEach-Object { $_.FullName.Substring($RepoRoot.Length + 1) })
 if ($crlf.Count -gt 0) {
@@ -197,9 +198,13 @@ if (-not $SkipBuild) {
     Write-Step 'build forge-workspace (team machines)'
     Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-f', "$RepoRoot/server/deploy/workspace.Dockerfile",
         '-t', "forge-office-workspace:$Version", "$RepoRoot/server/deploy")
+    Write-Step 'build forge-desk (Office tools, file index)'
+    Invoke-Native 'docker' @('build', '--platform', 'linux/amd64', '-f', "$RepoRoot/office/desk/docker/desk-api.Dockerfile",
+        '-t', "forge-office-desk:$Version", "$RepoRoot/office/desk")
 }
 $images += [ordered]@{ name = 'server'; source = 'built from server/' }
 $images += [ordered]@{ name = 'workspace'; source = 'built from server/deploy/workspace.Dockerfile' }
+$images += [ordered]@{ name = 'desk'; source = 'built from office/desk/docker/desk-api.Dockerfile' }
 $upstream = [ordered]@{ caddy = $CaddyImage; postgres = $PostgresImage; redis = $RedisImage; nextcloud = $NextcloudImage; onlyoffice = $OnlyofficeImage }
 foreach ($name in $upstream.Keys) {
     $src = $upstream[$name]
@@ -255,6 +260,7 @@ $compose = [System.IO.File]::ReadAllText((Join-Path $DeployDir 'compose.yaml'))
 if (-not $compose.Contains('__VERSION__')) { throw 'compose.yaml has no __VERSION__ placeholder' }
 Write-Utf8 (Join-Path $Bundle 'compose.yaml') ($compose.Replace('__VERSION__', $Version))
 Copy-Item -LiteralPath (Join-Path $DeployDir 'caddy/Caddyfile') -Destination (Join-Path $Bundle 'caddy/Caddyfile')
+Copy-Item -LiteralPath (Join-Path $DeployDir 'caddy/Caddyfile.coedit') -Destination (Join-Path $Bundle 'caddy/Caddyfile.coedit')
 Copy-Item -LiteralPath (Join-Path $DeployDir 'server/forge-office.sh') -Destination (Join-Path $Bundle 'forge-office.sh')
 Copy-Item -LiteralPath (Join-Path $DeployDir 'README.md') -Destination (Join-Path $Bundle 'README.md')
 Get-ChildItem -LiteralPath (Join-Path $DeployDir 'windows') -Filter '*.ps1' | ForEach-Object {

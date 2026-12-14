@@ -28,6 +28,14 @@
 #   /srv/forge-office/onlyoffice-plugins       ONLYOFFICE's sdkjs-plugins folder (built-in plugins + Forge AI)
 #   /srv/forge-office/shared         33 + ACL  "AI Workspace": Nextcloud external storage and Forge's shared folder
 #   /srv/forge-office/caddy          10020     Caddy's internal CA and certificates (keep it: clients trust it)
+#   /srv/forge-office/desk           10002     the Desk's office ledger and file index
+#   /srv/forge-office/coedit-run     root:10020 Forge's co-editing socket, read by the relay
+#
+# Live co-editing, the Office tools, memory and the file index are wired by forge-office.sh with no manual step:
+#   desk-api       the Office tools (MCP) and the file index, host network, loopback :8790
+#   coedit-relay   on the ds network at 172.31.252.4: ONLYOFFICE -> Forge, /coedit/file and /coedit/callback only
+#   the JWT secret, the Nextcloud service account and the "office" connection reach Forge's vault through a
+#   one-shot seed file (server/src/seed.ts) that Forge deletes after reading.
 
 name: forge-office
 
@@ -92,6 +100,15 @@ services:
       FORGE_OFFICE_SHARED_DIR: /srv/forge-office/shared
       # The live-sheet bridge checks the caller's Nextcloud cookies here (Forge is on the host network).
       NEXTCLOUD_INTERNAL_URL: http://127.0.0.1:8080
+      # The Desk (Office tools, file index); the index refreshes every 15 minutes, keyword search by default.
+      FORGE_DESK_URL: http://127.0.0.1:8790
+      FORGE_INDEX_INTERVAL_MIN: "15"
+      # Live co-editing (coedit.ts): ONLYOFFICE as the browser reaches it, as Forge reaches it (Forge is on the
+      # host network, so the loopback port, not the service name), and Forge as ONLYOFFICE reaches it (the relay).
+      FORGE_ONLYOFFICE_URL: https://${FORGE_OFFICE_HOST}/ds
+      FORGE_ONLYOFFICE_INTERNAL_URL: http://127.0.0.1:8088
+      FORGE_COEDIT_CALLBACK_URL: http://172.31.252.4:8789
+      FORGE_COEDIT_SOCKET: /srv/forge-office/coedit-run/coedit.sock
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # The same path inside and out: Forge passes host paths (teams/<chat>, brain/..., agent-bin) to the
@@ -99,6 +116,8 @@ services:
       - /srv/forge:/srv/forge
       # "AI Workspace", the folder Nextcloud shows as external storage.
       - /srv/forge-office/shared:/srv/forge-office/shared
+      # the co-editing socket the relay forwards to
+      - /srv/forge-office/coedit-run:/srv/forge-office/coedit-run
     healthcheck:
       test: ["CMD", "node", "/opt/forge-office/forge-healthcheck.mjs"]
       interval: 15s
@@ -215,11 +234,69 @@ services:
       retries: 6
       start_period: 180s
 
+  # The Office tools and the file index. Host network like forge-server: it reaches Nextcloud on 127.0.0.1:8080
+  # and Forge reaches it on 127.0.0.1:8790; loopback only. No credentials of its own: the Nextcloud account comes
+  # from Forge with each call, and Forge's token is checked against the hash Forge writes to desk-access.
+  desk-api:
+    <<: *common
+    image: forge-office-desk:__VERSION__
+    network_mode: host
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      DESK_HOST: 127.0.0.1
+      DESK_PORT: "8790"
+      DESK_LEDGER_PATH: /var/lib/desk/ledger.sqlite
+      DESK_INDEX_PATH: /var/lib/desk/index.sqlite
+      DESK_TOKEN_SHA256_FILE: /run/forge-desk/token.sha256
+    volumes:
+      - /srv/forge/office/desk-access:/run/forge-desk:ro
+      - /srv/forge-office/desk:/var/lib/desk
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8790/api/v1/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ONLYOFFICE -> Forge for live co-editing: the file to open and the save callback, nothing else
+  # (caddy/Caddyfile.coedit). Its fixed address is the only one besides Nextcloud's that ONLYOFFICE may reach.
+  coedit-relay:
+    <<: *common
+    image: forge-office-caddy:__VERSION__
+    user: "10020:10020"
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      XDG_DATA_HOME: /tmp/data
+      XDG_CONFIG_HOME: /tmp/config
+    volumes:
+      - ./caddy/Caddyfile.coedit:/etc/caddy/Caddyfile:ro
+      - /srv/forge-office/coedit-run:/run/forge-coedit:ro
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m,uid=10020,gid=10020
+    networks:
+      ds:
+        # forge-office.sh DS_RELAY_IP, allow-listed in ONLYOFFICE's request filter
+        ipv4_address: 172.31.252.4
+    depends_on:
+      forge-server: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2081/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 networks:
   # PostgreSQL and Redis: no route out.
   nc-db:
     internal: true
-  # Only Nextcloud and ONLYOFFICE (Caddy, on the host network, reaches both through their loopback ports).
+  # Only Nextcloud, ONLYOFFICE and the co-editing relay (Caddy, on the host network, reaches Nextcloud and
+  # ONLYOFFICE through their loopback ports).
   # Fixed small subnet: ONLYOFFICE's request filter and ipfilter name addresses, not service names.
   ds:
     ipam:
