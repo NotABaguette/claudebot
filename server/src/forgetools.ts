@@ -14,6 +14,7 @@ import { runNews } from "./lanehub.ts";
 import { questionOptions, statusLineOf, updateTask } from "./taskboard.ts";
 import { TASK_STAGES, todoForRun } from "./todos.ts";
 import { ENTITY_TYPES, FACT_KINDS, MEMORY_TOOL_DOCS, runMemoryTool, viewerOf } from "./facts.ts";
+import { COEDIT_TOOL_DOC, runQueueTool } from "./coedit.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -60,6 +61,7 @@ export function forgeServer(ctx: Ctx, f: ForgeToolContext) {
 export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
   return [
       ...memoryTools(ctx, f),
+      ...(ctx.env.DESK_URL ? [queueTool(ctx, f)] : []),
       tool(
         "schedule",
         "Schedule a follow-up run for yourself in this chat: a one-off (\"in 45 minutes\", \"in 2 hours\", or an ISO time) or recurring (a 5-field cron line in the user's time zone). " +
@@ -315,4 +317,23 @@ function memoryTools(ctx: Ctx, f: ForgeToolContext) {
     ),
     tool("memory_forget", MEMORY_TOOL_DOCS.memory_forget, { id: z.string() }, (a) => run("memory_forget", a)),
   ];
+}
+
+/** A change to a file that may be open in the live editor (coedit.ts): queued while it is open. */
+function queueTool(ctx: Ctx, f: ForgeToolContext) {
+  return tool(
+    "office_queue_edit",
+    COEDIT_TOOL_DOC,
+    {
+      path: z.string().describe("from the shared folder's root, like /Finance/budget.xlsx"),
+      op: z.enum(["xlsx_edit", "write_text"]),
+      edits: z.array(z.object({ sheet: z.string(), cell: z.string(), value: z.union([z.string(), z.number(), z.boolean(), z.null()]), prior: z.union([z.string(), z.number(), z.boolean(), z.null()]).optional() })).optional(),
+      content: z.string().optional(),
+      base_etag: z.string().optional(),
+    },
+    async (a) => {
+      const out = await runQueueTool(ctx, { chatId: f.chatId, botId: f.soloBotId ?? f.botId, author: `bot:${f.botName}` }, a);
+      return text(out.text, !!out.isError);
+    },
+  );
 }

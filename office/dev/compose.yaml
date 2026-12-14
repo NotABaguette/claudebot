@@ -42,6 +42,24 @@ services:
       nextcloud:
         condition: service_healthy
 
+  # Live co-editing (docs/office/COEDIT.md): docker compose --profile coedit up -d
+  # Forge on the host: FORGE_ONLYOFFICE_URL=http://127.0.0.1:8082, FORGE_COEDIT_CALLBACK_URL=http://host.docker.internal:8787
+  # (Forge listening on an address the container can reach), then Settings -> Live editor: the same JWT secret.
+  onlyoffice:
+    profiles: [coedit]
+    image: onlyoffice/documentserver:8.2
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:?set ONLYOFFICE_JWT_SECRET in .env (32+ characters)}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+      # dev only: Forge and Nextcloud are private addresses here. Production keeps this false (office/deploy).
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8082:80"
+
 volumes:
   nextcloud:
   desk:

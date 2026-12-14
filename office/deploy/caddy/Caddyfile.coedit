@@ -1,0 +1,14 @@
+# The co-editing relay (compose.coedit.yaml): ONLYOFFICE on the ds network reaches Forge's /coedit/* only.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+http://172.31.252.1:8789 {
+	bind 172.31.252.1
+	handle /coedit/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	respond 404
+}

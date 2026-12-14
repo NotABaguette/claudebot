@@ -48,6 +48,7 @@ import { integrityCall, reviewTasks } from "./integrity.ts";
 import { listRolePrompts, resetRolePrompt, saveRolePrompt } from "./roleprompts.ts";
 import { FACT_KINDS, FACT_SCOPES, forgetFact, listFacts, writeFact } from "./facts.ts";
 import { chooseIndexEmbedding, indexStatus, refreshIndex } from "./fileindex.ts";
+import { editorCallback, editorView, listQueue, listSessions as listEditorSessions, openEditor, serveFile, setEditorSettings } from "./coedit.ts";
 import { addCustomModel, deleteCustomModel, listCustomModels, setTeamModels, teamModels, testCustomModel } from "./custommodels.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
@@ -151,6 +152,25 @@ route("PUT", "/chats/:id/models", async ({ req, ctx, params }) => {
 });
 
 // ---- Role prompts: Lead, worker, verifier, integrity reviewer (versioned; the safety core is always appended) ----
+// ---- Live co-editing through ONLYOFFICE Docs (coedit.ts) ----
+route("GET", "/settings/office/editor", async ({ ctx }) => json(editorView(ctx.env)));
+route("PUT", "/settings/office/editor", async ({ req, ctx }) => {
+  const v = setEditorSettings(ctx.env, await readJson(req));
+  await audit(ctx.db, { actor: "app", action: "coedit.settings", target: "onlyoffice", detail: { url: v.url, callbackUrl: v.callbackUrl, hasSecret: v.hasSecret } });
+  return json(v);
+});
+route("POST", "/coedit/open", async ({ req, ctx }) => {
+  const b = await readJson<{ path?: string; botId?: string; mode?: "edit" | "view" }>(req);
+  const bot = b.botId ? (await getBot(ctx.db, b.botId))?.bot : undefined;
+  if (b.botId && !bot) notFound("no such bot");
+  return json(await openEditor(ctx, { path: String(b.path ?? ""), botId: bot?.id, botName: bot?.name, mode: b.mode, person: { id: "owner", name: "Owner" } }));
+});
+route("GET", "/coedit/sessions", async ({ ctx, url }) => json({ sessions: await listEditorSessions(ctx, url.searchParams.get("path") || undefined) }));
+route("GET", "/coedit/queue", async ({ ctx, url }) => json({ queue: await listQueue(ctx, url.searchParams.get("path") || undefined) }));
+// public: ONLYOFFICE Docs calls these; each carries the session's HMAC, and the callback its JWT (coedit.ts)
+route("GET", "/coedit/file/:sid", async ({ req, ctx, params, url }) => serveFile(ctx, params.sid, url.searchParams.get("t"), req), { public: true });
+route("POST", "/coedit/callback/:sid", async ({ req, ctx, params, url }) => editorCallback(ctx, params.sid, url.searchParams.get("t"), req), { public: true });
+
 // ---- Typed durable memory and the file index (facts.ts, fileindex.ts): the owner sees and edits every fact ----
 route("GET", "/memory/facts", async ({ ctx, url }) => {
   const q = url.searchParams;

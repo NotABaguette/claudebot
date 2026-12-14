@@ -19,6 +19,7 @@ import { unparsedToolInput } from "./openai.ts";
 import { SESSION_HEADER } from "./gateway.ts";
 import { rolePromptText, untrusted } from "./roleprompts.ts";
 import { ENTITY_TYPES, FACT_KINDS, MEMORY_TOOL_DOCS, memorySection, runMemoryTool, viewerOf } from "./facts.ts";
+import { COEDIT_TOOL_DOC, runQueueTool } from "./coedit.ts";
 import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, YOLO_NOTE, goalNote, learnedKnowledge } from "./prompts.ts";
 import { CHARS_PER_TOKEN, chars, clearOldOutput, contextLimitOf, contextWindow, fitFreshContext, learnWindow, pastFor, type Summarizer } from "./compact.ts";
 
@@ -371,6 +372,20 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
     }),
     clientTool("memory_forget", MEMORY_TOOL_DOCS.memory_forget, { id: { type: "string" } }),
   );
+  if (process.env.FORGE_DESK_URL || process.env.FORGE_ONLYOFFICE_URL)
+    out.push(
+      clientTool("office_queue_edit", COEDIT_TOOL_DOC, {
+        path: { type: "string", description: "from the shared folder's root, like /Finance/budget.xlsx" },
+        op: { type: "string", enum: ["xlsx_edit", "write_text"] },
+        edits: {
+          type: "array",
+          description: "xlsx_edit: the cells; otherwise empty",
+          items: { type: "object", additionalProperties: false, required: ["cell", "prior", "sheet", "value"], properties: { sheet: { type: "string" }, cell: { type: "string" }, value: { type: "string" }, prior: { type: "string", description: "the value you read there" } } },
+        },
+        content: { type: "string", description: "write_text: the whole new text; otherwise empty" },
+        base_etag: { type: "string", description: "the etag office_read gave you" },
+      }),
+    );
   out.push(
     clientTool(
       "memory",
@@ -811,6 +826,8 @@ async function runTool(
     }
     case "memory":
       return memoryTool(ctx, bot, chat, s.bots, input);
+    case "office_queue_edit":
+      return runQueueTool(ctx, { chatId: chat.id, botId: bot.id, author: `bot:${bot.name}` }, input);
     case "memory_recall":
     case "memory_write":
     case "memory_forget":

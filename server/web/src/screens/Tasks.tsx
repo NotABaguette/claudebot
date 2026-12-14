@@ -7,6 +7,7 @@ import { useChats } from "../queries.ts";
 import type { RunItem } from "../types.ts";
 import { Act, Empty, Field, Loading, Page, StatusPill, ago, toast } from "../ui/kit.tsx";
 import { Markdown } from "../ui/Markdown.tsx";
+import { OpenInEditor } from "./Editor.tsx";
 
 /** Delegated office work (server: delegate.ts). */
 interface CellChange {
@@ -34,6 +35,8 @@ interface Task {
 }
 
 const ACTIVE = ["queued", "running", "waiting"];
+
+const editable = (p: string) => /\.(docx|xlsx|pptx|odt|ods|odp|csv|txt)$/i.test(p);
 
 export function Tasks() {
   const list = useQuery({ queryKey: ["office-tasks"], queryFn: () => get<{ tasks: Task[]; folders: string[] }>("/office/tasks"), refetchInterval: 5000 });
@@ -195,6 +198,7 @@ function DeliveryCard({ t, onUndo }: { t: Task; onUndo: () => Promise<unknown> }
         <details key={f.path}>
           <summary>
             {f.path} <small>({f.change}{f.reason ? `: ${f.reason}` : ""}{f.cells ? `, ${f.cells.length + (f.moreCells ?? 0)} cell(s)` : ""})</small>
+            {f.change !== "removed" && editable(f.path) && <> <OpenInEditor path={`/${t.folder}/${f.path}`.replace(/\/+/g, "/")} /></>}
           </summary>
           {f.cellError && <p><small>No cell view: {f.cellError}</small></p>}
           {f.cells && (

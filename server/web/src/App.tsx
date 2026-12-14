@@ -13,6 +13,7 @@ import { ChatScreen } from "./screens/Chat.tsx";
 import { Library, LearningScreen, Machine, More, Settings } from "./screens/More.tsx";
 import { Memory } from "./screens/Memory.tsx";
 import { Integrity, IntegrityCase } from "./screens/Integrity.tsx";
+import { EditorScreen } from "./screens/Editor.tsx";
 import { SkillsScreen } from "./screens/Skills.tsx";
 import { BotEditor, BotList, ChatList, ChatRows, TeamEditor } from "./screens/Teams.tsx";
 import { HUES, Mark } from "./ui/Avatar.tsx";
@@ -200,6 +201,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="/runs/:id">{(p) => <RunView key={p.id} id={p.id} />}</Route>
           <Route path="/tasks" component={Tasks} />
           <Route path="/tasks/:id">{(p) => <TaskView key={p.id} id={p.id} />}</Route>
+          <Route path="/editor" component={EditorScreen} />
           <Route path="/integrity" component={Integrity} />
           <Route path="/integrity/:id">{(p) => <IntegrityCase key={p.id} id={decodeURIComponent(p.id)} />}</Route>
           <Route path="/activity" component={Activity} />

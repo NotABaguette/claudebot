@@ -13,6 +13,7 @@ import { Connections } from "./Connections.tsx";
 import { ModelSettingsSection } from "./ModelSettings.tsx";
 import { CustomModelsSection, RolePromptsSection } from "./CustomModels.tsx";
 import { FileIndexSection, MemoryFactsSection } from "./MemorySettings.tsx";
+import { EditorSettingsSection } from "./Editor.tsx";
 
 export function More() {
   const chats = useChats();
@@ -383,6 +384,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
       <RolePromptsSection />
       <MemoryFactsSection />
       <FileIndexSection />
+      <EditorSettingsSection />
       <Connections />
       <Telegram />
       <OfficeSettings />
