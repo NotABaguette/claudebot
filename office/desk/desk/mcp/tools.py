@@ -57,7 +57,11 @@ def _run(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         raise ToolError(f"invalid_input: {e}") from None
 
 
-def build_server(office_for: OfficeFactory, integrity: Callable[[], Any] | None = None) -> MCPServer:
+def build_server(
+    office_for: OfficeFactory,
+    integrity: Callable[[], Any] | None = None,
+    search_for: Callable[[Any], Callable[[str, str, int], dict[str, Any]]] | None = None,
+) -> MCPServer:
     mcp = MCPServer(name="forge-office", title="Forge Office", instructions=INSTRUCTIONS, version="1")
     if integrity is not None:
         register_integrity(mcp, office_for, integrity)
@@ -71,9 +75,24 @@ def build_server(office_for: OfficeFactory, integrity: Callable[[], Any] | None 
         return _run(lambda: office(ctx).list(path))
 
     @mcp.tool(annotations=_ro("Find files"))
-    def office_search(ctx: Context, query: str, path: str = "/", limit: int = 50) -> dict[str, Any]:
-        """Find files and folders whose path contains all the words of query (any language), under path."""
-        return _run(lambda: office(ctx).search(query, path, limit))
+    def office_search(
+        ctx: Context, query: str, path: str = "/", limit: int = 50, content: bool = True
+    ) -> dict[str, Any]:
+        """Find files and folders whose path contains all the words of query (any language), under path.
+        With content (the default), also search inside the files through the Desk's file index: each hit
+        cites its file and the page, sheet!cell, paragraph or line ("cite"), with a snippet. The index is
+        refreshed in the background, so a file changed in the last minutes may not be in it yet: read the
+        cited file with office_read before relying on a value."""
+
+        def run() -> dict[str, Any]:
+            out = office(ctx).search(query, path, limit)
+            if content and search_for is not None:
+                got = search_for(ctx.request_context.request)(query, path, min(limit, 20))
+                out["content_hits"] = got["hits"]
+                out["index"] = got["index"]
+            return out
+
+        return _run(run)
 
     @mcp.tool(annotations=_ro("File details"))
     def office_info(ctx: Context, path: str) -> dict[str, Any]:

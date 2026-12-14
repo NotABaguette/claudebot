@@ -17,6 +17,7 @@ from desk.interfaces import DeskError, LibraryClient, LibraryNotFound, LibrarySt
 from desk.ledger.ledger import Ledger
 from desk.nc.client import check_path
 from desk.pipeline import formats
+from desk.pipeline.sessions import EditSessions
 from desk.quality import checks
 from desk.types import FileVersionRef, ReasonCode
 
@@ -26,8 +27,16 @@ SEARCH_NODES = 3000
 
 
 class Office:
-    def __init__(self, client: LibraryClient, root: str, ledger: Ledger, actor: str = "unknown") -> None:
+    def __init__(
+        self,
+        client: LibraryClient,
+        root: str,
+        ledger: Ledger,
+        actor: str = "unknown",
+        sessions: EditSessions | None = None,
+    ) -> None:
         self.client = client
+        self.sessions = sessions
         self.root = check_path(root or "/")
         self.ledger = ledger
         self.actor = actor
@@ -190,7 +199,15 @@ class Office:
         create_only: bool = False,
         detail: dict[str, Any] | None = None,
         edits: Sequence[Mapping[str, Any]] | None = None,
+        editor: bool = False,
     ) -> dict[str, Any]:
+        who = self.sessions.who(self.rel(p)) if self.sessions and not create_only and not editor else None
+        if who:
+            raise formats.refuse(
+                ReasonCode.file_locked,
+                f"this file is open in the live editor ({who}); queue the change with Forge's"
+                " office_queue_edit tool: it is applied when the editors close, with conflict checks",
+            )
         if len(data) > MAX_WRITE_BYTES:
             raise formats.refuse(
                 ReasonCode.file_too_large, "the file would be too large", limit=MAX_WRITE_BYTES
@@ -278,6 +295,30 @@ class Office:
         return self._finish(
             tool, "create", p, data, formats.kind_of(p), create_only=True, detail={"bytes": len(data)}
         )
+
+    def put_bytes(
+        self,
+        path: str,
+        data: bytes,
+        if_match: str | None,
+        *,
+        create_only: bool = False,
+        tool: str = "coedit_save",
+    ) -> dict[str, Any]:
+        """The live editor's save (or a conflict copy): a new Nextcloud version guarded by If-Match, or a new
+        file. Allowed while the file is open in the editor: it is the editor writing."""
+        p = self.abs(path)
+        if not create_only and not if_match:
+            raise formats.refuse(ReasonCode.file_changed_since_base, "a save needs the ETag it was based on")
+        match = None if create_only or not if_match else if_match.strip('"')
+        return self._finish(
+            tool, "create" if create_only else "edit", p, data, formats.kind_of(p),
+            before=(None, match), if_match=match, create_only=create_only, editor=True,
+            detail={"bytes": len(data)},
+        )  # fmt: skip
+
+    def stat_view(self, path: str) -> dict[str, Any]:
+        return self._view(self.client.stat(self.abs(path)))
 
     def xlsx_edit(
         self, path: str, edits: Sequence[Mapping[str, Any]], expected_etag: str | None = None

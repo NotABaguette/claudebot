@@ -24,6 +24,9 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from desk.api import v1
+from desk.index import embed
+from desk.index.store import FileIndex
 from desk.integrity.api import routes as integrity_routes
 from desk.integrity.service import IntegrityService
 from desk.interfaces import DeskError, LibraryClient
@@ -32,6 +35,7 @@ from desk.mcp.tools import build_server
 from desk.nc import credentials
 from desk.nc.client import NextcloudClient
 from desk.pipeline.office import Office
+from desk.pipeline.sessions import EditSessions
 from desk.types import Reason, ReasonCode
 
 ACTOR_HEADER = "x-forge-actor"
@@ -76,11 +80,19 @@ def create_app(
     env: Mapping[str, str] | None = None,
     *,
     client_factory: Callable[[credentials.NextcloudSettings], LibraryClient] | None = None,
+    embedder_factory: v1.EmbedderFor | None = None,
 ) -> ASGIApp:
     """The ASGI app. ``client_factory`` replaces the Nextcloud client (tests)."""
     e = dict(os.environ if env is None else env)
     ledger = Ledger(e.get("DESK_LEDGER_PATH", "/var/lib/desk/ledger.sqlite"))
     dev_settings = credentials.from_env(e)
+    sessions = EditSessions()
+    index = FileIndex(
+        e.get("DESK_INDEX_PATH", str(Path(ledger.path).parent / "index.sqlite"))
+        if ledger.path != ":memory:"
+        else ":memory:"
+    )
+    embedder_for = embedder_factory or embed.http_embedder
 
     def settings_for(request: Request | None) -> credentials.NextcloudSettings:
         s = None
@@ -104,7 +116,7 @@ def create_app(
         s = settings_for(request)
         actor = (request.headers.get(ACTOR_HEADER) if request is not None else None) or "forge"
         client = client_factory(s) if client_factory else NextcloudClient(s.url, s.user, s.app_password)
-        return Office(client, s.root, ledger, actor=actor[:300])
+        return Office(client, s.root, ledger, actor=actor[:300], sessions=sessions)
 
     integrity = IntegrityService(
         e.get("DESK_INTEGRITY_DIR", str(Path(ledger.path).parent / "integrity"))
@@ -112,7 +124,20 @@ def create_app(
         else ":memory:",
         ledger,
     )
-    server = build_server(office_for, integrity=lambda: integrity)
+
+    def search_for(request: Request | None) -> Callable[[str, str, int], dict[str, object]]:
+        emb, model = v1.embedder_from(request, embedder_for) if request is not None else (None, None)
+
+        def run(query: str, path: str, limit: int) -> dict[str, object]:
+            st = index.status()
+            return {
+                "hits": index.search(query, path, limit, emb, model),
+                "index": {"files": st["files"], "last_refresh": (st["last_refresh"] or {}).get("at")},
+            }
+
+        return run
+
+    server = build_server(office_for, integrity=lambda: integrity, search_for=search_for)
     app = server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
@@ -139,6 +164,9 @@ def create_app(
     app.router.routes.append(Route("/api/v1/health", health))
     app.router.routes.append(Route("/api/v1/ledger", ledger_view))
     app.router.routes.extend(integrity_routes(integrity))
+    app.router.routes.extend(v1.routes(index, sessions, office_for, embedder_for))
+    app.state.index = index
+    app.state.sessions = sessions
     app.state.integrity = integrity
     app.state.ledger = ledger
     return BearerGate(app, e)
