@@ -584,3 +584,8 @@ export async function runQueueTool(ctx: Ctx, who: { chatId: string; botId?: stri
 }
 
 export const editorIsSetUp = (env: Env) => existsSync(settingsFile(env)) || !!env.ONLYOFFICE_URL;
+
+/** What the co-editing socket answers: ONLYOFFICE fetching a file and posting its callbacks, nothing else. */
+export function coeditOnly(pathname: string, method: string): boolean {
+  return (method === "GET" && /^\/coedit\/file\/ced_[0-9a-z]+$/i.test(pathname)) || (method === "POST" && /^\/coedit\/callback\/ced_[0-9a-z]+$/i.test(pathname));
+}

@@ -3,7 +3,7 @@ import { recoverTasks } from "./taskboard.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { resumeInTelegram, startTelegram } from "./telegram.ts";
 import { drain, resumeInterrupted } from "./lanehub.ts";
-import { existsSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -30,6 +30,8 @@ import { teamBox } from "./team.ts";
 import { listRolePrompts } from "./roleprompts.ts";
 import { loadCustomModels } from "./custommodels.ts";
 import { startFileIndexer } from "./fileindex.ts";
+import { importOfficeSeed } from "./seed.ts";
+import { coeditOnly } from "./coedit.ts";
 
 // ---------- Node http <-> fetch Request/Response ----------
 
@@ -235,6 +237,8 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   installRuntime(ctx);
   listRolePrompts(ctx.env); // role prompts: the edited copies in DATA_DIR win (roleprompts.ts)
   await loadCustomModels(ctx); // custom models and each team's assignments (custommodels.ts)
+  // the installer's one-shot hand-over: editor JWT secret, Office account and connection, into the vault (seed.ts)
+  await importOfficeSeed(ctx).then((r) => r.found && console.log(`installer seed imported: editor ${r.editor}, nextcloud ${r.nextcloud}, connection ${r.connection}`)).catch((e) => console.warn("installer seed not imported", e));
 
   // internal listener, per-run tokens only: the model proxy, and connected MCP servers (mcphub.ts)
   const internal = createServer(safeListener(async (req, res) => {
@@ -296,6 +300,20 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
     });
   });
   await new Promise<void>((r) => server.listen(port, host, r));
+  // ONLYOFFICE's way in (coedit.ts): a unix socket that answers only the editor's file and callback routes. The
+  // co-editing relay on ONLYOFFICE's network forwards to it (office/deploy compose.yaml, coedit-relay).
+  const coeditSocket = process.env.FORGE_COEDIT_SOCKET;
+  let coeditServer: ReturnType<typeof createServer> | null = null;
+  if (coeditSocket) {
+    rmSync(coeditSocket, { force: true });
+    coeditServer = createServer(safeListener(async (req, res) => {
+      const request = toRequest(req, res, "http://coedit");
+      if (!coeditOnly(new URL(request.url).pathname, request.method)) return void (await sendResponse(res, new Response("not found", { status: 404 })));
+      await sendResponse(res, await handle(request, ctx));
+    }));
+    await new Promise<void>((r) => coeditServer!.listen(coeditSocket, r));
+    chmodSync(coeditSocket, 0o666);
+  }
   const a = server.address();
   const url = `http://${host}:${typeof a === "object" && a ? a.port : port}`;
   const stopScheduler = startScheduler(ctx);
@@ -324,6 +342,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
       await new Promise((r) => server.close(r));
       server.closeAllConnections();
       await new Promise((r) => internal.close(r));
+      if (coeditServer) await new Promise((r) => coeditServer!.close(r));
     },
   };
 }
