@@ -13,6 +13,7 @@ import type { Source } from "./learning.ts";
 import { runNews } from "./lanehub.ts";
 import { questionOptions, statusLineOf, updateTask } from "./taskboard.ts";
 import { TASK_STAGES, todoForRun } from "./todos.ts";
+import { ENTITY_TYPES, FACT_KINDS, MEMORY_TOOL_DOCS, runMemoryTool, viewerOf } from "./facts.ts";
 
 /**
  * Forge's own tools for a run, served in-process to Claude Code as the MCP server "forge":
@@ -58,6 +59,7 @@ export function forgeServer(ctx: Ctx, f: ForgeToolContext) {
 
 export function forgeTools(ctx: Ctx, f: ForgeToolContext) {
   return [
+      ...memoryTools(ctx, f),
       tool(
         "schedule",
         "Schedule a follow-up run for yourself in this chat: a one-off (\"in 45 minutes\", \"in 2 hours\", or an ISO time) or recurring (a 5-field cron line in the user's time zone). " +
@@ -285,5 +287,32 @@ export function taskTools(ctx: Ctx, f: ForgeToolContext) {
         }
       },
     ),
+  ];
+}
+
+/** Typed durable memory (facts.ts): the same three tools the chat lane has. */
+function memoryTools(ctx: Ctx, f: ForgeToolContext) {
+  const viewer = () => viewerOf(f.chatId, f.soloBotId ?? f.botId);
+  const run = async (name: string, a: Record<string, unknown>) => {
+    const out = await runMemoryTool(ctx, viewer(), name, a, `bot:${f.soloBotId ?? f.botId ?? f.botName}`);
+    return text(out.text, !!out.isError);
+  };
+  return [
+    tool("memory_recall", MEMORY_TOOL_DOCS.memory_recall, { query: z.string(), kind: z.enum(["any", ...FACT_KINDS]).optional() }, (a) => run("memory_recall", a)),
+    tool(
+      "memory_write",
+      MEMORY_TOOL_DOCS.memory_write,
+      {
+        kind: z.enum(FACT_KINDS),
+        scope: z.enum(["user", "team", "bot"]).optional(),
+        text: z.string(),
+        subject: z.string().optional(),
+        entity_type: z.enum(ENTITY_TYPES).optional(),
+        date: z.string().optional().describe("YYYY-MM-DD"),
+        id: z.string().optional().describe("a fact to replace"),
+      },
+      (a) => run("memory_write", a),
+    ),
+    tool("memory_forget", MEMORY_TOOL_DOCS.memory_forget, { id: z.string() }, (a) => run("memory_forget", a)),
   ];
 }

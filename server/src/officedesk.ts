@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { Env } from "./env.ts";
 import { bad } from "./http.ts";
 import { vaultOf } from "./vault.ts";
+import { indexEmbedding } from "./custommodels.ts";
 
 /**
  * Forge Office's Nextcloud account and the Desk's access token (docs/office/PLAN.md, NC1 and F12).
@@ -20,6 +21,7 @@ import { vaultOf } from "./vault.ts";
 
 export const NEXTCLOUD_HEADER = "x-forge-nextcloud";
 export const ACTOR_HEADER = "x-forge-actor";
+export const EMBEDDING_HEADER = "x-forge-embedding";
 
 interface Stored {
   url: string;
@@ -166,6 +168,13 @@ export function deskHeaders(env: Env, url: string | URL, actor: string): Record<
     } catch {
       // a key change leaves the Desk without an account; its tools then say Nextcloud is not set up
     }
+  }
+  // the file index's embedding model, for this call only (office/desk/desk/index/embed.py); keyword-only without it
+  try {
+    const e = indexEmbedding(env);
+    if (e) h[EMBEDDING_HEADER] = Buffer.from(JSON.stringify(e)).toString("base64");
+  } catch {
+    // a key the vault can't open: the index stays keyword-only
   }
   return h;
 }

@@ -29,6 +29,7 @@ import { proxyMcp } from "./mcphub.ts";
 import { teamBox } from "./team.ts";
 import { listRolePrompts } from "./roleprompts.ts";
 import { loadCustomModels } from "./custommodels.ts";
+import { startFileIndexer } from "./fileindex.ts";
 
 // ---------- Node http <-> fetch Request/Response ----------
 
@@ -298,6 +299,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
   const a = server.address();
   const url = `http://${host}:${typeof a === "object" && a ? a.port : port}`;
   const stopScheduler = startScheduler(ctx);
+  const stopIndexer = startFileIndexer(ctx); // the Nextcloud file index (fileindex.ts); a no-op without FORGE_DESK_URL
   // tasks whose worker the restart lost go back to the queue with a note, to be resumed from their body
   await recoverTasks(ctx).then((n) => n && console.log(`task board: ${n} task(s) back in the queue after the restart`)).catch((e) => console.warn("task board recovery failed", e));
   void dispatch(ctx); // resume what the restart interrupted, start what was queued
@@ -316,6 +318,7 @@ export async function start(opts: { port?: number; host?: string; runtime?: Runt
       const left = await drain(ctx, opts.drainMs ?? 60_000);
       if (left) console.log(`${left} chat repl${left === 1 ? "y" : "ies"} still in progress: resumed after the restart`);
       stopScheduler();
+      stopIndexer();
       stopTelegram();
       wss.clients.forEach((c) => c.terminate());
       await new Promise((r) => server.close(r));

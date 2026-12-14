@@ -88,6 +88,14 @@ export interface Env {
   OFFICE_SHARED_DIR?: string;
   /** The live sheet panel (livesheet.ts): Nextcloud's internal base URL, used to check who is signed in. Unset: the panel is refused. */
   NEXTCLOUD_INTERNAL_URL?: string;
+  /** The Nextcloud file index (fileindex.ts): minutes between background refreshes (FORGE_INDEX_INTERVAL_MIN, default 15; 0 = off). */
+  INDEX_INTERVAL_MIN?: string;
+  /** Live co-editing (coedit.ts): ONLYOFFICE Docs as the browser reaches it (FORGE_ONLYOFFICE_URL, e.g. https://office.example.com/ds). */
+  ONLYOFFICE_URL?: string;
+  /** ONLYOFFICE Docs as Forge reaches it, for saved files (FORGE_ONLYOFFICE_INTERNAL_URL, e.g. http://onlyoffice). Default: ONLYOFFICE_URL. */
+  ONLYOFFICE_INTERNAL_URL?: string;
+  /** Forge as ONLYOFFICE Docs reaches it, for file downloads and save callbacks (FORGE_COEDIT_CALLBACK_URL, e.g. http://forge:8787). */
+  COEDIT_CALLBACK_URL?: string;
 }
 
 /** Load KEY=VALUE lines from a file into process.env (without overriding what's already set). */
@@ -154,6 +162,10 @@ export function envFromProcess(db: Db, e: NodeJS.ProcessEnv = process.env): Env 
     OFFICE_MAX_UPLOAD_MB: e.OFFICE_MAX_UPLOAD_MB || undefined,
     OFFICE_SHARED_DIR: e.FORGE_OFFICE_SHARED_DIR || undefined,
     NEXTCLOUD_INTERNAL_URL: e.NEXTCLOUD_INTERNAL_URL || undefined,
+    INDEX_INTERVAL_MIN: e.FORGE_INDEX_INTERVAL_MIN || undefined,
+    ONLYOFFICE_URL: e.FORGE_ONLYOFFICE_URL || undefined,
+    ONLYOFFICE_INTERNAL_URL: e.FORGE_ONLYOFFICE_INTERNAL_URL || undefined,
+    COEDIT_CALLBACK_URL: e.FORGE_COEDIT_CALLBACK_URL || undefined,
     ENV_FILE: e.FORGE_ENV_FILE ?? "/etc/forge/forge.env",
   };
 }

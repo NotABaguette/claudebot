@@ -4,6 +4,7 @@ import { type Provider, checkProviderUrl, tierOf } from "./gateway.ts";
 import { HttpError, bad, nowIso } from "./http.ts";
 import type { Mode } from "./models.ts";
 import { vaultOf } from "./vault.ts";
+import { kvGet, kvSet } from "./db.ts";
 
 /**
  * Custom models: any OpenAI- or Anthropic-compatible endpoint (base URL, model id, key sealed in the vault), tested
@@ -52,12 +53,15 @@ const view = (r: Row): CustomModelView => ({
 // The routing table, kept in memory so a model call never waits on the database (refreshed on every change).
 let rows = new Map<string, Row>();
 let routes = new Map<string, string>(); // chatId:role -> model id
+let indexModelId: string | null = null; // the file index's embedding model (kv INDEX_KEY)
+const INDEX_KEY = "index.embedding_model";
 
 export async function loadCustomModels(ctx: Pick<Ctx, "db">): Promise<void> {
   const r = (await ctx.db.prepare("SELECT * FROM custom_models").all<Row>()).results;
   const t = (await ctx.db.prepare("SELECT chat_id, role, model_id FROM team_models").all<{ chat_id: string; role: string; model_id: string }>()).results;
   rows = new Map(r.map((x) => [x.id, x]));
   routes = new Map(t.map((x) => [`${x.chat_id}:${x.role}`, x.model_id]));
+  indexModelId = await kvGet(ctx.db, INDEX_KEY);
 }
 
 export async function listCustomModels(ctx: Ctx): Promise<CustomModelView[]> {
@@ -180,4 +184,27 @@ export function modelForRole(env: Env, chatId: string, role: ModelRole): (Provid
   const id = routes.get(`${chatId}:${role}`);
   const r = id ? rows.get(id) : undefined;
   return r ? { ...providerFor(env, r), model: r.model } : null;
+}
+
+/**
+ * The shared file index's embedding model (fileindex.ts, sent to the Desk per call): the one chosen in
+ * Settings -> Memory, else the first team "embedding" assignment. Only OpenAI-compatible endpoints embed.
+ */
+export function indexEmbedding(env: Env): { url: string; model: string; key: string } | null {
+  let id = indexModelId && rows.has(indexModelId) ? indexModelId : null;
+  if (!id) id = [...routes.entries()].filter(([k]) => k.endsWith(":embedding")).map(([, v]) => v).sort()[0] ?? null;
+  const r = id ? rows.get(id) : undefined;
+  if (!r || r.kind !== "openai") return null;
+  try {
+    return { url: r.base_url, model: r.model, key: r.key_enc ? vaultOf(env).open(r.key_enc) : "" };
+  } catch {
+    return null; // a key the vault can't open: the index stays keyword-only
+  }
+}
+
+export async function setIndexEmbedding(ctx: Pick<Ctx, "db">, id: string | null): Promise<void> {
+  await loadCustomModels(ctx);
+  if (id && !rows.has(id)) bad(`no model called ${id}`);
+  await kvSet(ctx.db, INDEX_KEY, id ?? "");
+  await loadCustomModels(ctx);
 }

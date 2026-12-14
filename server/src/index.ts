@@ -46,6 +46,8 @@ import { audit, auditCsv, auditRows } from "./audit.ts";
 import { clearNextcloud, connectOffice, officeStatus, setNextcloud } from "./officeconnect.ts";
 import { integrityCall, reviewTasks } from "./integrity.ts";
 import { listRolePrompts, resetRolePrompt, saveRolePrompt } from "./roleprompts.ts";
+import { FACT_KINDS, FACT_SCOPES, forgetFact, listFacts, writeFact } from "./facts.ts";
+import { chooseIndexEmbedding, indexStatus, refreshIndex } from "./fileindex.ts";
 import { addCustomModel, deleteCustomModel, listCustomModels, setTeamModels, teamModels, testCustomModel } from "./custommodels.ts";
 import { isHalted, notHalted, resumeAll, stopAll } from "./queue.ts";
 import { configureTelegram, disableTelegram, telegramStatus, unpairTelegram, webhook as telegramWebhook } from "./telegram.ts";
@@ -149,6 +151,18 @@ route("PUT", "/chats/:id/models", async ({ req, ctx, params }) => {
 });
 
 // ---- Role prompts: Lead, worker, verifier, integrity reviewer (versioned; the safety core is always appended) ----
+// ---- Typed durable memory and the file index (facts.ts, fileindex.ts): the owner sees and edits every fact ----
+route("GET", "/memory/facts", async ({ ctx, url }) => {
+  const q = url.searchParams;
+  return json({ facts: await listFacts(ctx, null, { kind: q.get("kind") || undefined, scope: q.get("scope") || undefined, owner: q.get("owner") || undefined }), kinds: FACT_KINDS, scopes: FACT_SCOPES });
+});
+route("POST", "/memory/facts", async ({ req, ctx }) => json(await writeFact(ctx, null, await readJson(req), "user"), 201));
+route("PATCH", "/memory/facts/:id", async ({ req, ctx, params }) => json(await writeFact(ctx, null, { ...(await readJson<Record<string, unknown>>(req)), id: params.id }, "user")));
+route("DELETE", "/memory/facts/:id", async ({ ctx, params }) => json(await forgetFact(ctx, null, params.id, "user")));
+route("GET", "/memory/index", async ({ ctx }) => json(await indexStatus(ctx)));
+route("POST", "/memory/index/refresh", async ({ ctx }) => json(await refreshIndex(ctx)));
+route("PUT", "/memory/index/embedding", async ({ req, ctx }) => json(await chooseIndexEmbedding(ctx, (await readJson<{ modelId?: string | null }>(req)).modelId || null)));
+
 route("GET", "/settings/prompts", async ({ ctx }) => json(listRolePrompts(ctx.env)));
 route("PUT", "/settings/prompts/:role", async ({ req, ctx, params }) => {
   const p = saveRolePrompt(ctx.env, params.role, (await readJson<{ text?: string }>(req)).text ?? "");

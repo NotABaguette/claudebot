@@ -30,6 +30,7 @@ import { teamBox } from "./team.ts";
 import { automationNote, forgeServer, WEB_TOOL_NAMES } from "./forgetools.ts";
 import { HEARTBEAT_OK } from "./routines.ts";
 import { goalsNote } from "./goals.ts";
+import { memorySection, viewerOf } from "./facts.ts";
 
 /**
  * Cloud lane, self-hosted: a run is a Claude Code agent session (Claude Agent SDK) whose process
@@ -90,6 +91,8 @@ export interface RunSetup {
   goals?: string;
   /** The team's working agreement (charter.md in its shared memory): how this team is laid out and works. */
   charter?: string;
+  /** Typed durable memory the lead can see (facts.ts), fenced as untrusted. */
+  memory?: string;
 }
 
 export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promise<RunSetup> {
@@ -114,7 +117,7 @@ export async function runSetup(ctx: Ctx, chatId: string, botId?: string): Promis
   const storeNames = ["you", "skills", ...(chat.botIds.length > 1 ? [`team-${slug(chat.id)}`] : []), ...botIds.map((id) => `bot-${slug(id)}`)];
   const home = chat.botIds.length > 1 ? await ensureStore(ctx.brain, "team", chat.id) : await ensureStore(ctx.brain, "bot", primaryId);
   const charter = (await readFile(ctx.brain, home.id, TEAM_CHARTER))?.content.trim().slice(0, 6000);
-  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames, goals: (await goalsNote(ctx, chat.id)) || undefined, charter: charter || undefined };
+  return { chat, isGroup, primaryBot: primary.bot, members, botIds, storeNames, goals: (await goalsNote(ctx, chat.id)) || undefined, charter: charter || undefined, memory: (await memorySection(ctx, viewerOf(chat.id, primaryId))) || undefined };
 }
 
 function memoryNote(bot: BotRecord, chat: ChatRecord): string {
@@ -136,6 +139,7 @@ export function leadPrompt(s: RunSetup): string {
     s.chat.goal ? `The team's locked goal: ${s.chat.goal}\nEvery step must advance it; flag and park anything off-goal.` : "",
     s.goals ?? "",
     s.charter ? `How this team works (its working agreement, kept as charter.md in the team's memory; when it stops matching how the team works best, change it):\n${s.charter}` : "",
+    s.memory ?? "",
     s.chat.repo?.url ? REPO_NOTE : "",
     RUN_OUTPUTS_NOTE,
     automationNote(),

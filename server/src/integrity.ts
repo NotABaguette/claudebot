@@ -40,7 +40,7 @@ export function allowedPath(method: string, path: string): boolean {
   return INTEGRITY_ROUTES.some(([m, re]) => m === method && re.test(path));
 }
 
-async function deskKey(ctx: Ctx): Promise<string> {
+export async function deskKey(ctx: Ctx): Promise<string> {
   const r = await ctx.db.prepare("SELECT url, secret_enc FROM connections WHERE name = 'office'").first<{ url: string; secret_enc: string | null }>();
   if (!r?.secret_enc || !isDeskUrl(ctx.env, r.url)) throw new HttpError(409, "Office isn't connected yet: connect it in Settings -> Office first");
   return vaultOf(ctx.env).open(r.secret_enc);

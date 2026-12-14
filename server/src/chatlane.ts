@@ -18,6 +18,7 @@ import { sanitizeMessageRequest } from "./proxy.ts";
 import { unparsedToolInput } from "./openai.ts";
 import { SESSION_HEADER } from "./gateway.ts";
 import { rolePromptText, untrusted } from "./roleprompts.ts";
+import { ENTITY_TYPES, FACT_KINDS, MEMORY_TOOL_DOCS, memorySection, runMemoryTool, viewerOf } from "./facts.ts";
 import { BUILDER_CORE, GROUP_RULES, HANDOFF_GUIDE, LEAD_GUIDE, MACHINE_RULES, MACHINE_TOOL_GUIDE, QUIET_REPLY, REFUSED, TOOL_GUIDE, YOLO_NOTE, goalNote, learnedKnowledge } from "./prompts.ts";
 import { CHARS_PER_TOKEN, chars, clearOldOutput, contextLimitOf, contextWindow, fitFreshContext, learnWindow, pastFor, type Summarizer } from "./compact.ts";
 
@@ -353,6 +354,22 @@ export function tools(bot: LaneBot, chat: LaneChat, bots: LaneBot[]): unknown[] 
       store: { type: "string", enum: chat.isGroup ? ["you", "team", "bot"] : ["you", "bot"] },
       note: { type: "string", description: "one short fact; never secrets" },
     }),
+  );
+  out.push(
+    clientTool("memory_recall", MEMORY_TOOL_DOCS.memory_recall, {
+      query: { type: "string", description: "words or a question" },
+      kind: { type: "string", enum: ["any", ...FACT_KINDS] },
+    }),
+    clientTool("memory_write", MEMORY_TOOL_DOCS.memory_write, {
+      kind: { type: "string", enum: [...FACT_KINDS] },
+      scope: { type: "string", enum: ["user", "team", "bot"] },
+      text: { type: "string", description: "one short fact" },
+      subject: { type: "string", description: "workstream: the project; world: the name. Otherwise empty." },
+      entity_type: { type: "string", enum: ["", ...ENTITY_TYPES], description: "world facts only; otherwise empty" },
+      date: { type: "string", description: "YYYY-MM-DD for a workstream decision; otherwise empty" },
+      id: { type: "string", description: "the id of a fact to replace; empty for a new fact" },
+    }),
+    clientTool("memory_forget", MEMORY_TOOL_DOCS.memory_forget, { id: { type: "string" } }),
   );
   out.push(
     clientTool(
@@ -794,6 +811,10 @@ async function runTool(
     }
     case "memory":
       return memoryTool(ctx, bot, chat, s.bots, input);
+    case "memory_recall":
+    case "memory_write":
+    case "memory_forget":
+      return runMemoryTool(ctx, viewerOf(chat.id, bot.id), name, input, `bot:${bot.id}`);
     case "load_skill": {
       const n = String(input.name ?? "");
       if (!n) throw new ToolError("load_skill needs name");
@@ -1233,7 +1254,9 @@ async function runTurn(
   // learned knowledge rides in the conversation, appended only when it changed since this bot's last turn
   const isolated = !!providerFor(chat.id);
   const catalog = isolated ? "" : await catalogNote(ctx, chat.id, [bot.id]);
-  const knowledge = isolated ? "" : learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id)) + (catalog ? `\n\n${catalog}` : "");
+  // typed durable memory (facts.ts): a compact, fenced section, re-sent whenever a fact changed
+  const facts = isolated ? "" : await memorySection(ctx, viewerOf(chat.id, bot.id));
+  const knowledge = isolated ? "" : learnedKnowledge(await buildDigest(ctx.brain, bot.id, chat.id)) + (catalog ? `\n\n${catalog}` : "") + (facts ? `\n\n${facts}` : "");
   const kh = knowledgeHash(knowledge);
   const seen = [...entries].reverse().find((e) => e.kind === "bot" && e.botId === bot.id && e.turn)?.turn?.knowledgeSeen;
   if (kh !== seen && knowledge) {
